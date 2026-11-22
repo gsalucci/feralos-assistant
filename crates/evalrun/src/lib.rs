@@ -1,7 +1,7 @@
 //! `evalrun`: the grader, the runner, the report and the test-set checks.
 //!
-//! Contract: docs/designs/stage-0-1-baseline.md, parts 2 and 3. Nothing here is implemented yet;
-//! the acceptance tests in `tests/` define what each function must do.
+//! Contract: docs/designs/stage-0-1-baseline.md, parts 2 and 3. The acceptance tests in `tests/`
+//! pin what each function does.
 
 pub mod case;
 pub mod cli;

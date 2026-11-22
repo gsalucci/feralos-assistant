@@ -12,10 +12,191 @@
 //! (see `freeze`): a frozen run appends `date<TAB>model<TAB>strategy<TAB>hash` to the log, a
 //! refused one prints `error: refused: ...` and sends no request.
 
+use std::collections::BTreeMap;
 use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::case::parse_cases;
+use crate::freeze::{decide, sha256_hex, Decision};
+use crate::report::{compare, format_comparison, format_report, report};
+use crate::run::{run_cases, Header, Prompts, Run, RunConfig};
+
+const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
+--strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]\n  \
+evalrun report <run-file> [<run-file> <run-file>]\n  \
+evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
-pub fn run_cli(_args: &[String], _out: &mut dyn Write) -> Result<(), String> {
-    todo!("parse arguments and dispatch")
+pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let write =
+        |out: &mut dyn Write, text: &str| out.write_all(text.as_bytes()).map_err(|e| e.to_string());
+    match args.first().map(String::as_str) {
+        Some("run") => run_command(&args[1..], out),
+        Some("report") => {
+            let runs = read_runs(&args[1..])?;
+            write(out, &format_report(&report(&runs)?))
+        }
+        Some("compare") => {
+            let (a, b) = split_sides(&args[1..])?;
+            write(
+                out,
+                &format_comparison(&compare(&read_runs(&a)?, &read_runs(&b)?)?),
+            )
+        }
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn read_runs(files: &[String]) -> Result<Vec<Run>, String> {
+    files.iter().map(|f| Run::read(Path::new(f))).collect()
+}
+
+/// `--a <files...> --b <files...>`.
+fn split_sides(args: &[String]) -> Result<(Vec<String>, Vec<String>), String> {
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    let mut side: Option<&mut Vec<String>> = None;
+    for arg in args {
+        match arg.as_str() {
+            "--a" => side = Some(&mut a),
+            "--b" => side = Some(&mut b),
+            file => match side.as_deref_mut() {
+                Some(list) => list.push(file.to_string()),
+                None => return Err(USAGE.into()),
+            },
+        }
+    }
+    Ok((a, b))
+}
+
+/// `--flag value` pairs.
+fn flags(args: &[String]) -> Result<BTreeMap<&str, &str>, String> {
+    let mut out = BTreeMap::new();
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        let value = it
+            .next()
+            .ok_or_else(|| format!("{flag} needs a value\n{USAGE}"))?;
+        if !flag.starts_with("--") || out.insert(flag.as_str(), value.as_str()).is_some() {
+            return Err(format!("unexpected or repeated argument {flag}\n{USAGE}"));
+        }
+    }
+    Ok(out)
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn read_text(path: &Path) -> Result<String, String> {
+    String::from_utf8(read(path)?).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// UTC time as `2026-11-22T13:05:09Z`, from the system clock (days to civil date after Howard
+/// Hinnant's algorithm). Only the log line reads the clock.
+fn timestamp() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs()) as i64;
+    let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        rest / 3600,
+        rest % 3600 / 60,
+        rest % 60
+    )
+}
+
+fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let f = flags(args)?;
+    let need = |name: &str| {
+        f.get(name)
+            .copied()
+            .ok_or_else(|| format!("missing {name}\n{USAGE}"))
+    };
+    let strategy = need("--strategy")?;
+    if strategy != "two_step" {
+        return Err(format!("unknown strategy {strategy}: only two_step exists"));
+    }
+    let constrain = match need("--constrain")? {
+        "on" => true,
+        "off" => false,
+        other => return Err(format!("--constrain takes on or off, not {other}")),
+    };
+    let timeout_secs = f
+        .get("--timeout")
+        .map_or(Ok(120), |t| t.parse::<u64>())
+        .map_err(|e| format!("--timeout: {e}"))?;
+    let data = PathBuf::from(f.get("--data-dir").copied().unwrap_or("data"));
+    let cases_path = Path::new(need("--cases")?);
+    let out_path = Path::new(need("--out")?);
+
+    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let cases_bytes = read(cases_path)?;
+    let cases = parse_cases(&String::from_utf8_lossy(&cases_bytes))
+        .map_err(|e| format!("{}: {e}", cases_path.display()))?;
+    let prompts = Prompts {
+        step1: read_text(&data.join("prompts/step1.txt"))?,
+        step2: read_text(&data.join("prompts/step2.txt"))?,
+    };
+
+    // Nothing is frozen until the owner has put test.jsonl in place.
+    let frozen_text = read_text(&data.join("cases/test.jsonl")).unwrap_or_default();
+    let recorded = read_text(&data.join("cases/test.sha256")).unwrap_or_default();
+    let cases_sha256 = sha256_hex(&cases_bytes);
+    match decide(&cases_bytes, &cases, &frozen_text, &recorded) {
+        Decision::Refuse(why) => return Err(format!("refused: {why}")),
+        Decision::Free => {}
+        Decision::Frozen { hash } => {
+            let log = data.join("cases/test-runs.log");
+            let line = format!(
+                "{}\t{}\t{strategy}\t{hash}\n",
+                timestamp(),
+                f.get("--model").copied().unwrap_or_default()
+            );
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&log)
+                .and_then(|mut file| file.write_all(line.as_bytes()))
+                .map_err(|e| format!("{}: {e}", log.display()))?;
+        }
+    }
+
+    let config = RunConfig {
+        endpoint: need("--endpoint")?.to_string(),
+        model: need("--model")?.to_string(),
+        strategy: strategy.to_string(),
+        constrain,
+        timeout_secs,
+    };
+    let records = run_cases(&config, &prompts, &cases, &tools);
+    let run = Run {
+        header: Header {
+            model: config.model.clone(),
+            strategy: config.strategy.clone(),
+            constrain,
+            cases_sha256,
+            prompt_sha256: prompts.sha256(),
+        },
+        records,
+    };
+    run.write(out_path)?;
+    writeln!(
+        out,
+        "wrote {} records to {}",
+        run.records.len(),
+        out_path.display()
+    )
+    .map_err(|e| e.to_string())
 }

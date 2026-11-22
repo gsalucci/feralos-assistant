@@ -320,6 +320,7 @@ fn step(answer: &str) -> StepRecord {
         answer: answer.into(),
         prompt_tokens: 100,
         answer_tokens: 10,
+        cached_tokens: 0,
         prompt_seconds: 0.5,
         generation_seconds: 0.2,
     }
