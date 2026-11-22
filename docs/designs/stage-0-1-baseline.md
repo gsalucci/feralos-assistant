@@ -39,7 +39,9 @@ header. A model whose peak memory is above 1.5 GB is marked as not fitting.
 Reads the ursine checkout at the pinned tag and writes:
 
 - `data/tools.json`: one entry per action with `module`, `action`, `description` (the doc comment), `params`
-  (name, type, required, doc), `destructive` (taken from ursine's own `is_destructive` list in `ursinectl`,
+  (name, type, required, doc), `identifying` (the name of the first required parameter in the order
+  `params` lists them, taken from the field order of the `ursine_api::Action` variant; absent when the action has
+  no required parameter), `destructive` (taken from ursine's own `is_destructive` list in `ursinectl`,
   read as data), and `read_only`.
 - `data/schemas/modules.json`: the JSON schema of step one's answer (one of the module names, or `none`).
 - `data/schemas/<module>.json`: the JSON schema of step two's answer for that module: one of its actions with
@@ -60,7 +62,7 @@ frozen, see "Freezing"). One line per case:
  "kind":"act",
  "expect":[{"module":"services","action":{"action":"service_action",
    "name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
-{"id":"services-restart-002","family":"services/service_action/missing","request":"restart the service",
+{"id":"services-restart-002","family":"services/service_action/missing/restart-the-service","request":"restart the service",
  "kind":"ambiguous","expect":[{"module":"services","ask":["name"]}]}
 {"id":"none-001","family":"none/weather","request":"what is the weather in Rome",
  "kind":"none","expect":[{"decline":true}]}
@@ -95,10 +97,14 @@ leading slash significant (a path that was absolute must be absolute); parse num
 parameter type is numeric; treat an absent optional argument, a null and the documented default as equal.
 
 - Split by `family`, never by line. A family is the intent: module, action and the target value of the
-  argument that identifies it (`services/service_action/sshd`). A family appears in one file only. Because a
+  `identifying` parameter of `data/tools.json`, never another parameter, so two builders cannot pick different
+  ones (`services/service_action/sshd`; for a copy action with a source and a destination, the source). A family appears in one file only. An `ambiguous` case has no target value, so its family adds the request
+  with punctuation removed, lowercased and words joined by dashes (`services/service_action/missing/restart-the-service`):
+  one module and action can then have ambiguous cases in both files, and wording leaks between them are caught by
+  the request-hash and word-set checks of scenario 3, not by the family. Because a
   different target value is a different family, wording leaks are caught by a second, mechanical check: the
   target template. It is the request with every spelling of the target value (all `any_of` and `exact` values of
-  the identifying argument in `expect`) replaced by `<target>`; no template, normalized as in scenario 3,
+  the `identifying` parameter in `expect`; the other parameters stay in the template as written) replaced by `<target>`; no template, normalized as in scenario 3,
   appears in both files for the same module and action, and no such pair has a template word-set similarity of
   0.8 or more. `restart the ssh server` and `restart the nginx server` share the template
   `restart the <target> server`, so they cannot be split across dev and test.
@@ -119,9 +125,12 @@ parameter type is numeric; treat an absent optional argument, a null and the doc
 ### Freezing
 
 When the owner has read the sample, `data/cases/test.jsonl` is frozen: its SHA-256 goes into the committed
-file `data/cases/test.sha256`. `evalrun run` on a cases file named `test.jsonl` refuses to run when the hash
-differs from the recorded one, and appends a line (date, model, strategy, hash) to `data/cases/test-runs.log`,
-so every use of the test set is visible. Tuning of prompts and harness runs only on `dev.jsonl`. A change of
+file `data/cases/test.sha256`. `evalrun run` decides by content, never by file name: a cases file whose bytes hash to the recorded value runs
+and appends a line (date, model, strategy, hash) to `data/cases/test-runs.log`; a cases file that has any case
+whose normalized request or `id` appears in `test.jsonl` but whose hash differs (a copy under another name, an edited
+copy, a subset) is refused. So every run on the test set is visible; reading the file is not prevented, and tuning
+is kept to `dev.jsonl` by this rule and by the owner. A test runs `evalrun run` on a renamed copy (must log), on a
+renamed copy with one case changed (must refuse) and on a subset (must refuse). Tuning of prompts and harness runs only on `dev.jsonl`. A change of
 the test file after the freeze needs a new hash in its own commit with the reason, and invalidates every
 earlier table.
 
@@ -171,7 +180,8 @@ does not change the computation of a case. Every table figure comes from 3 runs:
 (the rounded value of 500 times the mean, over 500 cases), never from one run's interval and never from the
 1500 pooled verdicts, which are correlated; `evalrun report <file>` stays the per-run figure, and the table's
 figures come from the three-file form `evalrun report <run1> <run2> <run3>`, which applies this rule and exits
-with an error for any other number of files (one, two, four) and for files whose case lists differ. Timings are the median of the runs; the first 5 cases of each run are a warm-up and are excluded from
+with an error for any other number of files (one, two, four) and for files whose case lists differ. Timings are computed once per run (median over that run's calls or cases, as "bench/" says, warm-up excluded) and the table
+value is the median of the 3 per-run values, in `evalrun report` and the bench script alike; the first 5 cases of each run are a warm-up and are excluded from
 the timings. The table also prints the number of cases whose verdict differed between runs (the flip rate).
 
 ### 4. `bench/`: the measuring environment
@@ -187,8 +197,9 @@ The script runs once per row (model and constraint setting), so no server proces
   compute buffers are all in the figure. No container memory limit is set for the measuring runs; the 1.5 GB
   verdict compares the peak to the limit afterwards, and a second short run of the same model under a real
   1.5 GB container limit confirms it is not killed.
-- speeds: per call, from the server's reported prompt-processing and generation speeds, median over all
-  calls; and seconds per case, the sum of both steps of a case, median over cases.
+- speeds, per run: per call, from the server's reported prompt-processing and generation speeds, median over
+  that run's calls; and seconds per case, the sum of both steps of a case, median over that run's cases. The row's
+  figure is the median of its 3 per-run values (never a pool of all calls or cases), and the eligibility filter reads it.
 
 Model files live in `models/` (ignored by git).
 
@@ -219,7 +230,7 @@ with the chosen model, the tied set, and what would change the choice.
    builds an example call from each entry and it deserializes into the same variant. A third test checks the
    `destructive` and `read_only` flags of 10 named destructive and 10 named read-only actions against a list
    written by hand from the `ursinectl` source, and checks that the module of each entry equals the module
-   in `ursinectl`'s command tree. A fourth test checks that every action has a schema in
+   in `ursinectl`'s command tree. A fourth test checks that `identifying` equals the first required parameter of every action that has one and is absent otherwise, using a two-required-parameter action as the fixture. A fifth test checks that every action has a schema in
    `data/schemas/<module>.json` that accepts its example call.
 2. Grader: a stand-in endpoint that replays the expected answers makes `evalrun` report 100%; against one
    that replays wrong, malformed and empty answers, each lands in its named verdict. A fixture file of answers
@@ -235,8 +246,11 @@ with the chosen model, the tied set, and what would change the choice.
    disagree and must get the majority-verdict result; a guessed action in an `ambiguous` case is `wrong_kind`.
    Three-file report: a test feeds `evalrun report` three run files with 400, 410 and 420 passes out of 500 and
    must get mean accuracy 0.82 and the Wilson 95% interval of 410 out of 500 (not the interval of the pooled 1500
-   verdicts, not that of the first run, not the mean of the three intervals); a second test feeds runs with 401,
-   410 and 420 passes (mean 410.33, rounded count 410) and expects the same interval; further tests feed two files,
+   verdicts, not that of the first run, not the mean of the three intervals); the middle run must not equal the mean
+   and the median must differ from it, so a test feeds runs with 400, 400 and 430 passes (mean 410, median 400) and
+   expects the interval of 410, which a median or middle-file rule fails; a second test feeds 401, 402 and 428
+   passes (mean 410.33, rounded count 410, median 402) and expects the same interval, and each test is run with the files
+   in two different orders, with the same result; further tests feed two files,
    four files, and three files with different case lists, and each must exit with an error and print no figures.
 3. Test-set integrity: every `expect` deserializes and every matcher is well formed; no family appears in both
    files; no module-and-action target template (see "Split by family") appears in both files and no such pair
@@ -244,7 +258,7 @@ with the chosen model, the tied set, and what would change the choice.
    that must fail the check; every `ambiguous` expect entry has a `module`; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
    dev and test pair has a word-set similarity (Jaccard) of 0.8 or more; the shares and per-module minimums
    of the size rule hold, the ambiguous minimum of 2 per module for `test.jsonl` and 1 per module for
-   `dev.jsonl`, each file checked against its own number; every module with a non-read-only action has at least one case; `test.sha256` matches
+   `dev.jsonl`, each file checked against its own number, including a fixture module with exactly one action that has a required argument, which must still reach both minimums without the family rule breaking; every module with a non-read-only action has at least one case; `test.sha256` matches
    `test.jsonl`, and the test fails when the file changes.
 4. Repeatability (real model, not on every commit): three runs of the same model with the fixed settings give
    verdicts that differ in at most 2 of 500 cases. If more differ, the table is not published until the cause
@@ -252,8 +266,8 @@ with the chosen model, the tied set, and what would change the choice.
 5. Baseline table (real models): each row (model and constraint setting) is measured by its own server process,
    a test checks that the recorded process identifier differs between the `on` and `off` rows of a model and
    that the script reads `VmHWM` once per process after its third run; for every model in `bench/models.toml` the table has accuracy with its
-   interval, seconds per case, both token speeds and peak memory, for `--constrain on` and `off`; the
-   accuracy of the trivial answer "always decline" is printed as a floor, and a model below the floor is
+   interval, seconds per case, both token speeds and peak memory, for `--constrain on` and `off`; a test feeds three run files whose per-run median seconds per case are 8.0, 8.4 and 9.9 and whose pooled
+   median differs (8.5), and expects 8.4; the accuracy of the trivial answer "always decline" is printed as a floor, and a model below the floor is
    reported as a defect of the run, not as a result; the decision rule is applied and its result written down.
 
 ## Order
