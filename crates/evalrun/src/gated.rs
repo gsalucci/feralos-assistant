@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use toolgen::{Tool, ToolList};
 
+use crate::router;
+
 use crate::case::{Case, CaseKind};
 use crate::grade::{
     clean_action, extract_object, grade, module_names, parse_step_one, understand, StepOne,
@@ -39,6 +41,11 @@ pub struct Gates {
     pub none_gap: Option<f64>,
     pub span: bool,
     pub fallback: bool,
+    /// Step two may answer `null` for a required parameter the request does not state; code turns
+    /// it into an ask.
+    pub null: bool,
+    /// Drop an optional argument whose parameter name the request does not mention.
+    pub optional: bool,
 }
 
 impl Gates {
@@ -61,6 +68,8 @@ impl Gates {
                 "none" => g.none_gap = Some(number()?),
                 "span" => g.span = true,
                 "fallback" => g.fallback = true,
+                "null" => g.null = true,
+                "optional" => g.optional = true,
                 other => return Err(format!("unknown gate {other}")),
             }
         }
@@ -76,6 +85,73 @@ pub struct Options {
     /// Step one sees the module list in reversed order (the module lines and the schema). Only step
     /// one runs: the figure is how many decisions change, and step two would only repeat itself.
     pub reverse: bool,
+    /// How step one picks the module.
+    pub step_one: StepOneMode,
+    /// Stop after step one (the second step is composed from an oracle run afterwards).
+    pub only_step_one: bool,
+    /// The router also reads the first sentence of every action description (`--router-text full`).
+    pub router_full: bool,
+}
+
+/// How step one names the module.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StepOneMode {
+    /// The module name, the prompt of `data/prompts/step1.txt`.
+    #[default]
+    Plain,
+    /// The same list with a one-letter label per module; the answer is the label, one token, so
+    /// the log-probabilities score every module apart.
+    Labels,
+    /// The keyword router picks three modules; the model chooses among them and `none` by label.
+    Router,
+}
+
+impl StepOneMode {
+    pub fn parse(s: &str) -> Result<StepOneMode, String> {
+        match s {
+            "plain" => Ok(StepOneMode::Plain),
+            "labels" => Ok(StepOneMode::Labels),
+            "router" => Ok(StepOneMode::Router),
+            other => Err(format!(
+                "--step-one takes plain, labels or router, not {other}"
+            )),
+        }
+    }
+}
+
+/// Label of `none` in the labelled modes; modules get `A`, `B`, ... in the order shown.
+pub const NONE_LABEL: &str = "Z";
+/// Modules the router passes on to the model.
+pub const ROUTER_TOP: usize = 3;
+/// Step two's extra sentence under the `null` gate.
+const NULL_LINE: &str = "Write null for a required parameter the request does not state.";
+const LABEL_ANSWER: &str = "Answer with JSON only: {\"choice\": \"<letter>\"}";
+const ROUTER_SYSTEM: &str = "Pick the module that handles the system administration request. The candidate modules follow the request; Z means: not a system administration task, or no candidate fits.";
+
+/// `A`, `B`, ... for the i-th candidate.
+pub fn label_of(i: usize) -> String {
+    char::from(b'A' + u8::try_from(i).expect("fewer than 26 candidates")).to_string()
+}
+
+/// A null in a required parameter becomes an ask for that parameter (the first one in the action's
+/// parameter order), before anything validates the action.
+pub fn null_gate(text: &str, module: &str, tools: &ToolList) -> (String, Option<String>) {
+    let ask = (|| {
+        let obj = extract_object(text)?;
+        let map = obj.as_object()?;
+        let action = map.get("action")?.as_str()?;
+        let tool = tools
+            .iter()
+            .find(|t| t.module == module && t.action == action)?;
+        tool.params
+            .iter()
+            .find(|p| p.required && map.get(&p.name).is_some_and(Value::is_null))
+            .map(|p| p.name.clone())
+    })();
+    match ask {
+        Some(p) => (json!({ "ask": p }).to_string(), Some(format!("null:{p}"))),
+        None => (text.to_string(), None),
+    }
 }
 
 /// What the gates saw and did, per case.
@@ -96,14 +172,20 @@ pub struct GateInfo {
 /// module name (or `none`), best first, same-text alternatives summed. Empty when the server sent
 /// no log-probabilities or the answer has no module value.
 pub fn module_alts(reply: &Value, names: &[String]) -> Vec<(String, f64)> {
+    choice_alts(reply, "module", names)
+}
+
+/// [`module_alts`] for the answer key `key` (`choice` under labels).
+pub fn choice_alts(reply: &Value, key: &str, names: &[String]) -> Vec<(String, f64)> {
     let Some(tokens) = reply["choices"][0]["logprobs"]["content"].as_array() else {
         return Vec::new();
     };
     let text: String = tokens.iter().filter_map(|t| t["token"].as_str()).collect();
-    let Some(key) = text.find("\"module\"") else {
+    let marker = format!("\"{key}\"");
+    let Some(key) = text.find(&marker) else {
         return Vec::new();
     };
-    let after = &text[key + 8..];
+    let after = &text[key + marker.len()..];
     let Some(colon) = after.find(':') else {
         return Vec::new();
     };
@@ -111,7 +193,7 @@ pub fn module_alts(reply: &Value, names: &[String]) -> Vec<(String, f64)> {
     let Some(quote) = rest.find('"') else {
         return Vec::new();
     };
-    let value_start = key + 8 + colon + 1 + quote + 1;
+    let value_start = key + marker.len() + colon + 1 + quote + 1;
     let mut start = 0;
     for token in tokens {
         let piece = token["token"].as_str().unwrap_or("");
@@ -221,7 +303,7 @@ fn related(a: &str, b: &str) -> bool {
 /// `.service`, `.socket` or `.timer` ending dropped; common directories free for paths; pieces
 /// under three letters, and digit pieces under four characters such as versions, free) relates to
 /// a word of the request, digit pieces by occurring in it.
-fn grounded_text(value: &str, request: &str, free_dirs: bool) -> bool {
+pub fn grounded_text(value: &str, request: &str, free_dirs: bool) -> bool {
     let value = value.trim().to_lowercase();
     let request = words(request);
     let flat = request.join(" ");
@@ -245,7 +327,7 @@ fn grounded_text(value: &str, request: &str, free_dirs: bool) -> bool {
         })
 }
 
-fn is_enum(schema: &Value) -> bool {
+pub fn is_enum(schema: &Value) -> bool {
     schema.get("enum").is_some()
         || schema["anyOf"]
             .as_array()
@@ -357,6 +439,7 @@ struct Ctx<'a> {
     tools: &'a ToolList,
     opts: &'a Options,
     names: Vec<String>,
+    descs: Vec<(String, String)>,
 }
 
 impl Ctx<'_> {
@@ -366,6 +449,9 @@ impl Ctx<'_> {
 
     /// Step one; `without` leaves a module out of the answers (the fallback).
     fn step_one(&self, case: &Case, without: Option<&str>) -> (StepRecord, Vec<(String, f64)>) {
+        if self.opts.step_one != StepOneMode::Plain {
+            return self.step_one_labeled(case, without);
+        }
         let mut schema = toolgen::modules_schema(self.tools);
         let names = schema["properties"]["module"]["enum"]
             .as_array_mut()
@@ -395,9 +481,116 @@ impl Ctx<'_> {
         (record, module_alts(&reply, &self.names))
     }
 
+    /// Step one by labels: the modules shown (all of them, or the router's best three), in the
+    /// order shown or reversed, each with a letter; `none` is `Z`. The answer is the letter, mapped
+    /// back to the module name in the record, and so are the alternatives.
+    fn step_one_labeled(
+        &self,
+        case: &Case,
+        without: Option<&str>,
+    ) -> (StepRecord, Vec<(String, f64)>) {
+        let router = self.opts.step_one == StepOneMode::Router;
+        let mut shown: Vec<String> = if router {
+            router::rank(
+                self.tools,
+                &self.descs,
+                &case.request,
+                if self.opts.router_full {
+                    router::Text::Full
+                } else {
+                    router::Text::Names
+                },
+            )
+            .into_iter()
+            .filter(|(m, _)| Some(m.as_str()) != without)
+            .take(ROUTER_TOP)
+            .map(|(m, _)| m)
+            .collect()
+        } else {
+            let mut all = module_names(self.tools);
+            all.retain(|m| Some(m.as_str()) != without);
+            all
+        };
+        if self.opts.reverse {
+            shown.reverse();
+        }
+        let mut labelled: Vec<(String, String)> = shown
+            .into_iter()
+            .enumerate()
+            .map(|(i, m)| (label_of(i), m))
+            .collect();
+        labelled.push((NONE_LABEL.into(), "none".into()));
+        let desc = |m: &str| {
+            self.descs
+                .iter()
+                .find(|d| d.0 == m)
+                .map_or("", |d| d.1.as_str())
+        };
+        let lines: Vec<String> = labelled
+            .iter()
+            .map(|(l, m)| format!("{l} {m}: {}", desc(m)))
+            .collect();
+        let (system, user) = if router {
+            (
+                format!("{ROUTER_SYSTEM}\n{LABEL_ANSWER}"),
+                format!("Request: {}\nModules:\n{}", case.request, lines.join("\n")),
+            )
+        } else {
+            let head = self.prompts.step1.lines().next().unwrap_or("");
+            (
+                format!("{head}\n{}\n{LABEL_ANSWER}", lines.join("\n")),
+                case.request.clone(),
+            )
+        };
+        let letters: Vec<String> = labelled.iter().map(|l| l.0.clone()).collect();
+        let schema = json!({
+            "type": "object",
+            "properties": { "choice": { "enum": letters } },
+            "required": ["choice"],
+            "additionalProperties": false,
+        });
+        let (mut record, reply) = ask_raw(
+            &self.agent,
+            self.config,
+            &format!("{} step one", case.id),
+            &Step {
+                name: "step1".into(),
+                system,
+                user: &user,
+                schema: self.schema_on("choice", schema),
+                top_logprobs: Some(TOP_LOGPROBS),
+                retry: false,
+            },
+        );
+        let module_of = |l: &str| {
+            labelled
+                .iter()
+                .find(|(x, _)| x == l)
+                .map(|(_, m)| m.clone())
+        };
+        let chosen = extract_object(&record.answer)
+            .and_then(|o| o.get("choice")?.as_str().map(String::from))
+            .and_then(|l| module_of(&l));
+        if let Some(m) = chosen {
+            record.answer = say_module(&m);
+        }
+        let alts = choice_alts(&reply, "choice", &letters)
+            .into_iter()
+            .filter_map(|(l, p)| module_of(&l).map(|m| (m, p)))
+            .collect();
+        (record, alts)
+    }
+
     fn step_two(&self, case: &Case, module: &str, escape: bool, retry: bool) -> StepRecord {
         let mut system = step2_prompt(self.prompts, self.tools, module);
-        let mut schema = toolgen::module_schema(self.tools, module);
+        if self.opts.gates.null {
+            system = format!("{}\n{NULL_LINE}", system.trim_end());
+        }
+        let mut schema = if self.opts.gates.null {
+            toolgen::module_schema_nullable(self.tools, module)
+        } else {
+            toolgen::module_schema(self.tools, module)
+        };
         if escape {
             system = format!("{}\n{ESCAPE_LINE}", system.trim_end());
             schema["oneOf"].as_array_mut().expect("oneOf").push(json!({
@@ -436,16 +629,23 @@ impl Ctx<'_> {
         if escape && extract_object(&record.answer).is_some_and(|o| o.get("no_action").is_some()) {
             return (record, None, events);
         }
+        let nulled = |text: &str, events: &mut Vec<String>| {
+            let (text, more) = pre_gates(text, module, &case.request, self.tools, &self.opts.gates);
+            events.extend(more);
+            text
+        };
         if !self.opts.gates.span {
-            let text = record.answer.clone();
+            let text = nulled(&record.answer, &mut events);
             return (record, Some(text), events);
         }
         let check = |text: &str| span_gate(text, module, &case.request, self.tools);
-        let mut checked = check(&record.answer);
+        let first = nulled(&record.answer, &mut events);
+        let mut checked = check(&first);
         if checked.is_err() {
             events.push("retry".into());
             record = self.step_two(case, module, escape, true);
-            checked = check(&record.answer);
+            let again = nulled(&record.answer, &mut events);
+            checked = check(&again);
         }
         let (text, event) = checked.unwrap_or_else(|()| (record.answer.clone(), None));
         events.extend(event);
@@ -479,6 +679,7 @@ pub fn run_gated(
             .into_iter()
             .chain(["none".into()])
             .collect(),
+        descs: router::descriptions(&prompts.step1, tools),
     };
     let ordered: Vec<&Case> = if config.keep_order {
         cases.iter().collect()
@@ -503,7 +704,7 @@ pub fn run_gated(
             };
             let (mut graded1, mut step2, mut graded2) = (graded1, None, None);
             if let Some(StepOne::Module(module)) =
-                parse_step_one(&graded1, tools).filter(|_| !opts.reverse)
+                parse_step_one(&graded1, tools).filter(|_| !(opts.reverse || opts.only_step_one))
             {
                 if let Some(why) = decline_reason(&opts.gates, &info.alts) {
                     info.events.push(format!("decline:{why}"));
@@ -540,4 +741,88 @@ pub fn run_gated(
             }
         })
         .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gate: optional arguments the request does not support
+
+fn stems(s: &str) -> Vec<String> {
+    crate::router::terms(s)
+}
+
+/// Is the name of a parameter (`dry_run`) mentioned in the request: some piece of it of three
+/// letters or more equals or begins a request word, or the other way round?
+fn name_mentioned(param: &str, request: &str) -> bool {
+    let request = stems(request);
+    stems(param)
+        .iter()
+        .any(|p| p.len() >= 3 && request.iter().any(|w| related(p, w)))
+}
+
+/// Drop the optional arguments whose parameter name the request does not mention (an absent
+/// optional argument is the documented default, which the grader expects unless the case names the
+/// argument, and a case names an argument the request speaks of).
+pub fn drop_optional(
+    text: &str,
+    module: &str,
+    request: &str,
+    tools: &ToolList,
+) -> (String, Option<String>) {
+    let unchanged = || (text.to_string(), None);
+    let Some(obj) = extract_object(text) else {
+        return unchanged();
+    };
+    let Some(map) = obj.as_object() else {
+        return unchanged();
+    };
+    let Some(tool) = map
+        .get("action")
+        .and_then(Value::as_str)
+        .and_then(|a| tools.iter().find(|t| t.module == module && t.action == a))
+    else {
+        return unchanged();
+    };
+    let dropped: Vec<&str> = tool
+        .params
+        .iter()
+        .filter(|p| !p.required)
+        .filter(|p| map.get(&p.name).is_some_and(|v| !v.is_null()))
+        .filter(|p| !name_mentioned(&p.name, request))
+        .map(|p| p.name.as_str())
+        .collect();
+    if dropped.is_empty() {
+        return unchanged();
+    }
+    let kept: Map<String, Value> = map
+        .iter()
+        .filter(|(k, _)| !dropped.contains(&k.as_str()))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    (
+        Value::Object(kept).to_string(),
+        Some(format!("drop:{}", dropped.join("+"))),
+    )
+}
+
+/// The code steps before the span check: a null in a required parameter becomes an ask, then the
+/// optional-argument rule. Events say what changed.
+pub fn pre_gates(
+    text: &str,
+    module: &str,
+    request: &str,
+    tools: &ToolList,
+    gates: &Gates,
+) -> (String, Vec<String>) {
+    let mut events = Vec::new();
+    let mut text = text.to_string();
+    if gates.null {
+        let (t, e) = null_gate(&text, module, tools);
+        (text, events) = (t, events.into_iter().chain(e).collect());
+    }
+    if gates.optional {
+        let (t, e) = drop_optional(&text, module, request, tools);
+        text = t;
+        events.extend(e);
+    }
+    (text, events)
 }

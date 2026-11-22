@@ -11,6 +11,7 @@ pub mod gatereport;
 pub mod grade;
 pub mod normalize;
 pub mod report;
+pub mod router;
 pub mod run;
 pub mod table;
 pub mod testset;

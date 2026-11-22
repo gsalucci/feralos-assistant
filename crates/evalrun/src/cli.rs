@@ -25,7 +25,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::case::{parse_case, parse_cases};
 use crate::freeze::{decide, sha256_hex, Decision};
-use crate::gated::{run_gated, Gates, Options};
+use crate::gated::{run_gated, Gates, Options, StepOneMode};
 use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, pair, report};
 use crate::run::{
@@ -46,7 +46,7 @@ evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
 evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
 evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...\n  \
 evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out>\n  \
-(run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback] [--oracle on] [--reverse on])";
+(run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback,null] [--oracle on] [--reverse on] [--step-one plain|labels|router] [--only-step-one on] [--router-text names|full])";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
@@ -296,6 +296,13 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         gates: Gates::parse(f.get("--gates").copied().unwrap_or(""))?,
         oracle: on("--oracle")?,
         reverse: on("--reverse")?,
+        only_step_one: on("--only-step-one")?,
+        router_full: match f.get("--router-text").copied() {
+            None | Some("names") => false,
+            Some("full") => true,
+            Some(other) => return Err(format!("--router-text takes names or full, not {other}")),
+        },
+        step_one: StepOneMode::parse(f.get("--step-one").copied().unwrap_or("plain"))?,
     };
     if !gated && f.contains_key("--gates") {
         return Err("--gates needs --strategy two_step_gated".into());
@@ -358,10 +365,11 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     }
     let (label, records) = if gated {
         let label = format!(
-            "two_step_gated[{}]{}{}",
+            "two_step_gated[{}]{}{}+{}",
             f.get("--gates").copied().unwrap_or(""),
             if opts.oracle { "+oracle" } else { "" },
-            if opts.reverse { "+reverse" } else { "" }
+            if opts.reverse { "+reverse" } else { "" },
+            format!("{:?}", opts.step_one).to_lowercase()
         );
         (label, run_gated(&config, &prompts, &cases, &tools, &opts))
     } else {

@@ -385,14 +385,28 @@ pub fn modules_schema(tools: &ToolList) -> Value {
 /// Schema of step two's answer for `module`: one of its actions with its parameters, or
 /// `{"ask": <one of the parameter names of the module>}`.
 pub fn module_schema(tools: &ToolList, module: &str) -> Value {
+    module_schema_with(tools, module, false)
+}
+
+/// [`module_schema`] where every required parameter may also be `null`: the model's way to say
+/// that the request does not state it. Generated at run time, so `data/schemas/` stays as it is.
+pub fn module_schema_nullable(tools: &ToolList, module: &str) -> Value {
+    module_schema_with(tools, module, true)
+}
+
+fn module_schema_with(tools: &ToolList, module: &str, nullable: bool) -> Value {
     let own: Vec<&Tool> = tools.iter().filter(|t| t.module == module).collect();
     let mut branches: Vec<Value> = own
         .iter()
         .map(|t| {
-            let props = t
-                .params
-                .iter()
-                .map(|p| (p.name.clone(), p.schema.clone(), p.required));
+            let props = t.params.iter().map(|p| {
+                let schema = if nullable && p.required {
+                    json!({"anyOf": [p.schema, {"type": "null"}]})
+                } else {
+                    p.schema.clone()
+                };
+                (p.name.clone(), schema, p.required)
+            });
             object_schema(Some(("action", &t.action)), props)
         })
         .collect();

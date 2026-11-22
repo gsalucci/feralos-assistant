@@ -6,6 +6,7 @@ mod support;
 use evalrun::case::parse_cases;
 use evalrun::gated::{
     decline_reason, module_alts, offending, reverse_modules, run_gated, ungrounded, Gates, Options,
+    StepOneMode,
 };
 use evalrun::grade::{module_names, Verdict};
 use evalrun::run::{Prompts, Record};
@@ -211,14 +212,18 @@ fn a_refused_action_names_the_parameter_it_can() {
 /// A reply of llama-server with log-probabilities: `{"module": "<chosen>"}`, tokens split like
 /// Qwen's, `alts` the alternatives at the module position.
 fn reply_with(chosen: &str, alts: &[(&str, f64)], merged_quote: bool) -> Value {
+    reply_keyed("module", chosen, alts, merged_quote)
+}
+
+fn reply_keyed(key: &str, chosen: &str, alts: &[(&str, f64)], merged_quote: bool) -> Value {
     let alt = |l: &[(&str, f64)], pre: &str| -> Vec<Value> {
         l.iter()
             .map(|(t, p)| json!({"token": format!("{pre}{t}"), "logprob": p}))
             .collect()
     };
-    let (mut tokens, text) = (vec![], json!({"module": chosen}).to_string());
+    let (mut tokens, text) = (vec![], json!({ key: chosen }).to_string());
     tokens.push(json!({"token": "{\"", "logprob": 0.0, "top_logprobs": []}));
-    tokens.push(json!({"token": "module", "logprob": 0.0, "top_logprobs": []}));
+    tokens.push(json!({"token": key, "logprob": 0.0, "top_logprobs": []}));
     if merged_quote {
         tokens.push(json!({"token": "\":", "logprob": 0.0, "top_logprobs": []}));
         tokens.push(json!({"token": format!(" \"{chosen}"), "logprob": 0.0,
@@ -302,7 +307,9 @@ fn the_decline_rules() {
             margin: Some(1.5),
             none_gap: Some(2.0),
             span: true,
-            fallback: true
+            fallback: true,
+            null: false,
+            optional: false
         }
     );
     assert!(Gates::parse("nonsense").is_err());
@@ -695,6 +702,32 @@ fn saved_prompt_states_are_restored_for_unchanged_prompts_only() {
     );
 }
 
+/// A labelled or router step one has other system text than the saved plain one, so no saved
+/// state is restored for it (the file name carries the hash of the text).
+#[test]
+fn a_labelled_step_one_does_not_restore_the_state_saved_for_the_plain_text() {
+    use evalrun::run::{slot_file, step1_prompt};
+    let (tools, prompts) = (real_tools(), real_prompts());
+    let dir = scratch("gated_slots_labels");
+    let system = step1_prompt(&prompts, &tools);
+    std::fs::write(dir.join(slot_file("step1", &system, "stand-in")), b"state").expect("write");
+    for mode in [StepOneMode::Labels, StepOneMode::Router] {
+        let reply = Reply::Body(reply_keyed("choice", "Z", &[("Z", -0.1)], false));
+        let stand_in = StandIn::start_with_slots(vec![reply], Some(dir.clone()));
+        let mut cfg = config(&stand_in.base, true);
+        cfg.slot_dir = Some(dir.clone());
+        run_gated(
+            &cfg,
+            &prompts,
+            &cases(&[NONE]),
+            &tools,
+            &labels(mode, false),
+        );
+        let paths: Vec<String> = stand_in.requests().into_iter().map(|r| r.path).collect();
+        assert_eq!(paths, ["/v1/chat/completions"], "{mode:?}");
+    }
+}
+
 /// Without the fallback gate no escape is offered: a step-two `no_action` is graded as it is and
 /// no fallback step runs.
 #[test]
@@ -736,4 +769,311 @@ fn gated_runs_follow_keep_order() {
     );
     let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(ids, ["c1", "c2", "c3"]);
+}
+
+// Round two: null as a value, labels, the router
+
+#[test]
+fn a_null_in_a_required_parameter_becomes_an_ask_for_the_first_one() {
+    let tools = real_tools();
+    let gate = |text: &str| evalrun::gated::null_gate(text, "network", &tools);
+    let (text, event) = gate(r#"{"action":"connect_wifi","ssid":null,"password":null}"#);
+    assert_eq!(text, r#"{"ask":"ssid"}"#);
+    assert_eq!(event.as_deref(), Some("null:ssid"));
+    // The parameter order of the action decides, not the order in the answer.
+    let (text, _) = gate(r#"{"password":null,"action":"connect_wifi","ssid":"home"}"#);
+    assert_eq!(text, r#"{"ask":"password"}"#);
+    // Nothing to do: all stated, an ask already, another module's action, not an object.
+    for unchanged in [
+        r#"{"action":"connect_wifi","ssid":"home","password":"x"}"#,
+        r#"{"ask":"ssid"}"#,
+        r#"{"action":"nonsense","ssid":null}"#,
+        "not json",
+    ] {
+        assert_eq!(gate(unchanged), (unchanged.to_string(), None));
+    }
+    assert_eq!(
+        evalrun::gated::null_gate(
+            r#"{"action":"connect_wifi","ssid":null}"#,
+            "services",
+            &tools
+        )
+        .1,
+        None,
+        "an action of another module is not this module's"
+    );
+}
+
+#[test]
+fn the_nullable_schema_lets_required_parameters_be_null_and_nothing_else() {
+    let tools = real_tools();
+    for module in module_names(&tools) {
+        let plain = toolgen::module_schema(&tools, &module);
+        let nullable = toolgen::module_schema_nullable(&tools, &module);
+        let own: Vec<_> = tools.iter().filter(|t| t.module == module).collect();
+        for (i, tool) in own.iter().enumerate() {
+            let (p, n) = (&plain["oneOf"][i], &nullable["oneOf"][i]);
+            assert_eq!(p["required"], n["required"], "{module} {}", tool.action);
+            for param in &tool.params {
+                let (a, b) = (&p["properties"][&param.name], &n["properties"][&param.name]);
+                if param.required {
+                    assert_eq!(*b, json!({"anyOf": [a, {"type": "null"}]}));
+                } else {
+                    assert_eq!(a, b, "optional parameters are as they were");
+                }
+            }
+        }
+        assert_eq!(
+            plain["oneOf"].as_array().unwrap().last(),
+            nullable["oneOf"].as_array().unwrap().last(),
+            "the ask branch is as it was"
+        );
+    }
+}
+
+#[test]
+fn the_null_gate_changes_step_two_and_asks_for_a_null() {
+    let step1 = || Reply::Body(reply_with("network", &[("network", -0.1)], false));
+    let nulled = r#"{"action":"connect_wifi","ssid":null,"password":null}"#;
+    let (records, stand_in) = go(
+        vec![step1(), Reply::say(nulled)],
+        &cases(&[ASK]),
+        &gates("null"),
+    );
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["null:ssid"]);
+    let two = &stand_in.requests()[1].body;
+    let system = two["messages"][0]["content"].as_str().unwrap();
+    assert!(system.ends_with("Write null for a required parameter the request does not state."));
+    let schema = two["response_format"]["json_schema"]["schema"].to_string();
+    assert!(schema.contains(r#"{"type":"null"}"#), "{schema}");
+    // Switched off: the prompt and the schema are the old ones, and a null is an invalid answer.
+    let (records, stand_in) = go(
+        vec![step1(), Reply::say(nulled)],
+        &cases(&[ASK]),
+        &Options::default(),
+    );
+    assert_eq!(records[0].verdict, Verdict::Invalid);
+    let two = &stand_in.requests()[1].body;
+    assert!(!two["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("null"));
+    let wifi = two["response_format"]["json_schema"]["schema"]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["properties"]["action"]["const"] == "connect_wifi")
+        .unwrap();
+    assert!(wifi["properties"]["ssid"].get("anyOf").is_none());
+    // With the span check on as well: a null is asked about first, the span check sees an ask.
+    let (records, _) = go(
+        vec![step1(), Reply::say(nulled)],
+        &cases(&[ASK]),
+        &gates("null,span"),
+    );
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["null:ssid"]);
+    assert_eq!(records[0].verdict, Verdict::Pass);
+}
+
+fn labels(mode: StepOneMode, reverse: bool) -> Options {
+    Options {
+        step_one: mode,
+        reverse,
+        only_step_one: true,
+        ..Options::default()
+    }
+}
+
+#[test]
+fn labelled_step_one_names_each_module_by_a_letter_and_maps_it_back() {
+    let tools = real_tools();
+    let modules = module_names(&tools);
+    let at = modules.iter().position(|m| m == "services").unwrap();
+    let letter = evalrun::gated::label_of(at);
+    let reply = reply_keyed(
+        "choice",
+        &letter,
+        &[(&letter, -0.2), ("A", -2.0), ("Z", -3.0), ("```", -0.1)],
+        false,
+    );
+    let (records, stand_in) = go(
+        vec![Reply::Body(reply)],
+        &cases(&[ACT]),
+        &labels(StepOneMode::Labels, false),
+    );
+    let body = &stand_in.requests()[0].body;
+    let system = body["messages"][0]["content"].as_str().unwrap();
+    assert!(
+        system.contains(&format!("\n{letter} services: ")),
+        "{system}"
+    );
+    assert!(system.contains("\nA system: "));
+    assert!(system.contains("\nZ none: "));
+    assert!(system.ends_with(r#"{"choice": "<letter>"}"#));
+    assert_eq!(body["messages"][1]["content"], "restart the ssh server");
+    let schema = &body["response_format"]["json_schema"]["schema"];
+    assert_eq!(
+        schema["properties"]["choice"]["enum"]
+            .as_array()
+            .unwrap()
+            .len(),
+        22
+    );
+    // The record holds module names, so the decline gate and the tables read it as before.
+    let r = &records[0];
+    assert_eq!(r.step1.answer, r#"{"module":"services"}"#);
+    let alts: Vec<&str> = r
+        .gate
+        .as_ref()
+        .unwrap()
+        .alts
+        .iter()
+        .map(|a| a.0.as_str())
+        .collect();
+    assert_eq!(alts, ["services", "system", "none"]);
+    assert!(r.step2.is_none(), "step one only");
+}
+
+#[test]
+fn reversed_labels_give_the_last_module_the_first_letter() {
+    let tools = real_tools();
+    let last = module_names(&tools).pop().unwrap();
+    let (records, stand_in) = go(
+        vec![Reply::Body(reply_keyed(
+            "choice",
+            "A",
+            &[("A", -0.1)],
+            false,
+        ))],
+        &cases(&[ACT]),
+        &labels(StepOneMode::Labels, true),
+    );
+    let system = stand_in.requests()[0].body["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(system.contains(&format!("\nA {last}: ")), "{system}");
+    assert!(system.contains("\nZ none: "));
+    assert_eq!(records[0].step1.answer, json!({"module": last}).to_string());
+}
+
+#[test]
+fn router_step_one_shows_three_modules_and_none_after_the_request() {
+    let two = [ACT, NONE];
+    let replies = vec![
+        Reply::Body(reply_keyed("choice", "Z", &[("Z", -0.1)], false)),
+        Reply::Body(reply_keyed(
+            "choice",
+            "A",
+            &[("A", -0.1), ("Z", -2.0)],
+            false,
+        )),
+    ];
+    let (records, stand_in) = go(replies, &cases(&two), &labels(StepOneMode::Router, false));
+    let requests = stand_in.requests();
+    let system = |i: usize| {
+        requests[i].body["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(
+        system(0),
+        system(1),
+        "the fixed text does not depend on the request"
+    );
+    assert!(
+        !system(0).contains("services:"),
+        "no module list in the fixed text"
+    );
+    let user = requests[1].body["messages"][1]["content"].as_str().unwrap();
+    assert!(
+        user.starts_with("Request: restart the ssh server\nModules:\n"),
+        "{user}"
+    );
+    let lines: Vec<&str> = user.lines().skip(2).collect();
+    assert_eq!(lines.len(), 4, "{user}");
+    assert!(lines[0].starts_with("A ") && lines[3].starts_with("Z none: "));
+    assert!(lines.iter().any(|l| l.contains(" services: ")), "{user}");
+    let schema = &requests[1].body["response_format"]["json_schema"]["schema"];
+    assert_eq!(
+        schema["properties"]["choice"]["enum"],
+        json!(["A", "B", "C", "Z"])
+    );
+    // Run order is by module: the `none` case first, then services.
+    let named: Vec<&str> = records.iter().map(|r| r.step1.answer.as_str()).collect();
+    assert_eq!(named.len(), 2);
+    assert!(named.contains(&r#"{"module":"none"}"#));
+}
+
+#[test]
+fn the_router_ranks_the_module_of_an_obvious_request_first() {
+    let tools = real_tools();
+    let prompts = real_prompts();
+    let descs = evalrun::router::descriptions(&prompts.step1, &tools);
+    assert_eq!(descs.len(), 22, "21 modules and none");
+    let top = |request: &str, text| {
+        evalrun::router::rank(&tools, &descs, request, text)[0]
+            .0
+            .clone()
+    };
+    for text in [evalrun::router::Text::Names, evalrun::router::Text::Full] {
+        assert_eq!(
+            top("install the flatpak app org.gimp.GIMP", text),
+            "packages_flatpak"
+        );
+        assert_eq!(top("list the printers", text), "printers");
+        assert_eq!(
+            top("take a btrfs snapshot of the root volume", text),
+            "snapshots"
+        );
+    }
+    assert_eq!(
+        evalrun::router::terms("Restarting the services"),
+        ["restart", "servic"]
+    );
+}
+
+#[test]
+fn optional_arguments_the_request_does_not_speak_of_are_dropped() {
+    let tools = real_tools();
+    let drop =
+        |text: &str, request: &str| evalrun::gated::drop_optional(text, "logs", request, &tools);
+    // `lines` is not mentioned (1000 is a byte offset): dropped. `cursor` is required: kept.
+    let (text, event) = drop(
+        r#"{"action":"log_read","file":"syslog","lines":1000,"cursor":{"mode":"from","offset":1000}}"#,
+        "read the syslog file forward from byte 1000",
+    );
+    assert_eq!(event.as_deref(), Some("drop:lines"));
+    let kept: Value = serde_json::from_str(&text).unwrap();
+    assert!(
+        kept.get("lines").is_none() && kept.get("file").is_some() && kept.get("cursor").is_some()
+    );
+    // The request names it ("40 lines", a word related to the name): kept.
+    let same = r#"{"action":"log_read","file":"dmesg","lines":40,"cursor":{"mode":"end"}}"#;
+    assert_eq!(
+        drop(same, "give me the most recent 40 lines from dmesg"),
+        (same.to_string(), None)
+    );
+    // A null optional, an ask, a broken answer and another module's action are left alone.
+    for unchanged in [
+        r#"{"action":"log_search","file":"syslog","query":"x","limit":null}"#,
+        r#"{"ask":"file"}"#,
+        "nonsense",
+    ] {
+        assert_eq!(drop(unchanged, "search"), (unchanged.to_string(), None));
+    }
+    // Through the strategy: the gate shows up as an event and the raw answer is kept.
+    let step1 = Reply::Body(reply_with("logs", &[("logs", -0.1)], false));
+    let case = r#"{"id":"c9","family":"l","request":"read the syslog file forward from byte 1000","kind":"act","expect":[{"module":"logs","action":{"action":"log_read","file":{"exact":"syslog"},"cursor":{"exact":{"mode":"from","offset":1000}}}}]}"#;
+    let answer = r#"{"action":"log_read","file":"syslog","lines":1000,"cursor":{"mode":"from","offset":1000}}"#;
+    let (records, _) = go(
+        vec![step1, Reply::say(answer)],
+        &cases(&[case]),
+        &gates("optional"),
+    );
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["drop:lines"]);
+    assert_eq!(records[0].step2.as_ref().unwrap().answer, answer);
 }
