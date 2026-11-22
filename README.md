@@ -31,7 +31,7 @@ Three test files carry the three acceptance scenarios of the plan that need no r
 | `crates/evalrun/tests/acceptance_grader.rs` | 2, the grader |
 | `crates/evalrun/tests/acceptance_testset.rs` | 3, test-set integrity |
 
-Scenarios 4 and 5 need a real model and are not written yet. Test data is in `tests/fixtures/`. The tests use no clock and no sleeping: the stand-in model endpoint answers when a request arrives.
+Scenario 5 without a model is in `crates/evalrun/tests/acceptance_table.rs` (table, decision rule, `bench/row.sh` order). Scenario 4 and the real rows need a model: see "Measuring". Test data is in `tests/fixtures/`. The tests use no clock and no sleeping: the stand-in model endpoint answers when a request arrives.
 
 ## What fails today, and why
 
@@ -69,3 +69,22 @@ They are documented in the code where they apply; the ones that change behaviour
 - The Wilson interval uses 1.96.
 - `evalrun report` takes one file (that run) or three files (the table figure); other counts are an error.
 - Exit status of `evalrun`: 0 success, 2 for a refusal or a bad input, nothing on standard output after an error.
+
+## Measuring: `bench/`
+
+`bench/models.toml` is the candidate list (file, source, size, quantization, licence, SHA-256 of the file in `models/`). `bench/Containerfile` is `alpine:edge` with `llama.cpp` and `llama-server`; the scripts build the image `feralos-assistant-bench:edge` when it is missing. They need `docker`, `jq`, `curl` and the release build of `evalrun` (built by the scripts). They only ever start containers named `fa-bench-*`, one at a time, and remove them at exit.
+
+```
+bench/row.sh <model name> <on|off> <cases file> <out dir>     # one row: a model, a constraint setting
+bench/reference.sh <out dir>                                  # the fixed reference speed run
+bench/all.sh <cases file> <out dir>                           # reference, every row, then the table
+evalrun table [--reference <out dir>/reference.json] <out dir>/*.row.json
+```
+
+`row.sh` checks the host (AVX2 present, AVX512 absent, else `--allow-other-cpu` as first argument), checks the file hash, starts a new server container (4 threads on cores 0 to 3, no memory limit), polls `GET /health` until 200, runs `evalrun run` three times, reads `VmHWM` of the server process once after the third run, records the container id, the process id, the llama.cpp version line and the host processor, and removes the container. Then it starts the same model again under `--memory 1500m` (no swap) and runs the first 10 development cases once; the row file records whether the server survived. The memory-limit run always uses `data/cases/dev.jsonl`, because a cut of the frozen test file is refused by the freeze rule. Output per row: `<model>-<on|off>-run{1,2,3}.jsonl`, `<model>-<on|off>-limit.jsonl`, `<model>-<on|off>.row.json`.
+
+`reference.sh`: the Alpine package has no `llama-bench`, so the reference is one request to `Qwen3.5-0.8B-Q4_K_M.gguf` with a fixed prompt of 1051 tokens, 64 answer tokens, no prompt cache, and the speeds the server reports.
+
+`evalrun table` prints the header (host, flags, llama.cpp version, settings, prompt hash, cases hash, reference speed), the always-decline floor, one line per row, and the decision rule on the `on` rows: eligible (at most 1500 MiB peak, at least 5 generated tokens per second, at most 20 warm seconds per case, not below the floor), the top model, the models tied with it, and the winner by lowest peak memory. Cold seconds: the median over step-two prompts (one per module) of the prompt-processing seconds of the first visit in run 1, counting only visits where the server cached no token of the prompt. 1.5 GB is 1500 MiB, the figure `--memory 1500m` means. Follow `all.sh` with `tail -f <out dir>/progress.log`.
+
+Proof run, development cases only (200), `Qwen3.5-0.8B`, output in `results/raw/dev-proof/` (ignored by git): one row took 888 s (`on`) and 883 s (`off`); the three runs of a row took about 4.5 minutes each, the rest is the memory-limit run and the start. All verdicts were identical in the three runs of each row (0 flips). Estimate for the full baseline (6 models, 2 settings, 500 cases): about 10 to 14 hours, by scaling the proof row with the parameter counts (7.7 billion in total against 0.75) and with 500 against 200 cases; prompt processing grows faster than linearly with model size, so treat it as a lower bound.
