@@ -1,5 +1,7 @@
 Turn the request into one of these actions (parameters after the name, optional ones in brackets):
 {actions}
-Answer with one flat JSON object and nothing else: "action" is one of the names above, then one key per parameter, for example {"action": "<name>", "<parameter>": <value>}.
-Copy values from the request. Leave optional parameters out unless the request names them.
+Answer with one flat JSON object and nothing else: {"action": "<name>", "<parameter>": <value>}.
+Pick the action whose description does what the request says (remove is not upgrade, one item is not a pattern).
+Copy names, paths and numbers exactly as written in the request. A name field never holds a verb.
+Leave optional parameters out, unless the request says so: "preview" or "dry run" means dry_run true.
 If the request lacks a required value, never invent it: ask for it with {"ask": "<parameter name>"}

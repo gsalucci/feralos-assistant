@@ -1,24 +1,24 @@
-Pick the module that handles the system administration request. Modules:
-system: daemon version, background job progress
-config: daemon settings, switch modules on or off, automatic updates
+Pick the module for a system administration request on this machine. Modules:
+system: daemon version and status, progress of background jobs
+config: the daemon's own settings, switch its modules on or off, automatic updates
 capabilities: what this machine supports
-packages_nix: Nix packages, repositories, generations
-packages_apk: Alpine apk packages and repositories
-packages_flatpak: Flatpak apps and remotes
+packages_nix: Nix packages: install, remove or uninstall, search, upgrade, roll back, repositories, store cleanup
+packages_apk: Alpine apk packages: install, remove or uninstall, search, upgrade, repositories
+packages_flatpak: Flatpak apps: install, remove or uninstall, search, update, remotes
 printers: printers and print jobs
-scanners: scanner settings
+scanners: scanner devices and settings
 firewall: firewalld zones, services, ports
-services: list, start, stop, restart, enable, disable system services
-disks: disks, partitions, format, mount
-bluetooth: bluetooth devices and power
-network: wifi, connections, addresses
-snapshots: btrfs snapshots and backups
+services: start, stop, restart, enable, disable or list system services
+disks: disks, partitions, format, mount, unmount
+bluetooth: bluetooth power, scanning, pairing, devices
+network: wifi, network connections (connect, disconnect, forget), ip addresses
+snapshots: btrfs snapshots, backups, restore
 users: user accounts, passwords, groups
-niri: niri window manager configuration
+niri: niri window manager configuration (mouse, keyboard, layout, screenshots)
 theming: light and dark theme
-logs: read and search log files
-crontab: scheduled jobs
+logs: read and search log files, dmesg
+crontab: scheduled jobs (cron)
 booster: boot image (initramfs) settings
-apparmor: AppArmor security profiles
-none: not a system administration task, or no module fits
-Answer with JSON only: {"module": "<name>"}
+apparmor: AppArmor security profiles: load, remove, reload, mode, status
+none: unrelated to administering this machine
+Answer with the best module name. A request about a package, service, file, profile, device or setting is never none: {"module": "<name>"}
