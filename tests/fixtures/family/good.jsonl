@@ -1,6 +1,6 @@
 {"id":"f01","family":"services/service_action/ssh","request":"restart the ssh server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
 {"id":"f02","family":"services/service_action/ssh","request":"bounce the secure shell daemon","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["ssh","sshd"]},"op":{"exact":"restart"}}}]}
-{"id":"f03","family":"services/list_services/-","request":"show all services","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
+{"id":"f03","family":"services/list_services/-/show-all-services","request":"show all services","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
 {"id":"f04","family":"firewall/add_firewall_service/public","request":"open ssh in the public zone","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_service","zone":{"exact":"public"},"service":{"exact":"ssh"}}}]}
 {"id":"f05","family":"firewall/add_firewall_service/public","request":"open web traffic in the public zone","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_service","zone":{"exact":"public"},"service":{"exact":"http"}}}]}
 {"id":"f06","family":"firewall/add_firewall_service/dmz","request":"open ssh in the dmz zone","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_service","zone":{"exact":"dmz"},"service":{"exact":"ssh"}}}]}
@@ -16,4 +16,4 @@
 {"id":"f16","family":"none/dont-open-the-podbay-doors-hal","request":"Don't open the pod-bay doors, HAL!","kind":"none","expect":[{"decline":true}]}
 {"id":"f17","family":"firewall/set_default_firewall_zone/public","request":"make Public the default zone","kind":"act","expect":[{"module":"firewall","action":{"action":"set_default_firewall_zone","zone":{"exact":"Public"}}}]}
 {"id":"f18","family":"packages_nix/remove_regex/^Python","request":"remove every Python package","kind":"act","expect":[{"module":"packages_nix","action":{"action":"remove_regex","pattern":{"exact":"^Python"}}}]}
-{"id":"f19","family":"packages_nix/rollback/-","request":"roll back to generation 3","kind":"act","expect":[{"module":"packages_nix","action":{"action":"rollback","generation":{"exact":3}}}]}
+{"id":"f19","family":"packages_nix/rollback/-/roll-back-to-generation-3","request":"roll back to generation 3","kind":"act","expect":[{"module":"packages_nix","action":{"action":"rollback","generation":{"exact":3}}}]}

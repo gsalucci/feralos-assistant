@@ -72,25 +72,25 @@ pub struct Shares {
     pub min_ambiguous_per_module: usize,
 }
 
-/// `test.jsonl`: 500 cases, 350 act, 75 none, 75 ambiguous; at least 10 act per module, the rest
+/// `test.jsonl`: 550 cases, 350 act, 100 none, 100 ambiguous; at least 10 act per module, the rest
 /// in proportion to the number of actions; at least 2 ambiguous per module with a required argument.
 pub const TEST_SHARES: Shares = Shares {
-    total: 500,
+    total: 550,
     act: 350,
-    none: 75,
-    ambiguous: 75,
+    none: 100,
+    ambiguous: 100,
     min_act_per_module: Some(10),
     proportional: true,
     min_ambiguous_per_module: 2,
 };
 
-/// `dev.jsonl`: 200 cases, 140 act, 30 none, 30 ambiguous; at least 1 ambiguous per module with a
+/// `dev.jsonl`: 340 cases, 140 act, 100 none, 100 ambiguous; at least 1 ambiguous per module with a
 /// required argument. No per-module `act` minimum beyond [`check_shares`]'s `ModuleWithoutAct`.
 pub const DEV_SHARES: Shares = Shares {
-    total: 200,
+    total: 340,
     act: 140,
-    none: 30,
-    ambiguous: 30,
+    none: 100,
+    ambiguous: 100,
     min_act_per_module: None,
     proportional: false,
     min_ambiguous_per_module: 1,
@@ -273,7 +273,9 @@ fn head(case: &Case, tools: &ToolList) -> Head {
             action,
             args,
         }) => {
-            let dash = || Head::Plain(format!("{module}/{action}/-"));
+            // No identifying value: the request slug keeps different wordings apart; leaks
+            // between the files are caught by the template and request checks of `check_split`.
+            let dash = || Head::Plain(format!("{module}/{action}/-/{slug}"));
             let Some(tool) = tool_of(tools, module, action) else {
                 return dash();
             };

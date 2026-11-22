@@ -1,0 +1,1 @@
+{"id":"t1","family":"services/list_services/-/please-show-me-all-the-init-services-that-are-running","request":"please show me all the init services that are running","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}

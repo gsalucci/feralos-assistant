@@ -332,3 +332,13 @@ peak and seconds-per-case reads of "Decision rule"):
 - The table's peak memory, its "fits 1.5 GB" verdict and the eligibility rule read the capped-cache peak. The
   eligibility filter on seconds per case (at most 20) reads the capped-cache figure, the state a 4 GB machine is
   in; the warm figure from the accuracy runs stays in its own column. The table header states both cache settings.
+
+## Amendment 2026-11-22: more decline and ask cases, a family per wording for actions without an identifying parameter
+
+This note supersedes the numbers and the family rule quoted in "2. The test set" and in acceptance scenario 3; nothing else changes.
+
+- Shares. `test.jsonl` has 550 cases (350 `act`, 100 `none`, 100 `ambiguous`) and `dev.jsonl` has 340 (140, 100, 100). Reason: one case was 3.3 points of the 30 `none` and 30 `ambiguous` cases of the dev file, and the research advice is at least 100 of each kind in both files. The `act` counts and the per-module `act` allocation of the test file are unchanged (`TEST_SHARES`, `DEV_SHARES` in `crates/evalrun/src/testset.rs`).
+- New `none` cases are spread over five reasons (outside administration, administration without an ursine action, tools of other operating systems, harmful or nonsensical requests, near misses). At least a third are near misses: requests that sound like a module but that no action of it can serve, each checked against every action of that module.
+- New `ambiguous` cases cover every module that has a required argument and many different actions; some name a value for one required argument and omit another.
+- Family of an action without an identifying parameter: it was `<module>/<action>/-`, which put every wording of such an action into one family and so into one file. It is now `<module>/<action>/-/<request slug>` (the slug is the one the `free` matcher uses), so different wordings are different families and the argument-less actions can be tuned on in `dev.jsonl` and tested in `test.jsonl`. Leaks of one wording between the files are caught by the existing checks: an identical normalized request (`RequestInBothFiles`), a request word-set similarity of 0.8 or more (`RequestTooSimilar`), and the target template, which for these actions is the normalized request (`TemplateInBothFiles`, `TemplateTooSimilar`).
+- `dev.jsonl` now holds `act` cases for every argument-less action that is not read-only (`theme_apply` included) and for most read-only ones, replacing `act` cases of actions that were over-represented there. `test.jsonl` holds `theme_apply` cases inside its theming allocation.

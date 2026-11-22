@@ -72,6 +72,8 @@ fn good_fixture_files_have_no_violations() {
         "request_similar",
         "request_not_similar",
         "template_similar",
+        "dash_apart",
+        "dash_leak",
     ] {
         files.push(format!("split/{dir}/dev.jsonl"));
         files.push(format!("split/{dir}/test.jsonl"));
@@ -175,8 +177,8 @@ fn family_rules() {
         ("f01", "services/service_action/ssh"),
         // any_of [ssh, sshd] in another order is the same family.
         ("f02", "services/service_action/ssh"),
-        // No required parameter: the target is `-`.
-        ("f03", "services/list_services/-"),
+        // No identifying parameter: the target is `-` and the request slug follows.
+        ("f03", "services/list_services/-/show-all-services"),
         // The target is the identifying parameter (zone), never another one (service).
         ("f04", "firewall/add_firewall_service/public"),
         ("f05", "firewall/add_firewall_service/public"),
@@ -205,7 +207,7 @@ fn family_rules() {
         // Text is not lowercased.
         ("f18", "packages_nix/remove_regex/^Python"),
         // A parameter that is optional is never the identifying one.
-        ("f19", "packages_nix/rollback/-"),
+        ("f19", "packages_nix/rollback/-/roll-back-to-generation-3"),
     ];
     for (id, family) in want {
         assert_eq!(fam[id], family, "{id}");
@@ -304,6 +306,26 @@ fn request_similarity_is_cut_at_eight_tenths() {
     assert_eq!(split_kinds("request_not_similar"), set(&[]));
 }
 
+/// Actions without an identifying parameter: two wordings are two families and may sit in
+/// different files; a near copy of one wording is still caught by the template and request checks.
+#[test]
+fn argument_less_actions_split_by_wording() {
+    let tools = tools();
+    let (dev, test) = pair("dash_apart");
+    let all: Vec<Case> = dev.iter().chain(&test).cloned().collect();
+    let fam = compute_families(&all, &tools);
+    assert_ne!(fam[0], fam[1]);
+    assert_eq!(check_stored_families(&all, &tools), []);
+    assert_eq!(split_kinds("dash_apart"), set(&[]));
+    assert_eq!(
+        split_kinds("dash_leak"),
+        set(&[
+            ViolationKind::RequestTooSimilar,
+            ViolationKind::TemplateTooSimilar
+        ])
+    );
+}
+
 /// Case ids only have to be unique within their own file.
 #[test]
 fn the_same_id_in_dev_and_test_is_no_collision() {
@@ -324,7 +346,7 @@ fn shares_constants_follow_the_plan() {
             TEST_SHARES.none,
             TEST_SHARES.ambiguous
         ),
-        (500, 350, 75, 75)
+        (550, 350, 100, 100)
     );
     assert_eq!(
         (
@@ -341,7 +363,7 @@ fn shares_constants_follow_the_plan() {
             DEV_SHARES.none,
             DEV_SHARES.ambiguous
         ),
-        (200, 140, 30, 30)
+        (340, 140, 100, 100)
     );
     assert_eq!(DEV_SHARES.min_ambiguous_per_module, 1);
 }

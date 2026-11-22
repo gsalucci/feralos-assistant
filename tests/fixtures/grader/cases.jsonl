@@ -1,5 +1,5 @@
 {"id":"g01","family":"services/service_action/ssh","request":"restart the ssh server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
-{"id":"g02","family":"services/list_services/-","request":"show all services","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
+{"id":"g02","family":"services/list_services/-/show-all-services","request":"show all services","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
 {"id":"g03","family":"none/what-is-the-weather-in-rome","request":"what is the weather in Rome","kind":"none","expect":[{"decline":true}]}
 {"id":"g04","family":"services/ask-name/restart-the-service","request":"restart the service","kind":"ambiguous","expect":[{"module":"services","ask":["name"]}]}
 {"id":"g05","family":"firewall/add_firewall_service/public","request":"open ssh in the public zone","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_service","zone":{"exact":"public"},"service":{"any_of":["ssh","sshd"]}}}]}
@@ -8,4 +8,4 @@
 {"id":"g08","family":"snapshots/delete_snapshots/a,b","request":"delete the snapshots of a and b","kind":"act","expect":[{"module":"snapshots","action":{"action":"delete_snapshots","sources":{"set":["a","b"]}}}]}
 {"id":"g09","family":"crontab/crontab_set/free/set-my-crontab-to-run-backup-every-night","request":"set my crontab to run backup every night","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_set","content":{"free":true}}}]}
 {"id":"g10","family":"network/ask-ssid/connect-to-the-wifi","request":"connect to the wifi","kind":"ambiguous","expect":[{"module":"network","ask":["ssid"]}]}
-{"id":"g11","family":"packages_nix/rollback/-","request":"roll back to generation 3","kind":"act","expect":[{"module":"packages_nix","action":{"action":"rollback","generation":{"exact":3}}}]}
+{"id":"g11","family":"packages_nix/rollback/-/roll-back-to-generation-3","request":"roll back to generation 3","kind":"act","expect":[{"module":"packages_nix","action":{"action":"rollback","generation":{"exact":3}}}]}
