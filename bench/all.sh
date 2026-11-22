@@ -6,6 +6,7 @@
 #   tail -f <out dir>/progress.log
 # The table is written to <out dir>/table.md and printed.
 set -euo pipefail
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
 flag=()

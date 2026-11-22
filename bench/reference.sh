@@ -4,6 +4,7 @@
 # package has no llama-bench, so the server reports the speeds.
 #   bench/reference.sh [--allow-other-cpu] <out dir>      writes <out dir>/reference.json
 set -euo pipefail
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
 allow=no

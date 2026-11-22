@@ -4,6 +4,7 @@
 # Writes <out dir>/<model>-<setting>-run{1,2,3}.jsonl, <model>-<setting>-limit.jsonl and the row
 # file <model>-<setting>.row.json. See docs/designs/stage-0-1-baseline.md, "4. bench/".
 set -euo pipefail
+# shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
 allow=no
@@ -34,6 +35,7 @@ evalrun_run() { # <out file> <cases file>
 # --- the measuring run: no memory limit, three runs, VmHWM read once at the end -----------------
 start_server "$tag" "$MODEL_FILE" || die "the server did not start"
 pid=$(docker inspect -f '{{.State.Pid}}' "$NAME")
+# shellcheck disable=SC2153
 container_id=$CONTAINER_ID
 llama_cpp=$(docker exec "$NAME" llama-server --version 2>&1 | head -1)
 for n in 1 2 3; do evalrun_run "$base-run$n.jsonl" "$cases"; done
