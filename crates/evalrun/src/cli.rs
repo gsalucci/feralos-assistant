@@ -3,6 +3,8 @@
 //! ```text
 //! evalrun run --endpoint <address> --model <name> --cases <file> --strategy <name>
 //!             --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]
+//!             [--slot-dir <dir>] [--order <sorted|given>]
+//! evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>]
 //! evalrun report <run-file> [<run-file> <run-file>]
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
 //! evalrun pair <reference-run> <variant-run>
@@ -26,14 +28,18 @@ use crate::freeze::{decide, sha256_hex, Decision};
 use crate::gated::{run_gated, Gates, Options};
 use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, pair, report};
-use crate::run::{run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig};
+use crate::run::{
+    prepare_slots, run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig,
+};
 use crate::table::{analyze, format_table, load_reference, load_row};
 use crate::testset::{
     check_file, check_shares, check_split, check_stored_families, DEV_SHARES, TEST_SHARES,
 };
 
 const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
---strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]\n  \
+--strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>] \
+[--slot-dir <dir>] [--order <sorted|given>]\n  \
+evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>]\n  \
 evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
 evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
@@ -73,6 +79,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                 ),
             )
         }
+        Some("prepare-slots") => prepare_command(&args[1..], out),
         Some("prompt") => prompt_command(&args[1..], out),
         Some("check") => check_command(&args[1..], out),
         Some("table") => table_command(&args[1..], out),
@@ -302,6 +309,11 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         .get("--timeout")
         .map_or(Ok(120), |t| t.parse::<u64>())
         .map_err(|e| format!("--timeout: {e}"))?;
+    let keep_order = match f.get("--order").copied().unwrap_or("sorted") {
+        "sorted" => false,
+        "given" => true,
+        other => return Err(format!("--order takes sorted or given, not {other}")),
+    };
     let data = PathBuf::from(f.get("--data-dir").copied().unwrap_or("data"));
     let cases_path = Path::new(need("--cases")?);
     let out_path = Path::new(need("--out")?);
@@ -330,6 +342,8 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         strategy: strategy.to_string(),
         constrain,
         timeout_secs,
+        slot_dir: f.get("--slot-dir").map(PathBuf::from),
+        keep_order,
     };
     // Logged before the run starts, after every flag check: a run killed partway still leaves its line.
     if let Decision::Frozen { hash } = decision {
@@ -374,4 +388,35 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         out_path.display()
     )
     .map_err(|e| e.to_string())
+}
+
+/// `prepare-slots`: save the state of the 22 fixed prompt starts into `--slot-dir`, which must be
+/// the directory the server runs with as `--slot-save-path`. One line per file: name, tokens, size.
+fn prepare_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let f = flags(args)?;
+    let need = |name: &str| {
+        f.get(name)
+            .copied()
+            .ok_or_else(|| format!("missing {name}\n{USAGE}"))
+    };
+    let data = PathBuf::from(f.get("--data-dir").copied().unwrap_or("data"));
+    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let prompts = Prompts {
+        step1: read_text(&data.join("prompts/step1.txt"))?,
+        step2: read_text(&data.join("prompts/step2.txt"))?,
+    };
+    let config = RunConfig {
+        endpoint: need("--endpoint")?.to_string(),
+        model: need("--model")?.to_string(),
+        strategy: "two_step".into(),
+        constrain: true,
+        timeout_secs: 120,
+        slot_dir: Some(PathBuf::from(need("--slot-dir")?)),
+        keep_order: false,
+    };
+    for s in prepare_slots(&config, &prompts, &tools)? {
+        writeln!(out, "{}\t{} tokens\t{} bytes", s.file, s.tokens, s.bytes)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }

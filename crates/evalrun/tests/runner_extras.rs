@@ -61,6 +61,8 @@ fn speed_step(
         cached_tokens: cached,
         prompt_seconds: prompt_s,
         generation_seconds: gen_s,
+        restore_seconds: 0.0,
+        wall_seconds: 0.0,
     }
 }
 

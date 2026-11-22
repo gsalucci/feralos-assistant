@@ -384,6 +384,7 @@ impl Ctx<'_> {
             self.config,
             &format!("{} step one", case.id),
             &Step {
+                name: "step1".into(),
                 system,
                 user: &case.request,
                 schema: self.schema_on("module", schema),
@@ -411,6 +412,7 @@ impl Ctx<'_> {
             self.config,
             &format!("{} step two", case.id),
             &Step {
+                name: format!("step2-{module}"),
                 system,
                 user: &case.request,
                 schema: self.schema_on(module, schema),

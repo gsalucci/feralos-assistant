@@ -1,6 +1,7 @@
 //! The runner: prompts, requests, records and run files.
 
-use std::time::Duration;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -43,6 +44,12 @@ pub struct RunConfig {
     pub strategy: String,
     pub constrain: bool,
     pub timeout_secs: u64,
+    /// The directory the server was started with as `--slot-save-path` (the same files, seen
+    /// from here). With it, a step first restores the saved state of its prompt when
+    /// `prepare_slots` wrote one; without it nothing changes.
+    pub slot_dir: Option<PathBuf>,
+    /// Run the cases in file order instead of sorted by module (a daemon gets them unsorted).
+    pub keep_order: bool,
 }
 
 /// What one request cost, as the server reports it (`timings` of the answer).
@@ -59,6 +66,15 @@ pub struct StepRecord {
     pub cached_tokens: u64,
     pub prompt_seconds: f64,
     pub generation_seconds: f64,
+    /// Seconds the client spent restoring a saved prompt state before this request (0 without
+    /// `--slot-dir`, or when no file exists for the prompt). Records written before this field
+    /// existed read as 0.
+    #[serde(default)]
+    pub restore_seconds: f64,
+    /// Seconds from before the restore to the end of the answer, measured by the client: what a
+    /// caller of the daemon waits. Records written before this field existed read as 0.
+    #[serde(default)]
+    pub wall_seconds: f64,
 }
 
 impl StepRecord {
@@ -71,6 +87,8 @@ impl StepRecord {
             cached_tokens: 0,
             prompt_seconds: 0.0,
             generation_seconds: 0.0,
+            restore_seconds: 0.0,
+            wall_seconds: 0.0,
         }
     }
 }
@@ -220,6 +238,8 @@ pub fn step2_prompt(prompts: &Prompts, tools: &ToolList, module: &str) -> String
 
 /// The settings of one request that differ between the two steps.
 pub(crate) struct Step<'a> {
+    /// `step1` or `step2-<module>`: the name of the saved prompt state.
+    pub name: String,
     pub system: String,
     pub user: &'a str,
     /// Name and schema of the answer, sent under `--constrain on`.
@@ -284,7 +304,30 @@ fn record_of(reply: &Value) -> StepRecord {
         cached_tokens: cached,
         prompt_seconds: timings["prompt_ms"].as_f64().unwrap_or(0.0) / 1000.0,
         generation_seconds: timings["predicted_ms"].as_f64().unwrap_or(0.0) / 1000.0,
+        restore_seconds: 0.0,
+        wall_seconds: 0.0,
     }
+}
+
+/// The file name of the saved state of one system text: `step1` or `step2-<module>` and the
+/// first 16 hex digits of the text's SHA-256, so an edited prompt never meets a stale file.
+pub fn slot_file(name: &str, system: &str) -> String {
+    format!("{name}-{}.bin", &sha256_hex(system.as_bytes())[..16])
+}
+
+fn post(
+    agent: &ureq::Agent,
+    config: &RunConfig,
+    path: &str,
+    body: &Value,
+) -> Result<Value, String> {
+    let url = format!("{}{path}", config.endpoint.trim_end_matches('/'));
+    let mut response = agent
+        .post(&url)
+        .send_json(body)
+        .map_err(|e| e.to_string())?;
+    let reply: Value = response.body_mut().read_json().map_err(|e| e.to_string())?;
+    Ok(reply)
 }
 
 fn send(
@@ -292,16 +335,31 @@ fn send(
     config: &RunConfig,
     step: &Step<'_>,
 ) -> Result<(StepRecord, Value), String> {
-    let url = format!(
-        "{}/v1/chat/completions",
-        config.endpoint.trim_end_matches('/')
-    );
-    let mut response = agent
-        .post(&url)
-        .send_json(body(config, step))
-        .map_err(|e| e.to_string())?;
-    let reply: Value = response.body_mut().read_json().map_err(|e| e.to_string())?;
+    let reply = post(agent, config, "/v1/chat/completions", &body(config, step))?;
     Ok((record_of(&reply), reply))
+}
+
+/// Restore the saved state of the step's prompt into slot 0, when `--slot-dir` holds a file for
+/// it. A failed restore is reported and the request goes on (the server then reads the prompt
+/// itself); the seconds spent are returned either way.
+fn restore(agent: &ureq::Agent, config: &RunConfig, what: &str, step: &Step<'_>) -> f64 {
+    let Some(dir) = &config.slot_dir else {
+        return 0.0;
+    };
+    let file = slot_file(&step.name, &step.system);
+    if !dir.join(&file).is_file() {
+        return 0.0;
+    }
+    let started = Instant::now();
+    if let Err(e) = post(
+        agent,
+        config,
+        "/slots/0?action=restore",
+        &json!({ "filename": file }),
+    ) {
+        eprintln!("{what}: restore of {file}: {e}");
+    }
+    started.elapsed().as_secs_f64()
 }
 
 /// A timeout or a server error leaves an empty answer, which the grader calls `invalid`.
@@ -311,10 +369,107 @@ pub(crate) fn ask_raw(
     what: &str,
     step: &Step<'_>,
 ) -> (StepRecord, Value) {
-    send(agent, config, step).unwrap_or_else(|e| {
+    let started = Instant::now();
+    let restore_seconds = restore(agent, config, what, step);
+    let (mut record, reply) = send(agent, config, step).unwrap_or_else(|e| {
         eprintln!("{what}: {e}");
         (StepRecord::empty(), Value::Null)
-    })
+    });
+    record.restore_seconds = restore_seconds;
+    record.wall_seconds = started.elapsed().as_secs_f64();
+    (record, reply)
+}
+
+/// What `prepare_slots` wrote for one prompt.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedSlot {
+    pub file: String,
+    pub tokens: u64,
+    pub bytes: u64,
+}
+
+/// The longest common start of two texts, cut at a character boundary.
+fn common_prefix<'a>(a: &'a str, b: &str) -> &'a str {
+    let end = a
+        .char_indices()
+        .zip(b.chars())
+        .find(|((_, x), y)| x != y)
+        .map_or(a.len().min(b.len()), |((i, _), _)| i);
+    &a[..end]
+}
+
+/// Save the state of every prompt's fixed start to `config.slot_dir`: for each of the prompts
+/// (step one, and step two of every module) the chat template is applied to the system text with
+/// two different dummy requests, the part both share (everything up to the request) is run
+/// through the server as a raw prompt (`n_predict` 0, so nothing is appended to the state) and
+/// slot 0 is saved under [`slot_file`]. The server must run with `--slot-save-path` pointing at
+/// the same directory. Returns one entry per file; an error names the first prompt that failed.
+pub fn prepare_slots(
+    config: &RunConfig,
+    prompts: &Prompts,
+    tools: &ToolList,
+) -> Result<Vec<SavedSlot>, String> {
+    let dir = config.slot_dir.as_deref().ok_or("--slot-dir is missing")?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(config.timeout_secs)))
+        .build()
+        .into();
+    let mut texts = vec![("step1".to_string(), step1_prompt(prompts, tools))];
+    for module in module_names(tools).iter().filter(|m| *m != "none") {
+        texts.push((
+            format!("step2-{module}"),
+            step2_prompt(prompts, tools, module),
+        ));
+    }
+    let mut saved = Vec::new();
+    for (name, system) in texts {
+        let rendered = |request: &str| -> Result<String, String> {
+            let reply = post(
+                &agent,
+                config,
+                "/apply-template",
+                &json!({ "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": request },
+                ]}),
+            )?;
+            reply["prompt"]
+                .as_str()
+                .map(str::to_string)
+                .ok_or_else(|| "apply-template returned no prompt".to_string())
+        };
+        let (a, b) = (rendered("alpha")?, rendered("bravo")?);
+        let prefix = common_prefix(&a, &b);
+        let file = slot_file(&name, &system);
+        post(
+            &agent,
+            config,
+            "/completion",
+            &json!({ "prompt": prefix, "n_predict": 0, "cache_prompt": true, "temperature": 0 }),
+        )
+        .map_err(|e| format!("{name}: prompt: {e}"))?;
+        let reply = post(
+            &agent,
+            config,
+            "/slots/0?action=save",
+            &json!({ "filename": file }),
+        )
+        .map_err(|e| format!("{name}: save: {e}"))?;
+        let bytes = std::fs::metadata(dir.join(&file))
+            .map_err(|e| {
+                format!(
+                    "{name}: the server wrote no {file} in {}: {e} (is --slot-dir the server's --slot-save-path?)",
+                    dir.display()
+                )
+            })?
+            .len();
+        saved.push(SavedSlot {
+            file,
+            tokens: reply["n_saved"].as_u64().unwrap_or(0),
+            bytes,
+        });
+    }
+    Ok(saved)
 }
 
 fn ask(agent: &ureq::Agent, config: &RunConfig, what: &str, step: &Step<'_>) -> StepRecord {
@@ -340,7 +495,12 @@ pub fn run_cases(
     let schema = |name: &str, build: &dyn Fn() -> Value| {
         config.constrain.then(|| (name.to_string(), build()))
     };
-    order_cases(cases)
+    let ordered: Vec<&Case> = if config.keep_order {
+        cases.iter().collect()
+    } else {
+        order_cases(cases)
+    };
+    ordered
         .into_iter()
         .map(|case| {
             let step1 = ask(
@@ -348,6 +508,7 @@ pub fn run_cases(
                 config,
                 &format!("{} step one", case.id),
                 &Step {
+                    name: "step1".into(),
                     system: step1_prompt(prompts, tools),
                     user: &case.request,
                     schema: schema("module", &|| toolgen::modules_schema(tools)),
@@ -361,6 +522,7 @@ pub fn run_cases(
                     config,
                     &format!("{} step two", case.id),
                     &Step {
+                        name: format!("step2-{module}"),
                         system: step2_prompt(prompts, tools, &module),
                         user: &case.request,
                         schema: schema(&module, &|| toolgen::module_schema(tools, &module)),

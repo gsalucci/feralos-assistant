@@ -109,6 +109,8 @@ pub fn config(base: &str, constrain: bool) -> RunConfig {
         strategy: "two_step".into(),
         constrain,
         timeout_secs: 30,
+        slot_dir: None,
+        keep_order: false,
     }
 }
 
@@ -154,6 +156,8 @@ struct State {
     script: VecDeque<Reply>,
     requests: Vec<Request>,
     held: Vec<TcpStream>,
+    /// Where a `/slots/0?action=save` writes its file, as a real server does under `--slot-save-path`.
+    slot_dir: Option<PathBuf>,
 }
 
 /// An OpenAI-compatible endpoint on a free loopback port. Replies are taken from the script in
@@ -165,12 +169,19 @@ pub struct StandIn {
 
 impl StandIn {
     pub fn start(script: Vec<Reply>) -> StandIn {
+        StandIn::start_with_slots(script, None)
+    }
+
+    /// A stand-in that also answers `/apply-template`, `/completion` and `/slots/0` (restore, save)
+    /// the way llama-server does, saving into `slot_dir`.
+    pub fn start_with_slots(script: Vec<Reply>, slot_dir: Option<PathBuf>) -> StandIn {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
         let base = format!("http://{}", listener.local_addr().expect("local address"));
         let state = Arc::new(Mutex::new(State {
             script: script.into(),
             requests: Vec::new(),
             held: Vec::new(),
+            slot_dir,
         }));
         let shared = Arc::clone(&state);
         std::thread::spawn(move || {
@@ -240,6 +251,10 @@ fn serve(mut stream: TcpStream, state: &Mutex<State>) {
     let Some((path, body)) = read_request(&mut stream) else {
         return;
     };
+    if let Some(answer) = slot_endpoint(&path, &body, state) {
+        respond(&mut stream, "200 OK", &answer);
+        return;
+    }
     let reply = {
         let mut s = state.lock().expect("lock");
         s.requests.push(Request {
@@ -326,6 +341,8 @@ fn step(answer: &str) -> StepRecord {
         cached_tokens: 0,
         prompt_seconds: 0.5,
         generation_seconds: 0.2,
+        restore_seconds: 0.0,
+        wall_seconds: 0.0,
     }
 }
 
@@ -375,4 +392,31 @@ pub fn runs_from(model: &str, per_case: &[[Verdict; 3]]) -> Vec<Run> {
             run_of(model, records)
         })
         .collect()
+}
+
+/// The endpoints of a server started with `--slot-save-path`, for a stand-in that has a slot
+/// directory: the chat template (`SYSTEM:<system>|USER:<request>`), a raw prompt, and the state
+/// of slot 0 saved to or restored from a file of that directory.
+fn slot_endpoint(path: &str, body: &Value, state: &Mutex<State>) -> Option<Value> {
+    let mut s = state.lock().expect("lock");
+    let dir = s.slot_dir.clone()?;
+    let answer = match path {
+        "/apply-template" => {
+            let text = |i: usize| body["messages"][i]["content"].as_str().unwrap_or("");
+            json!({ "prompt": format!("SYSTEM:{}|USER:{}|END", text(0), text(1)) })
+        }
+        "/completion" => json!({ "content": "" }),
+        "/slots/0?action=save" => {
+            let file = body["filename"].as_str().expect("filename");
+            std::fs::write(dir.join(file), b"state").expect("write state");
+            json!({ "n_saved": 7, "n_written": 5 })
+        }
+        "/slots/0?action=restore" => json!({ "n_restored": 7 }),
+        _ => return None,
+    };
+    s.requests.push(Request {
+        path: path.to_string(),
+        body: body.clone(),
+    });
+    Some(answer)
 }
