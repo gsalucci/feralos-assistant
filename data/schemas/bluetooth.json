@@ -1,0 +1,87 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "get_bluetooth"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_bluetooth_power"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "scan_bluetooth"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "bluetooth_action"
+        },
+        "address": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "pair",
+            "connect",
+            "disconnect",
+            "trust",
+            "untrust",
+            "forget"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "address",
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ask": {
+          "enum": [
+            "on",
+            "address",
+            "op"
+          ]
+        }
+      },
+      "required": [
+        "ask"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "get_network"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_wifi_enabled"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "connect_wifi"
+        },
+        "ssid": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ssid",
+        "password"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "connect_network"
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "disconnect_network"
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "forget_network"
+        },
+        "connection": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "connection"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_network_connection"
+        },
+        "connection": {
+          "type": "string"
+        },
+        "up": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "connection",
+        "up"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_network_ipv4"
+        },
+        "connection": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gateway": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "action",
+        "connection",
+        "method"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ask": {
+          "enum": [
+            "enabled",
+            "ssid",
+            "password",
+            "device",
+            "connection",
+            "up",
+            "method",
+            "addresses",
+            "gateway",
+            "dns"
+          ]
+        }
+      },
+      "required": [
+        "ask"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

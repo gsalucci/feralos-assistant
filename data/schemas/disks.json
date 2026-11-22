@@ -1,0 +1,149 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "format_disk"
+        },
+        "device": {
+          "type": "string"
+        },
+        "fstype": {
+          "type": "string"
+        },
+        "confirm_device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device",
+        "fstype",
+        "confirm_device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "partition_create"
+        },
+        "device": {
+          "type": "string"
+        },
+        "start_mib": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "end_mib": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "confirm_device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device",
+        "start_mib",
+        "end_mib",
+        "confirm_device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "partition_delete"
+        },
+        "device": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "confirm_device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device",
+        "number",
+        "confirm_device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_disks"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "mount_disk"
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "unmount_disk"
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ask": {
+          "enum": [
+            "device",
+            "fstype",
+            "confirm_device",
+            "start_mib",
+            "end_mib",
+            "number"
+          ]
+        }
+      },
+      "required": [
+        "ask"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

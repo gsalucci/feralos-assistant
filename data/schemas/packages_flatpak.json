@@ -1,0 +1,321 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_flatpak"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_flatpak_remotes"
+        },
+        "system": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_flatpak_updates"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_flatpak_remote"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "name",
+        "url",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_flatpak_remote"
+        },
+        "name": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "name",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "search_flatpak"
+        },
+        "query": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "query",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "install_flatpak"
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "app_id",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "get_flatpak_info"
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "app_id",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_flatpak"
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "app_id",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "flatpak_remove_regex"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "pattern",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "flatpak_upgrade_regex"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "pattern",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "update_flatpak"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "update_flatpak_app"
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "app_id",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_flatpak_orphans"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ask": {
+          "enum": [
+            "system",
+            "name",
+            "url",
+            "query",
+            "app_id",
+            "remote",
+            "pattern",
+            "dry_run"
+          ]
+        }
+      },
+      "required": [
+        "ask"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

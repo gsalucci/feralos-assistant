@@ -1,0 +1,111 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "init"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "get_config"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_module_switch"
+        },
+        "module": {
+          "enum": [
+            "system",
+            "config",
+            "capabilities",
+            "packages_nix",
+            "packages_apk",
+            "packages_flatpak",
+            "printers",
+            "scanners",
+            "firewall",
+            "services",
+            "disks",
+            "bluetooth",
+            "network",
+            "snapshots",
+            "users",
+            "niri",
+            "theming",
+            "logs",
+            "crontab",
+            "booster",
+            "apparmor"
+          ]
+        },
+        "value": {
+          "enum": [
+            "auto",
+            true,
+            false
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "module",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_update_auto"
+        },
+        "manager": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "manager",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ask": {
+          "enum": [
+            "module",
+            "value",
+            "manager",
+            "enabled"
+          ]
+        }
+      },
+      "required": [
+        "ask"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

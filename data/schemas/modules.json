@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "module": {
+      "enum": [
+        "system",
+        "config",
+        "capabilities",
+        "packages_nix",
+        "packages_apk",
+        "packages_flatpak",
+        "printers",
+        "scanners",
+        "firewall",
+        "services",
+        "disks",
+        "bluetooth",
+        "network",
+        "snapshots",
+        "users",
+        "niri",
+        "theming",
+        "logs",
+        "crontab",
+        "booster",
+        "apparmor",
+        "none"
+      ]
+    }
+  },
+  "required": [
+    "module"
+  ],
+  "additionalProperties": false
+}

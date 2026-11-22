@@ -1,0 +1,57 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_services"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "service_action"
+        },
+        "name": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "start",
+            "stop",
+            "restart",
+            "enable",
+            "disable"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "name",
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ask": {
+          "enum": [
+            "name",
+            "op"
+          ]
+        }
+      },
+      "required": [
+        "ask"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

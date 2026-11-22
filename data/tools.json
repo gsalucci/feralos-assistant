@@ -1,0 +1,3730 @@
+[
+  {
+    "module": "system",
+    "action": "status",
+    "description": "Report the daemon version, the protocol version and the authentication method.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "system",
+    "action": "job_output",
+    "description": "Poll a background job log from byte `offset` (package progress).",
+    "params": [
+      {
+        "name": "job_id",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "offset",
+        "type": "u64",
+        "required": false,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      }
+    ],
+    "identifying": "job_id",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "config",
+    "action": "init",
+    "description": "Write a commented `/etc/ursine/config.toml` from a capability scan.",
+    "params": [],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "config",
+    "action": "get_config",
+    "description": "Return the current daemon configuration module switches.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "config",
+    "action": "set_module_switch",
+    "description": "Persist one module switch (`\"auto\"`, true or false) and apply it live.",
+    "params": [
+      {
+        "name": "module",
+        "type": "ModuleId",
+        "required": true,
+        "doc": "",
+        "example": "system",
+        "schema": {
+          "enum": [
+            "system",
+            "config",
+            "capabilities",
+            "packages_nix",
+            "packages_apk",
+            "packages_flatpak",
+            "printers",
+            "scanners",
+            "firewall",
+            "services",
+            "disks",
+            "bluetooth",
+            "network",
+            "snapshots",
+            "users",
+            "niri",
+            "theming",
+            "logs",
+            "crontab",
+            "booster",
+            "apparmor"
+          ]
+        }
+      },
+      {
+        "name": "value",
+        "type": "TriState",
+        "required": true,
+        "doc": "",
+        "example": "auto",
+        "schema": {
+          "enum": [
+            "auto",
+            true,
+            false
+          ]
+        }
+      }
+    ],
+    "identifying": "module",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "config",
+    "action": "set_update_auto",
+    "description": "Persist the per-manager \"check updates automatically\" preference (`manager` = apk | flatpak | nix) and apply it live.",
+    "params": [
+      {
+        "name": "manager",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "enabled",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "manager",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "capabilities",
+    "action": "list",
+    "description": "List every capability with availability, reason and fix.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "capabilities",
+    "action": "refresh",
+    "description": "Re-run detection now.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "list_installed",
+    "description": "List installed packages in the target user's profile.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "search",
+    "description": "Search a registry flake for packages (default `nixpkgs`; slow).",
+    "params": [
+      {
+        "name": "query",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "repo",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "Registry flake to search (default `nixpkgs`); bare installables in the results come back prefixed with it.",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "identifying": "query",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "list_nix_repositories",
+    "description": "Configured repositories for one scope: registry entries (`nix registry list`) plus channels (`nix-channel --list`). Builtin registry defaults are never returned.",
+    "params": [
+      {
+        "name": "system",
+        "type": "bool",
+        "required": false,
+        "doc": "`true` = the system registry and root's channels; `false` = the target user's.",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "add_nix_repository",
+    "description": "Add or replace a registry entry in the chosen scope.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "url",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": false,
+        "doc": "`true` = system registry file (root-owned); `false` = the target user's registry via `nix registry add`.",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "remove_nix_repository",
+    "description": "Remove one configured repository entry.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": false,
+        "doc": "`true` = system scope, `false` = the target user's.",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "source",
+        "type": "NixRepoSource",
+        "required": false,
+        "doc": "Registry entry or channel (the row says which).",
+        "example": "registry",
+        "schema": {
+          "enum": [
+            "registry",
+            "channel"
+          ]
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "install",
+    "description": "Install a package into the target user's profile.",
+    "params": [
+      {
+        "name": "package",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "package",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "remove",
+    "description": "Remove a package from the target user's profile.",
+    "params": [
+      {
+        "name": "package",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "package",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "remove_all",
+    "description": "Remove every package from the profile.",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "remove_regex",
+    "description": "Remove all packages whose name matches a regex. `dry_run` lists matches.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "upgrade",
+    "description": "Upgrade one package (or all when `all`).",
+    "params": [
+      {
+        "name": "package",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "name": "all",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "all",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "upgrade_regex",
+    "description": "Upgrade all packages whose name matches a regex. `dry_run` lists matches.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "list_nix_updates",
+    "description": "Report upgradable packages via `nix profile list` + one `nix flake metadata` lock compare per flake reference (network; on demand).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "generations",
+    "description": "Profile history (generations).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "rollback",
+    "description": "Roll the profile back to a previous generation (default: previous).",
+    "params": [
+      {
+        "name": "generation",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "wipe_history",
+    "description": "Delete old profile generations (destructive). Dry-run supported.",
+    "params": [
+      {
+        "name": "older_than",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "dry_run",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "diff_closures",
+    "description": "Show what changed between generations (human-readable closure diff).",
+    "params": [
+      {
+        "name": "generation",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "store_gc",
+    "description": "Garbage-collect the whole nix store (unreachable paths only).",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "prune_generations",
+    "description": "Prune profile generations, keeping the last `keep` (`dry_run` = no changes).",
+    "params": [
+      {
+        "name": "keep",
+        "type": "u32",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "expected_current",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "Current generation seen at preview time. Apply refuses when the profile changed in between, so the preview stays exact.",
+        "example": 1,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "name": "expected_delete",
+        "type": "Option<Vec<u32>>",
+        "required": false,
+        "doc": "Exact generation list the preview would delete.",
+        "example": [],
+        "schema": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "identifying": "keep",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "list_apk",
+    "description": "Installed APK packages.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_apk",
+    "action": "search_apk",
+    "description": "Search configured APK repositories.",
+    "params": [
+      {
+        "name": "query",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "query",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_apk",
+    "action": "list_apk_repositories",
+    "description": "Configured APK repositories.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_apk",
+    "action": "add_apk_repository",
+    "description": "Add an APK repository line (`tag` masks it: `@tag url` is ignored by apk unless a world entry pins `pkg@tag`). If the URL already exists the line's tag is updated (`None` unmasks).",
+    "params": [
+      {
+        "name": "url",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "tag",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "identifying": "url",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "remove_apk_repository",
+    "description": "Delete an APK repository line by URL.",
+    "params": [
+      {
+        "name": "url",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "url",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "install_apk",
+    "description": "Install an APK package.",
+    "params": [
+      {
+        "name": "package",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "package",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "preview_apk_install",
+    "description": "Simulate an APK install and return the dependency/size plan.",
+    "params": [
+      {
+        "name": "package",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "package",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_apk",
+    "action": "remove_apk",
+    "description": "Remove an APK package.",
+    "params": [
+      {
+        "name": "package",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "package",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "upgrade_apk",
+    "description": "Upgrade every installed APK package.",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "list_apk_updates",
+    "description": "Installed APK packages with a newer version in the repositories.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_apk",
+    "action": "upgrade_apk_package",
+    "description": "Upgrade one installed APK package.",
+    "params": [
+      {
+        "name": "package",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "package",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "apk_remove_regex",
+    "description": "Preview/apply removing installed apk packages matching a regex (the apk CLI has no regex: the daemon matches names itself).",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_apk",
+    "action": "apk_upgrade_regex",
+    "description": "Preview/apply upgrading installed apk packages matching a regex.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "list_flatpak",
+    "description": "Installed Flatpak applications for system or user installation.",
+    "params": [
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "system",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "list_flatpak_remotes",
+    "description": "Configured Flatpak remotes. `system` selects the installation; `None` keeps the legacy both-installations listing.",
+    "params": [
+      {
+        "name": "system",
+        "type": "Option<bool>",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "list_flatpak_updates",
+    "description": "Refs with updates available on their remotes (`flatpak remote-ls --updates`, apps and runtimes).",
+    "params": [
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "system",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "add_flatpak_remote",
+    "description": "Add a Flatpak remote to the selected installation (`flatpak remote-add`; errors when the name exists).",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "url",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "remove_flatpak_remote",
+    "description": "Remove a Flatpak remote (`flatpak remote-delete`; refuses while packages still come from it unless flatpak itself allows it).",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "search_flatpak",
+    "description": "Search the configured Flatpak remotes.",
+    "params": [
+      {
+        "name": "query",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "query",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "install_flatpak",
+    "description": "Install a Flatpak application from a configured remote (default `flathub`).",
+    "params": [
+      {
+        "name": "app_id",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "remote",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "identifying": "app_id",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "get_flatpak_info",
+    "description": "Resolve one ref on a remote: name, version and download and installed size.",
+    "params": [
+      {
+        "name": "app_id",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "remote",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "app_id",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "remove_flatpak",
+    "description": "Remove a Flatpak application.",
+    "params": [
+      {
+        "name": "app_id",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "app_id",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "flatpak_remove_regex",
+    "description": "Preview/apply removing installed Flatpaks matching a regex.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "flatpak_upgrade_regex",
+    "description": "Preview/apply updating installed Flatpaks matching a regex.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "update_flatpak",
+    "description": "Update every Flatpak application in the selected installation.",
+    "params": [
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "system",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "update_flatpak_app",
+    "description": "Update one Flatpak application in the selected installation.",
+    "params": [
+      {
+        "name": "app_id",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "app_id",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_flatpak",
+    "action": "remove_flatpak_orphans",
+    "description": "Remove unused Flatpak runtimes.",
+    "params": [
+      {
+        "name": "system",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "system",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "list_printers",
+    "description": "List CUPS printers and the system default.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "printers",
+    "action": "printer_jobs",
+    "description": "List queued jobs, optionally for one printer.",
+    "params": [
+      {
+        "name": "printer",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "printers",
+    "action": "add_printer",
+    "description": "Add a driverless IPP/USB printer.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "uri",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "description",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "location",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "add_printer_manual",
+    "description": "Add a printer with an explicit driver or PPD and options.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "uri",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "driver",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "ppd",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "description",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "location",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "options",
+        "type": "Vec<String>",
+        "required": true,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "remove_printer",
+    "description": "Remove a printer.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "set_default_printer",
+    "description": "Set the system default printer.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "set_printer_options",
+    "description": "Set CUPS printer options (`key=value`, e.g. media, Duplex, `ColorModel`).",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "options",
+        "type": "Vec<String>",
+        "required": true,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "pause_printer",
+    "description": "Pause or resume a printer.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "pause",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "printers",
+    "action": "cancel_printer_jobs",
+    "description": "Cancel queued jobs, optionally for one printer.",
+    "params": [
+      {
+        "name": "printer",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "scanners",
+    "action": "get_scanner_config",
+    "description": "Read `/etc/sane.d/airscan.conf` plus detected devices.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "scanners",
+    "action": "set_scanner_device",
+    "description": "Add or update a manual airscan device.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "address",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "protocol",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "scanners",
+    "action": "remove_scanner_device",
+    "description": "Remove a manual airscan device.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "scanners",
+    "action": "set_scanner_discovery",
+    "description": "Enable or disable airscan discovery.",
+    "params": [
+      {
+        "name": "enabled",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "enabled",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "get_firewall",
+    "description": "Read zones, default zone and services/ports.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "firewall",
+    "action": "set_default_firewall_zone",
+    "description": "Set the default zone.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "zone",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "add_firewall_service",
+    "description": "Open a service in a zone permanently and reload.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "service",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "zone",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "remove_firewall_service",
+    "description": "Close a service in a zone permanently and reload.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "service",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "zone",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "add_firewall_port",
+    "description": "Open a port in a zone permanently and reload.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "port",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "zone",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "remove_firewall_port",
+    "description": "Close a port in a zone permanently and reload.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "port",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "zone",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "set_firewall_enabled",
+    "description": "Turn filtering on the default zone off or on: `enabled=false` sets the target to `ACCEPT` (traffic passes), `enabled=true` restores `REJECT`. firewalld has no global on/off switch, so the toggle is the default zone's target.",
+    "params": [
+      {
+        "name": "enabled",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "enabled",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "create_firewall_service",
+    "description": "Create a custom service definition (ports optional); add it to zones afterwards with `add_firewall_service`.",
+    "params": [
+      {
+        "name": "service",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "ports",
+        "type": "Vec<String>",
+        "required": false,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "identifying": "service",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "delete_firewall_service",
+    "description": "Delete a custom service definition.",
+    "params": [
+      {
+        "name": "service",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "service",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "reload_firewall",
+    "description": "Reload firewalld.",
+    "params": [],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "services",
+    "action": "list_services",
+    "description": "List init services and their enabled state.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "services",
+    "action": "service_action",
+    "description": "Start/stop/restart/enable/disable one service.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "op",
+        "type": "ServiceOp",
+        "required": true,
+        "doc": "",
+        "example": "start",
+        "schema": {
+          "enum": [
+            "start",
+            "stop",
+            "restart",
+            "enable",
+            "disable"
+          ]
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "disks",
+    "action": "format_disk",
+    "description": "Format a block device. Requires `disks_format = true` in the daemon configuration and `confirm_device` equal to `device`, typed exactly.",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "fstype",
+        "type": "String",
+        "required": true,
+        "doc": "`ext4`, `xfs`, `btrfs`, `vfat`, `exfat`, `f2fs`, `ntfs`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "confirm_device",
+        "type": "String",
+        "required": true,
+        "doc": "Must equal `device`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "disks",
+    "action": "partition_create",
+    "description": "Create a partition (MiB start/end on an existing partition table).",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "start_mib",
+        "type": "u64",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      {
+        "name": "end_mib",
+        "type": "u64",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      {
+        "name": "confirm_device",
+        "type": "String",
+        "required": true,
+        "doc": "Must equal `device`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "disks",
+    "action": "partition_delete",
+    "description": "Delete a partition by number.",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "number",
+        "type": "u32",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      {
+        "name": "confirm_device",
+        "type": "String",
+        "required": true,
+        "doc": "Must equal `device`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "disks",
+    "action": "list_disks",
+    "description": "List block devices and partitions.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "disks",
+    "action": "mount_disk",
+    "description": "Mount a block device.",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "disks",
+    "action": "unmount_disk",
+    "description": "Unmount a block device.",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "bluetooth",
+    "action": "get_bluetooth",
+    "description": "Adapter state and known devices.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "bluetooth",
+    "action": "set_bluetooth_power",
+    "description": "Turn the adapter on or off.",
+    "params": [
+      {
+        "name": "on",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "on",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "bluetooth",
+    "action": "scan_bluetooth",
+    "description": "Scan for nearby devices, then return the updated list.",
+    "params": [],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "bluetooth",
+    "action": "bluetooth_action",
+    "description": "Pair/connect/disconnect/trust/forget one device.",
+    "params": [
+      {
+        "name": "address",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "op",
+        "type": "BluetoothOp",
+        "required": true,
+        "doc": "",
+        "example": "pair",
+        "schema": {
+          "enum": [
+            "pair",
+            "connect",
+            "disconnect",
+            "trust",
+            "untrust",
+            "forget"
+          ]
+        }
+      }
+    ],
+    "identifying": "address",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "get_network",
+    "description": "Devices, active connections and visible Wi-Fi networks.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "network",
+    "action": "set_wifi_enabled",
+    "description": "Turn the Wi-Fi radio on or off.",
+    "params": [
+      {
+        "name": "enabled",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "enabled",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "connect_wifi",
+    "description": "Connect to a Wi-Fi SSID with an optional password.",
+    "params": [
+      {
+        "name": "ssid",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "password",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "ssid",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "connect_network",
+    "description": "Connect one network device.",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "disconnect_network",
+    "description": "Disconnect one network device.",
+    "params": [
+      {
+        "name": "device",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "device",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "forget_network",
+    "description": "Delete a saved connection profile (Wi-Fi passwords included).",
+    "params": [
+      {
+        "name": "connection",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "connection",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "set_network_connection",
+    "description": "Activate or deactivate a saved connection profile (VPN and generic connection enable/disable).",
+    "params": [
+      {
+        "name": "connection",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "up",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "connection",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "set_network_ipv4",
+    "description": "Set IPv4 on a connection profile: `dhcp` (clears addresses, gateway and DNS) or `static` (requires addresses). An active connection is re-activated to apply the change.",
+    "params": [
+      {
+        "name": "connection",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "method",
+        "type": "String",
+        "required": true,
+        "doc": "`dhcp` or `static`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "addresses",
+        "type": "Vec<String>",
+        "required": false,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      {
+        "name": "gateway",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "name": "dns",
+        "type": "Vec<String>",
+        "required": false,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "identifying": "connection",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "list_snapshots",
+    "description": "List btrbk-managed snapshots.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "snapshots",
+    "action": "stats",
+    "description": "btrbk stats output.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "snapshots",
+    "action": "create_snapshot",
+    "description": "Run a snapshot-only btrbk pass for a config section.",
+    "params": [
+      {
+        "name": "section",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "restore_snapshot",
+    "description": "Restore a snapshot to a target. `dry_run` returns the preview.",
+    "params": [
+      {
+        "name": "snapshot",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "target",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "snapshot",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "get_btrbk_config",
+    "description": "Parsed view of `/etc/btrbk/btrbk.conf`.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "snapshots",
+    "action": "init_btrbk_config",
+    "description": "Write a commented default btrbk.conf from detected subvolumes.",
+    "params": [],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "set_btrbk_config",
+    "description": "Update managed global btrbk options.",
+    "params": [
+      {
+        "name": "settings",
+        "type": "Box<BtrbkSettings>",
+        "required": true,
+        "doc": "",
+        "example": {},
+        "schema": {
+          "type": "object",
+          "properties": {
+            "timestamp_format": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "snapshot_create": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "incremental": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "snapshot_preserve_min": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "snapshot_preserve": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "target_preserve_min": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "target_preserve": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "archive_preserve_min": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "archive_preserve": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "preserve_hour_of_day": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "preserve_day_of_week": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stream_compress": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "btrfs_commit_delete": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ],
+    "identifying": "settings",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "delete_snapshot",
+    "description": "Delete one btrbk snapshot (destructive).",
+    "params": [
+      {
+        "name": "snapshot",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "snapshot",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "delete_snapshots",
+    "description": "Delete all snapshots for the selected source subvolumes (empty = all).",
+    "params": [
+      {
+        "name": "sources",
+        "type": "Vec<String>",
+        "required": true,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "identifying": "sources",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "users",
+    "action": "list_users",
+    "description": "List human users (uid >= 1000).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "users",
+    "action": "create_user",
+    "description": "Create a user; `admin` adds wheel membership.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "fullname",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "admin",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "users",
+    "action": "delete_user",
+    "description": "Delete a user.",
+    "params": [
+      {
+        "name": "uid",
+        "type": "u32",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      {
+        "name": "remove_files",
+        "type": "bool",
+        "required": true,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "identifying": "uid",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "users",
+    "action": "set_password",
+    "description": "Set a user's password (value never logged or audited).",
+    "params": [
+      {
+        "name": "uid",
+        "type": "u32",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      {
+        "name": "new_password",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "uid",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "users",
+    "action": "list_groups",
+    "description": "List system groups.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "users",
+    "action": "set_groups",
+    "description": "Replace a user's supplementary groups.",
+    "params": [
+      {
+        "name": "uid",
+        "type": "u32",
+        "required": true,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      {
+        "name": "groups",
+        "type": "Vec<String>",
+        "required": true,
+        "doc": "",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "identifying": "uid",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "niri",
+    "action": "get_niri_config",
+    "description": "Schema-typed view of the user's config.kdl.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "niri",
+    "action": "validate_niri_config",
+    "description": "Run `niri validate` against a proposed config (no write).",
+    "params": [
+      {
+        "name": "proposed",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "niri",
+    "action": "set_niri_section",
+    "description": "Apply the values of one section of the user's niri configuration.",
+    "params": [
+      {
+        "name": "section",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "value",
+        "type": "serde_json::Value",
+        "required": true,
+        "doc": "",
+        "example": {},
+        "schema": {}
+      }
+    ],
+    "identifying": "section",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "theming",
+    "action": "theme_detect",
+    "description": "Detect the winning shell source (Wayle/DMS) and per-target availability.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "theming",
+    "action": "theme_get",
+    "description": "Normalized theme snapshot from the winning source.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "theming",
+    "action": "theme_apply",
+    "description": "Propagate the snapshot to every available target (writes + report). `show_minimize` toggles the minimize button of the three-button baseline (default on).",
+    "params": [
+      {
+        "name": "show_minimize",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "logs",
+    "action": "log_list",
+    "description": "Discover log files under `/var/log` (a fresh scan, so new files show up).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "logs",
+    "action": "log_read",
+    "description": "Read a chunk of a `/var/log` file (tail / previous / follow).",
+    "params": [
+      {
+        "name": "file",
+        "type": "String",
+        "required": true,
+        "doc": "Path relative to `/var/log`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "lines",
+        "type": "u32",
+        "required": false,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      {
+        "name": "cursor",
+        "type": "LogCursor",
+        "required": true,
+        "doc": "",
+        "example": {
+          "mode": "end"
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "before"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 18446744073709551615
+                }
+              },
+              "required": [
+                "mode",
+                "offset"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "from"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 18446744073709551615
+                }
+              },
+              "required": [
+                "mode",
+                "offset"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    ],
+    "identifying": "file",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "logs",
+    "action": "log_search",
+    "description": "Substring search over a `/var/log` file (case-insensitive).",
+    "params": [
+      {
+        "name": "file",
+        "type": "String",
+        "required": true,
+        "doc": "Path relative to `/var/log`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "query",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "limit",
+        "type": "u32",
+        "required": false,
+        "doc": "",
+        "example": 1,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    ],
+    "identifying": "file",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "crontab",
+    "action": "crontab_get",
+    "description": "Current crontab of the session user, or none when there is none.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "crontab",
+    "action": "crontab_set",
+    "description": "Replace the session user's crontab (empty string clears it).",
+    "params": [
+      {
+        "name": "content",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "content",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "booster",
+    "action": "booster_config_get",
+    "description": "Read `/etc/booster.yaml` (raw bytes + known keys).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "booster",
+    "action": "booster_config_set",
+    "description": "Surgically update the known keys of `/etc/booster.yaml`.",
+    "params": [
+      {
+        "name": "keys",
+        "type": "Box<BoosterConfigPatch>",
+        "required": true,
+        "doc": "",
+        "example": {},
+        "schema": {
+          "type": "object",
+          "properties": {
+            "compression": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "universal": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "strip": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "vconsole": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "enable_lvm": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "enable_mdraid": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "append_all_modaliases": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mount_timeout": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "token_timeout": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pin_delay": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "extra_files": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modules": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modules_force_load": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "network.dhcp": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "network.ip": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "network.gateway": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "network.dns_servers": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "network.interfaces": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "clear": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ],
+    "identifying": "keys",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "booster",
+    "action": "booster_regenerate",
+    "description": "Rebuild the initramfs through the distro's own kernel-update process (`apk fix kernel-hooks` first, `booster build` fallback).",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_status",
+    "description": "Current `AppArmor` state: aa-status parse + profile files + the notifications activation state.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_set_mode",
+    "description": "Switch a profile file's mode (enforce|complain|disable|enable).",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "mode",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_load",
+    "description": "Load/replace a profile file (`apparmor_parser -r -W`).",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_check",
+    "description": "Syntax-check a profile file without loading it.",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_remove",
+    "description": "Unload the profiles defined in a file (`apparmor_parser -R`).",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_reload_all",
+    "description": "Reload every profile under /etc/apparmor.d.",
+    "params": [],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_unconfined",
+    "description": "Processes without a profile (`aa-unconfined`).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_remove_unknown",
+    "description": "Drop loaded profiles that have no backing file (destructive).",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_profile_get",
+    "description": "Raw content of one profile file.",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_profile_set",
+    "description": "Write edited profile content (syntax-checked before any write).",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "content",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_notifications_enable",
+    "description": "Enable DENIED notifications: notify.conf switch + aa-notify autostart entry for the session user (active from next login).",
+    "params": [],
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_cleanprof",
+    "description": "Clean a profile file in place (destructive: drops comments).",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_autodep",
+    "description": "Add hardlink dependencies to a profile file (`aa-autodep`).",
+    "params": [
+      {
+        "name": "path",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "path",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_features_abi",
+    "description": "Extract the kernel's ABI features (`aa-features-abi --extract`).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_decode",
+    "description": "Decode one hex-encoded `AppArmor` log token (`aa-decode <hex>`).",
+    "params": [
+      {
+        "name": "hex",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "hex",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_easyprof",
+    "description": "Generate a profile from templates and policy groups; the result is printed and nothing is written (`--output-directory` is never passed).",
+    "params": [
+      {
+        "name": "binary",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "template",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "name": "policy_groups",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    ],
+    "identifying": "binary",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "apparmor",
+    "action": "apparmor_easyprof_list",
+    "description": "List aa-easyprof templates or policy groups.",
+    "params": [
+      {
+        "name": "what",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "what",
+    "destructive": false,
+    "read_only": true
+  }
+]
