@@ -1,0 +1,1 @@
+{"id":"services-restart-001","family":"firewall/set_default_firewall_zone/work","request":"set the work zone as default please","kind":"act","expect":[{"module":"firewall","action":{"action":"set_default_firewall_zone","zone":{"exact":"work"}}}]}

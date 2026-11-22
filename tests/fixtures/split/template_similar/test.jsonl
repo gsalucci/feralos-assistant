@@ -1,0 +1,1 @@
+{"id":"t1","family":"services/service_action/nginx","request":"restart the nginx server now please","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"nginx"},"op":{"exact":"restart"}}}]}

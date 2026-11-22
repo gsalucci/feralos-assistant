@@ -1,0 +1,4 @@
+Pick one action of the module, with its arguments, or ask for a missing argument.
+Actions:
+{actions}
+Answer with one JSON object.

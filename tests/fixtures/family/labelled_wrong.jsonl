@@ -1,0 +1,1 @@
+{"id":"w01","family":"services/restart/web","request":"restart the nginx server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"nginx"},"op":{"exact":"restart"}}}]}

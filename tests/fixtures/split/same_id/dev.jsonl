@@ -1,0 +1,1 @@
+{"id":"services-restart-001","family":"firewall/set_default_firewall_zone/dmz","request":"make dmz the default zone","kind":"act","expect":[{"module":"firewall","action":{"action":"set_default_firewall_zone","zone":{"exact":"dmz"}}}]}

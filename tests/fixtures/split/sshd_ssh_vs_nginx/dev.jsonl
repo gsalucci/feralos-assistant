@@ -1,0 +1,2 @@
+{"id":"d1","family":"services/service_action/ssh","request":"restart the sshd server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["ssh","sshd"]},"op":{"exact":"restart"}}}]}
+{"id":"d2","family":"services/service_action/ssh","request":"restart the SSH server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"ssh"},"op":{"exact":"restart"}}}]}

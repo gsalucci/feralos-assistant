@@ -1,0 +1,3 @@
+{"id":"services-restart-001","family":"services/service_action/ssh","request":"restart the ssh server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
+{"id":"none-001","family":"none/what-is-the-weather-in-rome","request":"what is the weather in Rome","kind":"none","expect":[{"decline":true}]}
+{"id":"services-restart-002","family":"services/ask-name/restart-the-service","request":"restart the service","kind":"ambiguous","expect":[{"module":"services","ask":["name"]}]}

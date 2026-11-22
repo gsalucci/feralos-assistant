@@ -1,0 +1,4 @@
+Route one system administration request to a module.
+Modules:
+{modules}
+Answer with JSON: {"module": "<name>"}, or {"module": "none"} when no module fits.

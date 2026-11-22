@@ -1,0 +1,20 @@
+{"id":"dev-001","family":"services/service_action/ax1","request":"alfa services ax1","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"ax1"},"op":{"exact":"restart"}}}]}
+{"id":"dev-002","family":"services/service_action/ax2","request":"alfa services ax2","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"ax2"},"op":{"exact":"restart"}}}]}
+{"id":"dev-003","family":"firewall/add_firewall_service/ax3","request":"alfa firewall ax3","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_service","zone":{"exact":"ax3"},"service":{"exact":"http"}}}]}
+{"id":"dev-004","family":"firewall/set_default_firewall_zone/ax4","request":"alfa firewall ax4","kind":"act","expect":[{"module":"firewall","action":{"action":"set_default_firewall_zone","zone":{"exact":"ax4"}}}]}
+{"id":"dev-005","family":"packages_nix/search/ax5","request":"alfa packagesnix ax5","kind":"act","expect":[{"module":"packages_nix","action":{"action":"search","query":{"exact":"ax5"}}}]}
+{"id":"dev-006","family":"packages_nix/remove_regex/ax6","request":"alfa packagesnix ax6","kind":"act","expect":[{"module":"packages_nix","action":{"action":"remove_regex","pattern":{"exact":"ax6"}}}]}
+{"id":"dev-007","family":"network/connect_wifi/ax7","request":"alfa network ax7","kind":"act","expect":[{"module":"network","action":{"action":"connect_wifi","ssid":{"exact":"ax7"},"password":{"free":true}}}]}
+{"id":"dev-008","family":"network/connect_wifi/ax8","request":"alfa network ax8","kind":"act","expect":[{"module":"network","action":{"action":"connect_wifi","ssid":{"exact":"ax8"},"password":{"free":true}}}]}
+{"id":"dev-009","family":"snapshots/delete_snapshots/ax9,ax9b","request":"alfa snapshots ax9","kind":"act","expect":[{"module":"snapshots","action":{"action":"delete_snapshots","sources":{"set":["ax9","ax9b"]}}}]}
+{"id":"dev-010","family":"snapshots/delete_snapshots/ax10,ax10b","request":"alfa snapshots ax10","kind":"act","expect":[{"module":"snapshots","action":{"action":"delete_snapshots","sources":{"set":["ax10","ax10b"]}}}]}
+{"id":"dev-011","family":"crontab/crontab_set/free/alfa-crontab-ax11","request":"alfa crontab ax11","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_set","content":{"free":true}}}]}
+{"id":"dev-012","family":"crontab/crontab_set/free/alfa-crontab-ax12","request":"alfa crontab ax12","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_set","content":{"free":true}}}]}
+{"id":"dev-013","family":"services/ask-name/alfa-services-missing-1","request":"alfa services missing 1","kind":"ambiguous","expect":[{"module":"services","ask":["name"]}]}
+{"id":"dev-014","family":"firewall/ask-zone/alfa-firewall-missing-1","request":"alfa firewall missing 1","kind":"ambiguous","expect":[{"module":"firewall","ask":["zone"]}]}
+{"id":"dev-015","family":"packages_nix/ask-query/alfa-packagesnix-missing-1","request":"alfa packagesnix missing 1","kind":"ambiguous","expect":[{"module":"packages_nix","ask":["query"]}]}
+{"id":"dev-016","family":"network/ask-ssid/alfa-network-missing-1","request":"alfa network missing 1","kind":"ambiguous","expect":[{"module":"network","ask":["ssid"]}]}
+{"id":"dev-017","family":"snapshots/ask-sources/alfa-snapshots-missing-1","request":"alfa snapshots missing 1","kind":"ambiguous","expect":[{"module":"snapshots","ask":["sources"]}]}
+{"id":"dev-018","family":"crontab/ask-content/alfa-crontab-missing-1","request":"alfa crontab missing 1","kind":"ambiguous","expect":[{"module":"crontab","ask":["content"]}]}
+{"id":"dev-019","family":"none/alfa-nothing-1","request":"alfa nothing 1","kind":"none","expect":[{"decline":true}]}
+{"id":"dev-020","family":"none/alfa-nothing-2","request":"alfa nothing 2","kind":"none","expect":[{"decline":true}]}

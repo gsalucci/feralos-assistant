@@ -1,0 +1,1 @@
+{"id":"services-restart-001","family":"firewall/add_firewall_service/public","request":"open ssh in the public zone","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_service","zone":{"exact":"public"},"service":{"any_of":["ssh","sshd"]}}}]}
