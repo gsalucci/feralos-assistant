@@ -1,6 +1,6 @@
 # Stage 0 and 1: tool list, test set, runner, untrained baseline
 
-Date: 2026-11-22. Status: plan under review (round 1 findings fixed).
+Date: 2026-11-22. Status: reviewed (adversarial review converged after 12 rounds; the two deferred findings and the first raw measurements are folded in below).
 
 ## Goal
 
@@ -23,8 +23,18 @@ header. A model whose peak memory is above 1.5 GB is marked as not fitting.
   OpenAI-compatible interface. The runner takes a base address, so any OpenAI-compatible model can be measured.
 - Language: Rust, one workspace. No Python.
 - Server settings, the same for every model and written into the table header: context size 4096, key and
-  value cache type f16, one slot, 4 threads pinned to 4 cores, `--no-mmap` (the model sits in the server's own
-  memory, so it is counted whole and the figure does not depend on the page cache), prompt cache off.
+  value cache type f16, one slot, 4 threads pinned to 4 cores, `--load-mode none` (the name llama.cpp 1.0.0 gives
+  to the old `--no-mmap`: the model sits in the server's own memory, so it is counted whole and the figure does
+  not depend on the page cache), prompt cache on, at most 96 answer tokens per step and a 120 second timeout per
+  request (a timeout or a server error is `invalid`).
+- Prompt cache: on, as in the product. Measured 2026-11-22 on these settings: a 1,290-token step-two prompt
+  costs 7 to 18 seconds cold and about 1 second once its action list is cached, so a cold run of the test set
+  would take hours per model and would measure a state the product is never in. The cache changes timings,
+  not answers. Cases run sorted by module so the step-two prefix is reused; the table reports warm seconds per
+  case, and the cold cost of each prompt (first request after a start) as a separate column.
+- Prompts: one prompt text per step, shared by every model, tuned on `dev.jsonl` only, frozen before the first
+  run on the test set; its SHA-256 is written into every run record and the table header. Acceptance test 1
+  checks that the largest module's step-two prompt fits in the 4096-token context with the answer budget.
 - Reference processor: the target is an x86-64 machine with AVX2 and without AVX512. The bench script reads the
   processor flags and refuses to produce a table on a host that lacks AVX2 or has AVX512 without the flag
   `--allow-other-cpu`; the host model name and flags always go into the table header. Speed figures from a
@@ -187,8 +197,8 @@ decoding, so `--constrain on` is the headline measure and `--constrain off` is r
 row of the same model, for a check on how much the model relies on the schema. Under `on`, a schema-valid
 answer can still be `invalid` through the crate (a value the schema cannot express).
 
-Sampling and repeatability. Temperature 0, fixed seed, prompt cache off, one slot, so the order of the cases
-does not change the computation of a case. Every table figure comes from 3 runs: accuracy is the mean of the
+Sampling and repeatability. Temperature 0, fixed seed, one slot, cases always in the same order (sorted by
+module, then id), so every run sees the same sequence. Every table figure comes from 3 runs: accuracy is the mean of the
 3 per-run accuracies, and its Wilson 95% interval is computed once from that mean taken as a count out of 500
 (the rounded value of 500 times the mean, over 500 cases), never from one run's interval and never from the
 1500 pooled verdicts, which are correlated; `evalrun report <file>` stays the per-run figure, and the table's
@@ -206,7 +216,7 @@ The script runs once per row (model and constraint setting), so no server proces
 
 - peak memory: the highest resident set size reached by the server process of this row (its `VmHWM` line, a
   high-water mark that only rises), read once after the row's third run and before the process stops, so
-  it covers only that row's runs and never another row's; with `--no-mmap` and the fixed context size and cache type, so the model, the key and value cache and the
+  it covers only that row's runs and never another row's; with `--load-mode none` and the fixed context size and cache type, so the model, the key and value cache and the
   compute buffers are all in the figure. No container memory limit is set for the measuring runs; the 1.5 GB
   verdict compares the peak to the limit afterwards, and a second short run of the same model under a real
   1.5 GB container limit confirms it is not killed.
@@ -219,7 +229,7 @@ Model files live in `models/` (ignored by git).
 ## Decision rule
 
 The candidate list is `bench/models.toml`, written before the first run and committed with the table: instruct
-models of 0.5 to 4 billion parameters from at least three families, quantized to `Q4_K_M`, with a licence that
+models of 0.25 to 4 billion parameters from at least three families, quantized to `Q4_K_M`, with a licence that
 allows fine-tuning, at most 6 models; each entry has the source address, the file hash, parameter count and
 quantization. A smaller quantization of the best model may be added in a second pass.
 
@@ -227,7 +237,7 @@ Each model has two measured rows, `--constrain on` and `--constrain off`, from s
 Eligibility and the tie-break read only the `--constrain on` row, the product setting: its peak memory, its
 generation speed and its seconds per case. The `--constrain off` row is reported next to it and never
 decides. A model is eligible when its `--constrain on` peak memory is at most 1.5 GB, its generation speed
-is at least 5 tokens per second and its seconds per case is at most 20 (coarse filters, deliberately loose because of the reference processor note).
+is at least 5 tokens per second and its warm seconds per case is at most 20 (coarse filters, deliberately loose because of the reference processor note).
 Among eligible models the top model is the one with the highest `--constrain on` mean accuracy over its 3 runs;
 every eligible model whose paired difference to the top model, taken with `evalrun compare` on the 3 `--constrain
 on` runs of each (majority verdict per case), is not significant (McNemar exact test, p of 0.05 or more)
