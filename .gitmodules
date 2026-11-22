@@ -1,0 +1,3 @@
+[submodule "vendor/ursine"]
+	path = vendor/ursine
+	url = https://github.com/skea999/ursine.git
