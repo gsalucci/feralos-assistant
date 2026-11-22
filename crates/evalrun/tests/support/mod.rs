@@ -158,6 +158,8 @@ struct State {
     held: Vec<TcpStream>,
     /// Where a `/slots/0?action=save` writes its file, as a real server does under `--slot-save-path`.
     slot_dir: Option<PathBuf>,
+    /// What `GET /props` and `GET /v1/models` answer; without it both answer 404.
+    server_info: Option<(Value, Value)>,
 }
 
 /// An OpenAI-compatible endpoint on a free loopback port. Replies are taken from the script in
@@ -182,6 +184,7 @@ impl StandIn {
             requests: Vec::new(),
             held: Vec::new(),
             slot_dir,
+            server_info: None,
         }));
         let shared = Arc::clone(&state);
         std::thread::spawn(move || {
@@ -191,6 +194,16 @@ impl StandIn {
             }
         });
         StandIn { base, state }
+    }
+
+    /// Make `GET /props` and `GET /v1/models` answer the way a server that runs one model file
+    /// does: `model_path` and `build_info`, and the model list with its `meta`.
+    pub fn with_info(self, model_path: &str, build_info: &str, size: u64) -> StandIn {
+        self.state.lock().expect("lock").server_info = Some((
+            json!({ "model_path": model_path, "build_info": build_info }),
+            json!({ "data": [{ "id": "model", "meta": { "size": size } }] }),
+        ));
+        self
     }
 
     pub fn requests(&self) -> Vec<Request> {
@@ -251,6 +264,18 @@ fn serve(mut stream: TcpStream, state: &Mutex<State>) {
     let Some((path, body)) = read_request(&mut stream) else {
         return;
     };
+    if path == "/props" || path == "/v1/models" {
+        let info = state.lock().expect("lock").server_info.clone();
+        match info {
+            Some((props, models)) => respond(
+                &mut stream,
+                "200 OK",
+                if path == "/props" { &props } else { &models },
+            ),
+            None => respond(&mut stream, "404 Not Found", &json!({})),
+        }
+        return;
+    }
     if let Some(answer) = slot_endpoint(&path, &body, state) {
         respond(&mut stream, "200 OK", &answer);
         return;

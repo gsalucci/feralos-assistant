@@ -30,7 +30,7 @@ fn prepare_saves_one_state_per_prompt_and_stops_at_the_request() {
     let first = &saved[0];
     assert_eq!(
         first.file,
-        slot_file("step1", &step1_prompt(&prompts, &tools))
+        slot_file("step1", &step1_prompt(&prompts, &tools), "stand-in")
     );
     assert!(
         dir.join(&first.file).is_file(),
@@ -39,7 +39,10 @@ fn prepare_saves_one_state_per_prompt_and_stops_at_the_request() {
     assert_eq!((first.tokens, first.bytes), (7, 5));
     for (saved, module) in saved[1..].iter().zip(&modules) {
         let system = step2_prompt(&prompts, &tools, module);
-        assert_eq!(saved.file, slot_file(&format!("step2-{module}"), &system));
+        assert_eq!(
+            saved.file,
+            slot_file(&format!("step2-{module}"), &system, "stand-in")
+        );
     }
 
     // The raw prompt sent for step one ends where the request would start.
@@ -74,7 +77,7 @@ fn a_step_restores_its_state_when_a_file_exists() {
         .find(|c| c.kind.name() == "act")
         .expect("an act case");
     let dir = scratch("slot_restore");
-    let file = slot_file("step1", &step1_prompt(&prompts, &tools));
+    let file = slot_file("step1", &step1_prompt(&prompts, &tools), "stand-in");
     std::fs::write(dir.join(&file), b"state").expect("write");
 
     let stand_in = StandIn::start_with_slots(replay_script(&[&case]), Some(dir.clone()));
@@ -121,7 +124,11 @@ fn a_failed_restore_does_not_stop_the_run() {
         .expect("an act case");
     let dir = scratch("slot_failed");
     std::fs::write(
-        dir.join(slot_file("step1", &step1_prompt(&prompts, &tools))),
+        dir.join(slot_file(
+            "step1",
+            &step1_prompt(&prompts, &tools),
+            "stand-in",
+        )),
         b"state",
     )
     .expect("write");
@@ -133,12 +140,13 @@ fn a_failed_restore_does_not_stop_the_run() {
     assert_eq!(records[0].verdict, evalrun::grade::Verdict::Pass);
 }
 
-/// A changed prompt gets another file name, so a stale state is never restored.
+/// A changed prompt or model identity gets another file name, so a stale state is never restored.
 #[test]
 fn the_file_name_follows_the_prompt_text() {
-    assert_eq!(slot_file("step1", "a"), slot_file("step1", "a"));
-    assert_ne!(slot_file("step1", "a"), slot_file("step1", "b"));
-    assert_ne!(slot_file("step1", "a"), slot_file("step2-x", "a"));
+    assert_eq!(slot_file("step1", "a", "m"), slot_file("step1", "a", "m"));
+    assert_ne!(slot_file("step1", "a", "m"), slot_file("step1", "b", "m"));
+    assert_ne!(slot_file("step1", "a", "m"), slot_file("step2-x", "a", "m"));
+    assert_ne!(slot_file("step1", "a", "m"), slot_file("step1", "a", "n"));
 }
 
 /// `keep_order` runs the cases as the file lists them; the default sorts by module.
@@ -160,4 +168,83 @@ fn keep_order_runs_the_file_order() {
     let records = run_cases(&config, &prompts, &cases, &tools);
     let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(ids, given);
+}
+
+/// Prepare against one server, then run against another one and
+/// return the paths it received.
+fn run_after_prepare(
+    saved_by: StandIn,
+    config_model: (&str, &str),
+    run_on: StandIn,
+    dir: &std::path::Path,
+) -> Vec<String> {
+    let (tools, prompts) = (tools(), prompts());
+    let case = fixture_cases("grader/cases.jsonl")
+        .into_iter()
+        .find(|c| c.kind.name() == "act")
+        .expect("an act case");
+    let mut prep = config(&saved_by.base, true);
+    prep.model = config_model.0.into();
+    prep.slot_dir = Some(dir.to_path_buf());
+    prepare_slots(&prep, &prompts, &tools).expect("prepare");
+    let mut config = config(&run_on.base, true);
+    config.model = config_model.1.into();
+    config.slot_dir = Some(dir.to_path_buf());
+    run_cases(&config, &prompts, &[case], &tools);
+    paths(&run_on)
+}
+
+const RESTORE: &str = "/slots/0?action=restore";
+
+/// States saved by another model file, another quantization (same name, other size) or another
+/// server build are never restored; the very same server is.
+#[test]
+fn a_state_of_another_model_file_or_build_is_never_restored() {
+    let case = fixture_cases("grader/cases.jsonl")
+        .into_iter()
+        .find(|c| c.kind.name() == "act")
+        .expect("an act case");
+    let saved = |label: &str| {
+        let dir = scratch(label);
+        let by = StandIn::start_with_slots(Vec::new(), Some(dir.clone())).with_info(
+            "/m/a-q4.gguf",
+            "b1",
+            4,
+        );
+        (dir, by)
+    };
+    let on = |path: &str, build: &str, size: u64| {
+        StandIn::start_with_slots(replay_script(&[&case]), None).with_info(path, build, size)
+    };
+    let restored = |paths: Vec<String>| paths.iter().any(|p| p == RESTORE);
+
+    let (dir, by) = saved("slot_same");
+    let same = run_after_prepare(by, ("m", "m"), on("/m/a-q4.gguf", "b1", 4), &dir);
+    assert!(restored(same), "the same server restores");
+    let (dir, by) = saved("slot_path");
+    let other = run_after_prepare(by, ("m", "m"), on("/m/a-q8.gguf", "b1", 4), &dir);
+    assert!(!restored(other), "another model file");
+    let (dir, by) = saved("slot_size");
+    let other = run_after_prepare(by, ("m", "m"), on("/m/a-q4.gguf", "b1", 8), &dir);
+    assert!(!restored(other), "another quantization under one path");
+    let (dir, by) = saved("slot_build");
+    let other = run_after_prepare(by, ("m", "m"), on("/m/a-q4.gguf", "b2", 4), &dir);
+    assert!(!restored(other), "another server build");
+}
+
+/// A server that reports nothing is identified by `--model`.
+#[test]
+fn without_server_information_the_model_argument_tells_states_apart() {
+    let case = fixture_cases("grader/cases.jsonl")
+        .into_iter()
+        .find(|c| c.kind.name() == "act")
+        .expect("an act case");
+    let run = |name: &str| {
+        let dir = scratch(&format!("slot_arg_{name}"));
+        let by = StandIn::start_with_slots(Vec::new(), Some(dir.clone()));
+        let on = StandIn::start_with_slots(replay_script(&[&case]), Some(dir.clone()));
+        run_after_prepare(by, ("one", name), on, &dir)
+    };
+    assert!(run("one").iter().any(|p| p == RESTORE));
+    assert!(!run("two").iter().any(|p| p == RESTORE));
 }

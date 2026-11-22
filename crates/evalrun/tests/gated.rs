@@ -655,7 +655,7 @@ fn saved_prompt_states_are_restored_for_unchanged_prompts_only() {
         ("step1", step1_prompt(&prompts, &tools)),
         ("step2-services", step2_prompt(&prompts, &tools, "services")),
     ] {
-        std::fs::write(dir.join(slot_file(name, &system)), b"state").expect("write");
+        std::fs::write(dir.join(slot_file(name, &system, "stand-in")), b"state").expect("write");
     }
     let run = |script: Vec<Reply>, opts: &Options| {
         let stand_in = StandIn::start_with_slots(script, Some(dir.clone()));

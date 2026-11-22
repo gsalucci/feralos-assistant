@@ -309,10 +309,44 @@ fn record_of(reply: &Value) -> StepRecord {
     }
 }
 
-/// The file name of the saved state of one system text: `step1` or `step2-<module>` and the
-/// first 16 hex digits of the text's SHA-256, so an edited prompt never meets a stale file.
-pub fn slot_file(name: &str, system: &str) -> String {
-    format!("{name}-{}.bin", &sha256_hex(system.as_bytes())[..16])
+/// The file name of the saved state of one system text: `step1` or `step2-<module>`, the first 16
+/// hex digits of the text's SHA-256 and those of the model identity ([`model_identity`]), so an
+/// edited prompt, another model, another quantization or another server build never meets a
+/// stale file.
+pub fn slot_file(name: &str, system: &str, identity: &str) -> String {
+    format!(
+        "{name}-{}-{}.bin",
+        &sha256_hex(system.as_bytes())[..16],
+        &sha256_hex(identity.as_bytes())[..16]
+    )
+}
+
+/// What the server says it runs: `model_path` and `build_info` of `GET /props`, and the id and
+/// `meta` (parameter count, size, vocabulary) of the first entry of `GET /v1/models`; two files
+/// of one model name differ in at least one of them. A server that reports none of it is
+/// identified by `--model`.
+fn model_identity(agent: &ureq::Agent, config: &RunConfig) -> String {
+    let get = |path: &str| -> Value {
+        let url = format!("{}{path}", config.endpoint.trim_end_matches('/'));
+        agent
+            .get(&url)
+            .call()
+            .ok()
+            .and_then(|mut r| r.body_mut().read_json().ok())
+            .unwrap_or(Value::Null)
+    };
+    let (props, models) = (get("/props"), get("/v1/models"));
+    let first = &models["data"][0];
+    let parts = [
+        &props["model_path"],
+        &props["build_info"],
+        &first["id"],
+        &first["meta"],
+    ];
+    if parts.iter().all(|p| p.is_null()) {
+        return config.model.clone();
+    }
+    parts.map(Value::to_string).join("|")
 }
 
 fn post(
@@ -346,7 +380,7 @@ fn restore(agent: &ureq::Agent, config: &RunConfig, what: &str, step: &Step<'_>)
     let Some(dir) = &config.slot_dir else {
         return 0.0;
     };
-    let file = slot_file(&step.name, &step.system);
+    let file = slot_file(&step.name, &step.system, &model_identity(agent, config));
     if !dir.join(&file).is_file() {
         return 0.0;
     }
@@ -421,6 +455,7 @@ pub fn prepare_slots(
             step2_prompt(prompts, tools, module),
         ));
     }
+    let identity = model_identity(&agent, config);
     let mut saved = Vec::new();
     for (name, system) in texts {
         let rendered = |request: &str| -> Result<String, String> {
@@ -440,7 +475,7 @@ pub fn prepare_slots(
         };
         let (a, b) = (rendered("alpha")?, rendered("bravo")?);
         let prefix = common_prefix(&a, &b);
-        let file = slot_file(&name, &system);
+        let file = slot_file(&name, &system, &identity);
         post(
             &agent,
             config,
