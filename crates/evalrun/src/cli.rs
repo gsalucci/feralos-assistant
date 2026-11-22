@@ -5,6 +5,7 @@
 //!             --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]
 //! evalrun report <run-file> [<run-file> <run-file>]
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
+//! evalrun pair <reference-run> <variant-run>
 //! evalrun prompt <step1|step2 <module>> [--data-dir <dir>]
 //! evalrun check <dev-file> <test-file> [--data-dir <dir>]
 //! evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...
@@ -24,7 +25,7 @@ use crate::case::{parse_case, parse_cases};
 use crate::freeze::{decide, sha256_hex, Decision};
 use crate::gated::{run_gated, Gates, Options};
 use crate::grade::module_names;
-use crate::report::{compare, format_comparison, format_report, report};
+use crate::report::{compare, format_comparison, format_report, pair, report};
 use crate::run::{run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig};
 use crate::table::{analyze, format_table, load_reference, load_row};
 use crate::testset::{
@@ -57,6 +58,19 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             write(
                 out,
                 &format_comparison(&compare(&read_runs(&a)?, &read_runs(&b)?)?),
+            )
+        }
+        Some("pair") => {
+            let [a, b] = &args[1..] else {
+                return Err(USAGE.into());
+            };
+            let c = pair(&Run::read(Path::new(a))?, &Run::read(Path::new(b))?)?;
+            write(
+                out,
+                &format!(
+                    "gained {} lost {} both_pass {} both_fail {} p {:.6}\n",
+                    c.b_pass_a_fail, c.a_pass_b_fail, c.both_pass, c.both_fail, c.p_value
+                ),
             )
         }
         Some("prompt") => prompt_command(&args[1..], out),

@@ -344,6 +344,34 @@ pub fn mcnemar_exact(a_pass_b_fail: usize, b_pass_a_fail: usize) -> f64 {
     (2.0 * tail).min(1.0)
 }
 
+/// Paired comparison of two single runs of the same cases (`a` is the reference, `b` the
+/// variant): `a_pass_b_fail` is the cases lost by `b`, `b_pass_a_fail` the cases it gained.
+/// Only passes count; the verdict lists are the runs' own verdicts.
+pub fn pair(a: &Run, b: &Run) -> Result<Comparison, String> {
+    same_runs(&[a, b])?;
+    let (a_verdicts, b_verdicts): (Vec<Verdict>, Vec<Verdict>) = (
+        a.records.iter().map(|r| r.verdict).collect(),
+        b.records.iter().map(|r| r.verdict).collect(),
+    );
+    let count = |pa: bool, pb: bool| {
+        a_verdicts
+            .iter()
+            .zip(&b_verdicts)
+            .filter(|(x, y)| (**x == Verdict::Pass) == pa && (**y == Verdict::Pass) == pb)
+            .count()
+    };
+    let (a_pass_b_fail, b_pass_a_fail) = (count(true, false), count(false, true));
+    Ok(Comparison {
+        a_pass_b_fail,
+        b_pass_a_fail,
+        both_pass: count(true, true),
+        both_fail: count(false, false),
+        p_value: mcnemar_exact(a_pass_b_fail, b_pass_a_fail),
+        a_verdicts,
+        b_verdicts,
+    })
+}
+
 fn majority_of(runs: &[Run]) -> Vec<Verdict> {
     (0..runs[0].records.len())
         .map(|i| {

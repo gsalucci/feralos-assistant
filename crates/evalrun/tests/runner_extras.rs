@@ -255,3 +255,25 @@ fn the_check_command_prints_violations_per_case_id() {
     );
     assert!(run(&["one-file"]).status.code() == Some(2));
 }
+
+/// `pair` counts the cases the variant gained and lost against the reference, one run each.
+#[test]
+fn pair_counts_gained_and_lost_cases() {
+    use evalrun::report::pair;
+    use Verdict::*;
+    let mk = |vs: &[Verdict]| {
+        let records = vs
+            .iter()
+            .enumerate()
+            .map(|(i, v)| record(&format!("case-{i:04}"), "services", "act", *v))
+            .collect();
+        run_of("m", records)
+    };
+    let reference = mk(&[Pass, Pass, Pass, WrongKind, WrongKind, WrongKind]);
+    let variant = mk(&[Pass, WrongKind, WrongKind, Pass, WrongAction, Invalid]);
+    let c = pair(&reference, &variant).expect("pair");
+    assert_eq!((c.b_pass_a_fail, c.a_pass_b_fail), (1, 2));
+    assert_eq!((c.both_pass, c.both_fail), (1, 2));
+    assert!((c.p_value - 1.0).abs() < 1e-12);
+    assert!(pair(&reference, &mk(&[Pass])).is_err(), "other case lists");
+}
