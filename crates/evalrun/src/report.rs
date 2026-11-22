@@ -262,7 +262,8 @@ pub fn format_report(report: &Report) -> String {
     }
     s.push_str("verdicts (summed over the runs)\n");
     for (v, n) in &report.verdicts {
-        let _ = writeln!(s, "  {}: {n}", format!("{v:?}").to_lowercase());
+        let name = serde_json::to_value(v).map_or_else(|_| format!("{v:?}"), |j| j.to_string());
+        let _ = writeln!(s, "  {}: {n}", name.trim_matches('"'));
     }
     let _ = writeln!(
         s,

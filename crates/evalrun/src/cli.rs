@@ -5,6 +5,7 @@
 //!             --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]
 //! evalrun report <run-file> [<run-file> <run-file>]
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
+//! evalrun prompt <step1|step2 <module>> [--data-dir <dir>]
 //! ```
 //!
 //! `--data-dir` (default `data`) holds `tools.json`, `prompts/step1.txt`, `prompts/step2.txt`,
@@ -19,13 +20,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::case::parse_cases;
 use crate::freeze::{decide, sha256_hex, Decision};
+use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, report};
-use crate::run::{run_cases, Header, Prompts, Run, RunConfig};
+use crate::run::{run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig};
 
 const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
 --strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]\n  \
 evalrun report <run-file> [<run-file> <run-file>]\n  \
-evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>";
+evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
+evalrun prompt <step1|step2 <module>> [--data-dir <dir>]";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
@@ -45,8 +48,37 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                 &format_comparison(&compare(&read_runs(&a)?, &read_runs(&b)?)?),
             )
         }
+        Some("prompt") => prompt_command(&args[1..], out),
         _ => Err(USAGE.into()),
     }
+}
+
+/// Print the system text a step sends: `prompt step1` or `prompt step2 <module>`, the prompt
+/// files read from `--data-dir` (default `data`).
+fn prompt_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let mut words = Vec::new();
+    let mut data = PathBuf::from("data");
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        if arg == "--data-dir" {
+            data = PathBuf::from(it.next().ok_or("--data-dir needs a value")?);
+        } else {
+            words.push(arg.as_str());
+        }
+    }
+    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let prompts = Prompts {
+        step1: read_text(&data.join("prompts/step1.txt"))?,
+        step2: read_text(&data.join("prompts/step2.txt"))?,
+    };
+    let text = match words[..] {
+        ["step1"] => step1_prompt(&prompts, &tools),
+        ["step2", module] if module_names(&tools).iter().any(|m| m == module) => {
+            step2_prompt(&prompts, &tools, module)
+        }
+        _ => return Err(USAGE.into()),
+    };
+    writeln!(out, "{text}").map_err(|e| e.to_string())
 }
 
 fn read_runs(files: &[String]) -> Result<Vec<Run>, String> {

@@ -110,7 +110,7 @@ fn parse_expect(kind: CaseKind, entry: &Value) -> Result<Expect, String> {
         .as_object()
         .ok_or_else(|| format!("expect entry {entry} is not an object"))?;
     match kind {
-        CaseKind::NoAction => Err("unreachable".into()),
+        CaseKind::NoAction => unreachable!("a `none` case is parsed apart"),
         CaseKind::Act => {
             let module = string_field(obj, "module")?.to_string();
             let action = obj
