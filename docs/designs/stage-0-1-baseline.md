@@ -173,11 +173,13 @@ the timings. The table also prints the number of cases whose verdict differed be
 ### 4. `bench/`: the measuring environment
 
 A container file based on `alpine:edge` with `llama.cpp` and `llama-server`, and a script that, for one model
-file listed in `bench/models.toml`, starts the server with the settings in "Fixed inputs", runs `evalrun` three
-times per constraint setting, and records:
+file listed in `bench/models.toml` and one constraint setting, starts a new server process with the settings in
+"Fixed inputs", runs `evalrun` three times against it, stops it, and records the figures below for that row.
+The script runs once per row (model and constraint setting), so no server process is shared between rows:
 
-- peak memory: the peak resident set size of the server process (its `VmHWM` line) read after the last run,
-  with `--no-mmap` and the fixed context size and cache type, so the model, the key and value cache and the
+- peak memory: the highest resident set size reached by the server process of this row (its `VmHWM` line, a
+  high-water mark that only rises), read once after the row's third run and before the process stops, so
+  it covers only that row's runs and never another row's; with `--no-mmap` and the fixed context size and cache type, so the model, the key and value cache and the
   compute buffers are all in the figure. No container memory limit is set for the measuring runs; the 1.5 GB
   verdict compares the peak to the limit afterwards, and a second short run of the same model under a real
   1.5 GB container limit confirms it is not killed.
@@ -235,7 +237,9 @@ with the chosen model, the tied set, and what would change the choice.
 4. Repeatability (real model, not on every commit): three runs of the same model with the fixed settings give
    verdicts that differ in at most 2 of 500 cases. If more differ, the table is not published until the cause
    is found and the flip rate is printed next to the accuracy.
-5. Baseline table (real models): for every model in `bench/models.toml` the table has accuracy with its
+5. Baseline table (real models): each row (model and constraint setting) is measured by its own server process,
+   a test checks that the recorded process identifier differs between the `on` and `off` rows of a model and
+   that the script reads `VmHWM` once per process after its third run; for every model in `bench/models.toml` the table has accuracy with its
    interval, seconds per case, both token speeds and peak memory, for `--constrain on` and `off`; the
    accuracy of the trivial answer "always decline" is printed as a floor, and a model below the floor is
    reported as a defect of the run, not as a result; the decision rule is applied and its result written down.
