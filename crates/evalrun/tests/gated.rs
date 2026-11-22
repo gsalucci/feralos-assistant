@@ -639,3 +639,58 @@ fn the_span_check_keeps_every_accepted_development_answer() {
         flagged.join("\n")
     );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Saved prompt states
+
+/// The gated strategy sends the same step prompts as `two_step`, so the state saved by
+/// `prepare-slots` is restored before each step. A variant whose system text differs (the
+/// reversed module list) finds no file under its hash, so a wrong state is never restored.
+#[test]
+fn saved_prompt_states_are_restored_for_unchanged_prompts_only() {
+    use evalrun::run::{slot_file, step1_prompt, step2_prompt};
+    let (tools, prompts) = (real_tools(), real_prompts());
+    let dir = scratch("gated_slots");
+    for (name, system) in [
+        ("step1", step1_prompt(&prompts, &tools)),
+        ("step2-services", step2_prompt(&prompts, &tools, "services")),
+    ] {
+        std::fs::write(dir.join(slot_file(name, &system)), b"state").expect("write");
+    }
+    let run = |script: Vec<Reply>, opts: &Options| {
+        let stand_in = StandIn::start_with_slots(script, Some(dir.clone()));
+        let mut config = config(&stand_in.base, true);
+        config.slot_dir = Some(dir.clone());
+        let records = run_gated(&config, &prompts, &cases(&[ACT]), &tools, opts);
+        let paths: Vec<String> = stand_in.requests().into_iter().map(|r| r.path).collect();
+        (records, paths)
+    };
+
+    let step1 = reply_with("services", &[("services", -0.1), ("system", -3.0)], false);
+    let script = vec![
+        Reply::Body(step1.clone()),
+        Reply::say(r#"{"action":"service_action","name":"sshd","op":"restart"}"#),
+    ];
+    let (records, paths) = run(script, &Options::default());
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(
+        paths,
+        [
+            "/slots/0?action=restore",
+            "/v1/chat/completions",
+            "/slots/0?action=restore",
+            "/v1/chat/completions"
+        ]
+    );
+
+    let reversed = Options {
+        reverse: true,
+        ..Options::default()
+    };
+    let (_, paths) = run(vec![Reply::Body(step1)], &reversed);
+    assert_eq!(
+        paths,
+        ["/v1/chat/completions"],
+        "another prompt, no restore"
+    );
+}
