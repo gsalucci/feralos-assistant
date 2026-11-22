@@ -5,7 +5,8 @@
 # $MODEL_SRC (default: the shared models folder of the main checkout, next to the worktrees folder).
 # A box is named $POD_PREFIX-<model>-<setting> (default prefix fa-sweep).
 # Environment: HOSTS (default "xps9700 medion", in order of preference), MAX_PER_HOST (default 3: the
-# most runs of this prefix at once on one server), TIMEOUT (seconds per request, default 900).
+# most runs of this prefix at once on one server), HOST_CAPS ("medion=2 xps9700=3": a cap per host), TIMEOUT (seconds per request, default 900).
+# A server whose load1 is above twice its processors gets no new run.
 # At the cap the script waits for a run to end (no sleeping), then starts the next. A box is
 # stopped and its model copy removed when its run ends. Exit non-zero when any run failed; the
 # failed ones are listed on standard error.
@@ -14,7 +15,7 @@ set -uo pipefail
 setting=$1 cases=$2 out=$3
 shift 3
 cd "$(dirname "$0")/.."
-hosts=${HOSTS:-xps9700 medion} cap=${MAX_PER_HOST:-3} timeout=${TIMEOUT:-900} prefix=${POD_PREFIX:-fa-sweep}
+hosts=${HOSTS:-xps9700 medion} cap=${MAX_PER_HOST:-3} caps=${HOST_CAPS:-} timeout=${TIMEOUT:-900} prefix=${POD_PREFIX:-fa-sweep}
 src=${MODEL_SRC:-$(git rev-parse --path-format=absolute --git-common-dir)/../models}
 mkdir -p "$out" models
 failed="$out/.failed.$$"
@@ -24,19 +25,29 @@ failed="$out/.failed.$$"
 live() { box runs --pod "$prefix-*" 2>/dev/null | awk -F'\t' '{ n[$1]++ } END { for (h in n) print h, n[h] }'; }
 # A host below the cap that did not refuse this start, the least loaded first (ties: HOSTS order); empty when none.
 free_host() { # $skip: hosts that refused this start for room
-  local counts best="" bestn=$cap h n
+  local counts best="" h n c load cpus
   counts=$(live)
   for h in $hosts; do
     case " $skip " in *" $h "*) continue ;; esac
     n=$(awk -v h="$h" '$1 == h { print $2 }' <<<"$counts")
     n=${n:-0}
-    [ "$n" -lt "$bestn" ] && best=$h bestn=$n
+    c=$(tr " " "\n" <<<"$caps" | sed -n "s/^$h=//p"); c=${c:-$cap}
+    # A server whose one-minute load is above twice its processors gets no new run.
+    read -r load cpus < <(box hosts 2>/dev/null | awk -v h="$h" '$1 == h { for (i = 1; i <= NF; i++) { if ($i ~ /^load1=/) l = substr($i, 7); if ($i ~ /^cpus=/) p = substr($i, 6) } print l, p }')
+    [ -n "${load:-}" ] && [ "${load%.*}" -gt $(( 2 * ${cpus:-1} )) ] && [ -z "${force:-}" ] && continue
+    [ "$n" -lt "$c" ] && { [ -z "$best" ] || [ "$n" -lt "$bestn" ]; } && best=$h bestn=$n
   done
   echo "$best"
 }
 
-# Wait until one of our own followers ends; with none (runs of an earlier call), until the runs going end.
-wait_one() { if [ -n "$(jobs -p)" ]; then wait -n; else box runs --follow --pod "$prefix-*" >/dev/null; fi; }
+# Wait until one run ends; runs of an earlier call get a follower here first.
+wait_one() {
+  if [ -z "$(jobs -p)" ]; then
+    box runs --pod "$prefix-*" 2>/dev/null | while IFS=$'\t' read -r h b id _; do echo "$h $b $id"; done > "$out/.live.$$"
+    while read -r h b id; do box log "$id" --follow --host "$h" --pod "$b" >/dev/null 2>&1 & done < "$out/.live.$$"
+  fi
+  wait -n
+}
 
 for f in "$@"; do
   [ -f "models/$f" ] || cp --reflink=auto "$src/$f" "models/$f" || { echo "cannot get models/$f" >&2; exit 2; }
@@ -44,7 +55,10 @@ for f in "$@"; do
   skip=""
   while :; do
     host=$(free_host)
-    if [ -z "$host" ]; then skip=""; wait_one; continue; fi
+    if [ -z "$host" ]; then skip=""
+      # Nothing of ours going and every server too loaded: start on the least loaded one anyway.
+      if [ -z "$(jobs -p)" ] && [ -z "$(live)" ]; then force=1; host=$(free_host); force=""; [ -n "$host" ] || { wait_one; continue; }; else wait_one; continue; fi
+    fi
     # A refusal for room (exit 75) on a host below the cap means its memory is full: try the next host;
     # when all refused or are full, wait for a run to end. With none of our own runs going, ask with --wait.
     wflag=""
@@ -67,5 +81,5 @@ done
 wait
 rc=0
 [ -s "$failed" ] && { echo "failed runs:" >&2; cat "$failed" >&2; rc=1; }
-rm -f "$failed"
+rm -f "$failed" "$out/.live.$$"
 exit $rc
