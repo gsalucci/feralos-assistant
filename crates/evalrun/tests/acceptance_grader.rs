@@ -745,7 +745,7 @@ fn groups_of_three_runs_use_the_mean_count_too() {
             .collect();
         run_of(model, records)
     };
-    let rep = report(&[mk("a", 7), mk("b", 8), mk("c", 9)]).expect("report");
+    let rep = report(&[mk("m", 7), mk("m", 8), mk("m", 9)]).expect("report");
     assert_eq!(rep.per_kind["act"].count, 8);
     assert_eq!(rep.per_module["services"].count, 8);
     assert_interval(

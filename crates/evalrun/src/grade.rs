@@ -77,10 +77,12 @@ fn balanced_length(s: &str) -> Option<usize> {
 /// none. A trailing comma inside the object makes it invalid JSON: not an object.
 ///
 /// The fence needs no stripping of its own: the scan starts at the first `{`, and a fence marker
-/// holds none. A reasoning block that never closes leaves no answer. An opening brace that never
-/// closes is skipped, the next one is tried; a balanced pair that is not JSON is the answer
-/// attempt, so the answer is `None` (the objects after it are not looked at). Repeated keys: the
-/// last one wins (`serde_json`).
+/// holds none. A reasoning block that never closes leaves no answer. A reasoning block whose
+/// opening tag the server already put in the template (only `...</think> answer` arrives) is
+/// cut at its closing tag. An opening brace that never closes is skipped, the next one is tried;
+/// a balanced pair that is not JSON (`{module}` in prose, a trailing comma) is skipped as a
+/// whole, so what sits inside it is not taken for the answer. Repeated keys: the last one wins
+/// (`serde_json`).
 pub fn extract_object(text: &str) -> Option<Value> {
     let mut rest = text.trim_start();
     'blocks: loop {
@@ -92,11 +94,23 @@ pub fn extract_object(text: &str) -> Option<Value> {
         }
         break;
     }
+    // Opening tag missing: everything up to the first closing tag is reasoning.
+    for tag in REASONING_TAGS {
+        if let Some((_, after)) = rest.split_once(&format!("</{tag}>")) {
+            rest = after;
+            break;
+        }
+    }
     let mut from = 0;
     while let Some(offset) = rest[from..].find('{') {
         let start = from + offset;
         match balanced_length(&rest[start..]) {
-            Some(len) => return serde_json::from_str(&rest[start..start + len]).ok(),
+            Some(len) => {
+                if let Ok(v) = serde_json::from_str(&rest[start..start + len]) {
+                    return Some(v);
+                }
+                from = start + len;
+            }
             None => from = start + 1,
         }
     }

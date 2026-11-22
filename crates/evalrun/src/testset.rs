@@ -102,13 +102,13 @@ fn tool_of<'a>(tools: &'a ToolList, module: &str, action: &str) -> Option<&'a To
         .find(|t| t.module == module && t.action == action)
 }
 
-/// A value that satisfies the matcher, for the deserialization check.
-fn representative(m: &Matcher) -> Value {
+/// The values that satisfy the matcher, for the deserialization check: each `any_of` spelling.
+fn representatives(m: &Matcher) -> Vec<Value> {
     match m {
-        Matcher::Exact(v) => v.clone(),
-        Matcher::AnyOf(vs) => vs[0].clone(),
-        Matcher::Free => Value::from("x"),
-        Matcher::Set(vs) => Value::Array(vs.clone()),
+        Matcher::Exact(v) => vec![v.clone()],
+        Matcher::AnyOf(vs) => vs.clone(),
+        Matcher::Free => vec![Value::from("x")],
+        Matcher::Set(vs) => vec![Value::Array(vs.clone())],
     }
 }
 
@@ -178,16 +178,25 @@ fn check_case(case: &Case, tools: &ToolList) -> Vec<Violation> {
                 if unknown {
                     continue;
                 }
-                let mut call = Map::new();
-                call.insert("action".into(), Value::from(action.as_str()));
-                for (name, m) in args {
-                    call.insert(name.clone(), representative(m));
-                }
-                if let Err(e) = serde_json::from_value::<Action>(clean_action(tool, &call)) {
-                    out.push(violation(
-                        ViolationKind::NotDeserializable,
-                        format!("{id}: {e}"),
-                    ));
+                // One call per spelling: every value an `any_of` lists must deserialize.
+                let width = args
+                    .values()
+                    .map(|m| representatives(m).len())
+                    .max()
+                    .unwrap_or(1);
+                for i in 0..width {
+                    let mut call = Map::new();
+                    call.insert("action".into(), Value::from(action.as_str()));
+                    for (name, m) in args {
+                        let vs = representatives(m);
+                        call.insert(name.clone(), vs[i.min(vs.len() - 1)].clone());
+                    }
+                    if let Err(e) = serde_json::from_value::<Action>(clean_action(tool, &call)) {
+                        out.push(violation(
+                            ViolationKind::NotDeserializable,
+                            format!("{id}: {e}"),
+                        ));
+                    }
                 }
             }
         }
@@ -197,7 +206,7 @@ fn check_case(case: &Case, tools: &ToolList) -> Vec<Violation> {
 
 /// Parse and check a whole cases file against the tool list: every line parses, every matcher is
 /// well formed, module, action and parameter names exist, the expected action (each `exact` value,
-/// the first `any_of` value, `set` as the array, `free` as `"x"`) deserializes into
+/// each `any_of` value, `set` as the array, `free` as `"x"`) deserializes into
 /// `ursine_api::Action`, an ask names a parameter of its module, and ids are unique in the file.
 /// Beyond the plan: an `act` case must mention every required parameter of its action (a
 /// parameter without a matcher would accept any value).

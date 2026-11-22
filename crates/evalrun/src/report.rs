@@ -120,7 +120,8 @@ fn median_of(runs: &[Run], pick: impl Fn(Timings) -> Option<f64>) -> Option<f64>
     median(&each)
 }
 
-/// Same case list and same settings (the model may differ: it is not a setting of the run).
+/// Same case list and same settings. The model is checked by `one_model`: it is one value per
+/// side of a comparison, not per call.
 fn same_runs(runs: &[&Run]) -> Result<(), String> {
     let first = runs[0];
     let ids = |r: &Run| -> Vec<(String, String, String)> {
@@ -145,6 +146,17 @@ fn same_runs(runs: &[&Run]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// All the runs are of one model.
+fn one_model(runs: &[&Run]) -> Result<(), String> {
+    match runs.iter().find(|r| r.header.model != runs[0].header.model) {
+        Some(r) => Err(format!(
+            "the run files are of different models: {} and {}",
+            runs[0].header.model, r.header.model
+        )),
+        None => Ok(()),
+    }
 }
 
 fn group(per_run: &[usize], n: usize) -> Group {
@@ -184,7 +196,9 @@ pub fn report(runs: &[Run]) -> Result<Report, String> {
             runs.len()
         ));
     }
-    same_runs(&runs.iter().collect::<Vec<_>>())?;
+    let all = runs.iter().collect::<Vec<_>>();
+    one_model(&all)?;
+    same_runs(&all)?;
     let groups = |key: &dyn Fn(&Record) -> String| -> BTreeMap<String, Group> {
         tally(runs, key)
             .into_iter()
@@ -339,7 +353,8 @@ fn majority_of(runs: &[Run]) -> Vec<Verdict> {
         .collect()
 }
 
-/// Each side is three runs of one model. Refuses file sets of other sizes, different case lists,
+/// Each side is three runs of one model (the two sides may be different models). Refuses file
+/// sets of other sizes, sides of mixed models, different case lists,
 /// and settings (strategy, constrain, cases hash, prompt hash) that differ anywhere.
 pub fn compare(a: &[Run], b: &[Run]) -> Result<Comparison, String> {
     if a.len() != 3 || b.len() != 3 {
@@ -349,6 +364,8 @@ pub fn compare(a: &[Run], b: &[Run]) -> Result<Comparison, String> {
             b.len()
         ));
     }
+    one_model(&a.iter().collect::<Vec<_>>())?;
+    one_model(&b.iter().collect::<Vec<_>>())?;
     same_runs(&a.iter().chain(b).collect::<Vec<_>>())?;
     let (a_verdicts, b_verdicts) = (majority_of(a), majority_of(b));
     let pairs = || a_verdicts.iter().zip(&b_verdicts);

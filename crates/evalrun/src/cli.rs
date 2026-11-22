@@ -252,23 +252,9 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let frozen_text = read_text(&data.join("cases/test.jsonl")).unwrap_or_default();
     let recorded = read_text(&data.join("cases/test.sha256")).unwrap_or_default();
     let cases_sha256 = sha256_hex(&cases_bytes);
-    match decide(&cases_bytes, &cases, &frozen_text, &recorded) {
-        Decision::Refuse(why) => return Err(format!("refused: {why}")),
-        Decision::Free => {}
-        Decision::Frozen { hash } => {
-            let log = data.join("cases/test-runs.log");
-            let line = format!(
-                "{}\t{}\t{strategy}\t{hash}\n",
-                timestamp(),
-                f.get("--model").copied().unwrap_or_default()
-            );
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&log)
-                .and_then(|mut file| file.write_all(line.as_bytes()))
-                .map_err(|e| format!("{}: {e}", log.display()))?;
-        }
+    let decision = decide(&cases_bytes, &cases, &frozen_text, &recorded);
+    if let Decision::Refuse(why) = &decision {
+        return Err(format!("refused: {why}"));
     }
 
     let config = RunConfig {
@@ -290,6 +276,17 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         records,
     };
     run.write(out_path)?;
+    // Logged once the run exists: a command that ran nothing leaves no line.
+    if let Decision::Frozen { hash } = decision {
+        let log = data.join("cases/test-runs.log");
+        let line = format!("{}\t{}\t{strategy}\t{hash}\n", timestamp(), config.model);
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log)
+            .and_then(|mut file| file.write_all(line.as_bytes()))
+            .map_err(|e| format!("{}: {e}", log.display()))?;
+    }
     writeln!(
         out,
         "wrote {} records to {}",
