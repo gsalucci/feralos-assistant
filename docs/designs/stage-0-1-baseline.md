@@ -170,8 +170,8 @@ does not change the computation of a case. Every table figure comes from 3 runs:
 3 per-run accuracies, and its Wilson 95% interval is computed once from that mean taken as a count out of 500
 (the rounded value of 500 times the mean, over 500 cases), never from one run's interval and never from the
 1500 pooled verdicts, which are correlated; `evalrun report <file>` stays the per-run figure, and the table's
-mean and interval are produced by `evalrun report <run1> <run2> <run3>`, which applies this rule and refuses
-file sets of other sizes or different case lists. Timings are the median of the runs; the first 5 cases of each run are a warm-up and are excluded from
+figures come from the three-file form `evalrun report <run1> <run2> <run3>`, which applies this rule and exits
+with an error for any other number of files (one, two, four) and for files whose case lists differ. Timings are the median of the runs; the first 5 cases of each run are a warm-up and are excluded from
 the timings. The table also prints the number of cases whose verdict differed between runs (the flip rate).
 
 ### 4. `bench/`: the measuring environment
@@ -233,6 +233,11 @@ with the chosen model, the tied set, and what would change the choice.
    an ask in the expected module naming a listed parameter; a test routes step one to a wrong module and then asks a
    listed parameter and must get `wrong_module`; a test runs `evalrun compare` on two models whose run 1 and run 3
    disagree and must get the majority-verdict result; a guessed action in an `ambiguous` case is `wrong_kind`.
+   Three-file report: a test feeds `evalrun report` three run files with 400, 410 and 420 passes out of 500 and
+   must get mean accuracy 0.82 and the Wilson 95% interval of 410 out of 500 (not the interval of the pooled 1500
+   verdicts, not that of the first run, not the mean of the three intervals); a second test feeds runs with 401,
+   410 and 420 passes (mean 410.33, rounded count 410) and expects the same interval; further tests feed two files,
+   four files, and three files with different case lists, and each must exit with an error and print no figures.
 3. Test-set integrity: every `expect` deserializes and every matcher is well formed; no family appears in both
    files; no module-and-action target template (see "Split by family") appears in both files and no such pair
    reaches template similarity 0.8, with a fixture pair `restart the ssh server` and `restart the nginx server`
