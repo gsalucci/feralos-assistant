@@ -321,3 +321,18 @@ fn row_script_reads_each_peak_once_after_its_runs_before_stopping() {
             && lib.contains("LIMIT=1500m")
     );
 }
+
+/// A memory run that lost requests, or whose server was killed, makes the row ineligible even
+/// when the few answered cases were fast and small.
+#[test]
+fn a_memory_run_with_failed_requests_or_a_kill_is_not_eligible() {
+    for (failed, killed, survived) in [(59, false, true), (0, true, true), (0, false, false)] {
+        let mut bad = row("bad", "on", "c1", 900, 95);
+        bad.meta.memory_run.failed_requests = failed;
+        bad.meta.memory_run.oom_killed = killed;
+        bad.meta.memory_run.survived = survived;
+        let d = winner(&[bad, row("good", "on", "c2", 1100, 60)]);
+        assert_eq!(d.eligible, ["good"], "{failed} {killed} {survived}");
+        assert_eq!(d.winner.as_deref(), Some("good"));
+    }
+}

@@ -68,4 +68,13 @@ for h in h1 h2; do
   [ -s "$STATE/count.$h" ] || { echo "FAIL: $h never used"; exit 1; }
 done
 [ "$(wc -l <"$STATE/pulled")" = 10 ] && [ "$(wc -l <"$STATE/stopped")" = 10 ] || { echo "FAIL: pull or stop count"; exit 1; }
+# A model file that was already in models/ is not ours to delete when its run ends.
+printf precious >models/t-keep.gguf
+: >"$tmp/src/t-keep.gguf"
+rm -f "$STATE"/runs/*
+PATH="$tmp/bin:$PATH" MODEL_SRC="$tmp/src" HOSTS="h2" POD_PREFIX=t bash bench/box-sweep.sh on data/cases/dev.jsonl "$tmp/out2" t-keep.gguf >/dev/null 2>&1 &
+keep=$!
+until ! kill -0 "$keep" 2>/dev/null; do rm -f "$STATE"/runs/*; done
+wait "$keep" || true
+[ "$(cat models/t-keep.gguf 2>/dev/null)" = precious ] || { echo "FAIL: the sweep deleted a model file it did not copy"; exit 1; }
 echo "ok"

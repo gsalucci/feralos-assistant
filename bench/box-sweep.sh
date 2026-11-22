@@ -50,7 +50,9 @@ wait_one() {
 }
 
 for f in "$@"; do
-  [ -f "models/$f" ] || cp --reflink=auto "$src/$f" "models/$f" || { echo "cannot get models/$f" >&2; exit 2; }
+  copied=""
+  # Only a copy made here is removed when the run ends; a model file the owner put there stays.
+  [ -f "models/$f" ] || { cp --reflink=auto "$src/$f" "models/$f" || { echo "cannot get models/$f" >&2; exit 2; }; copied=1; }
   pod="$prefix-$(basename "$f" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')-$setting"
   skip=""
   while :; do
@@ -75,7 +77,7 @@ for f in "$@"; do
     box log "$id" --follow --host "$host" --pod "$pod" >"$out/$pod.log" 2>&1 || echo "$f exit $?" >>"$failed"
     box pull "$out" --host "$host" --pod "$pod" >/dev/null 2>&1 || { echo "$f pull failed" >>"$failed"; }
     box stop --host "$host" --pod "$pod" >/dev/null 2>&1 || true
-    rm -f "models/$f"
+    if [ -n "$copied" ]; then rm -f "models/$f"; fi
   ) &
 done
 wait

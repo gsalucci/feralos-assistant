@@ -433,7 +433,7 @@ impl Ctx<'_> {
     ) -> (StepRecord, Option<String>, Vec<String>) {
         let mut events = Vec::new();
         let mut record = self.step_two(case, module, escape, false);
-        if extract_object(&record.answer).is_some_and(|o| o.get("no_action").is_some()) {
+        if escape && extract_object(&record.answer).is_some_and(|o| o.get("no_action").is_some()) {
             return (record, None, events);
         }
         if !self.opts.gates.span {
@@ -480,7 +480,12 @@ pub fn run_gated(
             .chain(["none".into()])
             .collect(),
     };
-    order_cases(cases)
+    let ordered: Vec<&Case> = if config.keep_order {
+        cases.iter().collect()
+    } else {
+        order_cases(cases)
+    };
+    ordered
         .into_iter()
         .filter(|c| !(opts.oracle && c.kind == CaseKind::NoAction))
         .map(|case| {

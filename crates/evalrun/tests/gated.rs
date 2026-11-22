@@ -694,3 +694,46 @@ fn saved_prompt_states_are_restored_for_unchanged_prompts_only() {
         "another prompt, no restore"
     );
 }
+
+/// Without the fallback gate no escape is offered: a step-two `no_action` is graded as it is and
+/// no fallback step runs.
+#[test]
+fn without_the_fallback_gate_a_no_action_answer_does_not_start_a_fallback() {
+    let script = vec![
+        Reply::Body(reply_with("services", &[("services", -0.1)], false)),
+        Reply::say(r#"{"no_action":true}"#),
+    ];
+    let (records, stand_in) = go(script, &cases(&[ACT]), &Options::default());
+    assert_eq!(stand_in.requests().len(), 2, "step one and step two only");
+    assert!(records[0].gate.as_ref().unwrap().events.is_empty());
+}
+
+/// `keep_order` runs the gated strategy in the file order too.
+#[test]
+fn gated_runs_follow_keep_order() {
+    let all = cases(&[ACT, ASK, NONE]);
+    let sorted: Vec<&str> = evalrun::run::order_cases(&all)
+        .iter()
+        .map(|c| c.id.as_str())
+        .collect();
+    assert_ne!(
+        sorted,
+        ["c1", "c2", "c3"],
+        "the fixture is not already sorted"
+    );
+    let script = (0..3)
+        .map(|_| Reply::Body(reply_with("none", &[("none", -0.1)], false)))
+        .collect();
+    let stand_in = StandIn::start(script);
+    let mut cfg = config(&stand_in.base, true);
+    cfg.keep_order = true;
+    let records = run_gated(
+        &cfg,
+        &real_prompts(),
+        &all,
+        &real_tools(),
+        &Options::default(),
+    );
+    let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["c1", "c2", "c3"]);
+}

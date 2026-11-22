@@ -290,8 +290,8 @@ pub fn analyze(rows: &[RowInput], tools: &ToolList) -> Result<Analysis, String> 
     })
 }
 
-/// The decision rule: eligibility and the tie-break read only the `on` rows. Eligible means at
-/// most 1500 MiB peak at the capped prompt cache, at least 5 generated tokens per second, at most
+/// The decision rule: eligibility and the tie-break read only the `on` rows. Eligible means a memory run that survived with no killed server and no failed
+/// request, at most 1500 MiB peak at the capped prompt cache, at least 5 generated tokens per second, at most
 /// 20 seconds per case at the capped prompt cache (the state a 4 GB machine is in), and not a
 /// defect. The top model has the highest mean accuracy (a tie of means goes to the lower peak,
 /// then the name); every eligible model whose majority-verdict difference to it is not
@@ -311,6 +311,9 @@ fn decide(rows: &[RowInput], lines: &[Line]) -> Result<Decision, String> {
                 && t.generation_tokens_per_second
                     .is_some_and(|g| g >= MIN_GENERATION_TOKENS_PER_SECOND)
                 && l.capped_seconds.is_some_and(|s| s <= MAX_SECONDS_PER_CASE)
+                && l.memory_run.survived
+                && !l.memory_run.oom_killed
+                && l.memory_run.failed_requests == 0
         })
         .collect();
     let by_peak = |a: &&(&RowInput, &Line), b: &&(&RowInput, &Line)| {

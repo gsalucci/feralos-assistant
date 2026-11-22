@@ -49,6 +49,11 @@ slot_host=${keep_slots:-$out/slots-$label}
 docker_extra=()
 if [ "$slots" = yes ]; then
   mkdir -p "$slot_host"
+  # A state belongs to one model: the folder records its model (file name and size) and is not reused for another.
+  identity="$model_file $(stat -c %s "$models_dir/$model_file")"
+  if ls "$slot_host"/*.bin >/dev/null 2>&1 && [ "$(cat "$slot_host/.model" 2>/dev/null)" != "$identity" ]; then
+    die "$slot_host holds states of another model (or none is recorded); give an empty --slot-dir"
+  fi
   docker_extra=(-v "$slot_host:/slots")
   extra+=(--slot-save-path /slots)
 fi
@@ -88,6 +93,7 @@ if [ "$slots" = yes ]; then
     "$evalrun" prepare-slots --endpoint "http://127.0.0.1:$port" --model "$model_file" --slot-dir "$slot_host" \
       --data-dir "$ROOT/data" >"$out/$label.prepare.txt"
     prep_s=$(echo "$(date +%s.%N) - $t0" | bc)
+    echo "$identity" >"$slot_host/.model"
   fi
   slot_mb=$(du -sm "$slot_host" | cut -f1)
   slot_arg=(--slot-dir "$slot_host")
