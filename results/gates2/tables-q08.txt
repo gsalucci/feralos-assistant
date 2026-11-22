@@ -1,0 +1,110 @@
+## q08: step one alone
+run | act module right | none declined | ambiguous module right | invalid
+results/gates2/q08/base.jsonl | 116/140 | 1/100 | 82/100 | 0
+results/gates2/q08/reverse.jsonl | 101/140 | 9/100 | 79/100 | 0
+results/gates2/q08/labels.jsonl | 114/140 | 2/100 | 74/100 | 0
+results/gates2/q08/labels-rev.jsonl | 110/140 | 0/100 | 82/100 | 0
+results/gates2/q08/router.jsonl | 84/140 | 3/100 | 67/100 | 0
+results/gates2/router/names-0.jsonl | 120/140 | 0/100 | 89/100 | 0
+results/gates2/router/names-2.5.jsonl | 119/140 | 44/100 | 89/100 | 0
+results/gates2/router/full-0.jsonl | 130/140 | 0/100 | 93/100 | 0
+results/gates2/router/full-4.5.jsonl | 121/140 | 65/100 | 87/100 | 0
+## q08: step-one decisions changed by reversing the module order
+step-one decisions changed by the reversed order: 116/340
+labels: step-one decisions changed by the reversed order: 123/340
+## q08: end to end, paired with the baseline (gained/lost cases)
+base+none                    | act  68 (+0/-0) | none   1 (+0/-0) | ambiguous   0 (+0/-0) | all  69 (+0/-0)
+span                         | act  68 (+0/-0) | none   1 (+0/-0) | ambiguous  29 (+29/-0) | all  98 (+29/-0)
+optional                     | act  74 (+6/-0) | none   1 (+0/-0) | ambiguous   0 (+0/-0) | all  75 (+6/-0)
+optional+span                | act  74 (+6/-0) | none   1 (+0/-0) | ambiguous  29 (+29/-0) | all 104 (+35/-0)
+null                         | act  68 (+1/-1) | none   1 (+0/-0) | ambiguous   1 (+1/-0) | all  70 (+2/-1)
+null+span                    | act  68 (+1/-1) | none   1 (+0/-0) | ambiguous  27 (+27/-0) | all  96 (+28/-1)
+null+optional                | act  74 (+7/-1) | none   1 (+0/-0) | ambiguous   1 (+1/-0) | all  76 (+8/-1)
+null+optional+span           | act  74 (+7/-1) | none   1 (+0/-0) | ambiguous  27 (+27/-0) | all 102 (+34/-1)
+labels                       | act  67 (+4/-5) | none   2 (+1/-0) | ambiguous   0 (+0/-0) | all  69 (+5/-5)
+labels+span                  | act  67 (+4/-5) | none   2 (+1/-0) | ambiguous  23 (+23/-0) | all  92 (+28/-5)
+labels+optional+span         | act  73 (+10/-5) | none   2 (+1/-0) | ambiguous  23 (+23/-0) | all  98 (+34/-5)
+labels+null+optional+span    | act  72 (+10/-6) | none   2 (+1/-0) | ambiguous  21 (+21/-0) | all  95 (+32/-6)
+router                       | act  43 (+1/-26) | none   3 (+3/-1) | ambiguous   1 (+1/-0) | all  47 (+5/-27)
+router+span                  | act  43 (+1/-26) | none   3 (+3/-1) | ambiguous  25 (+25/-0) | all  71 (+29/-27)
+router+optional+span         | act  49 (+7/-26) | none   3 (+3/-1) | ambiguous  25 (+25/-0) | all  77 (+35/-27)
+router+null+optional+span    | act  48 (+7/-27) | none   3 (+3/-1) | ambiguous  24 (+24/-0) | all  75 (+34/-28)
+router-only-names            | act  67 (+4/-5) | none  44 (+44/-1) | ambiguous   1 (+1/-0) | all 112 (+49/-6)
+router-only-full             | act  71 (+9/-6) | none  65 (+65/-1) | ambiguous   0 (+0/-0) | all 136 (+74/-7)
+router-only-full+optional+span | act  79 (+17/-6) | none  65 (+65/-1) | ambiguous  30 (+30/-0) | all 174 (+112/-7)
+router-only-full+all         | act  79 (+18/-7) | none  65 (+65/-1) | ambiguous  28 (+28/-0) | all 172 (+111/-8)
+## q08: null events of the null gate (replay on the null oracle run), by kind and verdict
+      2 act	wrong_kind
+      1 ambiguous	pass
+-- cases of the baseline that passed and fail under null alone
+act packages_nix-listnixupdates-309 wrong_kind
+## q08: decline thresholds fitted on the even half, reported on the odd half
+-- labels
+fitted margin threshold 1.00: fit 38 -> 69 passes; held out 31 -> 64 passes (act 26/69, none 38/50, ambiguous 0/51)
+fitted none threshold 1.25: fit 38 -> 42 passes; held out 31 -> 33 passes (act 30/69, none 3/50, ambiguous 0/51)
+-- router
+fitted margin threshold 3.75: fit 24 -> 50 passes; held out 23 -> 50 passes (act 1/69, none 49/50, ambiguous 0/51)
+fitted none threshold 5.50: fit 24 -> 48 passes; held out 23 -> 48 passes (act 3/69, none 45/50, ambiguous 0/51)
+-- plain (first word piece only)
+fitted margin threshold 3.00: fit 37 -> 67 passes; held out 32 -> 61 passes (act 19/69, none 42/50, ambiguous 0/51)
+fitted none threshold 3.50: fit 37 -> 47 passes; held out 32 -> 40 passes (act 29/69, none 11/50, ambiguous 0/51)
+## q08: argument error classes (oracle run, true module)
+results/gates2/q08/oracle.jsonl: 39 wrong_arguments cases (2 asked a parameter the case does not accept)
+class | cases with it | only that class
+extra optional argument, its value is in the request | 9 | 8
+value placed in the wrong field | 7 | 5
+wrong choice from a fixed list or flag | 7 | 6
+text taken from the request, but the wrong piece | 6 | 2
+text almost right (one contains the other) | 5 | 2
+extra optional argument, its value is not in the request | 4 | 3
+text not in the request (invented) | 3 | 1
+asked another parameter than the case accepts | 2 | 2
+list or object value differs | 2 | 1
+wrong number | 2 | 1
+
+extra optional argument, its value is in the request
+  apparmor-easyprof-140: create a draft profile for /usr/bin/ffmpeg with easyprof | template: got "ffmpeg" want (not mentioned: must equal the default)
+  logs-read-from-120: read the syslog file forward from byte 1000 | lines: got 1 want (not mentioned: must equal the default)
+  niri-validateniriconfig-343: check whether my niri config is valid | proposed: got "check" want (not mentioned: must equal the default)
+
+value placed in the wrong field
+  network-connect-wifi-088: sunflower42 is the key for the network guestnet, join it | ssid: got "sunflower42" want Exact(String("guestnet"))
+  network-connect-wifi-088: sunflower42 is the key for the network guestnet, join it | password: got "guestnet" want Exact(String("sunflower42"))
+  packages_nix-add-repo-009: create the registry shortcut small for github:NixOS/nixpkgs/nixos-unstable-small | name: got "github:NixOS/nixpkgs/nixos-unstable-small" want Exact(String("small"))
+
+wrong choice from a fixed list or flag
+  config-net-off-003: ursine should stop managing the network, disable that module | value: got "auto" want Exact(Bool(false))
+  config-users-on-005: make sure the users module of ursine is enabled, whatever detection says | value: got "auto" want Exact(Bool(true))
+  packages_flatpak-add-remote-034: add the flatpak remote kdeapps at https://distribute.kde.org/kdeapps.flatpakrepo for my user | system: got true want Exact(Bool(false))
+
+text taken from the request, but the wrong piece
+  disks-partition-create-081: create a partition on /dev/sdd from 2 MiB to 51200 MiB | confirm_device: got "" want Exact(String("/dev/sdd"))
+  firewall-zone-work-057: set the default zone of firewalld to work | zone: got "default" want Exact(String("work"))
+  niri-hotkeys-115: do not show the niri hotkey overlay at startup | section: got "niri_startup" want Exact(String("hotkey-overlay"))
+
+text almost right (one contains the other)
+  logs-read-from-120: read the syslog file forward from byte 1000 | file: got "/var/log/syslog" want Exact(String("syslog"))
+  logs-search-121: search the syslog for 'link down' | file: got "/var/log/syslog" want Exact(String("syslog"))
+  niri-mouse-114: make my mouse acceleration flat in niri | value: got "flat" want Exact(Object {"accel_profile": String("flat")})
+
+extra optional argument, its value is not in the request
+  logs-search-121: search the syslog for 'link down' | limit: got 100 want (not mentioned: must equal the default)
+  packages_nix-diffclosures-312: show the closure difference between the last two nix generations | generation: got 2 want (not mentioned: must equal the default)
+  printers-cancelprinterjobs-322: cancel every pending print job | printer: got "all" want (not mentioned: must equal the default)
+
+text not in the request (invented)
+  disks-format-080: format /dev/sdd1 as xfs | confirm_device: got "true" want Exact(String("/dev/sdd1"))
+  niri-hotkeys-115: do not show the niri hotkey overlay at startup | value: got "hide_hotkey_overlay" want Exact(Object {"skip_at_startup": Bool(true)})
+  packages_nix-add-repo-009: create the registry shortcut small for github:NixOS/nixpkgs/nixos-unstable-small | url: got "https://github.com/NixOS/nixpkgs/nixos-unstable-small" want Exact(String("github:NixOS/nixpkgs/nixos-unstable-small"))
+
+asked another parameter than the case accepts
+  printers-ask-pause-printer-150: hold the printer while I change the toner | asked String("printer")
+  services-ask-serviceaction-394: do something about the seatd service, it is acting up | asked String("name")
+
+list or object value differs
+  firewall-create-066: create a custom firewall service called mcserver that covers tcp 25565 | ports: got ["25565"] want Set([String("25565/tcp")])
+  logs-read-from-120: read the syslog file forward from byte 1000 | cursor: got {"mode":"from","offset":1} want Exact(Object {"mode": String("from"), "offset": Number(1000)})
+
+wrong number
+  disks-partition-create-081: create a partition on /dev/sdd from 2 MiB to 51200 MiB | end_mib: got 5 want Exact(Number(51200))
+  system-job-poll-001: what has job 9e1d44c07fa2b3a8 written to its log since byte 2048? | offset: got 2 want Exact(Number(2048))

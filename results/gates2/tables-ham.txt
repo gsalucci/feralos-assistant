@@ -1,0 +1,94 @@
+## ham: step one alone
+run | act module right | none declined | ambiguous module right | invalid
+results/gates2/ham/base.jsonl | 122/140 | 41/100 | 92/100 | 0
+results/gates2/ham/reverse.jsonl | 121/140 | 52/100 | 90/100 | 0
+results/gates2/ham/labels.jsonl | 114/140 | 22/100 | 85/100 | 0
+results/gates2/ham/labels-rev.jsonl | 111/140 | 19/100 | 82/100 | 0
+results/gates2/ham/router.jsonl | 96/140 | 34/100 | 80/100 | 0
+results/gates2/ham/router-rev.jsonl | 113/140 | 27/100 | 85/100 | 0
+results/gates2/router/names-0.jsonl | 120/140 | 0/100 | 89/100 | 0
+results/gates2/router/names-2.5.jsonl | 119/140 | 44/100 | 89/100 | 0
+results/gates2/router/full-0.jsonl | 130/140 | 0/100 | 93/100 | 0
+results/gates2/router/full-4.5.jsonl | 121/140 | 65/100 | 87/100 | 0
+## ham: step-one decisions changed by reversing the module order
+step-one decisions changed by the reversed order: 38/340
+labels: step-one decisions changed by the reversed order: 115/340
+router: step-one decisions changed by the reversed order: 77/340
+## ham: end to end, paired with the baseline (gained/lost cases)
+base+none                    | act  96 (+0/-0) | none  41 (+0/-0) | ambiguous   0 (+0/-0) | all 137 (+0/-0)
+span                         | act  96 (+0/-0) | none  41 (+0/-0) | ambiguous  41 (+41/-0) | all 178 (+41/-0)
+optional                     | act  97 (+1/-0) | none  41 (+0/-0) | ambiguous   0 (+0/-0) | all 138 (+1/-0)
+optional+span                | act  97 (+1/-0) | none  41 (+0/-0) | ambiguous  41 (+41/-0) | all 179 (+42/-0)
+null                         | act  95 (+0/-1) | none  41 (+0/-0) | ambiguous   0 (+0/-0) | all 136 (+0/-1)
+null+span                    | act  95 (+0/-1) | none  41 (+0/-0) | ambiguous  39 (+39/-0) | all 175 (+39/-1)
+null+optional                | act  96 (+1/-1) | none  41 (+0/-0) | ambiguous   0 (+0/-0) | all 137 (+1/-1)
+null+optional+span           | act  96 (+1/-1) | none  41 (+0/-0) | ambiguous  39 (+39/-0) | all 176 (+40/-1)
+labels                       | act  91 (+2/-7) | none  22 (+3/-22) | ambiguous   0 (+0/-0) | all 113 (+5/-29)
+labels+span                  | act  91 (+2/-7) | none  22 (+3/-22) | ambiguous  36 (+36/-0) | all 149 (+41/-29)
+labels+optional+span         | act  92 (+3/-7) | none  22 (+3/-22) | ambiguous  36 (+36/-0) | all 150 (+42/-29)
+labels+null+optional+span    | act  91 (+3/-8) | none  22 (+3/-22) | ambiguous  35 (+35/-0) | all 148 (+41/-30)
+router                       | act  74 (+6/-28) | none  34 (+14/-21) | ambiguous   0 (+0/-0) | all 108 (+20/-49)
+router+span                  | act  74 (+6/-28) | none  34 (+14/-21) | ambiguous  34 (+34/-0) | all 142 (+54/-49)
+router+optional+span         | act  74 (+6/-28) | none  34 (+14/-21) | ambiguous  34 (+34/-0) | all 142 (+54/-49)
+router+null+optional+span    | act  73 (+6/-29) | none  34 (+14/-21) | ambiguous  32 (+32/-0) | all 139 (+52/-50)
+router-only-names            | act  93 (+8/-11) | none  44 (+15/-12) | ambiguous   0 (+0/-0) | all 137 (+23/-23)
+router-only-full             | act  95 (+9/-10) | none  65 (+29/-5) | ambiguous   0 (+0/-0) | all 160 (+38/-15)
+router-only-full+optional+span | act  96 (+10/-10) | none  65 (+29/-5) | ambiguous  40 (+40/-0) | all 201 (+79/-15)
+router-only-full+all         | act  96 (+10/-10) | none  65 (+29/-5) | ambiguous  37 (+37/-0) | all 198 (+76/-15)
+## ham: null events of the null gate (replay on the null oracle run), by kind and verdict
+-- cases of the baseline that passed and fail under null alone
+act users-create-admin-105 wrong_arguments
+## ham: decline thresholds fitted on the even half, reported on the odd half
+-- labels
+fitted margin threshold 1.25: fit 60 -> 83 passes; held out 53 -> 67 passes (act 34/69, none 33/50, ambiguous 0/51)
+fitted none threshold 1.75: fit 60 -> 74 passes; held out 53 -> 62 passes (act 38/69, none 24/50, ambiguous 0/51)
+-- router
+fitted margin threshold 0.75: fit 59 -> 65 passes; held out 49 -> 57 passes (act 26/69, none 31/50, ambiguous 0/51)
+fitted none threshold 2.00: fit 59 -> 70 passes; held out 49 -> 58 passes (act 17/69, none 41/50, ambiguous 0/51)
+-- plain (first word piece only)
+fitted margin threshold 1.25: fit 74 -> 82 passes; held out 63 -> 75 passes (act 41/69, none 34/50, ambiguous 0/51)
+fitted none threshold 2.25: fit 74 -> 82 passes; held out 63 -> 73 passes (act 41/69, none 32/50, ambiguous 0/51)
+## ham: argument error classes (oracle run, true module)
+results/gates2/ham/oracle.jsonl: 21 wrong_arguments cases (0 asked a parameter the case does not accept)
+class | cases with it | only that class
+wrong choice from a fixed list or flag | 6 | 6
+text almost right (one contains the other) | 5 | 3
+list or object value differs | 4 | 4
+wrong number | 3 | 3
+extra optional argument, its value is not in the request | 2 | 2
+extra optional argument, its value is in the request | 1 | 1
+text not in the request (invented) | 1 | 0
+text taken from the request, but the wrong piece | 1 | 0
+
+wrong choice from a fixed list or flag
+  config-net-off-003: ursine should stop managing the network, disable that module | value: got "auto" want Exact(Bool(false))
+  config-users-on-005: make sure the users module of ursine is enabled, whatever detection says | value: got "auto" want Exact(Bool(true))
+  packages_flatpak-install-user-037: install org.kde.kdenlive from flathub, just for my account | system: got true want Exact(Bool(false))
+
+text almost right (one contains the other)
+  disks-format-080: format /dev/sdd1 as xfs | confirm_device: got "/dev/sdd" want Exact(String("/dev/sdd1"))
+  firewall-add-port-063: open tcp 5432 in the work zone, postgres clients need it | port: got "5432" want Exact(String("5432/tcp"))
+  niri-hotkeys-115: do not show the niri hotkey overlay at startup | section: got "hotkey_overlay" want Exact(String("hotkey-overlay"))
+
+list or object value differs
+  firewall-create-066: create a custom firewall service called mcserver that covers tcp 25565 | ports: got ["25565"] want Set([String("25565/tcp")])
+  logs-read-from-120: read the syslog file forward from byte 1000 | cursor: got {"mode":"from","offset":1} want Exact(Object {"mode": String("from"), "offset": Number(1000)})
+  network-static-095: give the connection office-lan the static address 10.1.2.40/24 with gateway 10.1.2.1 and dns 10.1.2.2 | addresses: got [] want Set([String("10.1.2.40/24")])
+
+wrong number
+  disks-partition-create-081: create a partition on /dev/sdd from 2 MiB to 51200 MiB | end_mib: got 5 want Exact(Number(51200))
+  logs-read-119: give me the most recent 40 lines from dmesg | lines: got 200 want Exact(Number(40))
+  system-job-poll-001: what has job 9e1d44c07fa2b3a8 written to its log since byte 2048? | offset: got 2 want Exact(Number(2048))
+
+extra optional argument, its value is not in the request
+  packages_nix-diffclosures-312: show the closure difference between the last two nix generations | generation: got 2 want (not mentioned: must equal the default)
+  packages_nix-rollback-311: go back one generation in my nix profile | generation: got 1 want (not mentioned: must equal the default)
+
+extra optional argument, its value is in the request
+  theming-apply-117: push the current theme to every app that supports it | show_minimize: got false want (not mentioned: must equal the default)
+
+text not in the request (invented)
+  niri-hotkeys-115: do not show the niri hotkey overlay at startup | value: got "false" want Exact(Object {"skip_at_startup": Bool(true)})
+
+text taken from the request, but the wrong piece
+  niri-mouse-114: make my mouse acceleration flat in niri | section: got "mouse_acceleration" want Exact(String("input.mouse"))

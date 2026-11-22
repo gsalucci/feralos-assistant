@@ -29,6 +29,14 @@ done
 args+=("router-only-names" "$R/names-2.5.jsonl" "$O" "" "router-only-full" "$R/full-4.5.jsonl" "$O" "" "router-only-full+optional+span" "$R/full-4.5.jsonl" "$O" "optional,span")
 have "$N" && args+=("router-only-full+all" "$R/full-4.5.jsonl" "$N" "null,optional,span")
 "$T" "$D" "$W" "${args[@]}"
+if have "$N"; then
+  echo "## $tag: null events of the null gate (replay on the null oracle run), by kind and verdict"
+  jq -rs '.[1:][] | select(.gate.events | map(startswith("null:")) | any) | [.kind, .verdict] | @tsv' "$W/null.jsonl" | sort | uniq -c
+  echo "-- cases of the baseline that passed and fail under null alone"
+  jq -rs '.[1:][] | [.id, .kind, .verdict] | @tsv' "$W/_base.jsonl" > "$W/b.tsv"
+  jq -rs '.[1:][] | [.id, .kind, .verdict] | @tsv' "$W/null.jsonl" > "$W/n.tsv"
+  join -t $'\t' <(sort "$W/b.tsv") <(sort "$W/n.tsv") | awk -F'\t' '$3=="pass" && $5!="pass" {print $2, $1, $5}' | sort | head -20
+fi
 echo "## $tag: decline thresholds fitted on the even half, reported on the odd half"
 for r in labels router; do
   have "$D/$r.jsonl" || continue

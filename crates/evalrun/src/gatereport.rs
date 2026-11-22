@@ -230,10 +230,11 @@ pub fn command(args: &[String]) -> Result<String, String> {
         ["compose", one, oracle, cases, out] => compose(one, oracle, cases, out),
         ["router", cases] => router_report(cases),
         ["stepone", run, ref rest @ ..] => stepone(run, rest),
-        ["args", oracle, cases] => args_report(oracle, cases),
+        ["args", oracle, cases] => args_report(oracle, cases, 3),
+        ["args", oracle, cases, n] => args_report(oracle, cases, n.parse().map_err(|_| "examples is a number")?),
         ["router-fit", cases, text] => router_fit(cases, text),
         ["router-run", cases, text, threshold, out] => router_run(cases, text, threshold, out),
-        _ => Err("usage: evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out> | compose <step one run> <oracle run> <cases> <out> | args <oracle run> <cases> | router <cases> | router-fit <cases> <names|full> | router-run <cases> <names|full> <threshold> <out>".into()),
+        _ => Err("usage: evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out> | compose <step one run> <oracle run> <cases> <out> | args <oracle run> <cases> [examples per class] | router <cases> | router-fit <cases> <names|full> | router-run <cases> <names|full> <threshold> <out>".into()),
     }
 }
 
@@ -596,7 +597,7 @@ fn misses(
 /// `args <oracle run> <cases>`: why the `wrong_arguments` cases of an oracle run fail. Every
 /// failing argument of the closest accepted action gets a class; a case counts once per class it
 /// has, and once as `only` when it has just that one. Three raw examples per class.
-pub fn args_report(oracle: &str, cases: &str) -> Result<String, String> {
+pub fn args_report(oracle: &str, cases: &str, examples: usize) -> Result<String, String> {
     use crate::grade::understand;
     let (tools, cases) = load(cases)?;
     let run = read(oracle)?;
@@ -677,7 +678,7 @@ pub fn args_report(oracle: &str, cases: &str) -> Result<String, String> {
     }
     for (class, v) in &rows {
         out.push_str(&format!("\n{class}\n"));
-        for (id, _, text) in v.iter().take(3) {
+        for (id, _, text) in v.iter().take(examples) {
             out.push_str(&format!("  {id}: {text}\n"));
         }
     }

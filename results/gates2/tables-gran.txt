@@ -1,0 +1,108 @@
+## gran: step one alone
+run | act module right | none declined | ambiguous module right | invalid
+results/gates2/gran/base.jsonl | 103/140 | 65/100 | 80/100 | 0
+results/gates2/gran/reverse.jsonl | 122/140 | 36/100 | 85/100 | 0
+results/gates2/gran/labels.jsonl | 87/140 | 19/100 | 72/100 | 0
+results/gates2/gran/labels-rev.jsonl | 102/140 | 14/100 | 75/100 | 0
+results/gates2/gran/router.jsonl | 83/140 | 40/100 | 62/100 | 0
+results/gates2/gran/router-rev.jsonl | 111/140 | 47/100 | 83/100 | 0
+results/gates2/router/names-0.jsonl | 120/140 | 0/100 | 89/100 | 0
+results/gates2/router/names-2.5.jsonl | 119/140 | 44/100 | 89/100 | 0
+results/gates2/router/full-0.jsonl | 130/140 | 0/100 | 93/100 | 0
+results/gates2/router/full-4.5.jsonl | 121/140 | 65/100 | 87/100 | 0
+## gran: step-one decisions changed by reversing the module order
+step-one decisions changed by the reversed order: 75/340
+labels: step-one decisions changed by the reversed order: 149/340
+router: step-one decisions changed by the reversed order: 114/340
+## gran: end to end, paired with the baseline (gained/lost cases)
+base+none                    | act  72 (+0/-0) | none  65 (+0/-0) | ambiguous   3 (+0/-0) | all 140 (+0/-0)
+span                         | act  72 (+0/-0) | none  65 (+0/-0) | ambiguous  36 (+33/-0) | all 173 (+33/-0)
+optional                     | act  79 (+7/-0) | none  65 (+0/-0) | ambiguous   3 (+0/-0) | all 147 (+7/-0)
+optional+span                | act  79 (+7/-0) | none  65 (+0/-0) | ambiguous  36 (+33/-0) | all 180 (+40/-0)
+null                         | act  72 (+3/-3) | none  65 (+0/-0) | ambiguous   4 (+2/-1) | all 141 (+5/-4)
+null+span                    | act  72 (+3/-3) | none  65 (+0/-0) | ambiguous  34 (+31/-0) | all 171 (+34/-3)
+null+optional                | act  79 (+10/-3) | none  65 (+0/-0) | ambiguous   4 (+2/-1) | all 148 (+12/-4)
+null+optional+span           | act  79 (+10/-3) | none  65 (+0/-0) | ambiguous  34 (+31/-0) | all 178 (+41/-3)
+labels                       | act  62 (+9/-19) | none  19 (+0/-46) | ambiguous   2 (+0/-1) | all  83 (+9/-66)
+labels+span                  | act  62 (+9/-19) | none  19 (+0/-46) | ambiguous  32 (+30/-1) | all 113 (+39/-66)
+labels+optional+span         | act  69 (+16/-19) | none  19 (+0/-46) | ambiguous  32 (+30/-1) | all 120 (+46/-66)
+labels+null+optional+span    | act  69 (+18/-21) | none  19 (+0/-46) | ambiguous  30 (+28/-1) | all 118 (+46/-68)
+router                       | act  53 (+5/-24) | none  40 (+10/-35) | ambiguous   0 (+0/-3) | all  93 (+15/-62)
+router+span                  | act  53 (+5/-24) | none  40 (+10/-35) | ambiguous  25 (+25/-3) | all 118 (+40/-62)
+router+optional+span         | act  59 (+11/-24) | none  40 (+10/-35) | ambiguous  25 (+25/-3) | all 124 (+46/-62)
+router+null+optional+span    | act  61 (+13/-24) | none  40 (+10/-35) | ambiguous  24 (+24/-3) | all 125 (+47/-62)
+router-only-names            | act  82 (+17/-7) | none  44 (+6/-27) | ambiguous   2 (+0/-1) | all 128 (+23/-35)
+router-only-full             | act  86 (+22/-8) | none  65 (+14/-14) | ambiguous   1 (+0/-2) | all 152 (+36/-24)
+router-only-full+optional+span | act  94 (+30/-8) | none  65 (+14/-14) | ambiguous  37 (+36/-2) | all 196 (+80/-24)
+router-only-full+all         | act  94 (+32/-10) | none  65 (+14/-14) | ambiguous  34 (+33/-2) | all 193 (+79/-26)
+## gran: null events of the null gate (replay on the null oracle run), by kind and verdict
+      2 ambiguous	pass
+-- cases of the baseline that passed and fail under null alone
+act booster-boosterconfigget-348 wrong_kind
+act capabilities-refresh-305 wrong_action
+act printers-pause-052 wrong_arguments
+ambiguous packages_apk-ask-apk-remove-145 wrong_kind
+## gran: decline thresholds fitted on the even half, reported on the odd half
+-- labels
+fitted margin threshold 2.25: fit 40 -> 65 passes; held out 43 -> 64 passes (act 23/69, none 41/50, ambiguous 0/51)
+fitted none threshold 4.00: fit 40 -> 43 passes; held out 43 -> 48 passes (act 31/69, none 17/50, ambiguous 0/51)
+-- router
+fitted margin threshold 2.25: fit 49 -> 58 passes; held out 44 -> 56 passes (act 17/69, none 39/50, ambiguous 0/51)
+fitted none threshold 3.75: fit 49 -> 57 passes; held out 44 -> 55 passes (act 13/69, none 42/50, ambiguous 0/51)
+-- plain (first word piece only)
+fitted margin threshold 2.00: fit 72 -> 80 passes; held out 68 -> 72 passes (act 30/69, none 41/50, ambiguous 1/51)
+fitted none threshold 2.00: fit 72 -> 79 passes; held out 68 -> 72 passes (act 32/69, none 39/50, ambiguous 1/51)
+## gran: argument error classes (oracle run, true module)
+results/gates2/gran/oracle.jsonl: 29 wrong_arguments cases (1 asked a parameter the case does not accept)
+class | cases with it | only that class
+extra optional argument, its value is in the request | 9 | 8
+text almost right (one contains the other) | 7 | 3
+extra optional argument, its value is not in the request | 4 | 3
+wrong choice from a fixed list or flag | 4 | 3
+list or object value differs | 2 | 1
+value placed in the wrong field | 2 | 2
+wrong number | 2 | 2
+asked another parameter than the case accepts | 1 | 1
+text not in the request (invented) | 1 | 0
+text taken from the request, but the wrong piece | 1 | 1
+
+extra optional argument, its value is in the request
+  logs-read-from-120: read the syslog file forward from byte 1000 | lines: got 1000 want (not mentioned: must equal the default)
+  packages_flatpak-listflatpakremotes-318: which flatpak remotes do I have | system: got true want (not mentioned: must equal the default)
+  packages_flatpak-listflatpakremotes-319: print the configured flatpak remotes | system: got false want (not mentioned: must equal the default)
+
+text almost right (one contains the other)
+  logs-read-119: give me the most recent 40 lines from dmesg | file: got "/var/log/dmesg" want Exact(String("dmesg"))
+  logs-read-from-120: read the syslog file forward from byte 1000 | file: got "/var/log/syslog" want Exact(String("syslog"))
+  logs-search-121: search the syslog for 'link down' | file: got "/var/log/syslog" want Exact(String("syslog"))
+
+extra optional argument, its value is not in the request
+  apparmor-easyprof-140: create a draft profile for /usr/bin/ffmpeg with easyprof | template: got "default" want (not mentioned: must equal the default)
+  apparmor-easyprof-140: create a draft profile for /usr/bin/ffmpeg with easyprof | policy_groups: got "default" want (not mentioned: must equal the default)
+  niri-validateniriconfig-343: check whether my niri config is valid | proposed: got "true" want (not mentioned: must equal the default)
+
+wrong choice from a fixed list or flag
+  config-net-off-003: ursine should stop managing the network, disable that module | value: got "auto" want Exact(Bool(false))
+  config-users-on-005: make sure the users module of ursine is enabled, whatever detection says | value: got "auto" want Exact(Bool(true))
+  packages_flatpak-regex-remove-040: remove every flatpak of mine whose id matches ^org.mozilla. | system: got true want Exact(Bool(false))
+
+list or object value differs
+  firewall-create-066: create a custom firewall service called mcserver that covers tcp 25565 | ports: got ["25565"] want Set([String("25565/tcp")])
+  logs-read-from-120: read the syslog file forward from byte 1000 | cursor: got {"mode":"from","offset":0} want Exact(Object {"mode": String("from"), "offset": Number(1000)})
+
+value placed in the wrong field
+  disks-format-080: format /dev/sdd1 as xfs | confirm_device: got "xfs" want Exact(String("/dev/sdd1"))
+  packages_nix-add-repo-009: create the registry shortcut small for github:NixOS/nixpkgs/nixos-unstable-small | name: got "github:NixOS/nixpkgs/nixos-unstable-small" want Exact(String("small"))
+
+wrong number
+  disks-partition-create-081: create a partition on /dev/sdd from 2 MiB to 51200 MiB | end_mib: got 5 want Exact(Number(51200))
+  system-job-poll-001: what has job 9e1d44c07fa2b3a8 written to its log since byte 2048? | offset: got 0 want Exact(Number(2048))
+
+asked another parameter than the case accepts
+  niri-ask-setnirisection-415: change the niri output settings | asked String("section")
+
+text not in the request (invented)
+  niri-hotkeys-115: do not show the niri hotkey overlay at startup | value: got "false" want Exact(Object {"skip_at_startup": Bool(true)})
+
+text taken from the request, but the wrong piece
+  packages_apk-install-023: install ripgrep | package: got "rg" want Exact(String("ripgrep"))
