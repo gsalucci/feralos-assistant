@@ -19,11 +19,14 @@ for ((i = 0; i < ${#args[@]}; i++)); do
     --pod) pod=${args[i + 1]} ;;
     runs | log | pull | stop) [ -z "$cmd" ] && cmd=${args[i]} ;;
     --detach) [ -z "$cmd" ] && cmd=detach ;;
+    --wait) waits=1 ;;
   esac
 done
 case "$cmd" in
   runs) for r in "$STATE"/runs/*; do [ -e "$r" ] && { b=$(basename "$r"); printf "%s\tbox\t%s\n" "${b%%.*}" "${b#*.}"; }; done; exit 0 ;;
   detach)
+    # h1 has memory for two busy boxes only: a start without --wait beyond that is refused.
+    [ "$host" = h1 ] && [ -z "${waits:-}" ] && [ "$(ls "$STATE/runs" | grep -c "^h1\.")" -ge 2 ] && exit 75
     id=$RANDOM$RANDOM
     touch "$STATE/runs/$host.$id"
     echo "$host" >>"$STATE/launched"
@@ -45,7 +48,7 @@ for i in 1 2 3 4 5 6 7 8 9 10; do : >"$tmp/src/t-$i.gguf"; files+=("t-$i.gguf");
     live=$(ls "$STATE/runs" 2>/dev/null | wc -l)
     launched=$(wc -l <"$STATE/launched" 2>/dev/null || echo 0)
     if [ "$launched" -ge 10 ] && [ -f "$STATE/launch-done" ]; then rm -f "$STATE"/runs/*; break; fi
-    [ "$live" -ge 6 ] && rm -f "$(ls -t "$STATE"/runs/* | tail -n1)"
+    [ "$live" -ge 5 ] && rm -f "$(ls -t "$STATE"/runs/* | tail -n1)"
   done
 ) &
 ctl=$!
@@ -61,7 +64,7 @@ wait "$ctl" 2>/dev/null || true
 [ "$(wc -l <"$STATE/launched")" = 10 ] || { echo "FAIL: not all models started"; exit 1; }
 for h in h1 h2; do
   max=$(sort -n "$STATE/count.$h" | tail -n1)
-  [ "$max" -le 3 ] || { echo "FAIL: $h had $max runs at once"; exit 1; }
+  [ "$max" -le "$([ "$h" = h1 ] && echo 2 || echo 3)" ] || { echo "FAIL: $h had $max runs at once"; exit 1; }
   [ -s "$STATE/count.$h" ] || { echo "FAIL: $h never used"; exit 1; }
 done
 [ "$(wc -l <"$STATE/pulled")" = 10 ] && [ "$(wc -l <"$STATE/stopped")" = 10 ] || { echo "FAIL: pull or stop count"; exit 1; }

@@ -22,11 +22,12 @@ failed="$out/.failed.$$"
 
 # Runs of this prefix per host, from the servers themselves: "<host> <count>" lines.
 live() { box runs --pod "$prefix-*" 2>/dev/null | awk -F'\t' '{ n[$1]++ } END { for (h in n) print h, n[h] }'; }
-# A host below the cap, the least loaded first (ties: HOSTS order); empty when all are full.
-free_host() {
+# A host below the cap that did not refuse this start, the least loaded first (ties: HOSTS order); empty when none.
+free_host() { # $skip: hosts that refused this start for room
   local counts best="" bestn=$cap h n
   counts=$(live)
   for h in $hosts; do
+    case " $skip " in *" $h "*) continue ;; esac
     n=$(awk -v h="$h" '$1 == h { print $2 }' <<<"$counts")
     n=${n:-0}
     [ "$n" -lt "$bestn" ] && best=$h bestn=$n
@@ -34,18 +35,25 @@ free_host() {
   echo "$best"
 }
 
+# Wait until one of our own followers ends; with none (runs of an earlier call), until the runs going end.
+wait_one() { if [ -n "$(jobs -p)" ]; then wait -n; else box runs --follow --pod "$prefix-*" >/dev/null; fi; }
+
 for f in "$@"; do
   [ -f "models/$f" ] || cp --reflink=auto "$src/$f" "models/$f" || { echo "cannot get models/$f" >&2; exit 2; }
   pod="$prefix-$(basename "$f" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')-$setting"
-  host=$(free_host)
-  while [ -z "$host" ]; do
-    # Wait for one of our own followers to end; when there is none (runs of an earlier call),
-    # wait for the runs that are going.
-    if [ -n "$(jobs -p)" ]; then wait -n; else box runs --follow --pod "$prefix-*" >/dev/null; fi
+  skip=""
+  while :; do
     host=$(free_host)
+    if [ -z "$host" ]; then skip=""; wait_one; continue; fi
+    # A refusal for room (exit 75) on a host below the cap means its memory is full: try the next host;
+    # when all refused or are full, wait for a run to end. With none of our own runs going, ask with --wait.
+    wflag=""
+    [ -z "$(jobs -p)" ] && wflag=--wait
+    launch=$(box --host "$host" --detach $wflag --pod "$pod" --image-file bench/Containerfile.box --include "models/$f" --include vendor/ursine -- \
+    bench/box-accuracy.sh "models/$f" "$cases" "$setting" "$out" "$timeout" 2>"$out/launch-$pod.log"); rc=$?
+    [ "$rc" = 75 ] && [ -z "$wflag" ] && { skip="$skip $host"; continue; }
+    break
   done
-  launch=$(box --host "$host" --detach --wait --pod "$pod" --image-file bench/Containerfile.box --include "models/$f" --include vendor/ursine -- \
-    bench/box-accuracy.sh "models/$f" "$cases" "$setting" "$out" "$timeout" 2>"$out/launch-$pod.log")
   id=$(sed -n 's/^run \(.*\)$/\1/p' <<<"$launch" | head -n1)
   if [ -z "$id" ]; then echo "launch failed for $f on $host, see $out/launch-$pod.log" >&2; echo "$f" >>"$failed"; continue; fi
   echo "$(date +%T) started $f on $host as run $id"
