@@ -3,7 +3,8 @@
 //! ```text
 //! evalrun run --endpoint <address> --model <name> --cases <file> --strategy <name>
 //!             --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]
-//!             [--slot-dir <dir>] [--order <sorted|given>]
+//!             [--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>]
+//!             [--router-threshold <n>]   (strategy routed: router, one step-two request, rules in code)
 //! evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>]
 //! evalrun report <run-file> [<run-file> <run-file>]
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
@@ -38,8 +39,8 @@ use crate::testset::{
 
 const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
 --strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>] \
-[--slot-dir <dir>] [--order <sorted|given>]\n  \
-evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>]\n  \
+[--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>] [--router-threshold <n>]\n  \
+evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>] [--strategy routed] [--step2-prompt <file>]\n  \
 evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
 evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
@@ -47,6 +48,18 @@ evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
 evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...\n  \
 evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out>\n  \
 (run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback,null] [--oracle on] [--reverse on] [--step-one plain|labels|router] [--only-step-one on] [--router-text names|full])";
+
+/// The measured defaults of strategy `routed` (docs/designs/routed-strategy.md).
+const ROUTED_THRESHOLD: f64 = 4.5;
+const ROUTED_GATES: &str = "span,optional";
+
+/// Both prompt files of `--data-dir`; `--step2-prompt <file>` replaces step two's text.
+fn load_prompts(data: &Path, step2: Option<&str>) -> Result<Prompts, String> {
+    Ok(Prompts {
+        step1: read_text(&data.join("prompts/step1.txt"))?,
+        step2: read_text(&step2.map_or_else(|| data.join("prompts/step2.txt"), PathBuf::from))?,
+    })
+}
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
@@ -93,19 +106,19 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
 fn prompt_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let mut words = Vec::new();
     let mut data = PathBuf::from("data");
+    let mut step2 = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
-        if arg == "--data-dir" {
+        if arg == "--step2-prompt" {
+            step2 = Some(it.next().ok_or("--step2-prompt needs a value")?.as_str());
+        } else if arg == "--data-dir" {
             data = PathBuf::from(it.next().ok_or("--data-dir needs a value")?);
         } else {
             words.push(arg.as_str());
         }
     }
     let tools = toolgen::load_tools(&data.join("tools.json"))?;
-    let prompts = Prompts {
-        step1: read_text(&data.join("prompts/step1.txt"))?,
-        step2: read_text(&data.join("prompts/step2.txt"))?,
-    };
+    let prompts = load_prompts(&data, step2)?;
     let text = match words[..] {
         ["step1"] => step1_prompt(&prompts, &tools),
         ["step2", module] if module_names(&tools).iter().any(|m| m == module) => {
@@ -277,11 +290,12 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             .ok_or_else(|| format!("missing {name}\n{USAGE}"))
     };
     let strategy = need("--strategy")?;
-    if !["two_step", "two_step_gated"].contains(&strategy) {
+    if !["two_step", "two_step_gated", "routed"].contains(&strategy) {
         return Err(format!(
-            "unknown strategy {strategy}: two_step and two_step_gated exist"
+            "unknown strategy {strategy}: two_step, two_step_gated and routed exist"
         ));
     }
+    let routed = strategy == "routed";
     let gated = strategy == "two_step_gated";
     let on = |name: &str| -> Result<bool, String> {
         match f.get(name).copied() {
@@ -292,20 +306,35 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             )),
         }
     };
+    // Strategy `routed`, measured best on the development cases: the router reads the full text,
+    // declines under a best score of 4.5, and both rules of code are on.
+    let default_gates = if routed { ROUTED_GATES } else { "" };
     let opts = Options {
-        gates: Gates::parse(f.get("--gates").copied().unwrap_or(""))?,
+        gates: Gates::parse(f.get("--gates").copied().unwrap_or(default_gates))?,
         oracle: on("--oracle")?,
         reverse: on("--reverse")?,
         only_step_one: on("--only-step-one")?,
+        routed: match (routed, f.get("--router-threshold")) {
+            (true, t) => Some(
+                t.map_or(Ok(ROUTED_THRESHOLD), |t| t.parse::<f64>())
+                    .map_err(|e| format!("--router-threshold: {e}"))?,
+            ),
+            (false, None) => None,
+            (false, Some(_)) => return Err("--router-threshold needs --strategy routed".into()),
+        },
         router_full: match f.get("--router-text").copied() {
-            None | Some("names") => false,
+            None => routed,
+            Some("names") => false,
             Some("full") => true,
             Some(other) => return Err(format!("--router-text takes names or full, not {other}")),
         },
         step_one: StepOneMode::parse(f.get("--step-one").copied().unwrap_or("plain"))?,
     };
-    if !gated && f.contains_key("--gates") {
-        return Err("--gates needs --strategy two_step_gated".into());
+    if !(gated || routed) && f.contains_key("--gates") {
+        return Err("--gates needs --strategy two_step_gated or routed".into());
+    }
+    if routed && f.contains_key("--step-one") {
+        return Err("--step-one does not apply to routed".into());
     }
     let constrain = match need("--constrain")? {
         "on" => true,
@@ -329,10 +358,7 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let cases_bytes = read(cases_path)?;
     let cases = parse_cases(&String::from_utf8_lossy(&cases_bytes))
         .map_err(|e| format!("{}: {e}", cases_path.display()))?;
-    let prompts = Prompts {
-        step1: read_text(&data.join("prompts/step1.txt"))?,
-        step2: read_text(&data.join("prompts/step2.txt"))?,
-    };
+    let prompts = load_prompts(&data, f.get("--step2-prompt").copied())?;
 
     // Nothing is frozen until the owner has put test.jsonl in place.
     let frozen_text = read_text(&data.join("cases/test.jsonl")).unwrap_or_default();
@@ -363,7 +389,18 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             .and_then(|mut file| file.write_all(line.as_bytes()))
             .map_err(|e| format!("{}: {e}", log.display()))?;
     }
-    let (label, records) = if gated {
+    let (label, records) = if routed {
+        let step2 = f.get("--step2-prompt").map_or(String::new(), |_| {
+            format!(",step2={}", &sha256_hex(prompts.step2.as_bytes())[..12])
+        });
+        let label = format!(
+            "routed[text={},threshold={},gates={}{step2}]",
+            if opts.router_full { "full" } else { "names" },
+            opts.routed.unwrap_or(ROUTED_THRESHOLD),
+            opts.gates.names()
+        );
+        (label, run_gated(&config, &prompts, &cases, &tools, &opts))
+    } else if gated {
         let label = format!(
             "two_step_gated[{}]{}{}+{}",
             f.get("--gates").copied().unwrap_or(""),
@@ -409,14 +446,11 @@ fn prepare_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     };
     let data = PathBuf::from(f.get("--data-dir").copied().unwrap_or("data"));
     let tools = toolgen::load_tools(&data.join("tools.json"))?;
-    let prompts = Prompts {
-        step1: read_text(&data.join("prompts/step1.txt"))?,
-        step2: read_text(&data.join("prompts/step2.txt"))?,
-    };
+    let prompts = load_prompts(&data, f.get("--step2-prompt").copied())?;
     let config = RunConfig {
         endpoint: need("--endpoint")?.to_string(),
         model: need("--model")?.to_string(),
-        strategy: "two_step".into(),
+        strategy: f.get("--strategy").copied().unwrap_or("two_step").into(),
         constrain: true,
         timeout_secs: 120,
         slot_dir: Some(PathBuf::from(need("--slot-dir")?)),

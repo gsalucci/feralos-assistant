@@ -2,14 +2,21 @@
 # One accuracy run, inside a box (see bench/box-sweep.sh):
 #   bench/box-accuracy.sh <model file> <cases file> <on|off> <out dir>
 # Same server flags as bench/lib.sh, no container, no --load-mode none. One run, no memory limit.
-# Writes <out dir>/<model>-<setting>.jsonl (run file) and .report.txt. Exit non-zero on any failure.
+# Optional: a strategy (two_step, default, or routed) and a step-two prompt file.
+# Writes <out dir>/<model>-<setting or variant>.jsonl (run file) and .report.txt. Exit non-zero on any failure.
 set -euo pipefail
-[ $# -eq 4 ] || [ $# -eq 5 ] || { echo "usage: $0 <model file> <cases file> <on|off> <out dir> [timeout seconds]" >&2; exit 2; }
-model_file=$1 cases=$2 constrain=$3 out=$4 timeout=${5:-120}
+[ $# -ge 4 ] && [ $# -le 7 ] || { echo "usage: $0 <model file> <cases file> <on|off> <out dir> [timeout seconds] [strategy] [step2 prompt file]" >&2; exit 2; }
+model_file=$1 cases=$2 constrain=$3 out=$4 timeout=${5:-120} strategy=${6:-two_step} step2=${7:-}
 case "$constrain" in on | off) ;; *) echo "constrain must be on or off" >&2; exit 2 ;; esac
 cd "$(dirname "$0")/.."
 name=$(basename "$model_file" .gguf)
-base="$out/$name-$constrain"
+# File and pod suffix: the setting for two_step, `routed` or `routed-<folder of the prompt>` otherwise.
+variant=$constrain
+[ "$strategy" = two_step ] || variant=$strategy
+[ -n "$step2" ] && variant=$variant-$(basename "$(dirname "$step2")")
+base="$out/$name-$variant"
+extra=()
+[ -n "$step2" ] && extra=(--step2-prompt "$step2")
 mkdir -p "$out"
 
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/cache/fa-target}
@@ -29,6 +36,6 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health
 done
 
 "$evalrun" run --endpoint "http://127.0.0.1:$port" --model "$name" --cases "$cases" \
-  --strategy two_step --constrain "$constrain" --data-dir data --timeout "$timeout" --out "$base.jsonl" >/dev/null
+  --strategy "$strategy" --constrain "$constrain" --data-dir data --timeout "$timeout" "${extra[@]}" --out "$base.jsonl" >/dev/null
 "$evalrun" report "$base.jsonl" >"$base.report.txt"
 cat "$base.report.txt"

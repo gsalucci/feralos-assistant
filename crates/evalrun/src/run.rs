@@ -448,7 +448,11 @@ pub fn prepare_slots(
         .timeout_global(Some(Duration::from_secs(config.timeout_secs)))
         .build()
         .into();
-    let mut texts = vec![("step1".to_string(), step1_prompt(prompts, tools))];
+    // Strategy `routed` never sends step one, so its state is not saved.
+    let mut texts = Vec::new();
+    if config.strategy != "routed" {
+        texts.push(("step1".to_string(), step1_prompt(prompts, tools)));
+    }
     for module in module_names(tools).iter().filter(|m| *m != "none") {
         texts.push((
             format!("step2-{module}"),

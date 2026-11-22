@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run bench/box-accuracy.sh for several models, one box each, on several build servers, and pull the results.
 #   bench/box-sweep.sh <on|off> <cases file> <out dir under results/raw> <model file name>...
+# Environment STRATEGY (default two_step; routed) and STEP2_PROMPT (a prompt file of the worktree) are
+# handed to bench/box-accuracy.sh; the box and the run file then carry the variant instead of on|off.
 # Model files are read from models/ (git-ignored); when one is missing there it is copied from
 # $MODEL_SRC (default: the shared models folder of the main checkout, next to the worktrees folder).
 # A box is named $POD_PREFIX-<model>-<setting> (default prefix fa-sweep).
@@ -15,7 +17,10 @@ set -uo pipefail
 setting=$1 cases=$2 out=$3
 shift 3
 cd "$(dirname "$0")/.."
-hosts=${HOSTS:-xps9700 medion} cap=${MAX_PER_HOST:-3} caps=${HOST_CAPS:-} timeout=${TIMEOUT:-900} prefix=${POD_PREFIX:-fa-sweep}
+hosts=${HOSTS:-xps9700 medion} cap=${MAX_PER_HOST:-3} caps=${HOST_CAPS:-} timeout=${TIMEOUT:-900} prefix=${POD_PREFIX:-fa-sweep} strategy=${STRATEGY:-two_step} step2=${STEP2_PROMPT:-}
+variant=$setting
+[ "$strategy" = two_step ] || variant=$strategy
+[ -n "$step2" ] && variant=$variant-$(basename "$(dirname "$step2")")
 src=${MODEL_SRC:-$(git rev-parse --path-format=absolute --git-common-dir)/../models}
 mkdir -p "$out" models
 failed="$out/.failed.$$"
@@ -53,7 +58,7 @@ for f in "$@"; do
   copied=""
   # Only a copy made here is removed when the run ends; a model file the owner put there stays.
   [ -f "models/$f" ] || { cp --reflink=auto "$src/$f" "models/$f" || { echo "cannot get models/$f" >&2; exit 2; }; copied=1; }
-  pod="$prefix-$(basename "$f" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')-$setting"
+  pod="$prefix-$(basename "$f" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')-$variant"
   skip=""
   while :; do
     host=$(free_host)
@@ -66,7 +71,7 @@ for f in "$@"; do
     wflag=""
     [ -z "$(jobs -p)" ] && wflag=--wait
     launch=$(box --host "$host" --detach $wflag --pod "$pod" --image-file bench/Containerfile.box --include "models/$f" --include vendor/ursine -- \
-    bench/box-accuracy.sh "models/$f" "$cases" "$setting" "$out" "$timeout" 2>"$out/launch-$pod.log"); rc=$?
+    bench/box-accuracy.sh "models/$f" "$cases" "$setting" "$out" "$timeout" "$strategy" "$step2" 2>"$out/launch-$pod.log"); rc=$?
     [ "$rc" = 75 ] && [ -z "$wflag" ] && { skip="$skip $host"; continue; }
     break
   done

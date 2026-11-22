@@ -49,6 +49,28 @@ pub struct Gates {
 }
 
 impl Gates {
+    /// The switched-on gates as `span+optional`, `off` when none.
+    pub fn names(&self) -> String {
+        let mut on: Vec<String> = Vec::new();
+        on.extend(self.margin.map(|v| format!("margin={v}")));
+        on.extend(self.none_gap.map(|v| format!("none={v}")));
+        for (set, name) in [
+            (self.span, "span"),
+            (self.fallback, "fallback"),
+            (self.null, "null"),
+            (self.optional, "optional"),
+        ] {
+            if set {
+                on.push(name.into());
+            }
+        }
+        if on.is_empty() {
+            "off".into()
+        } else {
+            on.join("+")
+        }
+    }
+
     /// `margin=1.5,none=2,span,fallback`; empty or `off` is no gate.
     pub fn parse(spec: &str) -> Result<Gates, String> {
         let mut g = Gates::default();
@@ -91,6 +113,9 @@ pub struct Options {
     pub only_step_one: bool,
     /// The router also reads the first sentence of every action description (`--router-text full`).
     pub router_full: bool,
+    /// Strategy `routed`: the router alone takes step one (no request; it declines when its best
+    /// score is under this threshold), one step-two request follows on the module it picked.
+    pub routed: Option<f64>,
 }
 
 /// How step one names the module.
@@ -616,6 +641,62 @@ impl Ctx<'_> {
         .0
     }
 
+    /// Strategy `routed` for one case: the router picks the module or declines (no request at
+    /// all), then one step-two request, then the optional-argument rule and the span check as the
+    /// gates say. The span check never retries: one model call per request. The step-one record
+    /// is empty but names the router's choice, so no tool counts it as a failed request.
+    fn routed(&self, case: &Case, threshold: f64) -> Record {
+        let (module, score) = router::rank(
+            self.tools,
+            &self.descs,
+            &case.request,
+            if self.opts.router_full {
+                router::Text::Full
+            } else {
+                router::Text::Names
+            },
+        )
+        .swap_remove(0);
+        let declined = score < threshold;
+        let picked = if declined { "none" } else { module.as_str() };
+        let mut step1 = StepRecord::empty();
+        step1.answer = say_module(picked);
+        let mut info = GateInfo {
+            events: vec![format!("router:{picked}:{score:.2}")],
+            ..GateInfo::default()
+        };
+        let (mut step2, mut graded2) = (None, None);
+        if !declined {
+            let record = self.step_two(case, &module, false, false);
+            let (mut text, events) = pre_gates(
+                &record.answer,
+                &module,
+                &case.request,
+                self.tools,
+                &self.opts.gates,
+            );
+            info.events.extend(events);
+            if self.opts.gates.span {
+                if let Ok((checked, event)) = span_gate(&text, &module, &case.request, self.tools) {
+                    text = checked;
+                    info.events.extend(event);
+                }
+            }
+            step2 = Some(record);
+            graded2 = Some(text);
+        }
+        let verdict = grade(case, self.tools, &step1.answer, graded2.as_deref());
+        Record {
+            id: case.id.clone(),
+            module: case.module().to_string(),
+            kind: case.kind.name().to_string(),
+            verdict,
+            step1,
+            step2,
+            gate: Some(info),
+        }
+    }
+
     /// Step two with gate B: the record, the text to grade (`None`: the model took the escape) and
     /// the events.
     fn step_two_gated(
@@ -690,6 +771,9 @@ pub fn run_gated(
         .into_iter()
         .filter(|c| !(opts.oracle && c.kind == CaseKind::NoAction))
         .map(|case| {
+            if let Some(threshold) = opts.routed {
+                return ctx.routed(case, threshold);
+            }
             let mut info = GateInfo::default();
             let (step1, graded1) = if opts.oracle {
                 let mut s = StepRecord::empty();
