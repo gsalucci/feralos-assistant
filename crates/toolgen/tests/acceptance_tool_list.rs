@@ -237,16 +237,26 @@ fn oracle_is_complete_and_agrees_with_ursine() {
     }
 }
 
-/// Test 1: `toolgen` writes exactly the set of variants, each with the module of the oracle.
+/// Variants the daemon does not serve, left out of the tool list (decision of the owner):
+/// the scanners handler answers `list_scanners` with "action is not valid for module scanners"
+/// (`ursine-core/src/modules/scanners/mod.rs:54`).
+const EXCLUDED: [&str; 1] = ["list_scanners"];
+
+/// Test 1: `toolgen` writes every variant except the named exclusions, each with the module of
+/// the oracle, and names the same exclusions itself.
 #[test]
 fn tool_list_is_exactly_the_action_set() {
     let g = generated();
+    let mut declared: Vec<&str> = toolgen::EXCLUDED.iter().map(|(a, _)| *a).collect();
+    declared.sort_unstable();
+    assert_eq!(declared, EXCLUDED, "toolgen names other exclusions");
     let want: BTreeSet<(String, String)> = all_variants()
         .iter()
         .map(|v| {
             let (m, a) = expected(v);
             (m.to_string(), a.to_string())
         })
+        .filter(|(_, a)| !EXCLUDED.contains(&a.as_str()))
         .collect();
     let got: Vec<(String, String)> = g
         .tools
@@ -447,7 +457,11 @@ fn types_and_docs_come_from_the_source() {
     assert_eq!(op.params[1].ty, "ServiceOp", "`crate::` prefix removed");
     assert_eq!(find(tools, "upgrade").params[0].ty, "Option<String>");
     assert_eq!(find(tools, "set_groups").params[1].ty, "Vec<String>");
-    assert_eq!(find(tools, "status").description, "", "no doc comment");
+    // `status` has no doc comment: its description is written from the handler.
+    assert_eq!(
+        find(tools, "status").description,
+        "Report the daemon version, the protocol version and the authentication method."
+    );
     // Several doc lines are joined with one space.
     assert!(find(tools, "set_update_auto").description.starts_with(
         "Persist the per-manager \"check updates automatically\" preference (`manager` = apk"

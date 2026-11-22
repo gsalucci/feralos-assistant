@@ -297,6 +297,7 @@ fn param(name: &str, ty: &str) -> Param {
         required: true,
         doc: String::new(),
         example: Value::Null,
+        schema: Value::Null,
     }
 }
 

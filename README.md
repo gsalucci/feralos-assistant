@@ -2,7 +2,9 @@
 
 Embedded assistant for FeralOS: a small local model that carries out system administration tasks through ursine actions.
 
-The plan for the first stages is `docs/designs/stage-0-1-baseline.md`. This repository is at the start of that plan: the workspace skeleton and the acceptance tests exist, the code they test does not.
+The plan for the first stages is `docs/designs/stage-0-1-baseline.md`. `toolgen` is implemented and its outputs are committed in `data/`; the `evalrun` code and the case files are not there yet.
+
+Regenerate `data/` (a test fails when it is stale): `cargo run -p toolgen -- --ursine vendor/ursine --out data`. With a model server on port 48612, `cargo test -p toolgen -- --ignored` checks that llama.cpp accepts every schema.
 
 ## Build
 
