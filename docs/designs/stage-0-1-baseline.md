@@ -201,7 +201,7 @@ with the chosen model, the tied set, and what would change the choice.
    written by hand from the `ursinectl` source, and checks that the module of each entry equals the module
    in `ursinectl`'s command tree. A fourth test checks that every action has a schema in
    `data/schemas/<module>.json` that accepts its example call.
-2. Grader: against a stand-in endpoint that replays the expected answers, `evalrun` reports 100%; against one
+2. Grader: a stand-in endpoint that replays the expected answers makes `evalrun` report 100%; against one
    that replays wrong, malformed and empty answers, each lands in its named verdict. A fixture file of answers
    in the shapes real models produce (a code fence, a leading reasoning block, prose before and after the
    object, two objects, a trailing comma) must parse to the verdict the fixture states; the fixtures are
