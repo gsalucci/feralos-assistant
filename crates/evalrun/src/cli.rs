@@ -7,6 +7,7 @@
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
 //! evalrun prompt <step1|step2 <module>> [--data-dir <dir>]
 //! evalrun check <dev-file> <test-file> [--data-dir <dir>]
+//! evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...
 //! ```
 //!
 //! `--data-dir` (default `data`) holds `tools.json`, `prompts/step1.txt`, `prompts/step2.txt`,
@@ -24,6 +25,7 @@ use crate::freeze::{decide, sha256_hex, Decision};
 use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, report};
 use crate::run::{run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig};
+use crate::table::{analyze, format_table, load_reference, load_row};
 use crate::testset::{
     check_file, check_shares, check_split, check_stored_families, DEV_SHARES, TEST_SHARES,
 };
@@ -33,7 +35,8 @@ const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> -
 evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
 evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
-evalrun check <dev-file> <test-file> [--data-dir <dir>]";
+evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
+evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
@@ -55,6 +58,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         }
         Some("prompt") => prompt_command(&args[1..], out),
         Some("check") => check_command(&args[1..], out),
+        Some("table") => table_command(&args[1..], out),
         _ => Err(USAGE.into()),
     }
 }
@@ -145,6 +149,31 @@ fn check_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     }
     found.push(format!("{} violations", found.len()));
     Err(found.join("\n"))
+}
+
+/// `table [--reference <file>] [--data-dir <dir>] <row files>`: the Markdown baseline table and
+/// the decision rule (see `table`).
+fn table_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let (mut files, mut data, mut reference) = (Vec::new(), PathBuf::from("data"), None);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--data-dir" => data = PathBuf::from(it.next().ok_or("--data-dir needs a value")?),
+            "--reference" => {
+                reference = Some(load_reference(Path::new(
+                    it.next().ok_or("--reference needs a value")?,
+                ))?);
+            }
+            file => files.push(file),
+        }
+    }
+    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let rows = files
+        .iter()
+        .map(|f| load_row(Path::new(f)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let table = format_table(&analyze(&rows, &tools)?, reference.as_ref());
+    out.write_all(table.as_bytes()).map_err(|e| e.to_string())
 }
 
 fn read_runs(files: &[String]) -> Result<Vec<Run>, String> {

@@ -10,4 +10,5 @@ pub mod grade;
 pub mod normalize;
 pub mod report;
 pub mod run;
+pub mod table;
 pub mod testset;
