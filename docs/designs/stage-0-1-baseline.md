@@ -149,7 +149,7 @@ Verdicts and precedence. One verdict per case, the first that applies in this or
    case's list.
 6. `pass`.
 
-`evalrun report <file>` prints accuracy with a Wilson 95% interval overall, per kind and per module, plus the
+`evalrun report <file>` (one run; three files give the table figure, see "Sampling and repeatability") prints accuracy with a Wilson 95% interval overall, per kind and per module, plus the
 verdict counts. `evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>` first reduces each model to one verdict per
 case, `pass` when the case passes in at least 2 of its 3 runs and otherwise the most frequent failing verdict,
 then prints the paired difference of those majority verdicts with McNemar's exact test. It refuses file sets of
@@ -167,7 +167,11 @@ answer can still be `invalid` through the crate (a value the schema cannot expre
 
 Sampling and repeatability. Temperature 0, fixed seed, prompt cache off, one slot, so the order of the cases
 does not change the computation of a case. Every table figure comes from 3 runs: accuracy is the mean of the
-runs, timings are the median of the runs; the first 5 cases of each run are a warm-up and are excluded from
+3 per-run accuracies, and its Wilson 95% interval is computed once from that mean taken as a count out of 500
+(the rounded value of 500 times the mean, over 500 cases), never from one run's interval and never from the
+1500 pooled verdicts, which are correlated; `evalrun report <file>` stays the per-run figure, and the table's
+mean and interval are produced by `evalrun report <run1> <run2> <run3>`, which applies this rule and refuses
+file sets of other sizes or different case lists. Timings are the median of the runs; the first 5 cases of each run are a warm-up and are excluded from
 the timings. The table also prints the number of cases whose verdict differed between runs (the flip rate).
 
 ### 4. `bench/`: the measuring environment
@@ -195,12 +199,15 @@ models of 0.5 to 4 billion parameters from at least three families, quantized to
 allows fine-tuning, at most 6 models; each entry has the source address, the file hash, parameter count and
 quantization. A smaller quantization of the best model may be added in a second pass.
 
-A model is eligible when peak memory is at most 1.5 GB, generation speed is at least 5 tokens per second and
-seconds per case is at most 20 (coarse filters, deliberately loose because of the reference processor note).
+Each model has two measured rows, `--constrain on` and `--constrain off`, from separate server processes.
+Eligibility and the tie-break read only the `--constrain on` row, the product setting: its peak memory, its
+generation speed and its seconds per case. The `--constrain off` row is reported next to it and never
+decides. A model is eligible when its `--constrain on` peak memory is at most 1.5 GB, its generation speed
+is at least 5 tokens per second and its seconds per case is at most 20 (coarse filters, deliberately loose because of the reference processor note).
 Among eligible models the top model is the one with the highest `--constrain on` mean accuracy over its 3 runs;
 every eligible model whose paired difference to the top model, taken with `evalrun compare` on the 3 `--constrain
 on` runs of each (majority verdict per case), is not significant (McNemar exact test, p of 0.05 or more)
-counts as tied with it, and among tied models the one with the lowest peak memory wins. An overall difference
+counts as tied with it, and among tied models the one with the lowest `--constrain on` peak memory wins. An overall difference
 of a few points on 500 cases is usually a tie, and the report says so instead of ranking it. The report ends
 with the chosen model, the tied set, and what would change the choice.
 
