@@ -1,30 +1,63 @@
 #!/usr/bin/env bash
-# Run bench/box-accuracy.sh for several models at once, one box each, and pull the results.
+# Run bench/box-accuracy.sh for several models, one box each, on several build servers, and pull the results.
 #   bench/box-sweep.sh <on|off> <cases file> <out dir under results/raw> <model file name>...
-# Model files are read from models/ (git-ignored; copy them there first). A box is named
-# fa-sweep-<model>-<setting>. Exit non-zero when any run failed; the failed ones are listed.
+# Model files are read from models/ (git-ignored); when one is missing there it is copied from
+# $MODEL_SRC (default: the shared models folder of the main checkout, next to the worktrees folder).
+# A box is named $POD_PREFIX-<model>-<setting> (default prefix fa-sweep).
+# Environment: HOSTS (default "xps9700 medion", in order of preference), MAX_PER_HOST (default 3: the
+# most runs of this prefix at once on one server), TIMEOUT (seconds per request, default 900).
+# At the cap the script waits for a run to end (no sleeping), then starts the next. A box is
+# stopped and its model copy removed when its run ends. Exit non-zero when any run failed; the
+# failed ones are listed on standard error.
 set -uo pipefail
 [ $# -ge 4 ] || { echo "usage: $0 <on|off> <cases file> <out dir> <model file>..." >&2; exit 2; }
 setting=$1 cases=$2 out=$3
 shift 3
 cd "$(dirname "$0")/.."
-mkdir -p "$out"
-pods=()
+hosts=${HOSTS:-xps9700 medion} cap=${MAX_PER_HOST:-3} timeout=${TIMEOUT:-900} prefix=${POD_PREFIX:-fa-sweep}
+src=${MODEL_SRC:-$(git rev-parse --path-format=absolute --git-common-dir)/../models}
+mkdir -p "$out" models
+failed="$out/.failed.$$"
+: >"$failed"
+
+# Runs of this prefix per host, from the servers themselves: "<host> <count>" lines.
+live() { box runs --pod "$prefix-*" 2>/dev/null | awk -F'\t' '{ n[$1]++ } END { for (h in n) print h, n[h] }'; }
+# A host below the cap, the least loaded first (ties: HOSTS order); empty when all are full.
+free_host() {
+  local counts best="" bestn=$cap h n
+  counts=$(live)
+  for h in $hosts; do
+    n=$(awk -v h="$h" '$1 == h { print $2 }' <<<"$counts")
+    n=${n:-0}
+    [ "$n" -lt "$bestn" ] && best=$h bestn=$n
+  done
+  echo "$best"
+}
+
 for f in "$@"; do
-  [ -f "models/$f" ] || { echo "models/$f is missing" >&2; exit 2; }
-  pod="fa-sweep-$(basename "$f" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')-$setting"
-  pods+=("$pod")
+  [ -f "models/$f" ] || cp --reflink=auto "$src/$f" "models/$f" || { echo "cannot get models/$f" >&2; exit 2; }
+  pod="$prefix-$(basename "$f" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')-$setting"
+  host=$(free_host)
+  while [ -z "$host" ]; do
+    # Wait for one of our own followers to end; when there is none (runs of an earlier call),
+    # wait for the runs that are going.
+    if [ -n "$(jobs -p)" ]; then wait -n; else box runs --follow --pod "$prefix-*" >/dev/null; fi
+    host=$(free_host)
+  done
+  launch=$(box --host "$host" --detach --wait --pod "$pod" --image-file bench/Containerfile.box --include "models/$f" --include vendor/ursine -- \
+    bench/box-accuracy.sh "models/$f" "$cases" "$setting" "$out" "$timeout" 2>"$out/launch-$pod.log")
+  id=$(sed -n 's/^run \(.*\)$/\1/p' <<<"$launch" | head -n1)
+  if [ -z "$id" ]; then echo "launch failed for $f on $host, see $out/launch-$pod.log" >&2; echo "$f" >>"$failed"; continue; fi
+  echo "$(date +%T) started $f on $host as run $id"
   (
-    box --detach --wait --pod "$pod" --image-file bench/Containerfile.box --include "models/$f" --include vendor/ursine -- \
-      bench/box-accuracy.sh "models/$f" "$cases" "$setting" "$out" >"$out/launch-$pod.log" 2>&1 ||
-      echo "launch failed for $f, see $out.launch-$pod.log" >&2
+    box log "$id" --follow --host "$host" --pod "$pod" >"$out/$pod.log" 2>&1 || echo "$f exit $?" >>"$failed"
+    box pull "$out" --host "$host" --pod "$pod" >/dev/null 2>&1 || { echo "$f pull failed" >>"$failed"; }
+    box stop --host "$host" --pod "$pod" >/dev/null 2>&1 || true
+    rm -f "models/$f"
   ) &
 done
 wait
 rc=0
-box runs --follow --tail 5 $(printf -- "--pod %s " "${pods[@]}") || rc=1
-for pod in "${pods[@]}"; do
-  box pull "$out" --pod "$pod" >/dev/null || echo "pull failed for $pod" >&2
-done
-for pod in "${pods[@]}"; do box stop --pod "$pod" >/dev/null 2>&1 || true; done
+[ -s "$failed" ] && { echo "failed runs:" >&2; cat "$failed" >&2; rc=1; }
+rm -f "$failed"
 exit $rc
