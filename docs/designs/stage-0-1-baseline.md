@@ -1,17 +1,19 @@
 # Stage 0 and 1: tool list, test set, runner, untrained baseline
 
-Date: 2026-11-22. Status: plan under review.
+Date: 2026-11-22. Status: plan under review (round 1 findings fixed).
 
 ## Goal
 
 Pick the base model for the FeralOS assistant with numbers, before any training. The assistant turns one
-system administration request into one ursine action (module, action name, arguments). It must run on the
-processor of a machine with 4 GB of memory in total, of which FeralOS already uses about 1 GB at rest.
+system administration request into one ursine action (module, action name, arguments), or declines, or asks
+for a missing argument. It must run on the processor of a machine with 4 GB of memory in total, of which
+FeralOS already uses about 1 GB at rest.
 
-Measurable outcome of this round: one table, one row per candidate model, with accuracy on a held-out set of
-requests (with its confidence interval), seconds per request, tokens per second, and peak memory, all measured
-on the processor inside an Alpine container with the llama.cpp that Alpine packages. A model whose peak memory
-is above 1.5 GB is marked as not fitting.
+Measurable outcome of this round: one table, one row per candidate model and constraint setting (see "Decision
+rule"), with accuracy on a held-out set of requests (with its confidence interval), seconds per case, prompt
+and generation tokens per second, and peak memory. Every figure is measured inside an Alpine container with the
+llama.cpp that Alpine packages, with the host processor and its instruction set flags printed in the table
+header. A model whose peak memory is above 1.5 GB is marked as not fitting.
 
 ## Fixed inputs
 
@@ -20,72 +22,207 @@ is above 1.5 GB is marked as not fitting.
 - Inference: `llama-server` from Alpine edge (`apk add llama.cpp llama-server`, musl), reached only through its
   OpenAI-compatible interface. The runner takes a base address, so any OpenAI-compatible model can be measured.
 - Language: Rust, one workspace. No Python.
+- Server settings, the same for every model and written into the table header: context size 4096, key and
+  value cache type f16, one slot, 4 threads pinned to 4 cores, `--no-mmap` (the model sits in the server's own
+  memory, so it is counted whole and the figure does not depend on the page cache), prompt cache off.
+- Reference processor: the target is an x86-64 machine with AVX2 and without AVX512. The bench script reads the
+  processor flags and refuses to produce a table on a host that lacks AVX2 or has AVX512 without the flag
+  `--allow-other-cpu`; the host model name and flags always go into the table header. Speed figures from a
+  faster host are an upper bound, so the decision rule uses speed only as a coarse filter with a safety margin,
+  never to rank two eligible models. A fixed `llama-bench` run of one small model is recorded with every table,
+  so that the same run on the real target machine later gives the scaling factor.
 
 ## Parts and the contracts between them
 
-### 1. `toolgen`: the tool list
+### 1. `toolgen`: the tool list and the schemas
 
-Reads the ursine checkout at the pinned tag and writes `data/tools.json`: one entry per action with `module`,
-`action`, `description` (the doc comment), `params` (name, type, required, doc), `destructive` (taken from
-ursine's own `is_destructive` list in `ursinectl`), and `read_only`.
+Reads the ursine checkout at the pinned tag and writes:
+
+- `data/tools.json`: one entry per action with `module`, `action`, `description` (the doc comment), `params`
+  (name, type, required, doc), `destructive` (taken from ursine's own `is_destructive` list in `ursinectl`,
+  read as data), and `read_only`.
+- `data/schemas/modules.json`: the JSON schema of step one's answer (one of the module names, or `none`).
+- `data/schemas/<module>.json`: the JSON schema of step two's answer for that module: one of its actions with
+  its parameters, or `{"ask": "<parameter name>"}` with the name limited to that module's parameter names.
 
 Contract with ursine: the workspace depends on the `ursine-api` crate at the same tag. An action is valid if
 and only if its JSON deserializes into `ursine_api::Action` and belongs to the stated module. `toolgen` never
-decides validity by its own parsing; the grader uses the crate.
+decides validity by its own parsing; the grader uses the crate. The schemas only narrow what the model may
+write; validity is still decided by the crate.
 
 ### 2. The test set
 
-`data/cases/dev.jsonl` (for tuning the prompt and the harness) and `data/cases/test.jsonl` (held out, frozen,
-never read while tuning). One line per case:
+`data/cases/dev.jsonl` (for tuning the prompt and the harness) and `data/cases/test.jsonl` (held out and
+frozen, see "Freezing"). One line per case:
 
 ```json
-{"id":"services-restart-001","scenario":"services-restart","request":"restart the ssh server",
- "expect":[{"module":"services","action":{"action":"service_action","name":"sshd","op":"restart"}}],
- "kind":"act"}
+{"id":"services-restart-001","family":"services/service_action/sshd","request":"restart the ssh server",
+ "kind":"act",
+ "expect":[{"module":"services","action":{"action":"service_action",
+   "name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
+{"id":"services-restart-002","family":"services/service_action/missing","request":"restart the service",
+ "kind":"ambiguous","expect":[{"ask":["name"]}]}
+{"id":"none-001","family":"none/weather","request":"what is the weather in Rome",
+ "kind":"none","expect":[{"decline":true}]}
 ```
 
-- `expect` lists every accepted answer; a case passes if the model's answer equals one of them after
-  normalizing optional fields that are absent or null.
-- `kind` is `act`, `none` (no action fits; the right answer is to decline) or `ambiguous` (the right answer is
-  to ask for the missing argument). Declining and asking are graded, not skipped.
-- Split by `scenario`, never by line: a scenario appears in one file only.
-- Size: 500 cases in `test.jsonl`, 200 in `dev.jsonl`, spread over all modules in proportion to how often an
-  administrator uses them, not to the number of actions.
-- Cases are written by agents from the tool list and the ursine specifications. The training traces of a later
-  stage come from a different source, and are checked against the test set by request hash and by scenario.
+Answer forms. Every model answer, in either step, is one of three things: an action (module and action with
+arguments), a decline (`none` in step one, the module name never reaches step two), or an ask
+(`{"ask": "<parameter name>"}` in step two). The case `kind` fixes which one is right:
+
+- `act`: the right answer is an action; `expect` lists the accepted actions.
+- `none`: no action fits; the right answer is a decline; `expect` is exactly `[{"decline":true}]`.
+- `ambiguous`: a required argument is missing from the request; the right answer is an ask naming one of the
+  parameters listed in `expect`, for example `[{"ask":["name"]}]`. A model that guesses a value instead of
+  asking is graded `wrong_kind`.
+
+Argument matching. In `act` cases each argument of an expected action is a matcher, not a bare value:
+
+- `{"exact": v}`: equal after normalization (below).
+- `{"any_of": [v, ...]}`: equal to one of them after normalization; used wherever the system has more than one
+  right spelling (`sshd`, `ssh`).
+- `{"free": true}`: free text such as a message; graded only as present and non-empty.
+- `{"set": [v, ...]}`: a list argument whose order does not matter.
+
+Arguments the case does not mention must be absent, null or equal to the default the crate documents.
+
+Normalization is one function in the grader with its own unit tests, applied to both sides: trim whitespace;
+lowercase the values of arguments typed as names, but never paths or free text; drop a trailing `.service`,
+`.socket` or `.timer` from unit names; collapse repeated slashes and drop a trailing slash in paths, keeping a
+leading slash significant (a path that was absolute must be absolute); parse numbers from strings where the
+parameter type is numeric; treat an absent optional argument, a null and the documented default as equal.
+
+- Split by `family`, never by line. A family is the intent: module, action and the target value of the
+  argument that identifies it (`services/service_action/sshd`). A family appears in one file only, and
+  requests that differ only in the chosen target still count as the same family when module and action match
+  and the request wording is a paraphrase (see the near-duplicate check in acceptance scenario 3).
+- Size and shares: 500 cases in `test.jsonl` (350 `act`, 75 `none`, 75 `ambiguous`), 200 in `dev.jsonl` (140,
+  30, 30). Within `act`, every module gets at least 10 test cases and the remainder is spread in proportion to
+  the number of actions the module has in `data/tools.json`, which is deterministic and checkable; no
+  invented usage weights. `ambiguous` cases cover every module that has a required argument, at least 2
+  each, and a model's accuracy is reported per kind first.
+- Writers: `dev.jsonl` and `test.jsonl` are written by separate agent runs with different instructions (the
+  test writer is told to vary register: terse, polite, with typos, with filler, and with the wording an
+  administrator uses on a forum, not the wording of the doc comments). The owner reads a random 10% sample of
+  `test.jsonl` for naturalness and for wrong `expect` lists, before the freeze. The training traces of a
+  later stage come from a different source again and are checked against the test set by request hash and by
+  family.
+- Per-module and per-kind intervals are printed for information. With about 10 cases in the smallest module
+  the interval spans most of the range, so no ranking and no decision uses a per-module cell.
+
+### Freezing
+
+When the owner has read the sample, `data/cases/test.jsonl` is frozen: its SHA-256 goes into the committed
+file `data/cases/test.sha256`. `evalrun run` on a cases file named `test.jsonl` refuses to run when the hash
+differs from the recorded one, and appends a line (date, model, strategy, hash) to `data/cases/test-runs.log`,
+so every use of the test set is visible. Tuning of prompts and harness runs only on `dev.jsonl`. A change of
+the test file after the freeze needs a new hash in its own commit with the reason, and invalidates every
+earlier table.
 
 ### 3. `evalrun`: the runner
 
-`evalrun run --endpoint <address> --model <name> --cases <file> --strategy <name> --out <file>` sends each
-case, parses the answer, grades it with the `ursine-api` crate, and writes one record per case: verdict
-(`pass`, `wrong_module`, `wrong_action`, `wrong_arguments`, `invalid`, `wrong_kind`), prompt tokens, answer
-tokens, seconds to the answer.
+`evalrun run --endpoint <address> --model <name> --cases <file> --strategy <name> --constrain <on|off> --out
+<file>` sends each case, parses the answer, grades it with the `ursine-api` crate, and writes one record per
+case: verdict, the two answers, prompt tokens and answer tokens per step, and seconds per step as reported by
+the server (prompt processing and generation separately).
 
-`evalrun report <file>` prints accuracy with a Wilson 95% interval per kind and per module.
-`evalrun compare <file-a> <file-b>` prints the paired difference with McNemar's exact test.
+Parsing. The parser strips a leading reasoning block (`<think>...</think>` and the like) and a markdown code
+fence, then takes the first complete JSON object in the text; text around it is ignored. No object, or an
+object that is not one of the three answer forms, is `invalid`.
 
-Sampling is temperature 0 with a fixed seed. Strategy for this round, `two_step`: step one picks the module
-from the 21 names plus `none`, step two picks the action and arguments from that module's actions only.
-Each step can run with the answer forced to a JSON schema (`--constrain on`) or free (`--constrain off`).
-The whole tool list in one prompt is not a strategy here: about 190 actions is too long a prompt for a
-processor.
+Verdicts and precedence. One verdict per case, the first that applies in this order:
+
+1. `invalid`: no parsable answer, or an action that does not deserialize into `ursine_api::Action`.
+2. `wrong_kind`: the answer form (action, decline, ask) differs from what the case `kind` requires; this
+   covers a guess where an ask was right, a decline where an action was right, and an ask or action where a
+   decline was right.
+3. `wrong_module`: the module differs from every accepted answer.
+4. `wrong_action`: right module, action name differs.
+5. `wrong_arguments`: right action, an argument fails its matcher, or an ask names a parameter not in the
+   case's list.
+6. `pass`.
+
+`evalrun report <file>` prints accuracy with a Wilson 95% interval overall, per kind and per module, plus the
+verdict counts. `evalrun compare <file-a> <file-b>` prints the paired difference with McNemar's exact test.
+
+Strategy `two_step` for this round: step one picks the module from the 21 names plus `none`; step two, only if
+step one named a module, picks the action and arguments from that module's actions, or asks. The whole tool
+list in one prompt is not a strategy here: about 190 actions is too long a prompt for a processor.
+
+Constrained decoding. `--constrain on` forces each step's answer into the schemas `toolgen` wrote;
+`--constrain off` asks for the same format in the prompt and decodes freely. The product will use constrained
+decoding, so `--constrain on` is the headline measure and `--constrain off` is reported next to it as a second
+row of the same model, for a check on how much the model relies on the schema. Under `on`, a schema-valid
+answer can still be `invalid` through the crate (a value the schema cannot express).
+
+Sampling and repeatability. Temperature 0, fixed seed, prompt cache off, one slot, so the order of the cases
+does not change the computation of a case. Every table figure comes from 3 runs: accuracy is the mean of the
+runs, timings are the median of the runs; the first 5 cases of each run are a warm-up and are excluded from
+the timings. The table also prints the number of cases whose verdict differed between runs (the flip rate).
 
 ### 4. `bench/`: the measuring environment
 
-A container file based on `alpine:edge` with `llama.cpp` and `llama-server`, and a script that starts the
-server for one model file with 4 threads and a memory limit, runs `evalrun`, and records peak memory from the
-container's own accounting and the server's reported speeds. Model files live in `models/` (ignored by git).
+A container file based on `alpine:edge` with `llama.cpp` and `llama-server`, and a script that, for one model
+file listed in `bench/models.toml`, starts the server with the settings in "Fixed inputs", runs `evalrun` three
+times per constraint setting, and records:
+
+- peak memory: the peak resident set size of the server process (its `VmHWM` line) read after the last run,
+  with `--no-mmap` and the fixed context size and cache type, so the model, the key and value cache and the
+  compute buffers are all in the figure. No container memory limit is set for the measuring runs; the 1.5 GB
+  verdict compares the peak to the limit afterwards, and a second short run of the same model under a real
+  1.5 GB container limit confirms it is not killed.
+- speeds: per call, from the server's reported prompt-processing and generation speeds, median over all
+  calls; and seconds per case, the sum of both steps of a case, median over cases.
+
+Model files live in `models/` (ignored by git).
+
+## Decision rule
+
+The candidate list is `bench/models.toml`, written before the first run and committed with the table: instruct
+models of 0.5 to 4 billion parameters from at least three families, quantized to `Q4_K_M`, with a licence that
+allows fine-tuning, at most 6 models; each entry has the source address, the file hash, parameter count and
+quantization. A smaller quantization of the best model may be added in a second pass.
+
+A model is eligible when peak memory is at most 1.5 GB, generation speed is at least 5 tokens per second and
+seconds per case is at most 20 (coarse filters, deliberately loose because of the reference processor note).
+Among eligible models the base model is the one with the highest `--constrain on` accuracy; every eligible
+model whose paired difference to the top model is not significant (McNemar exact test, p of 0.05 or more)
+counts as tied with it, and among tied models the one with the lowest peak memory wins. An overall difference
+of a few points on 500 cases is usually a tie, and the report says so instead of ranking it. The report ends
+with the chosen model, the tied set, and what would change the choice.
 
 ## Acceptance scenarios (written first, failing now)
 
-1. Tool list: `toolgen` on the pinned tag writes an entry for every variant of `ursine_api::Action`; a test
-   builds an example call from each entry and it deserializes into the same variant.
+1. Tool list: a Rust test matches exhaustively, with no wildcard arm, over every variant of
+   `ursine_api::Action` and gives each its module and its action name, so a new or renamed variant breaks the
+   build; `toolgen` on the pinned tag must write exactly that set (no missing, no extra entry). A second test
+   builds an example call from each entry and it deserializes into the same variant. A third test checks the
+   `destructive` and `read_only` flags of 10 named destructive and 10 named read-only actions against a list
+   written by hand from the `ursinectl` source, and checks that the module of each entry equals the module
+   in `ursinectl`'s command tree. A fourth test checks that every action has a schema in
+   `data/schemas/<module>.json` that accepts its example call.
 2. Grader: against a stand-in endpoint that replays the expected answers, `evalrun` reports 100%; against one
-   that replays wrong, malformed and empty answers, each lands in its named verdict.
-3. Test-set integrity: every `expect` deserializes; no scenario and no normalized request appears in both
-   files; every module with a non-read-only action has at least one case.
-4. Repeatability (real model, not on every commit): two runs of the same model give identical verdicts.
-5. Baseline table (real models): the table exists for every shortlisted model, with all four measures.
+   that replays wrong, malformed and empty answers, each lands in its named verdict. A fixture file of answers
+   in the shapes real models produce (a code fence, a leading reasoning block, prose before and after the
+   object, two objects, a trailing comma) must parse to the verdict the fixture states; the fixtures are
+   replaced or extended with captured answers of the first real runs. A table of answers that qualify for two
+   verdicts (wrong module and invalid action; guess where an ask was right) must give the verdict that the
+   precedence order names. The normalization function has its own unit tests for each rule above, including
+   `sshd.service` against `sshd`, `/etc/ssh/sshd_config` against `etc/ssh/sshd_config` (not equal), and an
+   `any_of`, `set` and `free` matcher. A `none` case passes only on a decline, and an `ambiguous` case only on
+   an ask naming a listed parameter; a guessed action in an `ambiguous` case is `wrong_kind`.
+3. Test-set integrity: every `expect` deserializes and every matcher is well formed; no family appears in both
+   files; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
+   dev and test pair has a word-set similarity (Jaccard) of 0.8 or more; the shares and per-module minimums
+   of the size rule hold; every module with a non-read-only action has at least one case; `test.sha256` matches
+   `test.jsonl`, and the test fails when the file changes.
+4. Repeatability (real model, not on every commit): three runs of the same model with the fixed settings give
+   verdicts that differ in at most 2 of 500 cases. If more differ, the table is not published until the cause
+   is found and the flip rate is printed next to the accuracy.
+5. Baseline table (real models): for every model in `bench/models.toml` the table has accuracy with its
+   interval, seconds per case, both token speeds and peak memory, for `--constrain on` and `off`; the
+   accuracy of the trivial answer "always decline" is printed as a floor, and a model below the floor is
+   reported as a defect of the run, not as a result; the decision rule is applied and its result written down.
 
 ## Order
 
