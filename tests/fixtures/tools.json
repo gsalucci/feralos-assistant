@@ -1,0 +1,223 @@
+[
+  {
+    "module": "services",
+    "action": "list_services",
+    "description": "List init services and their enabled state.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "services",
+    "action": "service_action",
+    "description": "Start/stop/restart/enable/disable one service.",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "sshd"
+      },
+      {
+        "name": "op",
+        "type": "ServiceOp",
+        "required": true,
+        "doc": "",
+        "example": "restart"
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "get_firewall",
+    "description": "Read zones, default zone and services/ports.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "firewall",
+    "action": "add_firewall_service",
+    "description": "Open a service in a zone permanently and reload.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "public"
+      },
+      {
+        "name": "service",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "ssh"
+      }
+    ],
+    "identifying": "zone",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "firewall",
+    "action": "set_default_firewall_zone",
+    "description": "Set the default zone.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "public"
+      }
+    ],
+    "identifying": "zone",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "search",
+    "description": "Search a registry flake (default `nixpkgs`; slow: UI shows progress).",
+    "params": [
+      {
+        "name": "query",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "firefox"
+      },
+      {
+        "name": "repo",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "Registry flake to search (default `nixpkgs`); bare installables in the results come back prefixed with it.",
+        "example": "nixpkgs"
+      }
+    ],
+    "identifying": "query",
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "packages_nix",
+    "action": "remove_regex",
+    "description": "Remove all packages whose name matches a regex. `dry_run` lists matches.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "^python"
+      },
+      {
+        "name": "dry_run",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true
+      }
+    ],
+    "identifying": "pattern",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "packages_nix",
+    "action": "rollback",
+    "description": "Roll the profile back to a previous generation (default: previous).",
+    "params": [
+      {
+        "name": "generation",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "",
+        "example": 3
+      }
+    ],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "network",
+    "action": "get_network",
+    "description": "Devices, active connections and visible Wi-Fi networks.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "network",
+    "action": "connect_wifi",
+    "description": "Connect to a Wi-Fi SSID with an optional password.",
+    "params": [
+      {
+        "name": "ssid",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "home"
+      },
+      {
+        "name": "password",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "secret"
+      }
+    ],
+    "identifying": "ssid",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "snapshots",
+    "action": "delete_snapshots",
+    "description": "Delete all snapshots for the selected source subvolumes (empty = all).",
+    "params": [
+      {
+        "name": "sources",
+        "type": "Vec<String>",
+        "required": true,
+        "doc": "",
+        "example": [
+          "a"
+        ]
+      }
+    ],
+    "identifying": "sources",
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "crontab",
+    "action": "crontab_get",
+    "description": "Current crontab of the session user (`None` when absent).",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "crontab",
+    "action": "crontab_set",
+    "description": "Replace the session user's crontab (empty string clears it).",
+    "params": [
+      {
+        "name": "content",
+        "type": "String",
+        "required": true,
+        "doc": "",
+        "example": "0 3 * * *"
+      }
+    ],
+    "identifying": "content",
+    "destructive": true,
+    "read_only": false
+  }
+]
