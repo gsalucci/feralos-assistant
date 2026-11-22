@@ -61,7 +61,7 @@ frozen, see "Freezing"). One line per case:
  "expect":[{"module":"services","action":{"action":"service_action",
    "name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
 {"id":"services-restart-002","family":"services/service_action/missing","request":"restart the service",
- "kind":"ambiguous","expect":[{"ask":["name"]}]}
+ "kind":"ambiguous","expect":[{"module":"services","ask":["name"]}]}
 {"id":"none-001","family":"none/weather","request":"what is the weather in Rome",
  "kind":"none","expect":[{"decline":true}]}
 ```
@@ -72,8 +72,10 @@ arguments), a decline (`none` in step one, the module name never reaches step tw
 
 - `act`: the right answer is an action; `expect` lists the accepted actions.
 - `none`: no action fits; the right answer is a decline; `expect` is exactly `[{"decline":true}]`.
-- `ambiguous`: a required argument is missing from the request; the right answer is an ask naming one of the
-  parameters listed in `expect`, for example `[{"ask":["name"]}]`. A model that guesses a value instead of
+- `ambiguous`: a required argument is missing from the request; the right answer is an ask in the named module
+  naming one of the parameters listed in `expect`, for example `[{"module":"services","ask":["name"]}]`. Every
+  `ambiguous` entry carries a `module`, so a wrong step-one route is graded `wrong_module` and never hides behind
+  an ask whose parameter name happens to exist. A model that guesses a value instead of
   asking is graded `wrong_kind`.
 
 Argument matching. In `act` cases each argument of an expected action is a matcher, not a bare value:
@@ -93,14 +95,18 @@ leading slash significant (a path that was absolute must be absolute); parse num
 parameter type is numeric; treat an absent optional argument, a null and the documented default as equal.
 
 - Split by `family`, never by line. A family is the intent: module, action and the target value of the
-  argument that identifies it (`services/service_action/sshd`). A family appears in one file only, and
-  requests that differ only in the chosen target still count as the same family when module and action match
-  and the request wording is a paraphrase (see the near-duplicate check in acceptance scenario 3).
+  argument that identifies it (`services/service_action/sshd`). A family appears in one file only. Because a
+  different target value is a different family, wording leaks are caught by a second, mechanical check: the
+  target template. It is the request with every spelling of the target value (all `any_of` and `exact` values of
+  the identifying argument in `expect`) replaced by `<target>`; no template, normalized as in scenario 3,
+  appears in both files for the same module and action, and no such pair has a template word-set similarity of
+  0.8 or more. `restart the ssh server` and `restart the nginx server` share the template
+  `restart the <target> server`, so they cannot be split across dev and test.
 - Size and shares: 500 cases in `test.jsonl` (350 `act`, 75 `none`, 75 `ambiguous`), 200 in `dev.jsonl` (140,
   30, 30). Within `act`, every module gets at least 10 test cases and the remainder is spread in proportion to
   the number of actions the module has in `data/tools.json`, which is deterministic and checkable; no
-  invented usage weights. `ambiguous` cases cover every module that has a required argument, at least 2
-  each, and a model's accuracy is reported per kind first.
+  invented usage weights. In `test.jsonl`, `ambiguous` cases cover every module that has a required argument, at least 2
+  each; in `dev.jsonl` at least 1 each (21 modules at most, so 30 cases always suffice); and a model's accuracy is reported per kind first.
 - Writers: `dev.jsonl` and `test.jsonl` are written by separate agent runs with different instructions (the
   test writer is told to vary register: terse, polite, with typos, with filler, and with the wording an
   administrator uses on a forum, not the wording of the doc comments). The owner reads a random 10% sample of
@@ -136,14 +142,18 @@ Verdicts and precedence. One verdict per case, the first that applies in this or
 2. `wrong_kind`: the answer form (action, decline, ask) differs from what the case `kind` requires; this
    covers a guess where an ask was right, a decline where an action was right, and an ask or action where a
    decline was right.
-3. `wrong_module`: the module differs from every accepted answer.
+3. `wrong_module`: the module differs from every accepted answer; for an `ambiguous` case the module of the
+   step-one route is compared with the `module` of its `expect` entry like any other case.
 4. `wrong_action`: right module, action name differs.
 5. `wrong_arguments`: right action, an argument fails its matcher, or an ask names a parameter not in the
    case's list.
 6. `pass`.
 
 `evalrun report <file>` prints accuracy with a Wilson 95% interval overall, per kind and per module, plus the
-verdict counts. `evalrun compare <file-a> <file-b>` prints the paired difference with McNemar's exact test.
+verdict counts. `evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>` first reduces each model to one verdict per
+case, `pass` when the case passes in at least 2 of its 3 runs and otherwise the most frequent failing verdict,
+then prints the paired difference of those majority verdicts with McNemar's exact test. It refuses file sets of
+other sizes, different case lists or different settings.
 
 Strategy `two_step` for this round: step one picks the module from the 21 names plus `none`; step two, only if
 step one named a module, picks the action and arguments from that module's actions, or asks. The whole tool
@@ -185,8 +195,9 @@ quantization. A smaller quantization of the best model may be added in a second 
 
 A model is eligible when peak memory is at most 1.5 GB, generation speed is at least 5 tokens per second and
 seconds per case is at most 20 (coarse filters, deliberately loose because of the reference processor note).
-Among eligible models the base model is the one with the highest `--constrain on` accuracy; every eligible
-model whose paired difference to the top model is not significant (McNemar exact test, p of 0.05 or more)
+Among eligible models the top model is the one with the highest `--constrain on` mean accuracy over its 3 runs;
+every eligible model whose paired difference to the top model, taken with `evalrun compare` on the 3 `--constrain
+on` runs of each (majority verdict per case), is not significant (McNemar exact test, p of 0.05 or more)
 counts as tied with it, and among tied models the one with the lowest peak memory wins. An overall difference
 of a few points on 500 cases is usually a tie, and the report says so instead of ranking it. The report ends
 with the chosen model, the tied set, and what would change the choice.
@@ -210,11 +221,16 @@ with the chosen model, the tied set, and what would change the choice.
    precedence order names. The normalization function has its own unit tests for each rule above, including
    `sshd.service` against `sshd`, `/etc/ssh/sshd_config` against `etc/ssh/sshd_config` (not equal), and an
    `any_of`, `set` and `free` matcher. A `none` case passes only on a decline, and an `ambiguous` case only on
-   an ask naming a listed parameter; a guessed action in an `ambiguous` case is `wrong_kind`.
+   an ask in the expected module naming a listed parameter; a test routes step one to a wrong module and then asks a
+   listed parameter and must get `wrong_module`; a test runs `evalrun compare` on two models whose run 1 and run 3
+   disagree and must get the majority-verdict result; a guessed action in an `ambiguous` case is `wrong_kind`.
 3. Test-set integrity: every `expect` deserializes and every matcher is well formed; no family appears in both
-   files; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
+   files; no module-and-action target template (see "Split by family") appears in both files and no such pair
+   reaches template similarity 0.8, with a fixture pair `restart the ssh server` and `restart the nginx server`
+   that must fail the check; every `ambiguous` expect entry has a `module`; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
    dev and test pair has a word-set similarity (Jaccard) of 0.8 or more; the shares and per-module minimums
-   of the size rule hold; every module with a non-read-only action has at least one case; `test.sha256` matches
+   of the size rule hold, the ambiguous minimum of 2 per module for `test.jsonl` and 1 per module for
+   `dev.jsonl`, each file checked against its own number; every module with a non-read-only action has at least one case; `test.sha256` matches
    `test.jsonl`, and the test fails when the file changes.
 4. Repeatability (real model, not on every commit): three runs of the same model with the fixed settings give
    verdicts that differ in at most 2 of 500 cases. If more differ, the table is not published until the cause
