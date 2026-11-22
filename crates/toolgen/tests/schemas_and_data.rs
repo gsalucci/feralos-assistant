@@ -248,3 +248,31 @@ fn llama_cpp_accepts_every_schema() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// `list_apk_updates` runs `apk update` before it lists (it rewrites the package index cache), so
+/// it must not be marked read only.
+#[test]
+fn an_action_whose_handler_refreshes_the_package_index_is_not_read_only() {
+    let handler = std::fs::read_to_string(
+        workspace().join("vendor/ursine/src/ursine-core/src/modules/packages_apk/mod.rs"),
+    )
+    .unwrap();
+    let arm = handler
+        .split("Action::ListApkUpdates =>")
+        .nth(1)
+        .expect("handler arm");
+    let arm = &arm[..arm.find("_ =>").unwrap_or(arm.len())];
+    assert!(
+        arm.contains(r#"run(&["update"])"#),
+        "handler no longer runs apk update, drop this test"
+    );
+    let tools = toolgen::load_tools(&workspace().join("data/tools.json")).unwrap();
+    let t = tools
+        .iter()
+        .find(|t| t.action == "list_apk_updates")
+        .unwrap();
+    assert!(
+        !t.read_only,
+        "list_apk_updates runs apk update, which writes the index cache"
+    );
+}

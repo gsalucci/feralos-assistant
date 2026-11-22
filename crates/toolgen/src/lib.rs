@@ -115,7 +115,8 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
 /// Actions that change nothing on the machine and nothing in the daemon's stored configuration.
 /// ursine has no such flag; decided by reading each handler in `ursine-core/src/modules`.
 /// Left out on purpose: `scan_bluetooth` (switches adapter discovery on), `init`, the regex and
-/// `restore_snapshot` actions (they apply unless `dry_run` is set).
+/// `restore_snapshot` actions (they apply unless `dry_run` is set). `list_apk_updates`
+/// runs `apk update` first, which rewrites the package index cache.
 const READ_ONLY: &[&str] = &[
     "status",
     "job_output",
@@ -132,7 +133,6 @@ const READ_ONLY: &[&str] = &[
     "search_apk",
     "list_apk_repositories",
     "preview_apk_install",
-    "list_apk_updates",
     "list_flatpak",
     "list_flatpak_remotes",
     "list_flatpak_updates",

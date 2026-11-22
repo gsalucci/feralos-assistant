@@ -806,7 +806,7 @@
     "description": "Installed APK packages with a newer version in the repositories.",
     "params": [],
     "destructive": false,
-    "read_only": true
+    "read_only": false
   },
   {
     "module": "packages_apk",
