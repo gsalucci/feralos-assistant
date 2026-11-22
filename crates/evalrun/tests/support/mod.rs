@@ -124,6 +124,8 @@ pub enum Reply {
         predicted_n: u64,
         predicted_ms: f64,
     },
+    /// A normal completion with this whole body (for answers that carry log-probabilities).
+    Body(Value),
     /// HTTP 500.
     ServerError,
     /// Accept the request and never answer.
@@ -263,6 +265,7 @@ fn serve(mut stream: TcpStream, state: &Mutex<State>) {
                 &json!({ "error": "boom" }),
             );
         }
+        Some(Reply::Body(body)) => respond(&mut stream, "200 OK", &body),
         Some(Reply::Hang) => {
             // Keep the connection open, silent, until the process ends.
             if let Ok(clone) = stream.try_clone() {
@@ -334,6 +337,7 @@ pub fn record(id: &str, module: &str, kind: &str, verdict: Verdict) -> Record {
         verdict,
         step1: step("{}"),
         step2: None,
+        gate: None,
     }
 }
 

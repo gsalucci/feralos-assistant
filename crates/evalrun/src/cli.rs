@@ -22,6 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::case::{parse_case, parse_cases};
 use crate::freeze::{decide, sha256_hex, Decision};
+use crate::gated::{run_gated, Gates, Options};
 use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, report};
 use crate::run::{run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig};
@@ -36,7 +37,9 @@ evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
 evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
 evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
-evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...";
+evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...\n  \
+evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed>\n  \
+(run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback] [--oracle on] [--reverse on])";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
@@ -59,6 +62,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         Some("prompt") => prompt_command(&args[1..], out),
         Some("check") => check_command(&args[1..], out),
         Some("table") => table_command(&args[1..], out),
+        Some("gates") => write(out, &crate::gatereport::command(&args[1..])?),
         _ => Err(USAGE.into()),
     }
 }
@@ -252,8 +256,28 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             .ok_or_else(|| format!("missing {name}\n{USAGE}"))
     };
     let strategy = need("--strategy")?;
-    if strategy != "two_step" {
-        return Err(format!("unknown strategy {strategy}: only two_step exists"));
+    if !["two_step", "two_step_gated"].contains(&strategy) {
+        return Err(format!(
+            "unknown strategy {strategy}: two_step and two_step_gated exist"
+        ));
+    }
+    let gated = strategy == "two_step_gated";
+    let on = |name: &str| -> Result<bool, String> {
+        match f.get(name).copied() {
+            None | Some("off") => Ok(false),
+            Some("on") if gated => Ok(true),
+            Some(other) => Err(format!(
+                "{name} takes on or off, and only with two_step_gated: {other}"
+            )),
+        }
+    };
+    let opts = Options {
+        gates: Gates::parse(f.get("--gates").copied().unwrap_or(""))?,
+        oracle: on("--oracle")?,
+        reverse: on("--reverse")?,
+    };
+    if !gated && f.contains_key("--gates") {
+        return Err("--gates needs --strategy two_step_gated".into());
     }
     let constrain = match need("--constrain")? {
         "on" => true,
@@ -304,11 +328,24 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             .and_then(|mut file| file.write_all(line.as_bytes()))
             .map_err(|e| format!("{}: {e}", log.display()))?;
     }
-    let records = run_cases(&config, &prompts, &cases, &tools);
+    let (label, records) = if gated {
+        let label = format!(
+            "two_step_gated[{}]{}{}",
+            f.get("--gates").copied().unwrap_or(""),
+            if opts.oracle { "+oracle" } else { "" },
+            if opts.reverse { "+reverse" } else { "" }
+        );
+        (label, run_gated(&config, &prompts, &cases, &tools, &opts))
+    } else {
+        (
+            config.strategy.clone(),
+            run_cases(&config, &prompts, &cases, &tools),
+        )
+    };
     let run = Run {
         header: Header {
             model: config.model.clone(),
-            strategy: config.strategy.clone(),
+            strategy: label,
             constrain,
             cases_sha256,
             prompt_sha256: prompts.sha256(),

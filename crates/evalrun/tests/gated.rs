@@ -1,0 +1,641 @@
+//! The three gates of `two_step_gated`, the oracle and the reversed order, against the stand-in
+//! endpoint and tables of cases. No clock: the stand-in answers when a request arrives.
+
+mod support;
+
+use evalrun::case::parse_cases;
+use evalrun::gated::{
+    decline_reason, module_alts, offending, reverse_modules, run_gated, ungrounded, Gates, Options,
+};
+use evalrun::grade::{module_names, Verdict};
+use evalrun::run::{Prompts, Record};
+use serde_json::{json, Map, Value};
+use support::*;
+use toolgen::ToolList;
+
+fn real_tools() -> ToolList {
+    toolgen::load_tools(&root().join("data/tools.json")).expect("data/tools.json")
+}
+
+fn real_prompts() -> Prompts {
+    let read = |f: &str| std::fs::read_to_string(root().join("data/prompts").join(f)).expect(f);
+    Prompts {
+        step1: read("step1.txt"),
+        step2: read("step2.txt"),
+    }
+}
+
+fn names() -> Vec<String> {
+    module_names(&real_tools())
+        .into_iter()
+        .chain(["none".to_string()])
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gate B: the span check
+
+/// (module, action object, request, the parameter that must become an ask, why)
+#[allow(clippy::type_complexity)]
+const SPAN: &[(&str, &str, &str, Option<&str>)] = &[
+    // Derived values stay.
+    (
+        "services",
+        r#"{"action":"service_action","name":"sshd","op":"restart"}"#,
+        "restart the ssh server",
+        None,
+    ),
+    (
+        "services",
+        r#"{"action":"service_action","name":"sshd.service","op":"restart"}"#,
+        "restart the ssh server",
+        None,
+    ),
+    (
+        "services",
+        r#"{"action":"service_action","name":"NGINX","op":"stop"}"#,
+        "stop nginx",
+        None,
+    ),
+    (
+        "disks",
+        r#"{"action":"format_disk","device":"/dev/sdb1","fstype":"ext4","confirm_device":"/dev/sdb1"}"#,
+        "format /dev/sdb1 as ext4",
+        None,
+    ),
+    (
+        "disks",
+        r#"{"action":"mount_disk","device":"/dev/sdc1"}"#,
+        "mount sdc1",
+        None,
+    ),
+    (
+        "packages_apk",
+        r#"{"action":"install_apk","package":"nginx-1.24.0-r1"}"#,
+        "install nginx 1.24 from apk",
+        None,
+    ),
+    (
+        "logs",
+        r#"{"action":"log_read","file":"/var/log/nginx/error.log","cursor":{}}"#,
+        "show the nginx error log",
+        None,
+    ),
+    (
+        "network",
+        r#"{"action":"connect_wifi","ssid":"Home  Net","password":"hunter2"}"#,
+        "join home net with password hunter2",
+        None,
+    ),
+    (
+        "users",
+        r#"{"action":"set_groups","uid":1000,"groups":["docker","wheel"]}"#,
+        "add uid 1000 to docker and wheel",
+        None,
+    ),
+    (
+        "users",
+        r#"{"action":"delete_user","uid":1001,"remove_files":false}"#,
+        "delete user number one thousand and one",
+        None,
+    ),
+    // An enumeration is not checked.
+    (
+        "services",
+        r#"{"action":"service_action","name":"nginx","op":"restart"}"#,
+        "bring nginx back",
+        None,
+    ),
+    // Invented values become asks.
+    (
+        "services",
+        r#"{"action":"service_action","name":"nginx","op":"restart"}"#,
+        "restart the web server",
+        Some("name"),
+    ),
+    (
+        "network",
+        r#"{"action":"connect_wifi","ssid":"your_wifi_ssid","password":"your_password"}"#,
+        "connect to the wifi",
+        Some("ssid"),
+    ),
+    (
+        "network",
+        r#"{"action":"connect_wifi","ssid":"HomeNet","password":"your_password"}"#,
+        "connect to wifi HomeNet",
+        Some("password"),
+    ),
+    (
+        "disks",
+        r#"{"action":"format_disk","device":"/dev/sdb","fstype":"ext4","confirm_device":"/dev/sdb"}"#,
+        "format the usb stick as ext4",
+        Some("device"),
+    ),
+    (
+        "users",
+        r#"{"action":"delete_user","uid":1001,"remove_files":false}"#,
+        "delete the guest user",
+        Some("uid"),
+    ),
+    (
+        "users",
+        r#"{"action":"set_groups","uid":1000,"groups":["sudo"]}"#,
+        "put uid 1000 in the admin group",
+        Some("groups"),
+    ),
+    (
+        "packages_apk",
+        r#"{"action":"install_apk","package":"htop"}"#,
+        "install the process viewer",
+        Some("package"),
+    ),
+    (
+        "packages_apk",
+        r#"{"action":"install_apk","package":"nginx-1.24.0-r1"}"#,
+        "install nginx",
+        None,
+    ),
+    (
+        "packages_apk",
+        r#"{"action":"install_apk","package":"nginx-1.24.0-r1"}"#,
+        "install a web server",
+        Some("package"),
+    ),
+];
+
+#[test]
+fn the_span_check_table() {
+    let tools = real_tools();
+    for (module, call, request, want) in SPAN {
+        let call: Value = serde_json::from_str(call).expect("call");
+        let map = call.as_object().expect("object");
+        let tag = map["action"].as_str().expect("tag");
+        let tool = tools
+            .iter()
+            .find(|t| t.module == *module && t.action == tag)
+            .unwrap_or_else(|| panic!("no tool {module}/{tag}"));
+        assert_eq!(
+            ungrounded(tool, map, request).as_deref(),
+            *want,
+            "{tag} {call} for {request:?}"
+        );
+    }
+}
+
+#[test]
+fn a_refused_action_names_the_parameter_it_can() {
+    let tools = real_tools();
+    let tool = tools
+        .iter()
+        .find(|t| t.action == "connect_wifi")
+        .expect("tool");
+    let call = |v: Value| v.as_object().expect("object").clone();
+    // A required field is missing.
+    let missing = call(json!({"action": "connect_wifi", "ssid": "x"}));
+    assert_eq!(offending(tool, &missing).as_deref(), Some("password"));
+    // A good call has no offender.
+    let good = call(json!({"action": "connect_wifi", "ssid": "x", "password": "y"}));
+    assert_eq!(offending(tool, &good), None);
+    // A bad value of an enumeration is named by its text.
+    let service = tools
+        .iter()
+        .find(|t| t.action == "service_action")
+        .expect("tool");
+    let bad = call(json!({"action": "service_action", "name": "sshd", "op": "reboot"}));
+    assert_eq!(offending(service, &bad).as_deref(), Some("op"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gate A: log-probabilities
+
+/// A reply of llama-server with log-probabilities: `{"module": "<chosen>"}`, tokens split like
+/// Qwen's, `alts` the alternatives at the module position.
+fn reply_with(chosen: &str, alts: &[(&str, f64)], merged_quote: bool) -> Value {
+    let alt = |l: &[(&str, f64)], pre: &str| -> Vec<Value> {
+        l.iter()
+            .map(|(t, p)| json!({"token": format!("{pre}{t}"), "logprob": p}))
+            .collect()
+    };
+    let (mut tokens, text) = (vec![], json!({"module": chosen}).to_string());
+    tokens.push(json!({"token": "{\"", "logprob": 0.0, "top_logprobs": []}));
+    tokens.push(json!({"token": "module", "logprob": 0.0, "top_logprobs": []}));
+    if merged_quote {
+        tokens.push(json!({"token": "\":", "logprob": 0.0, "top_logprobs": []}));
+        tokens.push(json!({"token": format!(" \"{chosen}"), "logprob": 0.0,
+            "top_logprobs": alt(alts, " \"")}));
+    } else {
+        tokens.push(json!({"token": "\": \"", "logprob": 0.0, "top_logprobs": []}));
+        tokens.push(json!({"token": chosen, "logprob": 0.0, "top_logprobs": alt(alts, "")}));
+    }
+    tokens.push(json!({"token": "\"}", "logprob": 0.0, "top_logprobs": []}));
+    json!({
+        "choices": [{"message": {"content": text}, "logprobs": {"content": tokens}}],
+        "usage": {"prompt_tokens": 100, "completion_tokens": 6},
+        "timings": {"prompt_n": 100, "prompt_ms": 1.0, "predicted_n": 6, "predicted_ms": 1.0},
+    })
+}
+
+#[test]
+fn alternatives_are_read_at_the_module_position() {
+    let names = names();
+    // `{"module": "x"}` where the value is a token of its own, or merged with the quote.
+    for merged in [false, true] {
+        let r = reply_with(
+            "system",
+            &[
+                ("```", -0.1),
+                ("system", -0.2),
+                ("sys", -1.0),
+                ("system\"}", -3.0),
+                ("cr", -2.0),
+                ("weather", -2.5),
+            ],
+            merged,
+        );
+        let alts = module_alts(&r, &names);
+        let kept: Vec<&str> = alts.iter().map(|(a, _)| a.as_str()).collect();
+        // Not module starts (` ``` `, `weather`) are dropped; the same text with a closing quote
+        // is summed into the plain one.
+        assert_eq!(kept, ["system", "sys", "cr"], "merged = {merged}");
+        assert!((alts[0].1 - (0.2f64.exp().recip() + 3.0f64.exp().recip()).ln()).abs() < 1e-9);
+    }
+    assert!(module_alts(
+        &json!({"choices": [{"message": {"content": "{}"}}]}),
+        &names
+    )
+    .is_empty());
+}
+
+#[test]
+fn the_decline_rules() {
+    let alts = |a: &[(&str, f64)]| -> Vec<(String, f64)> {
+        a.iter().map(|(t, p)| (t.to_string(), *p)).collect()
+    };
+    let close = alts(&[("system", -0.5), ("config", -1.0), ("none", -4.0)]);
+    let far = alts(&[("system", -0.1), ("config", -3.0), ("none", -4.0)]);
+    let near_none = alts(&[("system", -0.5), ("none", -0.9), ("config", -5.0)]);
+    let margin = Gates {
+        margin: Some(1.0),
+        ..Gates::default()
+    };
+    let none = Gates {
+        none_gap: Some(1.0),
+        ..Gates::default()
+    };
+    assert_eq!(decline_reason(&margin, &close), Some("margin"));
+    assert_eq!(decline_reason(&margin, &far), None);
+    assert_eq!(
+        decline_reason(&margin, &alts(&[("system", -0.1)])),
+        None,
+        "no runner-up"
+    );
+    assert_eq!(decline_reason(&none, &near_none), Some("none"));
+    assert_eq!(decline_reason(&none, &far), None);
+    assert_eq!(
+        decline_reason(&Gates::default(), &close),
+        None,
+        "no gate, no decline"
+    );
+    assert_eq!(
+        Gates::parse("margin=1.5,none=2,span,fallback").unwrap(),
+        Gates {
+            margin: Some(1.5),
+            none_gap: Some(2.0),
+            span: true,
+            fallback: true
+        }
+    );
+    assert!(Gates::parse("nonsense").is_err());
+    assert_eq!(Gates::parse("off").unwrap(), Gates::default());
+}
+
+// ---------------------------------------------------------------------------------------------
+// The strategy against the stand-in
+
+fn cases(lines: &[&str]) -> Vec<evalrun::case::Case> {
+    parse_cases(&lines.join("\n")).expect("cases")
+}
+
+const ACT: &str = r#"{"id":"c1","family":"f","request":"restart the ssh server","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["ssh","sshd"]},"op":{"exact":"restart"}}}]}"#;
+const ASK: &str = r#"{"id":"c2","family":"g","request":"connect to the wifi","kind":"ambiguous","expect":[{"module":"network","ask":["ssid"]}]}"#;
+const NONE: &str = r#"{"id":"c3","family":"h","request":"what is the weather","kind":"none","expect":[{"decline":true}]}"#;
+
+fn go(script: Vec<Reply>, cases: &[evalrun::case::Case], opts: &Options) -> (Vec<Record>, StandIn) {
+    let stand_in = StandIn::start(script);
+    let records = run_gated(
+        &config(&stand_in.base, true),
+        &real_prompts(),
+        cases,
+        &real_tools(),
+        opts,
+    );
+    (records, stand_in)
+}
+
+fn gates(spec: &str) -> Options {
+    Options {
+        gates: Gates::parse(spec).expect("gates"),
+        ..Options::default()
+    }
+}
+
+#[test]
+fn without_gates_it_is_two_step_and_records_the_alternatives() {
+    let step1 = reply_with("services", &[("services", -0.1), ("system", -3.0)], false);
+    let script = vec![
+        Reply::Body(step1),
+        Reply::say(r#"{"action":"service_action","name":"sshd","op":"restart"}"#),
+    ];
+    let (records, stand_in) = go(script, &cases(&[ACT]), &Options::default());
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    let gate = records[0].gate.as_ref().expect("gate info");
+    assert_eq!(gate.alts[0].0, "services");
+    assert!(gate.events.is_empty());
+    let bodies = stand_in.requests();
+    assert_eq!(bodies[0].body["top_logprobs"], 30);
+    assert_eq!(bodies[0].body["logprobs"], true);
+    assert!(
+        bodies[1].body.get("logprobs").is_none(),
+        "step two asks for none"
+    );
+}
+
+#[test]
+fn the_margin_gate_declines_a_thin_win_and_skips_step_two() {
+    let thin = reply_with("services", &[("services", -0.5), ("system", -0.9)], false);
+    for (opts, verdict, requests) in [
+        (gates("margin=1"), Verdict::Pass, 1),
+        (gates("margin=0.1"), Verdict::WrongKind, 2),
+    ] {
+        let script = vec![
+            Reply::Body(thin.clone()),
+            Reply::say(r#"{"action":"service_action","name":"x","op":"stop"}"#),
+        ];
+        let (records, stand_in) = go(script, &cases(&[NONE]), &opts);
+        assert_eq!(records[0].verdict, verdict, "{:?}", opts.gates);
+        assert_eq!(stand_in.requests().len(), requests);
+    }
+    let (records, _) = go(
+        vec![Reply::Body(thin.clone())],
+        &cases(&[ACT]),
+        &gates("margin=1"),
+    );
+    assert_eq!(
+        records[0].verdict,
+        Verdict::WrongKind,
+        "a real action declined is lost"
+    );
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["decline:margin"]);
+}
+
+#[test]
+fn the_none_gap_gate_declines_when_none_is_close() {
+    let r = reply_with("services", &[("services", -0.5), ("none", -0.9)], false);
+    let (records, _) = go(vec![Reply::Body(r)], &cases(&[NONE]), &gates("none=1"));
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["decline:none"]);
+}
+
+#[test]
+fn the_span_gate_turns_an_invented_value_into_an_ask() {
+    let step1 = || Reply::Body(reply_with("network", &[("network", -0.1)], false));
+    let invented =
+        r#"{"action":"connect_wifi","ssid":"your_wifi_ssid","password":"your_password"}"#;
+    let (records, _) = go(
+        vec![step1(), Reply::say(invented)],
+        &cases(&[ASK]),
+        &gates("span"),
+    );
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["ask:ssid"]);
+    assert_eq!(
+        records[0].step2.as_ref().unwrap().answer,
+        invented,
+        "the raw answer is kept"
+    );
+    let (records, _) = go(
+        vec![step1(), Reply::say(invented)],
+        &cases(&[ASK]),
+        &Options::default(),
+    );
+    assert_eq!(
+        records[0].verdict,
+        Verdict::WrongKind,
+        "without the gate it stays an action"
+    );
+}
+
+#[test]
+fn the_span_gate_retries_once_and_never_passes_a_broken_answer_through() {
+    let step1 = || Reply::Body(reply_with("services", &[("services", -0.1)], false));
+    let good = r#"{"action":"service_action","name":"sshd","op":"restart"}"#;
+    let (records, stand_in) = go(
+        vec![step1(), Reply::say("{\"action\":"), Reply::say(good)],
+        &cases(&[ACT]),
+        &gates("span"),
+    );
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["retry"]);
+    let bodies = stand_in.requests();
+    assert_eq!(bodies.len(), 3);
+    assert_ne!(
+        bodies[1].body["seed"], bodies[2].body["seed"],
+        "the retry is not a repeat"
+    );
+    // Two broken answers: one retry only, and the verdict is invalid.
+    let (records, stand_in) = go(
+        vec![step1(), Reply::say("{\"action\":"), Reply::say("nope")],
+        &cases(&[ACT]),
+        &gates("span"),
+    );
+    assert_eq!(records[0].verdict, Verdict::Invalid);
+    assert_eq!(stand_in.requests().len(), 3);
+    // A refused action whose parameter can be named becomes an ask without a retry.
+    let bad = r#"{"action":"service_action","name":"sshd","op":"reboot"}"#;
+    let (records, stand_in) = go(
+        vec![step1(), Reply::say(bad)],
+        &cases(&[ACT]),
+        &gates("span"),
+    );
+    assert_eq!(records[0].gate.as_ref().unwrap().events, ["ask:op"]);
+    assert_eq!(stand_in.requests().len(), 2);
+}
+
+#[test]
+fn the_fallback_gate_tries_the_second_module_once() {
+    let first = Reply::Body(reply_with("system", &[("system", -0.1)], false));
+    let second = Reply::Body(reply_with("services", &[("services", -0.1)], false));
+    let script = vec![
+        first,
+        Reply::say(r#"{"no_action":true}"#),
+        second,
+        Reply::say(r#"{"action":"service_action","name":"sshd","op":"restart"}"#),
+    ];
+    let (records, stand_in) = go(script, &cases(&[ACT]), &gates("fallback"));
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(
+        records[0].gate.as_ref().unwrap().events,
+        ["fallback:services"]
+    );
+    let bodies = stand_in.requests();
+    assert_eq!(bodies.len(), 4);
+    let enum_of = |i: usize| {
+        bodies[i].body["response_format"]["json_schema"]["schema"]["properties"]["module"]["enum"]
+            .clone()
+    };
+    assert!(enum_of(0).as_array().unwrap().contains(&json!("system")));
+    assert!(
+        !enum_of(2).as_array().unwrap().contains(&json!("system")),
+        "the first module is out"
+    );
+    let one_of = |i: usize| {
+        bodies[i].body["response_format"]["json_schema"]["schema"]["oneOf"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(
+        one_of(1),
+        one_of(3) + 1,
+        "only the first step two offers the escape"
+    );
+    assert!(bodies[1].body["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("no_action"));
+    assert!(!bodies[3].body["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("no_action"));
+    // Without the gate no escape is offered.
+    let script = vec![
+        Reply::Body(reply_with("system", &[("system", -0.1)], false)),
+        Reply::say(r#"{"action":"service_action","name":"sshd","op":"restart"}"#),
+    ];
+    let (_, stand_in) = go(script, &cases(&[ACT]), &Options::default());
+    assert!(!stand_in.requests()[1]
+        .body
+        .to_string()
+        .contains("no_action"));
+}
+
+#[test]
+fn the_fallback_gate_follows_a_decline_of_the_second_try() {
+    let script = vec![
+        Reply::Body(reply_with("system", &[("system", -0.1)], false)),
+        Reply::say(r#"{"no_action":true}"#),
+        Reply::Body(reply_with("none", &[("none", -0.1)], false)),
+    ];
+    let (records, stand_in) = go(script, &cases(&[NONE]), &gates("fallback"));
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    assert_eq!(stand_in.requests().len(), 3, "at most one fallback");
+}
+
+#[test]
+fn the_oracle_skips_step_one_and_the_declines() {
+    let script = vec![
+        Reply::say(r#"{"ask":"ssid"}"#),
+        Reply::say(r#"{"action":"service_action","name":"sshd","op":"restart"}"#),
+    ];
+    let (records, stand_in) = go(
+        script,
+        &cases(&[ACT, ASK, NONE]),
+        &Options {
+            oracle: true,
+            ..Options::default()
+        },
+    );
+    // Run order is by module: network (the ask), then services.
+    assert_eq!(
+        records.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+        ["c2", "c1"]
+    );
+    assert!(records.iter().all(|r| r.verdict == Verdict::Pass));
+    assert_eq!(stand_in.requests().len(), 2);
+}
+
+#[test]
+fn the_reversed_order_reverses_the_module_lines_and_the_schema() {
+    let names = names();
+    let text = "intro\nsystem: a\nconfig: b\nnone: c\nAnswer";
+    assert_eq!(
+        reverse_modules(text, &names),
+        "intro\nconfig: b\nsystem: a\nnone: c\nAnswer"
+    );
+    let script = vec![Reply::Body(reply_with("none", &[("none", -0.1)], false))];
+    let (_, stand_in) = go(
+        script,
+        &cases(&[NONE]),
+        &Options {
+            reverse: true,
+            ..Options::default()
+        },
+    );
+    let body = &stand_in.requests()[0].body;
+    let list = body["response_format"]["json_schema"]["schema"]["properties"]["module"]["enum"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(list.first(), Some(&json!("apparmor")));
+    assert_eq!(list.last(), Some(&json!("none")));
+    let system = body["messages"][0]["content"].as_str().unwrap();
+    assert!(system.find("apparmor:").unwrap() < system.find("system:").unwrap());
+}
+
+/// The span check must not ask when the answer is the right one: every value a development case
+/// accepts (the first of each matcher, and every `any_of` alternative) is supported by its request.
+#[test]
+fn the_span_check_keeps_every_accepted_development_answer() {
+    use evalrun::case::{Expect, Matcher};
+    let tools = real_tools();
+    let text = std::fs::read_to_string(root().join("data/cases/dev.jsonl")).expect("dev.jsonl");
+    let mut flagged = Vec::new();
+    for case in parse_cases(&text).expect("cases") {
+        for e in &case.expect {
+            let Expect::Act {
+                module,
+                action,
+                args,
+            } = e
+            else {
+                continue;
+            };
+            let tool = tools
+                .iter()
+                .find(|t| t.module == *module && t.action == *action)
+                .expect("tool");
+            let options = |m: &Matcher| -> Vec<Value> {
+                match m {
+                    Matcher::Exact(v) => vec![v.clone()],
+                    Matcher::AnyOf(v) | Matcher::Set(v) => v.clone(),
+                    Matcher::Free => vec![],
+                }
+            };
+            for i in 0..4 {
+                let mut call = Map::new();
+                call.insert("action".into(), json!(action));
+                for (name, m) in args {
+                    let o = options(m);
+                    if let Some(v) = o.get(i.min(o.len().saturating_sub(1))) {
+                        call.insert(name.clone(), v.clone());
+                    }
+                }
+                if let Some(p) = ungrounded(tool, &call, &case.request) {
+                    flagged.push(format!(
+                        "{} {p}={} for {:?}",
+                        case.id, call[&p], case.request
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+    // The one known cost: `input.mouse` is derived from "mouse", and `input` is not in the request.
+    flagged.retain(|f| !f.starts_with("niri-mouse-114 "));
+    assert!(
+        flagged.is_empty(),
+        "{} accepted answers asked about:\n{}",
+        flagged.len(),
+        flagged.join("\n")
+    );
+}

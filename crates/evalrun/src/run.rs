@@ -61,6 +61,20 @@ pub struct StepRecord {
     pub generation_seconds: f64,
 }
 
+impl StepRecord {
+    /// What a failed request leaves: an empty answer, which the grader calls `invalid`.
+    pub fn empty() -> StepRecord {
+        StepRecord {
+            answer: String::new(),
+            prompt_tokens: 0,
+            answer_tokens: 0,
+            cached_tokens: 0,
+            prompt_seconds: 0.0,
+            generation_seconds: 0.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Record {
     pub id: String,
@@ -71,6 +85,9 @@ pub struct Record {
     pub verdict: Verdict,
     pub step1: StepRecord,
     pub step2: Option<StepRecord>,
+    /// What the gates of `two_step_gated` saw and did; absent for `two_step`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<crate::gated::GateInfo>,
 }
 
 /// The settings that must be equal for runs to be compared.
@@ -131,7 +148,7 @@ pub fn order_cases(cases: &[Case]) -> Vec<&Case> {
 
 /// The type of a parameter in words a small model reads: `string`, `integer`, `boolean`,
 /// `start|stop|restart` for an enumeration, `list of string`, `object`.
-fn type_word(schema: &Value, fallback: &str) -> String {
+pub(crate) fn type_word(schema: &Value, fallback: &str) -> String {
     let branch = schema
         .get("anyOf")
         .and_then(Value::as_array)
@@ -202,14 +219,18 @@ pub fn step2_prompt(prompts: &Prompts, tools: &ToolList, module: &str) -> String
 // Requests
 
 /// The settings of one request that differ between the two steps.
-struct Step<'a> {
-    system: String,
-    user: &'a str,
+pub(crate) struct Step<'a> {
+    pub system: String,
+    pub user: &'a str,
     /// Name and schema of the answer, sent under `--constrain on`.
-    schema: Option<(String, Value)>,
+    pub schema: Option<(String, Value)>,
+    /// Ask for the log-probabilities of the answer, this many alternatives per token.
+    pub top_logprobs: Option<u32>,
+    /// A second attempt: another seed and a little temperature, so that it can differ.
+    pub retry: bool,
 }
 
-fn body(config: &RunConfig, step: &Step<'_>) -> Value {
+pub(crate) fn body(config: &RunConfig, step: &Step<'_>) -> Value {
     let mut body = json!({
         "model": config.model,
         "messages": [
@@ -221,6 +242,14 @@ fn body(config: &RunConfig, step: &Step<'_>) -> Value {
         "max_tokens": MAX_ANSWER_TOKENS,
         "cache_prompt": true,
     });
+    if step.retry {
+        body["seed"] = json!(SEED + 1);
+        body["temperature"] = json!(0.3);
+    }
+    if let Some(n) = step.top_logprobs {
+        body["logprobs"] = json!(true);
+        body["top_logprobs"] = json!(n);
+    }
     if let Some((name, schema)) = &step.schema {
         body["response_format"] = json!({
             "type": "json_schema",
@@ -258,7 +287,11 @@ fn record_of(reply: &Value) -> StepRecord {
     }
 }
 
-fn send(agent: &ureq::Agent, config: &RunConfig, step: &Step<'_>) -> Result<StepRecord, String> {
+fn send(
+    agent: &ureq::Agent,
+    config: &RunConfig,
+    step: &Step<'_>,
+) -> Result<(StepRecord, Value), String> {
     let url = format!(
         "{}/v1/chat/completions",
         config.endpoint.trim_end_matches('/')
@@ -268,22 +301,24 @@ fn send(agent: &ureq::Agent, config: &RunConfig, step: &Step<'_>) -> Result<Step
         .send_json(body(config, step))
         .map_err(|e| e.to_string())?;
     let reply: Value = response.body_mut().read_json().map_err(|e| e.to_string())?;
-    Ok(record_of(&reply))
+    Ok((record_of(&reply), reply))
 }
 
 /// A timeout or a server error leaves an empty answer, which the grader calls `invalid`.
-fn ask(agent: &ureq::Agent, config: &RunConfig, what: &str, step: &Step<'_>) -> StepRecord {
+pub(crate) fn ask_raw(
+    agent: &ureq::Agent,
+    config: &RunConfig,
+    what: &str,
+    step: &Step<'_>,
+) -> (StepRecord, Value) {
     send(agent, config, step).unwrap_or_else(|e| {
         eprintln!("{what}: {e}");
-        StepRecord {
-            answer: String::new(),
-            prompt_tokens: 0,
-            answer_tokens: 0,
-            cached_tokens: 0,
-            prompt_seconds: 0.0,
-            generation_seconds: 0.0,
-        }
+        (StepRecord::empty(), Value::Null)
     })
+}
+
+fn ask(agent: &ureq::Agent, config: &RunConfig, what: &str, step: &Step<'_>) -> StepRecord {
+    ask_raw(agent, config, what, step).0
 }
 
 /// Send every case in run order: step one, then step two only when step one named a module.
@@ -316,6 +351,8 @@ pub fn run_cases(
                     system: step1_prompt(prompts, tools),
                     user: &case.request,
                     schema: schema("module", &|| toolgen::modules_schema(tools)),
+                    top_logprobs: None,
+                    retry: false,
                 },
             );
             let step2 = match parse_step_one(&step1.answer, tools) {
@@ -327,6 +364,8 @@ pub fn run_cases(
                         system: step2_prompt(prompts, tools, &module),
                         user: &case.request,
                         schema: schema(&module, &|| toolgen::module_schema(tools, &module)),
+                        top_logprobs: None,
+                        retry: false,
                     },
                 )),
                 _ => None,
@@ -344,6 +383,7 @@ pub fn run_cases(
                 verdict,
                 step1,
                 step2,
+                gate: None,
             }
         })
         .collect()

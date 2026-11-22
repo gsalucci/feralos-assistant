@@ -6,6 +6,8 @@
 pub mod case;
 pub mod cli;
 pub mod freeze;
+pub mod gated;
+pub mod gatereport;
 pub mod grade;
 pub mod normalize;
 pub mod report;
