@@ -63,7 +63,7 @@ if start_server "$tag-memory" "$MODEL_FILE" --memory "$LIMIT" --memory-swap "$LI
 fi
 oom=$(docker inspect -f '{{.State.OOMKilled}}' "$NAME")
 if [ -f "$base-memory.jsonl" ]; then
-  failed=$(tail -n +2 "$base-memory.jsonl" | jq -s '[.[] | select(.step1.answer == "")] | length')
+  failed=$(tail -n +2 "$base-memory.jsonl" | jq -s '[.[] | select(.step1.answer == "" or (.step2 != null and .step2.answer == ""))] | length')
   spc=$("$EVALRUN" report "$base-memory.jsonl" | awk '/^  per case:/ && $3 != "no" { print $3 }')
   spc=${spc:-null}
 fi
