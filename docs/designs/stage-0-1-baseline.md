@@ -97,14 +97,20 @@ leading slash significant (a path that was absolute must be absolute); parse num
 parameter type is numeric; treat an absent optional argument, a null and the documented default as equal.
 
 - Split by `family`, never by line. A family is the intent: module, action and the target value of the
-  `identifying` parameter of `data/tools.json`, never another parameter, so two builders cannot pick different
-  ones (`services/service_action/sshd`; for a copy action with a source and a destination, the source). A family appears in one file only. An `ambiguous` case has no target value, so its family adds the request
+  `identifying` parameter of `data/tools.json`, never another parameter, so that the family is computed, not
+  chosen (`services/service_action/sshd`; for a copy action with a source and a destination, the source). When the action has no
+  required parameter, `identifying` is absent, the target value is the single character `-` and the family is
+  `services/list_services/-`; two act cases of such an action are always one family and fall in one file. A family appears in one file only. An `ambiguous` case has no target value, so its family adds the request
   with punctuation removed, lowercased and words joined by dashes (`services/service_action/missing/restart-the-service`):
   one module and action can then have ambiguous cases in both files, and wording leaks between them are caught by
   the request-hash and word-set checks of scenario 3, not by the family. Because a
   different target value is a different family, wording leaks are caught by a second, mechanical check: the
-  target template. It is the request with every spelling of the target value (all `any_of` and `exact` values of
-  the `identifying` parameter in `expect`; the other parameters stay in the template as written) replaced by `<target>`; no template, normalized as in scenario 3,
+  target template. It is computed in this order: normalize the request as in scenario 3 (lowercase, punctuation removed, single
+  spaces); normalize every spelling of the target value (all `any_of` and `exact` values of the `identifying`
+  parameter in `expect`) the same way; replace the spellings in the request longest first, case-insensitively and
+  only where the spelling is a whole word or a whole run of words (so `sshd` is never split into `<target>d`),
+  each by the single word `<target>`; the other parameters stay as written. An action without an `identifying` parameter has no spelling to
+  replace, so its template is the normalized request. No template
   appears in both files for the same module and action, and no such pair has a template word-set similarity of
   0.8 or more. `restart the ssh server` and `restart the nginx server` share the template
   `restart the <target> server`, so they cannot be split across dev and test.
@@ -127,8 +133,9 @@ parameter type is numeric; treat an absent optional argument, a null and the doc
 When the owner has read the sample, `data/cases/test.jsonl` is frozen: its SHA-256 goes into the committed
 file `data/cases/test.sha256`. `evalrun run` decides by content, never by file name: a cases file whose bytes hash to the recorded value runs
 and appends a line (date, model, strategy, hash) to `data/cases/test-runs.log`; a cases file that has any case
-whose normalized request or `id` appears in `test.jsonl` but whose hash differs (a copy under another name, an edited
-copy, a subset) is refused. So every run on the test set is visible; reading the file is not prevented, and tuning
+whose normalized request appears in `test.jsonl` but whose hash differs (a copy under another name, an edited
+copy, a subset) is refused. Case ids are not part of this rule: an `id` only has to be unique within its own file, so
+two writer runs that both emit `services-restart-001` do not collide, and `dev.jsonl` is never refused for that reason. So every run on the test set is visible; reading the file is not prevented, and tuning
 is kept to `dev.jsonl` by this rule and by the owner. A test runs `evalrun run` on a renamed copy (must log), on a
 renamed copy with one case changed (must refuse) and on a subset (must refuse). Tuning of prompts and harness runs only on `dev.jsonl`. A change of
 the test file after the freeze needs a new hash in its own commit with the reason, and invalidates every
@@ -255,7 +262,7 @@ with the chosen model, the tied set, and what would change the choice.
 3. Test-set integrity: every `expect` deserializes and every matcher is well formed; no family appears in both
    files; no module-and-action target template (see "Split by family") appears in both files and no such pair
    reaches template similarity 0.8, with a fixture pair `restart the ssh server` and `restart the nginx server`
-   that must fail the check; every `ambiguous` expect entry has a `module`; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
+   that must fail the check, a second fixture pair `restart the sshd server` (spellings `ssh` and `sshd`) and `restart the SSH server` against `restart the nginx server` that must fail it too, and a fixture of two cases with the same `id` in dev and test that must pass the check and must not make `evalrun run --cases data/cases/dev.jsonl` refuse; an act case of an action without a required parameter must get the family `<module>/<action>/-`; every `ambiguous` expect entry has a `module`; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
    dev and test pair has a word-set similarity (Jaccard) of 0.8 or more; the shares and per-module minimums
    of the size rule hold, the ambiguous minimum of 2 per module for `test.jsonl` and 1 per module for
    `dev.jsonl`, each file checked against its own number, including a fixture module with exactly one action that has a required argument, which must still reach both minimums without the family rule breaking; every module with a non-read-only action has at least one case; `test.sha256` matches
