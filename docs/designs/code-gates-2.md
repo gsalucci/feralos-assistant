@@ -207,4 +207,4 @@ evalrun gates router-run data/cases/dev.jsonl full 4.5 results/gates2/router/ful
 bench/gates2-report.sh q2b
 ```
 
-The run files (`results/gates2/<model>/*.jsonl`) are not committed; the tables are (`results/gates2/tables-<model>.txt`).
+The run files (`results/gates2/<model>/*.jsonl`, 5.5 MB of text, plus the router files) and the tables (`results/gates2/tables-<model>.txt`) are committed. `bench/gates2-report.sh` needs the scratch directory `target/w` (it makes it); set `WORK` to move it.
