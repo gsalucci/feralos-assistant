@@ -72,6 +72,29 @@ fn balanced_length(s: &str) -> Option<usize> {
     None
 }
 
+/// Whether byte `at` of `text` lies inside a balanced pair of braces that parses as JSON.
+fn inside_json_object(text: &str, at: usize) -> bool {
+    let mut from = 0;
+    while let Some(offset) = text[from..].find('{') {
+        let start = from + offset;
+        if start > at {
+            return false;
+        }
+        match balanced_length(&text[start..]) {
+            Some(len) => {
+                if start + len > at
+                    && serde_json::from_str::<Value>(&text[start..start + len]).is_ok()
+                {
+                    return true;
+                }
+                from = start + len;
+            }
+            None => from = start + 1,
+        }
+    }
+    false
+}
+
 /// Strip a leading reasoning block (`<think>...</think>`) and a markdown code fence, then take
 /// the first complete JSON object in the text; text around it is ignored. `None` when there is
 /// none. A trailing comma inside the object makes it invalid JSON: not an object.
@@ -94,11 +117,18 @@ pub fn extract_object(text: &str) -> Option<Value> {
         }
         break;
     }
-    // Opening tag missing: everything up to the first closing tag is reasoning.
-    for tag in REASONING_TAGS {
-        if let Some((_, after)) = rest.split_once(&format!("</{tag}>")) {
-            rest = after;
-            break;
+    // Opening tag missing: everything up to the first closing tag is reasoning, unless that tag
+    // sits inside a JSON object of the text (in one of its strings): then it is part of the answer.
+    let closing = REASONING_TAGS
+        .iter()
+        .filter_map(|tag| {
+            let close = format!("</{tag}>");
+            rest.find(&close).map(|at| (at, close.len()))
+        })
+        .min();
+    if let Some((at, len)) = closing {
+        if !inside_json_object(rest, at) {
+            rest = &rest[at + len..];
         }
     }
     let mut from = 0;

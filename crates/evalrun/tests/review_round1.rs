@@ -111,3 +111,73 @@ fn every_any_of_spelling_is_checked_for_deserialization() {
     assert!(kinds(r#"["restart","bogus"]"#).contains(&ViolationKind::NotDeserializable));
     assert!(kinds(r#"["restart","restart"]"#).is_empty());
 }
+
+/// F006: a closing reasoning tag inside a string of the answer is part of the answer.
+#[test]
+fn a_closing_reasoning_tag_inside_the_answer_is_not_a_cut() {
+    for text in [
+        r#"{"module":"none","why":"no </think> here"}"#,
+        r#"```json
+{"module":"none","why":"</thinking> inside"}
+```"#,
+    ] {
+        assert_eq!(
+            extract_object(text).expect(text)["module"],
+            "none",
+            "{text}"
+        );
+    }
+    // The cut still happens when the tag is outside every object.
+    let text = r#"maybe {"module":"x","why":"a"} then</think> {"module":"none"}"#;
+    assert_eq!(extract_object(text).expect("object")["module"], "none");
+}
+
+/// F007: the frozen-set log line exists before the run ends, so a killed run still leaves it.
+#[test]
+fn a_run_killed_partway_on_the_frozen_set_leaves_its_log_line() {
+    let dir = scratch("killed_run_log");
+    let data = dir.join("data");
+    for sub in ["cases", "prompts"] {
+        std::fs::create_dir_all(data.join(sub)).expect("create directory");
+    }
+    for rel in [
+        "tools.json",
+        "cases/test.jsonl",
+        "prompts/step1.txt",
+        "prompts/step2.txt",
+    ] {
+        std::fs::copy(root().join("data").join(rel), data.join(rel)).expect("copy data");
+    }
+    let test = std::fs::read(data.join("cases/test.jsonl")).expect("read test set");
+    std::fs::write(data.join("cases/test.sha256"), sha256_hex(&test)).expect("write hash");
+    // A server that accepts and never answers keeps the run busy.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_evalrun"))
+        .arg("run")
+        .args(["--endpoint", &format!("http://127.0.0.1:{port}")])
+        .args([
+            "--model",
+            "m",
+            "--strategy",
+            "two_step",
+            "--constrain",
+            "off",
+        ])
+        .arg("--cases")
+        .arg(data.join("cases/test.jsonl"))
+        .arg("--out")
+        .arg(dir.join("o.jsonl"))
+        .arg("--data-dir")
+        .arg(&data)
+        .spawn()
+        .expect("start evalrun");
+    let (_held, _) = listener.accept().expect("the run connects");
+    let log = data.join("cases/test-runs.log");
+    let logged = std::fs::metadata(&log)
+        .map(|m| m.len() > 0)
+        .unwrap_or(false);
+    child.kill().expect("kill the run");
+    child.wait().expect("reap");
+    assert!(logged, "no log line while the run was still going");
+}

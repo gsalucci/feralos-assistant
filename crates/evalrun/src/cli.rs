@@ -264,6 +264,17 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         constrain,
         timeout_secs,
     };
+    // Logged before the run starts, after every flag check: a run killed partway still leaves its line.
+    if let Decision::Frozen { hash } = decision {
+        let log = data.join("cases/test-runs.log");
+        let line = format!("{}\t{}\t{strategy}\t{hash}\n", timestamp(), config.model);
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log)
+            .and_then(|mut file| file.write_all(line.as_bytes()))
+            .map_err(|e| format!("{}: {e}", log.display()))?;
+    }
     let records = run_cases(&config, &prompts, &cases, &tools);
     let run = Run {
         header: Header {
@@ -276,17 +287,6 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         records,
     };
     run.write(out_path)?;
-    // Logged once the run exists: a command that ran nothing leaves no line.
-    if let Decision::Frozen { hash } = decision {
-        let log = data.join("cases/test-runs.log");
-        let line = format!("{}\t{}\t{strategy}\t{hash}\n", timestamp(), config.model);
-        std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&log)
-            .and_then(|mut file| file.write_all(line.as_bytes()))
-            .map_err(|e| format!("{}: {e}", log.display()))?;
-    }
     writeln!(
         out,
         "wrote {} records to {}",
