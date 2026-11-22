@@ -2,7 +2,7 @@
 
 Embedded assistant for FeralOS: a small local model that carries out system administration tasks through ursine actions.
 
-The plan for the first stages is `docs/designs/stage-0-1-baseline.md`. `toolgen` and `evalrun` are implemented; the tool list, the answer schemas and the two prompts are committed in `data/`, the case files (`data/cases/`) are not there yet.
+The plan for the first stages is `docs/designs/stage-0-1-baseline.md`. `toolgen` and `evalrun` are implemented; the tool list, the answer schemas and the two prompts are committed in `data/`, the case files `data/cases/dev.jsonl` and `data/cases/test.jsonl` are written and pass the integrity checks; `data/cases/test.sha256` is not there until the owner has read a sample.
 
 Regenerate `data/` (a test fails when it is stale): `cargo run -p toolgen -- --ursine vendor/ursine --out data`. With a model server on port 48612, `cargo test -p toolgen -- --ignored` checks that llama.cpp accepts every schema.
 
@@ -35,7 +35,7 @@ Scenarios 4 and 5 need a real model and are not written yet. Test data is in `te
 
 ## What fails today, and why
 
-Five tests fail, on purpose: the ones named `real_*` in `acceptance_testset.rs`. They check `data/cases/dev.jsonl`, `data/cases/test.jsonl` and `data/cases/test.sha256`, which the test-set writers create later, and fail with a message naming the missing file. They are not skipped. Everything else passes.
+One test fails, on purpose: `the_real_test_set_matches_its_recorded_hash` in `acceptance_testset.rs`. It checks `data/cases/test.jsonl` against `data/cases/test.sha256`, which the owner creates after reading a sample of the test cases, and fails with a message naming the missing file. It is not skipped. Everything else passes.
 
 ## Running the runner
 
@@ -46,6 +46,7 @@ evalrun report <run1> [<run2> <run3>]     # one run, or the three runs of a tabl
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
 evalrun prompt step1                      # the system text a step sends
 evalrun prompt step2 <module>
+evalrun check data/cases/dev.jsonl data/cases/test.jsonl   # every integrity violation, one line per case id
 ```
 
 `data/prompts/step1.txt` lists the modules with a short line each (a `{modules}` placeholder would still be replaced by the module names). `data/prompts/step2.txt` has `{actions}`, replaced by the actions of the module step one named, one line each: `name param:type [optional:type] - first sentence of the description`. Both are tuned on `dev.jsonl` only. The run header carries one hash over both files.

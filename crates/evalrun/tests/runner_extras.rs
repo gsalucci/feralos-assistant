@@ -195,3 +195,63 @@ fn the_prompt_command_prints_the_system_text() {
         .expect("start evalrun");
     assert_eq!(bad.status.code(), Some(2));
 }
+
+/// `evalrun check` lists every violation with its case id and exits with status 2; a line that
+/// does not parse does not hide the violations of the others.
+#[test]
+fn the_check_command_prints_violations_per_case_id() {
+    let dir = scratch("check_command");
+    let case = |id: &str, family: &str, request: &str, name: &str| {
+        format!(
+            r#"{{"id":"{id}","family":"{family}","request":"{request}","kind":"act","expect":[{{"module":"services","action":{{"action":"service_action","name":{{"exact":"{name}"}},"op":{{"exact":"restart"}}}}}}]}}"#
+        )
+    };
+    std::fs::write(
+        dir.join("dev.jsonl"),
+        format!(
+            "{}\nnot json\n",
+            case(
+                "d1",
+                "services/service_action/ssh",
+                "restart the ssh server",
+                "ssh"
+            )
+        ),
+    )
+    .expect("write dev");
+    std::fs::write(
+        dir.join("test.jsonl"),
+        case(
+            "t1",
+            "services/restart/web",
+            "restart the nginx server",
+            "nginx",
+        ),
+    )
+    .expect("write test");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_evalrun"))
+            .arg("check")
+            .args(args)
+            .arg("--data-dir")
+            .arg(root().join("data"))
+            .output()
+            .expect("start evalrun")
+    };
+    let out = run(&[
+        dir.join("dev.jsonl").to_str().expect("path"),
+        dir.join("test.jsonl").to_str().expect("path"),
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("line 2: not JSON"), "{text}");
+    assert!(
+        text.contains("TemplateInBothFiles") && text.contains("d1") && text.contains("t1"),
+        "{text}"
+    );
+    assert!(
+        text.contains("StoredFamilyMismatch") && text.contains("t1: stored family"),
+        "{text}"
+    );
+    assert!(run(&["one-file"]).status.code() == Some(2));
+}

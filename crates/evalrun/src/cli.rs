@@ -6,6 +6,7 @@
 //! evalrun report <run-file> [<run-file> <run-file>]
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
 //! evalrun prompt <step1|step2 <module>> [--data-dir <dir>]
+//! evalrun check <dev-file> <test-file> [--data-dir <dir>]
 //! ```
 //!
 //! `--data-dir` (default `data`) holds `tools.json`, `prompts/step1.txt`, `prompts/step2.txt`,
@@ -18,17 +19,21 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::case::parse_cases;
+use crate::case::{parse_case, parse_cases};
 use crate::freeze::{decide, sha256_hex, Decision};
 use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, report};
 use crate::run::{run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig};
+use crate::testset::{
+    check_file, check_shares, check_split, check_stored_families, DEV_SHARES, TEST_SHARES,
+};
 
 const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
 --strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]\n  \
 evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
-evalrun prompt <step1|step2 <module>> [--data-dir <dir>]";
+evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
+evalrun check <dev-file> <test-file> [--data-dir <dir>]";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
@@ -49,6 +54,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             )
         }
         Some("prompt") => prompt_command(&args[1..], out),
+        Some("check") => check_command(&args[1..], out),
         _ => Err(USAGE.into()),
     }
 }
@@ -79,6 +85,66 @@ fn prompt_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         _ => return Err(USAGE.into()),
     };
     writeln!(out, "{text}").map_err(|e| e.to_string())
+}
+
+/// `check <dev> <test>`: every integrity violation of the two case files, one line each with the
+/// case id, then an error (status 2). Wraps the checks of scenario 3; prints `ok` when none.
+fn check_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let (mut files, mut data) = (Vec::new(), PathBuf::from("data"));
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        if arg == "--data-dir" {
+            data = PathBuf::from(it.next().ok_or("--data-dir needs a value")?);
+        } else {
+            files.push(arg.as_str());
+        }
+    }
+    let [dev_path, test_path] = files[..] else {
+        return Err(USAGE.into());
+    };
+    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let (dev_text, test_text) = (
+        read_text(Path::new(dev_path))?,
+        read_text(Path::new(test_path))?,
+    );
+    let mut found: Vec<String> = Vec::new();
+    for (name, text) in [(dev_path, &dev_text), (test_path, &test_text)] {
+        found.extend(
+            check_file(text, &tools)
+                .iter()
+                .map(|v| format!("{name}: {v:?}")),
+        );
+    }
+    // A line that does not parse is already reported by `check_file`; the rest is still checked.
+    let parsed =
+        |text: &str| -> Vec<_> { text.lines().filter_map(|l| parse_case(l).ok()).collect() };
+    let (dev, test) = (parsed(&dev_text), parsed(&test_text));
+    let all: Vec<_> = dev.iter().chain(&test).cloned().collect();
+    for (name, cases, shares) in [
+        (dev_path, &dev, &DEV_SHARES),
+        (test_path, &test, &TEST_SHARES),
+    ] {
+        found.extend(
+            check_shares(cases, &tools, shares)
+                .iter()
+                .map(|v| format!("{name}: {v:?}")),
+        );
+    }
+    found.extend(
+        check_stored_families(&all, &tools)
+            .iter()
+            .map(|v| format!("{v:?}")),
+    );
+    found.extend(
+        check_split(&dev, &test, &tools)
+            .iter()
+            .map(|v| format!("{v:?}")),
+    );
+    if found.is_empty() {
+        return writeln!(out, "ok").map_err(|e| e.to_string());
+    }
+    found.push(format!("{} violations", found.len()));
+    Err(found.join("\n"))
 }
 
 fn read_runs(files: &[String]) -> Result<Vec<Run>, String> {
