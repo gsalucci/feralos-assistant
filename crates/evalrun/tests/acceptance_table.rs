@@ -80,8 +80,8 @@ fn row_with(
                 peak_rss_kib: Some(peak_mib * 1024),
                 seconds_per_case: Some(1.0),
                 survived: true,
-                oom_killed: false,
-                failed_requests: 0,
+                oom_killed: Some(false),
+                failed_requests: Some(0),
             },
         },
         runs,
@@ -328,11 +328,85 @@ fn row_script_reads_each_peak_once_after_its_runs_before_stopping() {
 fn a_memory_run_with_failed_requests_or_a_kill_is_not_eligible() {
     for (failed, killed, survived) in [(59, false, true), (0, true, true), (0, false, false)] {
         let mut bad = row("bad", "on", "c1", 900, 95);
-        bad.meta.memory_run.failed_requests = failed;
-        bad.meta.memory_run.oom_killed = killed;
+        bad.meta.memory_run.failed_requests = Some(failed);
+        bad.meta.memory_run.oom_killed = Some(killed);
         bad.meta.memory_run.survived = survived;
         let d = winner(&[bad, row("good", "on", "c2", 1100, 60)]);
         assert_eq!(d.eligible, ["good"], "{failed} {killed} {survived}");
         assert_eq!(d.winner.as_deref(), Some("good"));
     }
+}
+
+/// The table text for row files whose memory run is the given JSON, one model each.
+fn table_text(label: &str, memory_runs: &[(&str, serde_json::Value)]) -> String {
+    let dir = scratch(label);
+    let mut args = vec![
+        "table".to_string(),
+        "--data-dir".into(),
+        fixtures().display().to_string(),
+    ];
+    for (i, (model, memory_run)) in memory_runs.iter().enumerate() {
+        let r = row(model, "on", &format!("c{i}"), 900, 90);
+        for (name, run) in r.meta.runs.iter().zip(&r.runs) {
+            run.write(&dir.join(name)).expect("write run");
+        }
+        let json = serde_json::json!({
+            "model": r.meta.model, "file": r.meta.file, "sha256": r.meta.sha256,
+            "constrain": "on", "runs": r.meta.runs, "container_id": r.meta.container_id,
+            "server_pid": r.meta.server_pid,
+            "peak_rss_uncapped_kib": r.meta.peak_rss_uncapped_kib,
+            "llama_cpp": r.meta.llama_cpp, "cpu_model": r.meta.cpu_model,
+            "cpu_flags": r.meta.cpu_flags, "settings": r.meta.settings,
+            "memory_run": memory_run,
+        });
+        let path = dir.join(format!("{model}.row.json"));
+        std::fs::write(&path, json.to_string()).expect("write row");
+        args.push(path.display().to_string());
+    }
+    let mut out = Vec::new();
+    run_cli(&args, &mut out).expect("table");
+    String::from_utf8(out).expect("utf8")
+}
+
+fn memory_run_json(extra: serde_json::Value) -> serde_json::Value {
+    let mut m = serde_json::json!({"memory": "1500m", "cache_ram_mib": 128, "cases": 60,
+        "peak_rss_kib": 921600, "seconds_per_case": 3.5, "survived": true});
+    m.as_object_mut()
+        .expect("object")
+        .extend(extra.as_object().expect("object").clone());
+    m
+}
+
+/// The table shows how many requests of the memory run failed.
+#[test]
+fn the_table_shows_the_failed_requests_of_the_memory_run() {
+    let text = table_text(
+        "table-failed",
+        &[(
+            "lossy",
+            memory_run_json(serde_json::json!({"oom_killed": false, "failed_requests": 17})),
+        )],
+    );
+    assert!(text.contains("memory run failed requests"), "{text}");
+    assert!(text.contains("| 17 |"), "{text}");
+    assert!(text.contains("eligible (`on` row"), "{text}");
+    assert!(
+        text.contains("): none"),
+        "a lossy row is not eligible\n{text}"
+    );
+}
+
+/// An old row file without `failed_requests` or `oom_killed` is unknown: not eligible, with the
+/// reason printed, and the table still loads.
+#[test]
+fn a_row_without_the_failure_fields_is_unknown_and_not_eligible() {
+    let old = memory_run_json(serde_json::json!({}));
+    let clean = memory_run_json(serde_json::json!({"oom_killed": false, "failed_requests": 0}));
+    let text = table_text("table-old", &[("old", old), ("clean", clean)]);
+    assert!(text.contains("unknown"), "{text}");
+    assert!(
+        text.contains("old on is not eligible: the memory run did not record failed_requests"),
+        "{text}"
+    );
+    assert!(text.contains("): clean\n"), "only the clean row\n{text}");
 }

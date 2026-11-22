@@ -34,8 +34,9 @@ pub struct MemoryRun {
     pub peak_rss_kib: Option<u64>,
     pub seconds_per_case: Option<f64>,
     pub survived: bool,
-    pub oom_killed: bool,
-    pub failed_requests: u64,
+    /// `None` in a row file written before the field existed: unknown, so not eligible.
+    pub oom_killed: Option<bool>,
+    pub failed_requests: Option<u64>,
 }
 
 /// One row file.
@@ -312,8 +313,8 @@ fn decide(rows: &[RowInput], lines: &[Line]) -> Result<Decision, String> {
                     .is_some_and(|g| g >= MIN_GENERATION_TOKENS_PER_SECOND)
                 && l.capped_seconds.is_some_and(|s| s <= MAX_SECONDS_PER_CASE)
                 && l.memory_run.survived
-                && !l.memory_run.oom_killed
-                && l.memory_run.failed_requests == 0
+                && l.memory_run.oom_killed == Some(false)
+                && l.memory_run.failed_requests == Some(0)
         })
         .collect();
     let by_peak = |a: &&(&RowInput, &Line), b: &&(&RowInput, &Line)| {
@@ -421,15 +422,15 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
         "| model | constrain | accuracy (95% interval) | flips | warm s per case | \
          s per case at capped cache | cold s | prompt tok/s | generation tok/s | \
          peak MiB at capped cache | peak MiB at uncapped cache (information) | fits 1.5 GB | \
-         survived 1.5 GB limit |\n\
-         |---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
+         survived 1.5 GB limit | memory run failed requests |\n\
+         |---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
     );
     for l in &a.lines {
         let (o, t) = (&l.report.overall, &l.report.timings);
         let defect = if l.defect { " DEFECT" } else { "" };
         let _ = writeln!(
             s,
-            "| {} | {} | {:.4} ({:.4} to {:.4}){defect} | {} | {} | {} | {} | {} | {} | {} | {:.0} | {} | {} |",
+            "| {} | {} | {:.4} ({:.4} to {:.4}){defect} | {} | {} | {} | {} | {} | {} | {} | {:.0} | {} | {} | {} |",
             l.model,
             l.constrain,
             o.accuracy,
@@ -445,6 +446,9 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
             l.peak_uncapped_mib,
             yes(l.fits),
             yes(l.memory_run.survived),
+            l.memory_run
+                .failed_requests
+                .map_or("unknown".into(), |n| n.to_string()),
         );
     }
     let d = &a.decision;
@@ -462,6 +466,20 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
             "- DEFECT: {} {} is below the always-decline floor",
             l.model, l.constrain
         );
+    }
+    for l in a.lines.iter().filter(|l| l.constrain == "on") {
+        for (name, known) in [
+            ("failed_requests", l.memory_run.failed_requests.is_some()),
+            ("oom_killed", l.memory_run.oom_killed.is_some()),
+        ] {
+            if !known {
+                let _ = writeln!(
+                    s,
+                    "- {} on is not eligible: the memory run did not record {name} (old row file)",
+                    l.model
+                );
+            }
+        }
     }
     let _ = writeln!(
         s,
