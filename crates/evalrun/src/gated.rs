@@ -308,7 +308,8 @@ pub fn offending(tool: &Tool, call: &Map<String, Value>) -> Option<String> {
 
 /// Gate B on one step-two answer. `Ok`: the text to grade and the event if it was replaced.
 /// `Err`: broken (not an object, unknown action, refused by the crate with no parameter to name).
-fn span_gate(
+#[allow(clippy::result_unit_err)]
+pub fn span_gate(
     text: &str,
     module: &str,
     request: &str,

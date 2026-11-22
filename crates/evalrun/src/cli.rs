@@ -38,7 +38,7 @@ evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
 evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
 evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
 evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...\n  \
-evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed>\n  \
+evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out>\n  \
 (run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback] [--oracle on] [--reverse on])";
 
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2

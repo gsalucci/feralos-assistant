@@ -70,6 +70,10 @@ They are documented in the code where they apply; the ones that change behaviour
 - `evalrun report` takes one file (that run) or three files (the table figure); other counts are an error.
 - Exit status of `evalrun`: 0 success, 2 for a refusal or a bad input, nothing on standard output after an error.
 
+## Code gates
+
+`--strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback] [--oracle on] [--reverse on]` and `evalrun gates fit|pairs|steps|order|replay`: see `docs/designs/code-gates.md` for what each gate does and what it measured.
+
 ## Measuring: `bench/`
 
 `bench/models.toml` is the candidate list (file, source, size, quantization, licence, SHA-256 of the file in `models/`). `bench/Containerfile` is `alpine:edge` with `llama.cpp` and `llama-server`; the scripts build the image `feralos-assistant-bench:edge` when it is missing. They need `docker`, `jq`, `curl` and the release build of `evalrun` (built by the scripts). They only ever start containers named `fa-bench-*`, one at a time, and remove them at exit.

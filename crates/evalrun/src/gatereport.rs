@@ -206,14 +206,15 @@ pub fn steps(oracle: &str, base: &str) -> Result<String, String> {
 pub fn order(base: &str, reversed: &str) -> Result<String, String> {
     let (a, b) = (read(base)?, read(reversed)?);
     let (ma, mb) = (by_id(&a), by_id(&b));
-    let (mut n, mut changed, mut flips) = (0, 0, 0);
+    let (mut n, mut changed) = (0, 0);
     for (id, x) in &ma {
         let Some(y) = mb.get(id) else { continue };
         n += 1;
         changed += usize::from(named(x) != named(y));
-        flips += usize::from((x.verdict == Verdict::Pass) != (y.verdict == Verdict::Pass));
     }
-    Ok(format!("step-one decisions changed by the reversed order: {changed}/{n}; cases whose pass flipped: {flips}/{n}\n"))
+    Ok(format!(
+        "step-one decisions changed by the reversed order: {changed}/{n}\n"
+    ))
 }
 
 pub fn command(args: &[String]) -> Result<String, String> {
@@ -223,6 +224,46 @@ pub fn command(args: &[String]) -> Result<String, String> {
         ["pairs", x, y] => pairs(x, y),
         ["steps", o, b] => steps(o, b),
         ["order", x, y] => order(x, y),
-        _ => Err("usage: evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed>".into()),
+        ["replay", run, cases, spec, out] => replay(run, cases, spec, out),
+        _ => Err("usage: evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out>".into()),
     }
+}
+
+/// `replay <run> <cases> <gates> <out>`: the verdicts the margin, none-gap and span gates would
+/// have given on the recorded answers of a gate-free `two_step_gated` run (exact for those gates:
+/// a decline skips step two, and the span check reads only the recorded step-two answer; the retry
+/// and the fallback need live requests and are not replayed, a broken answer stays broken).
+pub fn replay(run: &str, cases: &str, spec: &str, out: &str) -> Result<String, String> {
+    use crate::case::parse_cases;
+    use crate::gated::{decline_reason, span_gate, Gates};
+    use crate::grade::{grade, parse_step_one, StepOne};
+    let gates = Gates::parse(spec)?;
+    let mut run = read(run)?;
+    let tools = toolgen::load_tools(std::path::Path::new("data/tools.json"))?;
+    let text = std::fs::read_to_string(cases).map_err(|e| format!("{cases}: {e}"))?;
+    let cases = parse_cases(&text)?;
+    for r in &mut run.records {
+        let case = cases.iter().find(|c| c.id == r.id).ok_or("case missing")?;
+        let info = r.gate.get_or_insert_with(Default::default);
+        info.events.clear();
+        let (mut one, mut two) = (
+            r.step1.answer.clone(),
+            r.step2.as_ref().map(|s| s.answer.clone()),
+        );
+        if let Some(StepOne::Module(module)) = parse_step_one(&one, &tools) {
+            if let Some(why) = decline_reason(&gates, &info.alts) {
+                info.events.push(format!("decline:{why}"));
+                one = r#"{"module":"none"}"#.into();
+            } else if let (true, Some(t)) = (gates.span, two.as_deref()) {
+                if let Ok((graded, event)) = span_gate(t, &module, &case.request, &tools) {
+                    info.events.extend(event);
+                    two = Some(graded);
+                }
+            }
+        }
+        r.verdict = grade(case, &tools, &one, two.as_deref());
+    }
+    run.header.strategy = format!("replay[{spec}]");
+    run.write(std::path::Path::new(out))?;
+    Ok(format!("wrote {out}\n"))
 }
