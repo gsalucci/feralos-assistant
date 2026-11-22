@@ -62,9 +62,9 @@ frozen, see "Freezing"). One line per case:
  "kind":"act",
  "expect":[{"module":"services","action":{"action":"service_action",
    "name":{"any_of":["sshd","ssh"]},"op":{"exact":"restart"}}}]}
-{"id":"services-restart-002","family":"services/service_action/missing/restart-the-service","request":"restart the service",
+{"id":"services-restart-002","family":"services/ask-name/restart-the-service","request":"restart the service",
  "kind":"ambiguous","expect":[{"module":"services","ask":["name"]}]}
-{"id":"none-001","family":"none/weather","request":"what is the weather in Rome",
+{"id":"none-001","family":"none/what-is-the-weather-in-rome","request":"what is the weather in Rome",
  "kind":"none","expect":[{"decline":true}]}
 ```
 
@@ -96,18 +96,24 @@ lowercase the values of arguments typed as names, but never paths or free text; 
 leading slash significant (a path that was absolute must be absolute); parse numbers from strings where the
 parameter type is numeric; treat an absent optional argument, a null and the documented default as equal.
 
-- Split by `family`, never by line. A family is the intent: module, action and the target value of the
-  `identifying` parameter of `data/tools.json`, never another parameter, so that the family is computed, not
-  chosen (`services/service_action/sshd`; for a copy action with a source and a destination, the source). When the action has no
+- Split by `family`, never by line. A family is the intent: module, action and the target of the
+  `identifying` parameter of `data/tools.json`, never another parameter (for a copy action with a source and a
+  destination, the source). The family is computed by one function in the grader from `expect` and `request`, never chosen
+  by a writer, and the stored `family` field of a case is only a label that must equal the computed value (scenario 3 recomputes it for every case). The
+  spellings of a case are the normalized values (normalization as above) of the `identifying` parameter in its `expect`: one for `exact`, all of them
+  for `any_of`, and for `set` one spelling made of the sorted members joined by a comma. Cases of one module and action whose spelling lists share a
+  spelling are one intent, transitively (union and find over the whole union of both files), and the target of that intent is its
+  lexicographically smallest spelling, so `any_of [ssh, sshd]` in dev and `any_of [sshd]` in test are one family `services/service_action/ssh` and cannot sit in different
+  files, whichever spelling a writer lists first. A `free` matcher has no spelling: the family is
+  `<module>/<action>/free/<request slug>`, the slug being the request with punctuation removed, lowercased and words joined by dashes. When the action has no
   required parameter, `identifying` is absent, the target value is the single character `-` and the family is
-  `services/list_services/-`; two act cases of such an action are always one family and fall in one file. A family appears in one file only. An `ambiguous` case has no target value, so its family adds the request
-  with punctuation removed, lowercased and words joined by dashes (`services/service_action/missing/restart-the-service`):
-  one module and action can then have ambiguous cases in both files, and wording leaks between them are caught by
+  `services/list_services/-`; two act cases of such an action are always one family and fall in one file. A family appears in one file only. An `ambiguous` case has no action in `expect`, so its family is `<module>/ask-<the ask names sorted and joined by plus>/<request slug>`
+  (`services/ask-name/restart-the-service`), and a `none` case is `none/<request slug>`:
+  one module can then have ambiguous cases in both files, and wording leaks between them are caught by
   the request-hash and word-set checks of scenario 3, not by the family. Because a
   different target value is a different family, wording leaks are caught by a second, mechanical check: the
   target template. It is computed in this order: normalize the request as in scenario 3 (lowercase, punctuation removed, single
-  spaces); normalize every spelling of the target value (all `any_of` and `exact` values of the `identifying`
-  parameter in `expect`) the same way; replace the spellings in the request longest first, case-insensitively and
+  spaces); normalize every spelling of the target value (the spellings defined above, of the case itself and of every case it is joined to by a shared spelling) the same way; replace the spellings in the request longest first, case-insensitively and
   only where the spelling is a whole word or a whole run of words (so `sshd` is never split into `<target>d`),
   each by the single word `<target>`; the other parameters stay as written. An action without an `identifying` parameter has no spelling to
   replace, so its template is the normalized request. No template
@@ -262,7 +268,7 @@ with the chosen model, the tied set, and what would change the choice.
 3. Test-set integrity: every `expect` deserializes and every matcher is well formed; no family appears in both
    files; no module-and-action target template (see "Split by family") appears in both files and no such pair
    reaches template similarity 0.8, with a fixture pair `restart the ssh server` and `restart the nginx server`
-   that must fail the check, a second fixture pair `restart the sshd server` (spellings `ssh` and `sshd`) and `restart the SSH server` against `restart the nginx server` that must fail it too, and a fixture of two cases with the same `id` in dev and test that must pass the check and must not make `evalrun run --cases data/cases/dev.jsonl` refuse; an act case of an action without a required parameter must get the family `<module>/<action>/-`; every `ambiguous` expect entry has a `module`; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
+   that must fail the check, a second fixture pair `restart the sshd server` (spellings `ssh` and `sshd`) and `restart the SSH server` against `restart the nginx server` that must fail it too, and a fixture of two cases with the same `id` in dev and test that must pass the check and must not make `evalrun run --cases data/cases/dev.jsonl` refuse; an act case of an action without a required parameter must get the family `<module>/<action>/-`; a recompute test over every case of both files, and over fixtures, expects the stored `family` to equal the computed one, including a fixture whose writer labelled `restart the nginx server` `services/restart/web` (must fail), a dev case with `any_of [ssh, sshd]` and a test case `bounce sshd` with `any_of [sshd]` (one family, must fail the file split even though their templates share nothing), an `any_of [sshd, ssh]` case that must get the same family as `any_of [ssh, sshd]`, a `free` and a `set` identifying matcher (families `<module>/<action>/free/<request slug>` and the joined set), and an `ambiguous` case with no action (family from the ask names and request slug); every `ambiguous` expect entry has a `module`; no normalized request (lowercase, punctuation removed, words sorted) appears in both files, and no
    dev and test pair has a word-set similarity (Jaccard) of 0.8 or more; the shares and per-module minimums
    of the size rule hold, the ambiguous minimum of 2 per module for `test.jsonl` and 1 per module for
    `dev.jsonl`, each file checked against its own number, including a fixture module with exactly one action that has a required argument, which must still reach both minimums without the family rule breaking; every module with a non-read-only action has at least one case; `test.sha256` matches
