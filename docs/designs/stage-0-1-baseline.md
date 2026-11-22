@@ -303,3 +303,32 @@ with the chosen model, the tied set, and what would change the choice.
 ## Out of scope for this round
 
 Executing actions on a real system, the product daemon, safety gates, training, graphics cards.
+
+## Measured after the review: the prompt cache
+
+Date: 2026-11-22. Qwen3.5-0.8B Q4_K_M, 67 development cases, answer forced to the schema, the server flags of
+`bench/row.sh` plus the option shown:
+
+| prompt cache setting | memory after load | peak memory | seconds per case |
+|---|---|---|---|
+| default (`--cache-ram 8192`) | 669 MiB | 1975 MiB | 0.83 |
+| `--cache-ram 128` | 669 MiB | 947 MiB | 3.56 |
+| `--cache-ram 0` | 669 MiB | 823 MiB | 7.38 |
+
+The server's in-memory cache of earlier prompts (22 distinct prompts in a run, about 60 MiB each) pushed the
+peak to 2 GiB, not the model. With the default cache the accuracy runs are fast but their peak is not what a 4 GB
+machine can afford; with a capped cache the memory figure is honest but a full baseline would take more than a
+day. Accuracy does not depend on the cache: the verdicts were identical for the default, 0 and 128.
+
+The rule now applied (this replaces the "peak memory" and "second short run" paragraphs of "4. bench/", and the
+peak and seconds-per-case reads of "Decision rule"):
+
+- The three accuracy runs of a row use the default prompt cache. Their server's `VmHWM` is still read once and
+  kept in the row file as `peak_rss_uncapped_kib`, for information only.
+- A separate memory run follows: a new server of the same model with `--cache-ram 128` and a real container limit
+  (`--memory 1500m`, no swap) runs the first 60 cases of `data/cases/dev.jsonl` once with the row's constraint
+  setting (never the test file). From it: peak memory at the capped cache (`VmHWM`, read once), the median seconds
+  per case at the capped cache, and whether the server survived the limit.
+- The table's peak memory, its "fits 1.5 GB" verdict and the eligibility rule read the capped-cache peak. The
+  eligibility filter on seconds per case (at most 20) reads the capped-cache figure, the state a 4 GB machine is
+  in; the warm figure from the accuracy runs stays in its own column. The table header states both cache settings.

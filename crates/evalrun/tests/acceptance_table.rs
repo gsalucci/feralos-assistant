@@ -7,7 +7,7 @@ mod support;
 use evalrun::cli::run_cli;
 use evalrun::grade::Verdict;
 use evalrun::run::Run;
-use evalrun::table::{analyze, cold_seconds, format_table, LimitRun, RowFile, RowInput};
+use evalrun::table::{analyze, cold_seconds, format_table, MemoryRun, RowFile, RowInput};
 use support::*;
 
 const CASES: usize = 100;
@@ -68,14 +68,17 @@ fn row_with(
                 .collect(),
             container_id: container.into(),
             server_pid: 1000,
-            peak_rss_kib: peak_mib * 1024,
+            peak_rss_uncapped_kib: peak_mib * 1024,
             llama_cpp: "version: 1.0.0".into(),
             cpu_model: "test cpu".into(),
             cpu_flags: "avx avx2 fma".into(),
             settings: "settings".into(),
-            limit: LimitRun {
+            memory_run: MemoryRun {
                 memory: "1500m".into(),
-                cases: 10,
+                cache_ram_mib: 128,
+                cases: 60,
+                peak_rss_kib: Some(peak_mib * 1024),
+                seconds_per_case: Some(1.0),
                 survived: true,
                 oom_killed: false,
                 failed_requests: 0,
@@ -156,6 +159,41 @@ fn a_model_below_the_floor_is_a_defect_and_a_slow_one_is_not_eligible() {
     );
 }
 
+/// Peak memory and the cost filter read the memory run (capped prompt cache), not the accuracy
+/// server: an uncapped peak above 1500 MiB is information only.
+#[test]
+fn a_model_over_the_limit_only_with_the_uncapped_cache_is_eligible() {
+    let mut capped = row("capped", "on", "c1", 900, 80);
+    capped.meta.peak_rss_uncapped_kib = 2000 * 1024;
+    let a = analyze(&[capped], &tools()).expect("analysis");
+    assert_eq!(a.decision.eligible, ["capped"]);
+    assert!(a.lines[0].fits && a.lines[0].peak_uncapped_mib > 1500.0);
+    let text = format_table(&a, None);
+    assert!(text.contains("| 900 | 2000 | yes | yes |"), "{text}");
+
+    // The reverse: a small uncapped peak does not rescue a capped peak above the limit.
+    let mut over = row("over", "on", "c2", 1600, 80);
+    over.meta.peak_rss_uncapped_kib = 900 * 1024;
+    assert!(winner(&[over]).eligible.is_empty());
+}
+
+/// The seconds-per-case filter reads the capped-cache figure; the row warm figure is 0.7 s here.
+/// A server that died in the memory run has no peak and is not eligible.
+#[test]
+fn the_cost_filter_reads_the_capped_cache_figure() {
+    let mut slow = row("slow-capped", "on", "c1", 900, 80);
+    slow.meta.memory_run.seconds_per_case = Some(25.0);
+    let mut none = row("no-figure", "on", "c2", 900, 80);
+    none.meta.memory_run.seconds_per_case = None;
+    let mut dead = row("dead", "on", "c3", 900, 80);
+    dead.meta.memory_run.peak_rss_kib = None;
+    dead.meta.memory_run.survived = false;
+    let ok = row("ok", "on", "c4", 900, 80);
+    let a = analyze(&[slow, none, dead, ok], &tools()).expect("analysis");
+    assert_eq!(a.decision.eligible, ["ok"]);
+    assert!(format_table(&a, None).contains("at the capped cache, the state a 4 GB machine"));
+}
+
 /// Each row has its own server: two rows with one container are refused, and so is a model
 /// measured twice under one setting, or rows measured on different settings.
 #[test]
@@ -214,11 +252,13 @@ fn the_command_prints_the_table_from_row_files() {
         let json = serde_json::json!({
             "model": r.meta.model, "file": r.meta.file, "sha256": r.meta.sha256,
             "constrain": r.meta.constrain, "runs": r.meta.runs, "container_id": r.meta.container_id,
-            "server_pid": r.meta.server_pid, "peak_rss_kib": r.meta.peak_rss_kib,
+            "server_pid": r.meta.server_pid,
+            "peak_rss_uncapped_kib": r.meta.peak_rss_uncapped_kib,
             "llama_cpp": r.meta.llama_cpp, "cpu_model": r.meta.cpu_model,
             "cpu_flags": r.meta.cpu_flags, "settings": r.meta.settings,
-            "limit": {"memory": "1500m", "cases": 10, "survived": true, "oom_killed": false,
-                      "failed_requests": 0},
+            "memory_run": {"memory": "1500m", "cache_ram_mib": 128, "cases": 60,
+                           "peak_rss_kib": 921600, "seconds_per_case": 3.5, "survived": true,
+                           "oom_killed": false, "failed_requests": 0},
         });
         let path = dir.join(format!("m-{constrain}.row.json"));
         std::fs::write(&path, json.to_string()).expect("write row");
@@ -247,17 +287,37 @@ fn the_command_prints_the_table_from_row_files() {
         "| m | on | 0.9000",
         "| m | off | 0.7000",
         "winner (lowest peak memory among the tied): m",
+        "prompt cache of the memory run",
+        "--cache-ram 128 under --memory 1500m",
+        "s per case at capped cache",
+        "peak MiB at uncapped cache (information)",
+        "| 3.50 |",
+        "| 900 | 900 |",
     ] {
         assert!(text.contains(want), "missing {want:?} in\n{text}");
     }
 }
 
-/// `bench/row.sh` reads `VmHWM` once, after the third run and before it removes the container.
+/// `bench/row.sh` reads `VmHWM` of each server once: the accuracy server after the third run, the
+/// memory server (capped cache, real limit, a second process) after its run; each before its
+/// container is removed. The memory run uses the development file, never the test file.
 #[test]
-fn row_script_reads_the_peak_once_after_the_third_run_before_stopping() {
+fn row_script_reads_each_peak_once_after_its_runs_before_stopping() {
     let script = std::fs::read_to_string(root().join("bench/row.sh")).expect("row.sh");
-    assert_eq!(script.matches("/^VmHWM:/").count(), 1);
+    assert_eq!(script.matches("/^VmHWM:/").count(), 2);
     let at = |needle: &str| script.find(needle).unwrap_or_else(|| panic!("no {needle}"));
-    let third_run = at("for n in 1 2 3");
-    assert!(third_run < at("/^VmHWM:/") && at("/^VmHWM:/") < at("\ncleanup\n"));
+    let first = at("/^VmHWM:/");
+    let second = script[first + 1..].find("/^VmHWM:/").expect("second") + first + 1;
+    let (third_run, cleanup1) = (at("for n in 1 2 3"), at("\ncleanup\n"));
+    assert!(third_run < first && first < cleanup1 && cleanup1 < second);
+    assert!(script.contains("--cache-ram \"$CACHE_RAM_MIB\""));
+    assert!(script.contains("--memory \"$LIMIT\""));
+    assert!(script.contains("data/cases/dev.jsonl"));
+    assert!(!script.contains("test.jsonl"));
+    let lib = std::fs::read_to_string(root().join("bench/lib.sh")).expect("lib.sh");
+    assert!(
+        lib.contains("CACHE_RAM_MIB=128")
+            && lib.contains("MEMORY_CASES=60")
+            && lib.contains("LIMIT=1500m")
+    );
 }

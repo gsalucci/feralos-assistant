@@ -5,10 +5,13 @@
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 IMAGE=feralos-assistant-bench:edge
 LIMIT=1500m
+CACHE_RAM_MIB=128 # prompt cache cap of the memory run: 128 MiB holds about two cached prompts
+MEMORY_CASES=60
 # The fixed server settings of the plan ("Fixed inputs"); the container adds --cpuset-cpus 0-3.
 SERVER_ARGS=(-t 4 -c 4096 --parallel 1 --load-mode none --cache-type-k f16 --cache-type-v f16
   --jinja --chat-template-kwargs '{"enable_thinking":false}' --host 0.0.0.0 --port 8080)
 SETTINGS="llama-server ${SERVER_ARGS[*]}; cpuset 0-3; image $IMAGE"
+SERVER_EXTRA=() # per-start llama-server flags after the fixed ones (row.sh: the capped prompt cache)
 NAME=""
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -72,7 +75,7 @@ start_server() {
   shift 2
   NAME="fa-bench-$$-$tag"
   CONTAINER_ID=$(docker run -d --name "$NAME" --cpuset-cpus 0-3 -p 127.0.0.1::8080 \
-    -v "$ROOT/models:/models:ro" "$@" "$IMAGE" llama-server -m "/models/$file" "${SERVER_ARGS[@]}") ||
+    -v "$ROOT/models:/models:ro" "$@" "$IMAGE" llama-server -m "/models/$file" "${SERVER_ARGS[@]}" "${SERVER_EXTRA[@]}") ||
     die "docker run failed"
   PORT=$(docker port "$NAME" 8080/tcp | head -1 | sed 's/.*://')
   until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/health")" = 200 ]; do

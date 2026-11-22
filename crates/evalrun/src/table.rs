@@ -23,11 +23,16 @@ pub const MAX_SECONDS_PER_CASE: f64 = 20.0;
 /// Paired difference below this p-value is significant.
 pub const SIGNIFICANT: f64 = 0.05;
 
-/// The short run under the memory limit (`bench/row.sh`, second server start).
+/// The memory run (`bench/row.sh`, second server start): the prompt cache capped, a real container
+/// limit, the first development cases. Peak memory and seconds per case at capped cache come from
+/// it; `None` when the server died before they could be read or gave no figure.
 #[derive(Debug, Clone, Deserialize)]
-pub struct LimitRun {
+pub struct MemoryRun {
     pub memory: String,
+    pub cache_ram_mib: u64,
     pub cases: u64,
+    pub peak_rss_kib: Option<u64>,
+    pub seconds_per_case: Option<f64>,
     pub survived: bool,
     pub oom_killed: bool,
     pub failed_requests: u64,
@@ -45,13 +50,14 @@ pub struct RowFile {
     /// Docker container of this row's server: one per row, never shared.
     pub container_id: String,
     pub server_pid: u64,
-    /// `VmHWM` of the server process, read once after the third run.
-    pub peak_rss_kib: u64,
+    /// `VmHWM` of the accuracy-run server (default prompt cache), read once after the third run.
+    /// For information only: the cache of earlier prompts inflates it.
+    pub peak_rss_uncapped_kib: u64,
     pub llama_cpp: String,
     pub cpu_model: String,
     pub cpu_flags: String,
     pub settings: String,
-    pub limit: LimitRun,
+    pub memory_run: MemoryRun,
 }
 
 /// `bench/reference.sh`: one fixed request, speeds as the server reports them.
@@ -98,9 +104,14 @@ pub struct Line {
     /// Median over the step-two prompts of the prompt-processing seconds of their first visit in
     /// run 1 (see [`cold_seconds`]).
     pub cold_seconds: Option<f64>,
-    pub peak_mib: f64,
+    /// Peak memory at the capped prompt cache: the figure the verdict and the rule read.
+    pub peak_mib: Option<f64>,
+    /// Peak memory of the accuracy-run server (default prompt cache), for information.
+    pub peak_uncapped_mib: f64,
     pub fits: bool,
-    pub limit: LimitRun,
+    /// Median seconds per case of the memory run: the cost at capped memory.
+    pub capped_seconds: Option<f64>,
+    pub memory_run: MemoryRun,
     /// Accuracy below the always-decline floor: a defect of the run, not a result.
     pub defect: bool,
 }
@@ -125,6 +136,8 @@ pub struct Analysis {
     pub cpu_flags: String,
     pub llama_cpp: String,
     pub settings: String,
+    /// The memory run setting all rows share.
+    pub memory_setting: String,
     pub prompt_sha256: String,
     pub cases_sha256: String,
 }
@@ -208,6 +221,20 @@ pub fn analyze(rows: &[RowInput], tools: &ToolList) -> Result<Analysis, String> 
         "server settings",
         rows.iter().map(|r| r.meta.settings.as_str()),
     )?;
+    let memory_settings: Vec<String> = rows
+        .iter()
+        .map(|r| {
+            let m = &r.meta.memory_run;
+            format!(
+                "--cache-ram {} under --memory {}, first {} development cases",
+                m.cache_ram_mib, m.memory, m.cases
+            )
+        })
+        .collect();
+    let memory_setting = same(
+        "memory run setting",
+        memory_settings.iter().map(String::as_str),
+    )?;
     let prompt_sha256 = same(
         "prompt hash",
         rows.iter().map(|r| r.runs[0].header.prompt_sha256.as_str()),
@@ -221,14 +248,16 @@ pub fn analyze(rows: &[RowInput], tools: &ToolList) -> Result<Analysis, String> 
     for r in rows {
         let rep =
             report(&r.runs).map_err(|e| format!("{} {}: {e}", r.meta.model, r.meta.constrain))?;
-        let peak_mib = r.meta.peak_rss_kib as f64 / 1024.0;
+        let peak_mib = r.meta.memory_run.peak_rss_kib.map(|k| k as f64 / 1024.0);
         lines.push(Line {
             model: r.meta.model.clone(),
             constrain: r.meta.constrain.clone(),
             cold_seconds: cold_seconds(&r.runs[0], tools),
-            fits: peak_mib <= LIMIT_MIB,
+            fits: peak_mib.is_some_and(|p| p <= LIMIT_MIB),
             peak_mib,
-            limit: r.meta.limit.clone(),
+            peak_uncapped_mib: r.meta.peak_rss_uncapped_kib as f64 / 1024.0,
+            capped_seconds: r.meta.memory_run.seconds_per_case,
+            memory_run: r.meta.memory_run.clone(),
             defect: false,
             report: rep,
         });
@@ -255,13 +284,15 @@ pub fn analyze(rows: &[RowInput], tools: &ToolList) -> Result<Analysis, String> 
         cpu_flags,
         llama_cpp,
         settings,
+        memory_setting,
         prompt_sha256,
         cases_sha256,
     })
 }
 
 /// The decision rule: eligibility and the tie-break read only the `on` rows. Eligible means at
-/// most 1500 MiB, at least 5 generated tokens per second, at most 20 seconds per case, and not a
+/// most 1500 MiB peak at the capped prompt cache, at least 5 generated tokens per second, at most
+/// 20 seconds per case at the capped prompt cache (the state a 4 GB machine is in), and not a
 /// defect. The top model has the highest mean accuracy (a tie of means goes to the lower peak,
 /// then the name); every eligible model whose majority-verdict difference to it is not
 /// significant is tied with it, and the lowest peak memory among them wins.
@@ -279,13 +310,13 @@ fn decide(rows: &[RowInput], lines: &[Line]) -> Result<Decision, String> {
                 && !l.defect
                 && t.generation_tokens_per_second
                     .is_some_and(|g| g >= MIN_GENERATION_TOKENS_PER_SECOND)
-                && t.seconds_per_case
-                    .is_some_and(|s| s <= MAX_SECONDS_PER_CASE)
+                && l.capped_seconds.is_some_and(|s| s <= MAX_SECONDS_PER_CASE)
         })
         .collect();
     let by_peak = |a: &&(&RowInput, &Line), b: &&(&RowInput, &Line)| {
         a.1.peak_mib
-            .total_cmp(&b.1.peak_mib)
+            .unwrap_or(f64::INFINITY)
+            .total_cmp(&b.1.peak_mib.unwrap_or(f64::INFINITY))
             .then(a.1.model.cmp(&b.1.model))
     };
     let top = eligible.iter().max_by(|a, b| {
@@ -348,6 +379,17 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
     );
     let _ = writeln!(s, "- llama.cpp: {}", a.llama_cpp);
     let _ = writeln!(s, "- server settings: {}", a.settings);
+    let _ = writeln!(
+        s,
+        "- prompt cache of the accuracy runs (accuracy, warm and cold figures, speeds): the \
+         llama-server default, --cache-ram 8192 MiB"
+    );
+    let _ = writeln!(
+        s,
+        "- prompt cache of the memory run (peak MiB at capped cache, seconds per case at capped \
+         cache, survived): {}",
+        a.memory_setting
+    );
     let _ = writeln!(s, "- prompt hash: {}", a.prompt_sha256);
     let _ = writeln!(s, "- cases hash: {}", a.cases_sha256);
     match reference {
@@ -373,16 +415,18 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
         a.floor
     );
     s.push_str(
-        "| model | constrain | accuracy (95% interval) | flips | warm s per case | cold s | \
-         prompt tok/s | generation tok/s | peak MiB | fits 1.5 GB | survived 1.5 GB limit |\n\
-         |---|---|---|---|---|---|---|---|---|---|---|\n",
+        "| model | constrain | accuracy (95% interval) | flips | warm s per case | \
+         s per case at capped cache | cold s | prompt tok/s | generation tok/s | \
+         peak MiB at capped cache | peak MiB at uncapped cache (information) | fits 1.5 GB | \
+         survived 1.5 GB limit |\n\
+         |---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
     );
     for l in &a.lines {
         let (o, t) = (&l.report.overall, &l.report.timings);
         let defect = if l.defect { " DEFECT" } else { "" };
         let _ = writeln!(
             s,
-            "| {} | {} | {:.4} ({:.4} to {:.4}){defect} | {} | {} | {} | {} | {} | {:.0} | {} | {} |",
+            "| {} | {} | {:.4} ({:.4} to {:.4}){defect} | {} | {} | {} | {} | {} | {} | {} | {:.0} | {} | {} |",
             l.model,
             l.constrain,
             o.accuracy,
@@ -390,12 +434,14 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
             o.interval.high,
             l.report.flips,
             figure(t.seconds_per_case, 2),
+            figure(l.capped_seconds, 2),
             figure(l.cold_seconds, 2),
             figure(t.prompt_tokens_per_second, 1),
             figure(t.generation_tokens_per_second, 1),
-            l.peak_mib,
+            figure(l.peak_mib, 0),
+            l.peak_uncapped_mib,
             yes(l.fits),
-            yes(l.limit.survived),
+            yes(l.memory_run.survived),
         );
     }
     let d = &a.decision;
@@ -416,8 +462,10 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
     }
     let _ = writeln!(
         s,
-        "- eligible (`on` row: at most {LIMIT_MIB:.0} MiB, at least {MIN_GENERATION_TOKENS_PER_SECOND} \
-         generated tokens per second, at most {MAX_SECONDS_PER_CASE} seconds per case): {}",
+        "- eligible (`on` row: at most {LIMIT_MIB:.0} MiB peak at the capped cache, at least \
+         {MIN_GENERATION_TOKENS_PER_SECOND} generated tokens per second, at most \
+         {MAX_SECONDS_PER_CASE} seconds per case at the capped cache, the state a 4 GB machine is \
+         in, not the warm figure): {}",
         list(&d.eligible)
     );
     let _ = writeln!(s, "- top model: {}", d.top.as_deref().unwrap_or("none"));
@@ -434,12 +482,9 @@ pub fn format_table(a: &Analysis, reference: Option<&Reference>) -> String {
     if let Some(w) = &d.winner {
         if a.lines
             .iter()
-            .any(|l| &l.model == w && l.constrain == "on" && !l.limit.survived)
+            .any(|l| &l.model == w && l.constrain == "on" && !l.memory_run.survived)
         {
-            let _ = writeln!(
-                s,
-                "- WARNING: the winner did not survive the memory limit run"
-            );
+            let _ = writeln!(s, "- WARNING: the winner did not survive the memory run");
         }
     }
     let _ = writeln!(
