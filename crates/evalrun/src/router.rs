@@ -24,8 +24,11 @@ const STOP: [&str; 24] = [
 /// One word to its stem, so that a plural, a singular and an `ing` or `ed` form meet: the plural
 /// ending goes first (`es` only after `ss`, `x`, `ch`, `sh`, `z`; else `s`, but not `ss`), then `ing`
 /// or `ed`, then a final `e` (`themes` and `theme` both give `them`).
-fn stem(w: &str) -> &str {
+fn stem(w: &str) -> String {
     let mut w = w;
+    if w.len() > 4 && w.ends_with("ies") {
+        return format!("{}y", &w[..w.len() - 3]);
+    }
     if w.len() > 3 {
         if ["sses", "xes", "ches", "shes", "zes"]
             .iter()
@@ -45,7 +48,7 @@ fn stem(w: &str) -> &str {
     if w.len() > 3 && w.ends_with('e') {
         w = &w[..w.len() - 1];
     }
-    w
+    w.to_string()
 }
 
 /// Lowercase words of a text; underscores and punctuation split, words are stemmed.
@@ -53,7 +56,7 @@ pub fn terms(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !STOP.contains(w))
-        .map(|w| stem(w).to_string())
+        .map(stem)
         .collect()
 }
 
@@ -71,6 +74,8 @@ mod tests {
             ("processes", "process"),
             ("settings", "setting"),
             ("files", "file"),
+            ("policies", "policy"),
+            ("entries", "entry"),
         ] {
             assert_eq!(terms(a), terms(b), "{a} vs {b}");
         }
