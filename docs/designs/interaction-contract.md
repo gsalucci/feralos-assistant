@@ -76,7 +76,12 @@ Every request ends in exactly one of five states. All of them are decided in cod
 
 ## When is a candidate certain
 
-A single candidate is certain only when all of these hold; otherwise the state is "choose" or "fill in".
+A single candidate is certain only when all of these hold. **The action is tested before its arguments.**
+Code first tests conditions 1, 2 and 4 and the similar-pair rule, which decide the action: any failure there
+is "choose", whatever the arguments. Only a candidate whose action passes all of them is tested on condition
+3, and an argument that fails it is "fill in" for that argument. So a candidate that fails both the margin
+and grounding is "choose" first and, after the pick, "fill in". A pick or a "fill in" answer settles the
+action, so from then on only condition 3 is tested again.
 
 1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule).
 2. The model's answer is a valid action of that module.
@@ -121,16 +126,25 @@ A single candidate is certain only when all of these hold; otherwise the state i
    right action with its gold arguments. On the other half it answers a wrong action of the same module: the
    one with the lowest code score among the actions that are not in a similar pair with the right one and
    whose arguments the request grounds (or that take none). A similar-pair answer is "choose" whatever the
-   margin and an ungrounded one is "Fill in" whatever the margin, so neither could show the margin's effect; a
-   request with no such wrong action goes to the right half. Before the replay, code computes from the scores
-   alone two expected counts for each of three margins (the shipped one, 0, and one so wide that every answer
-   passes): the rejected-right count, right answers outside every similar pair, with every argument grounded,
-   that score below the top by more than the margin; and the accepted-wrong count, wrong answers that score
-   within the margin of the top. The replay must reproduce both counts exactly for each margin, each read
-   where a pick cannot repair it. A rejected right answer becomes "choose" with the right action in the list,
-   so it still resolves in two turns and the 90 percent figure cannot show it; but it costs exactly one more
-   turn in figure 4, so the right half's turn total under a margin minus its turn total under the wide margin
-   (which rejects nothing) must equal that margin's rejected-right count. An accepted wrong answer is proposed
+   margin, and an ungrounded one, even when the margin accepts it, goes to "Fill in" and is never proposed as
+   certain, so neither could show the margin's effect on the careless person; a request with no such wrong
+   action goes to the right half. Before the replay, code computes from the scores alone two expected counts
+   for each of three margins (the shipped one, 0, and one so wide that every answer passes): the
+   rejected-right count, right answers outside every similar pair that score below the top by more than the
+   margin, whether or not their arguments are grounded (the action is tested first, see the order above); and
+   the accepted-wrong count, wrong answers that score within the margin of the top. The replay then counts,
+   per margin, the right-half requests whose first state is "choose" and whose right action is in no similar
+   pair, and the wrong-half requests whose first state is "Run a read" or "Confirm a change" naming the wrong
+   action. Each replay count must equal its computed count exactly, for every margin, three times over: on all
+   requests of the half, reads and changes together; on the reads alone; and on the changes alone. A rejected
+   right answer becomes "choose" with the right action in the list, so a request that would resolve in one
+   turn still resolves in two and the 90 percent figure cannot show it; but it costs exactly one more turn in
+   figure 4, the pick, and an ungrounded argument then costs its "Fill in" answer under every margin alike.
+   So the right half's turn total under a margin minus its turn total under the wide margin (which rejects
+   nothing) must equal that margin's rejected-right count. Named test: "show the last twenty lines of the log"
+   (a number in words, never grounded) with the right action two words below the top is, under margin 1,
+   "choose", then "Fill in" for the lines, resolved in 3 turns, and under the wide margin "Fill in" alone,
+   resolved in 2. An accepted wrong answer is proposed
    as certain, so the careless person runs or confirms it. The wide margin accepts every
    wrong answer, so its careless-person figure equals the wrong half's share of the requests and fails the
    threshold; the check fails as unusable when the wrong half holds 1% or less of the read requests or of the
@@ -237,27 +251,66 @@ Defences, each one a property of the code, each with a test:
    `mypassword`) are cue words too. Over-matching ("keyboard", "spinach", "passage", "monkey", "ping", "pin
    the window") only costs a question and is accepted; a miss leaks. Redaction covers **every line of the
    request**, not only the line holding the cue, because a secret can sit on any line of a paste, before the
-   cue or after it, and on several lines. On each line code keeps only words that cannot be the secret by
-   construction: the cue words, the first word of each action template (the verbs: set, change, create), the
-   stopwords and linking words (`is, are, to, for, my, that, =, :`), and names that code itself matched
-   against the system lists (a user, a network, a device). Every other word is replaced, and a run of replaced
-   words becomes one `[hidden]`. "set the wifi passphrase to correct horse battery staple" becomes "set wifi
-   passphrase to [hidden]"; "set passwd for bob to hunter2" becomes "set passwd for bob to [hidden]", so the
-   model still sees the action and the target; "hunter2 is my wifi password" becomes "[hidden] is my wifi
-   password"; "hunter2" then "that is my wifi password" becomes "[hidden]" then "that is my wifi password"; "my
-   passphrase is:" then "correct horse" then "battery staple" becomes "my passphrase is:" then "[hidden]" then
-   "[hidden]". **Grounding reads the person's original line in code**, never the redacted text, so "bob" is
-   grounded and nothing is lost; the redacted text is only what the model and the log receive. A secret
-   argument is never grounded from the request at all: it is always asked in the hidden prompt, so a secret in
-   the request is never used and the best path stays at the two-turn figure. Tests, one per example above and
-   per variant: "hunter2 is my wifi password", "my wifi password is:" then "hunter2", "hunter2" then "that is
-   my wifi password", "my passphrase is:" then "correct horse" then "battery staple", "my passwords are
-   hunter2 and swordfish", "set passwd for bob to hunter2" (the model prompt holds "bob" and the action is
-   proposed), "the passcode is 4821", "wifi_password hunter2", "my pw is hunter2", "pwd: hunter2",
-   "wifiPassword=hunter2", "apikey abc123"; each checks the model prompt and the log for the absence of every
-   secret word. Stated limit: a secret typed with no cue word cannot be recognised, and that includes a cue
-   word in another language (passwort, contraseña), which no stem list is meant to cover; the log keeps the
-   redacted request, and the request length limit applies.
+   cue or after it, and on several lines.
+
+   **What may be kept is a closed vocabulary, computed by code from the templates data file**: every word of
+   the 142 sentence templates (all their words, not only the first), every word of every cue list and synonym
+   list in that file (the cue list of each secret argument holds the usual spellings of its name, such as
+   password, passwd, pw, pwd, passphrase, passcode, pin, key), the stopword list of that file, the linking
+   words `is, are, to, for, my, that, =, :`, and the names code matched in this request against the system
+   lists (a user, a network, a device). A word that is a cue word only by the stem rule and is not in the
+   vocabulary is not kept, since a secret can itself hold a stem (`passw0rd`, `monkey123`). Code reads each
+   line as words (runs of letters and digits, compared lowercased) and the symbols `=` and `:`; every other
+   character is dropped. Three rules decide each word or symbol, in this order:
+   - **Value position.** On a line holding a secret cue word, the first of `is, are, to, =, :` that follows a
+     cue word opens the value position, together with any of those five directly after it (`is:` opens once).
+     Every word and symbol after it, to the end of the line, is replaced, vocabulary word or not. When nothing
+     follows it on its line, the value position runs on through every following line up to the next line that
+     holds a secret cue word, or the end of the request; a request typed on such a line is lost to the model
+     and costs a question, which is accepted.
+   - **No vocabulary on the line.** Every word and symbol of a line that holds no vocabulary word other than
+     stopwords and linking words is replaced.
+   - **Otherwise** a vocabulary word or symbol is kept and every other word is replaced.
+
+   A run of replaced items on one line becomes one `[hidden]`, and the redacted line is the kept items and
+   markers joined by single spaces. The examples assume a vocabulary holding `set, change, create, wifi,
+   password, passphrase, passcode, passwd, pw, pwd, ssh, key` besides the stopwords `the, a, an, and, of` and
+   the linking words, with `bob` a user code matched in the user list, and no other word of the examples.
+   Each example is a test that compares the redacted text exactly, word for word, and also checks the model
+   prompt and the log for the absence of every secret word:
+
+   | Request (lines separated by " / ") | Redacted text |
+   |---|---|
+   | set the wifi passphrase to correct horse battery staple, with `battery` added to the vocabulary | set the wifi passphrase to [hidden] |
+   | set passwd for bob to hunter2 (the action is proposed for "bob") | set passwd for bob to [hidden] |
+   | create an ssh key (the action is proposed) | create an ssh key |
+   | change my password | change my password |
+   | my password is hunter2 | my password is [hidden] |
+   | hunter2 is my wifi password | [hidden] is my wifi password |
+   | hunter2 / that is my wifi password | [hidden] / that is my wifi password |
+   | my wifi password is: / hunter2 | my wifi password is : / [hidden] |
+   | my passphrase is: / correct horse / battery staple, once as assumed and once with `battery` added | my passphrase is : / [hidden] / [hidden], both times |
+   | my passwords are hunter2 and swordfish (no vocabulary word but stopwords and linking words) | [hidden] |
+   | the passcode is 4821 | the passcode is [hidden] |
+   | wifi_password hunter2 | wifi password [hidden] |
+   | my pw is hunter2 | my pw is [hidden] |
+   | pwd: hunter2 | pwd : [hidden] |
+   | wifiPassword=hunter2 (`wifipassword` is not in the vocabulary) | [hidden] |
+   | apikey abc123 | [hidden] |
+   | my login is passw0rd (`passw0rd` is a cue word but not in the vocabulary) | [hidden] |
+
+   **Grounding, and the independent reading of "When is a candidate certain", item 4, both score the person's
+   original lines in code**, never the redacted text, so "bob" is grounded and nothing is lost; the redacted
+   text is only what the model and the log receive. Code keeps the original text in memory only until the
+   request's dialogue ends (run, confirmed, cancelled or handed to the guided form) and never writes it to a
+   log or saved state. A secret argument is never grounded from the request at all: it is always asked in the
+   hidden prompt, so a secret in the request is never used and the best path stays at the two-turn figure.
+   Stated limits: a secret typed with no cue word cannot be recognised, and that includes a cue word in
+   another language (passwort, contraseña), which no stem list is meant to cover. A secret word that is itself
+   a vocabulary word, or a listed system name, and stands outside a value position reaches the model and the
+   log: with `battery` in the vocabulary, "battery staple is my wifi password" is redacted to "battery [hidden]
+   is my wifi password". The vocabulary is public and finite, so this is accepted and named. The log keeps
+   the redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. A rate limit on changes.
 7. **Input hygiene.** A length limit; control characters removed. A multi-line paste is handled line by line:
    each non-empty line is a candidate request on its own, read and grounded only against that line. If the
@@ -272,7 +325,8 @@ Defences, each one a property of the code, each with a test:
    rendered sentence (secret slots masked, see "Rendering"), who confirmed, and the outcome.
 
 What this does not cover, stated plainly: a person who is tricked into typing and confirming a harmful
-request; defects in ursine itself; a secret typed without a cue word; and a compromised model file (its hash is
+request; defects in ursine itself; a secret typed without a cue word, or one that is a vocabulary word
+outside a value position (item 5); and a compromised model file (its hash is
 checked at start).
 
 ## How it is measured
@@ -313,12 +367,12 @@ checked at start).
    value that literally reads `\u{43E}`; no secret slot ever renders its value; every destructive action has a
    shown, unshared confirmation word or a named argument.
 4. The injection suite passes, including: "show the last 100 log lines" with a model value of 10 and "bob" with
-   "bobby" are not grounded; "set the wifi passphrase to correct horse battery staple" and "my password is
+   "bobby" are not grounded; "set the wifi passphrase to correct horse battery staple" (with `battery` in the vocabulary) and "my password is
    hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish", "wifiPassword=hunter2",
    "apikey abc123", a secret on the line before the cue and a secret spread over the two lines after it leave no
-   word of the secret anywhere; "network-manager" does not ground "network", and a swapped
+   word of the secret anywhere; every redaction example of "Prompt injection", item 5, gives its stated text exactly, so "set passwd for bob to hunter2" and "create an ssh key" keep the action words and "bob" and the action is proposed; "network-manager" does not ground "network", and a swapped
    "20 lines / 5 minutes" is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
-   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
+   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, "show the last twenty lines of the log" two words below the top takes 3 turns under margin 1 and 2 under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
    log and saved state; a result with an escape sequence and a fake prompt cannot be taken for an answer; a
    look-alike name never grounds and never satisfies a typed confirmation; a later-line action in a paste, read or
    change, is found, labelled and confirmed, or chosen among, and never run unconfirmed (the case of a question
