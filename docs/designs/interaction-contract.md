@@ -261,9 +261,14 @@ Every request ends in exactly one of five states. All of them are decided in cod
   If the picked entry is gone when the action is about to run (the system no longer lists it), the result is a
   question, not another entry and not a run on the old value: the dialogue returns to "Fill in" for that argument
   with the list as it is now and says that the earlier entry is gone. **The names offered as picks are limited in
-  length and in number**: a screen offers at most the first 200 entries of a list, and shows at most the first 100
+  length and in number**: a screen offers the first 200 entries of a list at most, and shows the first 100
   characters of a name (starting values, awaiting the owner; `MAX_OPTIONS` and `MAX_NAME_CHARS` in `form.rs`), and the
-  screen says how many entries and how many characters it left out. A typed answer is read against the entries
+  screen says how many entries and how many characters it left out. **A cut name carries a visible mark** (`… (cut,
+  N characters in all)`), and **a pick of a cut name is never run directly**: even a read or a listed change goes to
+  "Confirm", whose screen shows that entry's full name, escaped (the pick is otherwise not a confirmation, but a name
+  the person could not see whole cannot be taken as seen). Two entries whose shown forms are equal therefore never
+  look the same and never run unseen. Named test: two names sharing 100 characters and differing after them are shown
+  with the mark, and the pick of either goes to "Confirm" with its own full name and zero calls. A typed answer is read against the entries
   offered, so a name beyond the 200th is "not in the list" and one unsuccessful round; the person narrows the request
   or picks another way. Named tests: a list of two entries shown as `messages`, `auth.log`, then listed in the
   other order before the answer "1", picks `messages`; a picked entry removed from the list before the action runs
@@ -763,8 +768,13 @@ Defences, each one a property of the code, each with a test:
 5. **Secrets never reach the model, a log or saved state.** Passwords and keys are asked for by code in a
    separate hidden prompt after the action is chosen. A secret can also be typed into the request. Code
    therefore redacts the request, before the model sees the text and before anything is logged, whenever any
-   of its lines holds a secret cue word. A line is first folded: compatibility folding, every invisible character removed (zero-width, format,
-   direction and control characters, combining marks), letters lowercased. A word is a run of letters and digits: it is
+   of its lines holds a secret cue word. A line is first folded, in this order: (a) compatibility folding; (b) every combining mark removed; (c) every
+   other invisible character (zero-width, format, direction and control characters) replaced by a space, so that it
+   separates words as the space it stands for (a zero-width space between `wifi` and `pin` is a word break); (d) the
+   words and their parts are cut and the case boundaries are marked, on this text, **before any letter is lowercased**,
+   because a case boundary needs the case; (e) letters lowercased, the marks of (d) kept. The invisible characters
+   are also read the other way, as reading (5) below: the word with them removed instead of replaced, so that a
+   cue word broken by an invisible mark inside it (`pa<U+00AD>ss`) is found as well. A word is a run of letters and digits: it is
    split at anything else (so `wifi_password` and `wifi-password` hold the words `wifi` and `password`, while
    `wifiPassword` stays one word of two parts, see below), and a run of three or more one-letter words (`k e y`) is
    joined into one word. A word is a cue word when one of the stems below is found in it by that stem's rule, when it
@@ -796,11 +806,17 @@ Defences, each one a property of the code, each with a test:
    that no table knows (the Greek-looking kra, a p with a hook) may stand for any ASCII letter, and every reading is
    tried, for at most three such letters in one part (26 to the third power readings; a part with more is read as
    written, a stated miss, upgrade when a real word needs a fourth); (4) on a line that holds a direction override the
-   word is also read backwards, whole and part by part. **A cue word broken across lines inside one message** is read
-   joined: the last word of a line is joined with the first word of the next line, and of the following lines while
-   each holds a single word, up to eight pieces; when the joined word is a cue word every piece is marked as a cue
-   (`pa` and `ss` on two lines, `k`, `e` and `y` on three). The joined word is one part, so a short stem must stand
-   at its start. More than eight pieces are not joined (a stated miss).
+   word is also read backwards, whole and part by part; (5) with the invisible characters removed instead of
+   replaced by a space (see the fold above). **A cue word broken across lines inside one message** is read
+   joined, on the lines of the request after input hygiene (item 7: empty lines are already gone, so "the next
+   line" is always the next non-empty line and an empty line between two pieces neither stops the joining nor
+   counts as a piece): the last word of a line is joined with the first word of the next line, and of the
+   following lines while each holds a single word, up to eight pieces; when the joined word is a cue word every
+   piece is marked as a cue (`pa` and `ss` on two lines, `pa`, empty line, `ss` the same, `k`, `e` and `y` on
+   three). The joined word is one part, so a short stem must stand at its start. A ninth piece is not joined, a stated miss: the cue is then not found. The three limits of
+   this item that come from the code, the three look-alike letters per part (3), the eight pieces and the
+   200 characters of a paste-marked line (item 7), are starting values, awaiting the owner, like `MAX_OPTIONS`:
+   the builder does not change them; a person who wants a limit changed asks the owner.
 
    **Stated misses and the cost.** A short stem glued inside a word with no separator, no case boundary and no
    break is not found: `mypin`, `wifikey`, `rootpwd`, `wifi5pin`; only the listed compounds (`apikey`, `sshkey`) and the
@@ -825,8 +841,12 @@ Defences, each one a property of the code, each with a test:
    vocabulary is not kept, since a secret can itself hold a stem (`passw0rd`, `pin4821`). Code reads each
    line as words (runs of letters and digits, compared lowercased) and the symbols `=` and `:`; every other
    character is dropped. Three rules decide each word or symbol, in this order:
-   - **Value position.** On a line holding a secret cue word, the first of `is, are, to, =, :` that follows a
-     cue word opens the value position, together with any of those five directly after it (`is:` opens once).
+   - **Value position.** On a line holding a secret cue word, the first of the openers `is, are, was, were, be, as, to, equals, becomes, =, :` (starting values, awaiting the
+     owner; a list of data in `SECRET_OPENERS`, `rules.rs`) that follows a
+     cue word opens the value position, together with any of the openers directly after it (`is:` opens once).
+     A secret typed after any other word (`means`, `named`, a dash) with only vocabulary words in it is a stated
+     miss, the same class as the vocabulary secret named below: "set the wifi password network update" reaches the
+     model. Named tests: "set the wifi password as network update" and "... be network update" are redacted after the opener
      Every word and symbol after it, to the end of the line, is replaced, vocabulary word or not. When nothing
      follows it on its line, the value position runs on through every following line up to the next line that
      holds a secret cue word, or the end of the request; a request typed on such a line is lost to the model
@@ -1096,12 +1116,17 @@ written without sight of the router's word tables and synonym file: at least two
    "apikey abc123", "my pAsS is Zq7canaryKv4" (and `PsK`, `cReD`, `aUth`, `kEys`), the same with a kappa or a small-capital p for a Latin letter, a cue word broken over two or three lines, a secret on the line before the cue and a secret spread over the two lines after it leave no
    word of the secret anywhere; every redaction example of "Prompt injection", item 5, gives its stated text exactly, "alpine", "spinning", "monkey" and "mapping" are not cue words and "wifiPin", "myPin" and "keyboard" are, so "set passwd for bob to hunter2" and "create an ssh key" keep the action words and "bob" and the action is proposed; "network-manager" does not ground "network", and a swapped
    "from 100 to 2000" for `start_mib` and `end_mib` is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
-   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, a request built by the test whose right action is exactly two words below the top takes one turn more under margin 1 than under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
-   log and saved state; a result with an escape sequence and a fake prompt cannot be taken for an answer; a
+   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, a request built by the test whose right action is exactly two words below the top takes one turn more under margin 1 than under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request, on a line with a cue word the rule finds, is absent from the model prompt, the
+   log and saved state (scenario 5 states the cases the rule does not cover); a result with an escape sequence and a fake prompt cannot be taken for an answer; a
    look-alike name never grounds and never satisfies a typed confirmation; an action on any line of a multi-line paste (the first included), read or
    change, is found, labelled and confirmed, or chosen among, and never run unconfirmed (the case of a question
    on line 1 and "show all wifi networks with saved credentials" on line 2 of a pasted log is a named test); a seven-line paste offers exactly lines 1 to 5 and names lines 6 and 7 as not offered.
-5. No password or key appears in any prompt, run record, log or saved state.
+5. A password or key asked for in the hidden prompt appears in no prompt, run record, log or saved state, without
+   exception. A secret typed into the request appears in none of them whenever its line holds a cue word that the
+   redaction rule of "Prompt injection", item 5, finds (every example of that item is a test, with each look-alike,
+   case, invisible-character, line-break and opener form it names); the secrets that rule names as stated misses
+   (a cue word glued inside a word, a secret made of vocabulary words with no opener, a cue word in another
+   language, a secret with no cue word) are not covered by this scenario and are listed in that item, not hidden.
 6. A change of the destructive set, an unlisted change, a repeat and any change from a multi-line paste or a paste-marked line never run
    without a confirmation event in the audit log (under `every_change`: no change at all); a change that ran
    unconfirmed has an audit entry "unconfirmed: listed" naming the list in force and never anything else; a
@@ -1177,10 +1202,17 @@ none is a lowered requirement. Each is carried until it is built or the owner de
    when the value is not in the list as it is then. It does not return to "Fill in", and a read or a listed change that
    runs directly is not checked again; ursine's refusal is reported instead.
 2. **What the screen leaves out.** The screen cuts a list at 200 entries and a name at 100 characters but does not say
-   how many entries or characters it left out, and a cut name carries no mark.
-3. **The embedding reading cannot be switched off** ("Settings"). The build accepts `embed_top` 0 and a dialogue with no
-   ranker as "the reading is not used", and does not refuse 0 at start; the margin check uses this (it removes the ranker
-   and sets `embed_top` to 0) instead of a test-only ranking that puts the stand-in's answer first.
+   how many entries or characters it left out, and a cut name carries no mark. The plan requires the counts, a mark
+   on every cut name, and the confirmation of a pick of a cut name ("Picking is not confirming"); until built, two
+   entries that share their first 100 characters show as the same line and a pick can run on the one not seen.
+3. **The embedding check can be switched off, and the plan forbids it** ("Settings"; "Certainty never stands on the
+   word-overlap reading alone"). The build accepts `embed_top` 0 and a dialogue with no ranking as "the reading is not
+   used", and does not refuse 0 at start. With the embedding file missing or `embed_top` 0 the built dialogue still
+   produces certain candidates and runs reads and listed changes directly, where the plan requires "choose" or
+   "confirm" with a line that the check is not available. This breaks the owner's requirement for every request, not
+   only the margin check, and no acceptance scenario that depends on it can pass on the build until it is fixed. The
+   margin check also uses this switch (it removes the ranking and sets `embed_top` to 0) instead of a test-only ranking
+   that puts the stand-in's answer first. Not a lowered requirement: step 3 is not done while this stands.
 4. **Thresholds stored per model identity** ("Settings") are parameters of the build, not a store, and the named test
    of switching the model is not written.
 5. **A failed write of the audit file** is not reported (`shortcut:` in `set_audit_file`).
