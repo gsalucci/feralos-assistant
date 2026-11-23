@@ -1,0 +1,448 @@
+== 1. format_disk ext4: the daemon passes -f to mkfs.ext4 (loop device, never a real disk)
+loop device /dev/loop0
+mkfs.ext4 on this machine: absent; mke2fs: absent; e2fsprogs: not installed
+
+$ ursinectl-0.48.0 --json --yes disks format_disk device=/dev/loop0 fstype=ext4 confirm_device=/dev/loop0
+code: Internal
+error: command failed: 
+[exit 1]
+argv seen by the stand-in mkfs.ext4: argv: -f /dev/loop0
+
+$ ursinectl-0.48.0 --json --yes disks format_disk device=/dev/loop0 fstype=ext4 confirm_device=/dev/loop0
+code: Unavailable
+error: mkfs tool is not installed
+fix: install mkfs.ext4 (e2fsprogs, xfsprogs, btrfs-progs, dosfstools, …)
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes disks format_disk device=/dev/loop0 fstype=vfat confirm_device=/dev/loop0
+{"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","size":"31G","filesystem":"btrfs","label":"myroot","uuid":"2b21798a-d57d-4740-a0f8-8ebc309d94e8","use_percent":"64%","mountpoint":"/btrbk","removable":false,"read_only":false},{"name":"loop0","path":"/dev/loop0","kind":"loop","size":"300M","filesystem":"vfat","uuid":"DE56-8AB5","removable":false,"read_only":false},{"name":"loop1","path":"/dev/loop1","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop2","path":"/dev/loop2","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop3","path":"/dev/loop3","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop4","path":"/dev/loop4","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop5","path":"/dev/loop5","kind":"loop"[exit 0]
+
+$ ursinectl-0.48.0 --json --yes disks format_disk device=/dev/loop0 fstype=xfs confirm_device=/dev/loop0
+code: Unavailable
+error: mkfs tool is not installed
+fix: install mkfs.xfs (e2fsprogs, xfsprogs, btrfs-progs, dosfstools, …)
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes disks format_disk device=/dev/loop0 fstype=btrfs confirm_device=/dev/loop0
+{"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","size":"31G","filesystem":"btrfs","label":"myroot","uuid":"2b21798a-d57d-4740-a0f8-8ebc309d94e8","use_percent":"64%","mountpoint":"/btrbk","removable":false,"read_only":false},{"name":"loop0","path":"/dev/loop0","kind":"loop","size":"300M","filesystem":"btrfs","uuid":"1982aa24-fe19-4b9e-8a78-ef4fce073aa6","removable":false,"read_only":false},{"name":"loop1","path":"/dev/loop1","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop2","path":"/dev/loop2","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop3","path":"/dev/loop3","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop4","path":"/dev/loop4","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop5","path[exit 0]
+
+== 2. set_default_firewall_zone against firewalld 2.4.1
+
+$ ursinectl-0.48.0 --json --yes firewall set_default_firewall_zone zone=work
+code: Internal
+error: command failed: usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
+Can't use stand-alone options with other options.
+[exit 1]
+calls seen by firewall-cmd:
+firewall-cmd --set-default-zone=work --permanent
+
+$ /usr/bin/firewall-cmd.real --set-default-zone=work --permanent
+usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
+Can't use stand-alone options with other options.
+[exit 2]
+
+$ /usr/bin/firewall-cmd.real --set-default-zone=work
+success
+[exit 0]
+
+$ /usr/bin/firewall-cmd.real --get-default-zone
+work
+[exit 0]
+
+== 3. niri through ursinectl: root and --as-user
+
+$ ursinectl-0.48.0 --json --yes niri get_niri_config
+{"path":"/root/.config/niri/config.kdl","exists":false,"content":"","version":"niri 25.11 (unknown commit)","version_parsed":"25.11","version_supported":true,"min_supported":"25.05","values":{"layout_struts":{},"outputs":[],"environment":[],"spawn_at_startup":[],"keybinds":[],"gestures":{"hot_corners":[],"hot_corners_off":false,"dnd_edge_view_scroll":{},"dnd_edge_workspace_switch":{}}}}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes niri set_niri_section section=layout value={"gaps":12}
+code: Forbidden
+error: not allowed for this principal
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes niri validate_niri_config
+code: Forbidden
+error: not allowed for this principal
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes --as-user skea999 niri set_niri_section section=layout value={"gaps":12}
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes --as-user skea999 niri validate_niri_config
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes --as-user root niri set_niri_section section=layout value={"gaps":12}
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+== 4. niri over the daemon socket as skea999 (what the graphical client does)
+
+$ sh /root/validate/wire.sh call niri {"action":"set_niri_section","section":"layout","value":{"gaps":12}}
+{"v":7,"id":2,"type":"err","error":{"code":"invalid","message":"niri config could not be parsed"}}
+[exit 0]
+
+$ sh -c sh /root/validate/wire.sh call niri '{"action":"validate_niri_config"}' | jq -c '.result|{valid,errors}'
+{"valid":true,"errors":[]}
+[exit 0]
+-- niri 25.11 only parses KDL version 1 (bare true/false/null), ursine's parser (crate kdl 6) only version 2 (#true):
+
+$ kdlcheck /tmp/niri-keep.kdl
+ERR: Failed to parse KDL document
+  Expected identifier string at SourceSpan { offset: SourceOffset(3690), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(3716), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4087), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4201), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4308), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4415), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4635), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4720), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4805), length: 4 }
+  Expected identifier string at SourceSpan { offset: SourceOffset(4884), length: 4 }
+  Expected ident[exit 0]
+
+$ kdlcheck /tmp/niri-v2.kdl
+parsed
+[exit 0]
+
+$ su skea999 -s /bin/sh -c niri validate -c /tmp/niri-v2.kdl
+Error:   × error loading config
+  ├─▶ error parsing
+  ╰─▶ error parsing KDL
+
+Error:   × found `#`, expected `"`, `(`, `+`, `-`, `0`, `r`, `false`, `null` or
+  │ `true`
+    ╭─[niri-v2.kdl:81:1]
+ 81 │     // For example, this is a standard bind to toggle the screen reader (orca).
+ 82 │     Super+Alt+S allow-when-locked=#true hotkey-overlay-title=#null { spawn-sh "pkill orca || exec orca"; }
+    ·                                   ┬
+    ·                                   ╰── unexpected token
+ 83 │ 
+    ╰────
+[exit 1]
+-- boolean-free copy of the same file: both parsers accept it, and the string written by ursine is unquoted (KDL 2 style):
+
+$ sh /root/validate/wire.sh call niri {"action":"set_niri_section","section":"input.mouse","value":{"accel_profile":"flat"}}
+{"v":7,"id":2,"type":"err","error":{"code":"invalid","message":"niri rejected the configuration; run Validate for details"}}
+[exit 0]
+
+$ sh -c sh /root/validate/wire.sh call niri '{"action":"validate_niri_config","proposed":"input {\n    mouse {\n        accel-profile flat\n    }\n}\n"}' | jq -c '.result|{valid,errors}'
+{"valid":false,"errors":[{"message":"error loading config: error parsing; error parsing KDL"},{"message":"identifiers cannot be used as arguments","line":3,"section":"input","field":"accel-profile"}]}
+[exit 0]
+
+$ sh -c sh /root/validate/wire.sh call niri '{"action":"validate_niri_config","proposed":"input {\n    mouse {\n        accel-profile \"flat\"\n    }\n}\n"}' | jq -c '.result|{valid,errors}'
+{"valid":true,"errors":[]}
+[exit 0]
+-- cursor size: ursine writes 'cursor { size N }', niri 25.11 wants xcursor-size / xcursor-theme at top level:
+
+$ sh /root/validate/wire.sh call niri {"action":"set_niri_section","section":"cursor","value":{"size":32}}
+{"v":7,"id":2,"type":"err","error":{"code":"invalid","message":"niri rejected the configuration; run Validate for details"}}
+[exit 0]
+
+$ sh -c sh /root/validate/wire.sh call niri '{"action":"validate_niri_config","proposed":"cursor {\n    size 32\n}\n"}' | jq -c '.result|{valid,errors}'
+{"valid":false,"errors":[{"message":"error loading config: error parsing; error parsing KDL"},{"message":"unexpected node `size`","line":2,"section":"cursor","field":"size"}]}
+[exit 0]
+
+$ sh -c sh /root/validate/wire.sh call niri '{"action":"validate_niri_config","proposed":"cursor {\n    xcursor-size 32\n}\n"}' | jq -c '.result|{valid,errors}'
+{"valid":true,"errors":[]}
+[exit 0]
+
+== 5. apk: the world file holds mesa@edge, the @edge repositories are not in /etc/apk/repositories
+
+$ cat /etc/apk/repositories
+https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+https://dl-cdn.alpinelinux.org/alpine/v3.23/community
+[exit 0]
+
+$ grep @ /etc/apk/world
+mesa@edge
+mesa-dri-gallium@edge
+mesa-egl@edge
+mesa-gbm@edge
+mesa-gl@edge
+mesa-gles@edge
+mesa-vulkan-virtio@edge
+[exit 0]
+
+$ apk add tree
+WARNING: The repository tag for world dependency 'mesa@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-dri-gallium@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-egl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gbm@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gles@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-vulkan-virtio@edge' does not exist
+ERROR: Not committing changes due to missing repository tags.
+[exit 99]
+
+$ ursinectl-0.48.0 --json --yes packages_apk install_apk package=tree
+WARNING: The repository tag for world dependency 'mesa@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-dri-gallium@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-egl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gbm@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gles@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-vulkan-virtio@edge' does not exist
+ERROR: Not committing changes due to missing repository tags.
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes packages_apk preview_apk_install package=tree
+code: Internal
+error: command failed: WARNING: The repository tag for world dependency 'mesa@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-dri-gallium@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-egl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gbm@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gles@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-vulkan-virtio@edge' does not exist
+ERROR: Not committing changes due to missing repository tags.
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes packages_apk remove_apk package=jq
+World updated, but the following packages are not removed due to:
+WARNING: The repository tag for world dependency 'mesa@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-dri-gallium@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-egl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gbm@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gl@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-gles@edge' does not exist
+WARNING: The repository tag for world dependency 'mesa-vulkan-virtio@edge' does not exist
+ERROR: Not committing changes due to missing repository tags.
+  jq: incus-feature-utils incus-feature-vm
+      raffi-toggle
+[exit 1]
+
+== 6. apparmor: stock FeralOS has the kernel module but no userspace (checked before the packages were added; see findings)
+kernel: Y, boot line has apparmor=1 security=apparmor
+installer verification of this install said: config_packages_hardening FAIL: apparmor boot.d link missing
+dinit services named apparmor in boot.d: 1; is it started: no
+-- backup files inside /etc/apparmor.d make apparmor_parser fail (ursine writes <file>.ursine-backup next to the profile):
+usr.bin.jq
+usr.bin.jq.ursine-backup
+usr.bin.jq.ursine-backup.1
+
+$ ursinectl-0.48.0 --json --yes apparmor apparmor_set_mode mode=complain path=/etc/apparmor.d/usr.bin.tmux
+code: Internal
+error: command failed: ERROR: Conflicting profiles for /usr/bin/true defined in two files:
+- /etc/apparmor.d/usr.bin.jq.ursine-backup.1
+- /etc/apparmor.d/usr.bin.jq.ursine-backup
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes apparmor apparmor_reload_all
+{"enabled":true,"mounted":true,"profiles":[{"name":"/usr/bin/firefox","mode":"enforce"},{"name":"/usr/bin/htop","mode":"enforce"},{"name":"/usr/bin/lxc-copy","mode":"enforce"},{"name":"/usr/bin/lxc-start","mode":"enforce"},{"name":"/usr/bin/man","mode":"enforce"},{"name":"/usr/bin/mpv","mode":"enforce"},{"name":"/usr/bin/ncdu","mode":"enforce"},{"name":"/usr/bin/tmux","mode":"complain"},{"name":"/usr/bin/true","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2//DEFAULT_URI","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2//HANDLING_UNTRUSTED_INPUT","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2//phpsysinfo","mode":"enforce"},{"name":"/usr/sbin/cupsd","mode":"complain"},{"name":"Xorg","mode":"complain"},{"name":"apache2","mode":"enforce"},{"name":"apache2//DEFAULT_URI","mode":"enf[exit 0]
+-- apparmor_remove only unloads the profile from the kernel; the file stays; unloading a profile that is not loaded fails:
+
+$ ursinectl-0.48.0 --json --yes apparmor apparmor_remove path=/etc/apparmor.d/usr.bin.htop
+{"enabled":true,"mounted":true,"profiles":[{"name":"/usr/bin/firefox","mode":"enforce"},{"name":"/usr/bin/lxc-copy","mode":"enforce"},{"name":"/usr/bin/lxc-start","mode":"enforce"},{"name":"/usr/bin/man","mode":"enforce"},{"name":"/usr/bin/mpv","mode":"enforce"},{"name":"/usr/bin/ncdu","mode":"enforce"},{"name":"/usr/bin/tmux","mode":"complain"},{"name":"/usr/lib/apache2/mpm-prefork/apache2","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2//DEFAULT_URI","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2//HANDLING_UNTRUSTED_INPUT","mode":"enforce"},{"name":"/usr/lib/apache2/mpm-prefork/apache2//phpsysinfo","mode":"enforce"},{"name":"/usr/sbin/cupsd","mode":"complain"},{"name":"Xorg","mode":"complain"},{"name":"apache2","mode":"enforce"},{"name":"apache2//DEFAULT_URI","mode":"enforce"},{"name":"apache2//HANDLING_UNTRUSTED_INPUT","mode":"enforce"},{"name":"apache[exit 0]
+-rw-r--r-- 1 root root 76 Nov 23 10:34 /etc/apparmor.d/usr.bin.htop
+-- aa-cleanprof Traceback:
+
+$ ursinectl-0.48.0 --json --yes apparmor apparmor_cleanprof name=tmux
+code: Internal
+error: command failed: Traceback (most recent call last):
+  File "/usr/bin/aa-cleanprof", line 34, in <module>
+    clean.cleanprof_act()
+  File "/usr/lib/python3.12/site-packages/apparmor/tools.py", line 115, in cleanprof_act
+    self.clean_profile(program, profile, prof_filename)
+  File "/usr/lib/python3.12/site-packages/apparmor/tools.py", line 205, in clean_profile
+    ans, arg = q.promptUser()
+               ^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/apparmor/ui.py", line 401, in promptUser
+    cmd, arg = self.Text_PromptUser()
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/apparmor/ui.py", line 530, in Text_PromptUser
+    ans = getkey().lower()
+          ^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/apparmor/ui.py", line 98, in getkey
+    key = readkey()
+          ^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/a[exit 1]
+
+$ ursinectl-0.48.0 --json --yes apparmor apparmor_cleanprof name=/usr/bin/tmux
+code: Internal
+error: command failed: Traceback (most recent call last):
+  File "/usr/bin/aa-cleanprof", line 34, in <module>
+    clean.cleanprof_act()
+  File "/usr/lib/python3.12/site-packages/apparmor/tools.py", line 115, in cleanprof_act
+    self.clean_profile(program, profile, prof_filename)
+  File "/usr/lib/python3.12/site-packages/apparmor/tools.py", line 205, in clean_profile
+    ans, arg = q.promptUser()
+               ^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/apparmor/ui.py", line 401, in promptUser
+    cmd, arg = self.Text_PromptUser()
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/apparmor/ui.py", line 530, in Text_PromptUser
+    ans = getkey().lower()
+          ^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/apparmor/ui.py", line 98, in getkey
+    key = readkey()
+          ^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/a[exit 1]
+
+== 7. theming on a fresh FeralOS desktop
+
+$ ursinectl-0.48.0 --json --yes --as-user skea999 theming theme_get
+code: Internal
+error: wayle [styling] has no palette
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes theming theme_get
+code: Invalid
+error: root is not a normal login user
+[exit 1]
+wayle [styling] in the user's config:
+[styling]
+theme-provider = "matugen"
+rounding = "lg"
+
+
+== 8. services: names are dinit service names, FeralOS spells them differently from the case files
+
+$ ursinectl-0.48.0 --json --yes services service_action name=NetworkManager op=start
+code: Internal
+error: command failed: dinitctl: failed to find service description.
+dinitctl: check service description file exists / service name spelling.
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=crond op=stop
+code: Internal
+error: command failed: dinitctl: failed to find service description.
+dinitctl: check service description file exists / service name spelling.
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=networkmanager op=start
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-pre.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devices.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devd","state":"started","enabled":false,"init":"dinit"},{"name":"early-prepare.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-pseudofs","state":"started","enabled":false,"init":"dinit"},{"name":"early-kernel-env","state":"started","enabled":fal[exit 0]
+dinit service names that match the case names ignoring case/aliases:
+cupsd (pid: 28291)
+    ] networkmanager (pid: 1681)
+bluetooth (pid: 1679)
+    ] firewalld (pid: 4661)
+cronie (pid: 1584)
+chronyd (pid: 10259)
+    ] sshd (pid: 4521)
+    ] acpid (pid: 10243)
+
+== 9. snapshots: layout of FeralOS (btrbk snapshot_dir /btrbk/snapshots, one subvolume /)
+
+$ grep -v ^# /etc/btrbk/btrbk.conf
+snapshot_preserve 7d 4w 3m
+
+
+
+
+
+
+
+
+
+
+
+
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots delete_snapshot snapshot=/.snapshots/home.20261020T0300
+code: Invalid
+error: snapshot is not managed by btrbk
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes snapshots create_snapshot section=home
+code: Internal
+error: command failed: ERROR: Filter argument "home" does not match any volume, subvolume, target or group declaration
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes snapshots list_snapshots
+{"snapshots":[]}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots restore_snapshot snapshot=/.snapshots/home.20261101T0300 target=/home dry_run=true
+{"dry_run":true,"snapshot":"/.snapshots/home.20261101T0300","target":"/home","backup":"/home.ursine-backup","command":"mv /home /home.ursine-backup; btrfs subvolume snapshot /.snapshots/home.20261101T0300 /home"}
+[exit 0]
+-- real restore of a snapshot over the mounted /home (the desktop home) :
+
+$ ursinectl-0.48.0 --json --yes snapshots restore_snapshot snapshot=/.snapshots/home.20261101T0300 target=/home dry_run=false
+code: Internal
+error: backup rotation failed for /home: Resource busy (os error 16)
+[exit 1]
+
+== 10. flatpak user remotes: root cannot, --as-user is refused, the socket as the user can
+
+$ ursinectl-0.48.0 --json --yes packages_flatpak add_flatpak_remote name=flathub-beta system=false url=https://flathub.org/beta-repo/flathub-beta.flatpakrepo
+code: Invalid
+error: root is not a normal login user
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes --as-user skea999 packages_flatpak add_flatpak_remote name=flathub-beta system=false url=https://flathub.org/beta-repo/flathub-beta.flatpakrepo
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+$ sh /root/validate/wire.sh call packages_flatpak {"action":"add_flatpak_remote","name":"flathub-beta","system":false,"url":"https://flathub.org/beta-repo/flathub-beta.flatpakrepo"}
+{"v":7,"id":2,"type":"ok","result":{"remotes":[{"name":"flathub","url":"https://dl.flathub.org/repo/"},{"name":"flathub-beta","url":"https://dl.flathub.org/beta-repo/"}]}}
+[exit 0]
+
+$ sh /root/validate/wire.sh call packages_flatpak {"action":"remove_flatpak_remote","name":"flathub-beta","system":false}
+{"v":7,"id":2,"type":"ok","result":{"remotes":[{"name":"flathub","url":"https://dl.flathub.org/repo/"}]}}
+[exit 0]
+
+== 11. packaged 0.35.0 against 0.48.0 on the same calls
+
+$ ursinectl (0.35.0) --json snapshots list_snapshots
+{"snapshots":[]}
+
+$ ursinectl (0.48.0) --json snapshots list_snapshots
+{"snapshots":[]}
+
+
+$ ursinectl (0.35.0) --json snapshots get_btrbk_config
+{"path":"/etc/btrbk/btrbk.conf","exists":true,"content":"# --- Ursine managed options ---\nsnapshot_preserve 7d 4w 3m\n# --- end Ursine managed options ---\n\n# --- Ursine managed options ---\n# --- end Ursine managed options ---\n\n# --- Ursine managed option
+$ ursinectl (0.48.0) --json snapshots get_btrbk_config
+{"path":"/etc/btrbk/btrbk.conf","exists":true,"content":"# --- Ursine managed options ---\nsnapshot_preserve 7d 4w 3m\n# --- end Ursine managed options ---\n\n# --- Ursine managed options ---\n# --- end Ursine managed options ---\n\n# --- Ursine managed option
+
+$ ursinectl (0.35.0) --json niri get_niri_config
+{"path":"/root/.config/niri/config.kdl","exists":false,"content":"","version":"niri 25.11 (unknown commit)","version_parsed":"25.11","version_supported":true,"min_supported":"25.05","values":{"layout_struts":{},"outputs":[],"environment":[],"spawn_at_startup":
+$ ursinectl (0.48.0) --json niri get_niri_config
+{"path":"/root/.config/niri/config.kdl","exists":false,"content":"","version":"niri 25.11 (unknown commit)","version_parsed":"25.11","version_supported":true,"min_supported":"25.05","values":{"layout_struts":{},"outputs":[],"environment":[],"spawn_at_startup":
+
+$ ursinectl (0.35.0) --json apparmor apparmor_status
+{"enabled":true,"mounted":true,"profiles":[{"name":"/usr/bin/firefox","mode":"enforce"},{"name":"/usr/bin/lxc-copy","mode":"enforce"},{"name":"/usr/bin/lxc-start","mode":"enforce"},{"name":"/usr/bin/man","mode":"enforce"},{"name":"/usr/bin/mpv","mode":"enforce
+$ ursinectl (0.48.0) --json apparmor apparmor_status
+{"enabled":true,"mounted":true,"profiles":[{"name":"/usr/bin/firefox","mode":"enforce"},{"name":"/usr/bin/lxc-copy","mode":"enforce"},{"name":"/usr/bin/lxc-start","mode":"enforce"},{"name":"/usr/bin/man","mode":"enforce"},{"name":"/usr/bin/mpv","mode":"enforce
+
+$ ursinectl (0.35.0) --json system status
+{"version":"0.35.0","protocol_version":5,"auth":"pam"}
+
+$ ursinectl (0.48.0) --json system status
+{"version":"0.48.0","protocol_version":7,"auth":"shadow"}
+
+
+$ ursinectl (0.35.0) --json services list_services
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":
+$ ursinectl (0.48.0) --json services list_services
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":
+
+== 12. /var/log/messages on this machine
+-rw------- 1 root   root   451821719 Nov 23 10:57 /var/log/dinit/tracee.log
+-rw-r--r-- 1 vector vector 453901919 Nov 23 10:57 /var/log/messages
+Log level is enabled.
+Loading configs.
+Running healthchecks.
+Vector has started.
+API is disabled, enable by setting `api.enabled` to `true` and use commands like `vector top`.
+Healthcheck passed.
+Healthcheck passed.
+Healthcheck passed.
+Healthcheck passed.
+Healthcheck passed.
+Healthcheck passed.
+Heal

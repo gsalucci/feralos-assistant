@@ -1,0 +1,151 @@
+== os
+NAME="Alpine Linux"
+ID=alpine
+VERSION_ID=3.24.4
+PRETTY_NAME="Alpine Linux v3.24"
+/etc/alpine-release
+/etc/os-release
+6.18.64-0-lts
+== init
+dinit
+lrwxrwxrwx 1 root root 0 Nov 23 10:22 /proc/1/exe -> /usr/bin/dinit
+Dinit version 0.21.0.
+Runlevel: sysinit
+ devfs                                                             [  stopped  ]
+== root fs
+TARGET                        SOURCE                          FSTYPE      OPTIONS
+/                             /dev/dm-0[/@]                   btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=256,subvol=/@
+├─/dev                        dev                             devtmpfs    rw,nosuid,relatime,size=3002084k,nr_inodes=750521,mode=755,inode64
+│ ├─/dev/pts                  devpts                          devpts      rw,nosuid,noexec,relatime,gid=5,mode=620,ptmxmode=000
+│ └─/dev/shm                  shm                             tmpfs       rw,nosuid,nodev,relatime,inode64
+├─/sys                        sys                             sysfs       rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/firmware/efi/efivars efivarfs                        efivarfs    rw,nosuid,nodev,noexec,relatime
+│ ├─/sys/kernel/security      securityfs                      securityfs  rw,relatime
+│ └─/sys/fs/cgroup            cgroup2                         cgroup2     rw,relatime,nsdelegate
+├─/proc                       proc                            proc        rw,nosuid,nodev,noexec,relatime
+│ └─/proc/sys/fs/binfmt_misc  binfmt_misc                     binfmt_misc rw,nosuid,nodev,noexec,relatime
+├─/run                        run                             tmpfs       rw,nosuid,nodev,mode=755,inode64
+│ └─/run/user                 tmpfs                           tmpfs       rw,nosuid,nodev,relatime,mode=755,inode64
+│   └─/run/user/1000          tmpfs                           tmpfs       rw,nosuid,nodev,relatime,size=606436k,nr_inodes=151609,mode=700,uid=1000,gid=1000,inode64
+│     └─/run/user/1000/doc    portal                          fuse.portal rw,nosuid,nodev,relatime,user_id=1000,group_id=1000
+├─/swap                       /dev/dm-0[/@swap]               btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=257,subvol=/@swap
+├─/home                       /dev/dm-0[/@home]               btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=258,subvol=/@home
+├─/opt                        /dev/dm-0[/@opt]                btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=259,subvol=/@opt
+├─/root                       /dev/dm-0[/@root]               btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=260,subvol=/@root
+├─/srv                        /dev/dm-0[/@srv]                btrfs       rw,nosuid,nodev,noexec,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=261,subvol=/@srv
+├─/tmp                        /dev/dm-0[/@tmp]                btrfs       rw,nosuid,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=262,subvol=/@tmp
+├─/var                        /dev/dm-0[/@var]                btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=263,subvol=/@var
+│ ├─/var/lib/ex               /dev/dm-0[/@var-lib-ex]         btrfs       rw,nosuid,nodev,noexec,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=264,subvol=/@var-lib-ex
+│ ├─/var/lib/libvirt          /dev/dm-0[/@var-lib-libvirt]    btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=265,subvol=/@var-lib-libvirt
+│ ├─/var/lib/incus            /dev/dm-0[/@var-lib-incus]      btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=266,subvol=/@var-lib-incus
+│ │ ├─/var/lib/incus/devices  tmpfs                           tmpfs       rw,relatime,size=256000k,mode=711,inode64
+│ │ ├─/var/lib/incus/shmounts tmpfs                           tmpfs       rw,relatime,size=100k,mode=711,inode64
+│ │ └─/var/lib/incus/guestapi tmpfs                           tmpfs       rw,relatime,size=100k,mode=755,inode64
+│ ├─/var/lib/containerd       /dev/dm-0[/@var-lib-containerd] btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=267,subvol=/@var-lib-containerd
+│ ├─/var/lib/docker           /dev/dm-0[/@var-lib-docker]     btrfs       rw,relatime,compress=zstd:3,ssd,space_cache=v2,autodefrag,subvolid=268,subvol=/@var-lib-docker
+ID 256 gen 127 top level 5 path @
+ID 257 gen 127 top level 5 path @swap
+ID 258 gen 128 top level 5 path @home
+ID 259 gen 118 top level 5 path @opt
+ID 260 gen 128 top level 5 path @root
+ID 261 gen 127 top level 5 path @srv
+ID 262 gen 127 top level 5 path @tmp
+ID 263 gen 128 top level 5 path @var
+ID 264 gen 127 top level 5 path @var-lib-ex
+ID 265 gen 9 top level 5 path @var-lib-libvirt
+ID 266 gen 121 top level 5 path @var-lib-incus
+ID 267 gen 9 top level 5 path @var-lib-containerd
+ID 268 gen 9 top level 5 path @var-lib-docker
+ID 269 gen 128 top level 5 path @var-lib-containers
+ID 270 gen 128 top level 5 path @var-lib-vector
+ID 271 gen 120 top level 5 path @var-cache
+ID 272 gen 128 top level 5 path @var-log
+ID 273 gen 9 top level 5 path @var-opt
+ID 274 gen 127 top level 5 path @var-spool
+ID 275 gen 127 top level 5 path @var-tmp
+ID 276 gen 120 top level 5 path @usr-local
+ID 277 gen 119 top level 5 path @boot
+ID 278 gen 127 top level 5 path @nix-store
+ID 279 gen 127 top level 5 path @nix-var-nix
+ID 280 gen 127 top level 5 path @nix-var-log
+ID 281 gen 128 top level 5 path @btrbk
+ID 282 gen 127 top level 281 path @btrbk/snapshots/ROOT.20261123T1026
+NAME                                          FSTYPE      FSVER LABEL  UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sr0                                                                                                                        
+vda                                                                                                                        
+├─vda1                                        vfat              EFIVDB 4069-62C7                             461.3M    10% /boot/efi
+└─vda2                                        crypto_LUKS              5982937b-f8f6-4a1f-9c71-9e81d516c53b                
+  └─luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b btrfs             myroot 2b21798a-d57d-4740-a0f8-8ebc309d94e8                /btrbk
+== apparmor
+Y
+rd.luks.name=5982937b-f8f6-4a1f-9c71-9e81d516c53b=luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b root=UUID=2b21798a-d57d-4740-a0f8-8ebc309d94e8 rootfstype=btrfs rootflags=subvol=@ rootdelay=30 rootwait zswap.enabled=1 zswap.compressor=zstd zswap.zpool=zsmalloc zswap.max_pool_percent=20 sysctl.kernel.kptr_restrict=2 sysctl.kernel.dmesg_restrict=0 sysctl.kernel.unprivileged_bpf_disabled=1 sysctl.net.core.bpf_jit_harden=2 sysctl.dev.tty.ldisc_autoload=0 sysctl.kernel.kexec_load_disabled=1 sysctl.kernel.perf_event_paranoid=3 sysctl.kernel.yama.ptrace_scope=2 sysctl.fs.protected_symlinks=1 sysctl.fs.protected_hardlinks=1 sysctl.fs.protected_fifos=2 sysctl.fs.protected_regular=2 slab_nomerge init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 pti=on randomize_kstack_offset=on vsyscall=none module.sig_enforce=1 lockdown=integrity loglevel=7 apparmor=1 security=apparmor random.trust_cpu=off intel_iommu=on efi=disable_early_pci_dma sysctl.kernel.sysrq=4 random.trust_bootloader=off iommu.passthrough=0 iommu.strict=1 ipv6.disable=1 console=ttyS0,115200 init=/usr/libexec/dinit/init dinit_log_file=/run/dinit-boot.log
+sh: aa-status: not found
+lockdown,capability,landlock,yama,apparmor== btrbk
+/usr/bin/btrbk
+btrbk.conf
+btrbk.conf.example
+# btrbk configuration for FeralOS
+# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare
+# and keep_* were removed upstream — the old config failed at parse, so cron
+# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk
+# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot
+# counts as "daily" when taken at 02:00
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+
+ls: cannot access '/.snapshots': No such file or directory
+ls: cannot access '/snapshots': No such file or directory
+== ursine
+ursine: FeralOS control center: PAM-authenticated root daemon + libcosmic GUI client
+ursine: https://github.com/skea999/ursine
+ursine: 24 MiB
+ursine-0.35.0-r0 x86_64 {ursine} (ISC) [installed]
+/usr/bin/ursinectl
+/usr/sbin/ursined
+ursinectl 0.35.0
+[[+]     ] boot
+[{+}     ] system
+[{+}     ] login.target (has console)
+[{+}     ] local.target
+[{+}     ] pre-local.target
+[{+}     ] early-fs-local.target
+[{+}     ] early-fs-pre.target
+[{+}     ] early-devices.target
+[{+}     ] early-devd
+[{+}     ] early-prepare.target
+[{+}     ] early-env
+[{+}     ] early-pseudofs
+[{+}     ] early-kernel-env
+[{+}     ] early-tmpfs
+[{+}     ] early-cgroups
+[{+}     ] early-modules-early
+[{+}     ] early-tmpfiles-dev
+[{+}     ] early-devmon (pid: 1541)
+[{+}     ] early-dev-settle
+[{+}     ] early-dev-trigger
+[{+}     ] early-cryptdisks
+[{+}     ] early-cryptdisks-early
+[{+}     ] early-keyboard.target
+[{+}     ] early-root-fsck
+[{+}     ] early-dmraid
+[{+}     ] early-mdadm
+[{+}     ] early-lvm
+[{+}     ] early-fs-btrfs
+[{+}     ] early-fs-zfs
+[{+}     ] early-root-rw.target
+[{+}     ] early-fs-fstab.target
+[{+}     ] early-fs-fsck
+[{+}     ] early-console.target
+[{+}     ] early-net-lo
+[{+}     ] early-hostname
+[{+}     ] early-swap
+[{+}     ] early-rng
+[{+}     ] early-modules.target
+[{+}     ] early-modules
+[{+}     ] early-machine-id

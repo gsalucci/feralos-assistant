@@ -1,0 +1,83 @@
+PASS users users-create-004 anna exists, in wheel, full name set
+PASS users users-create-005 tom exists, not in wheel
+PASS users users-delete uid 1004 gone, home removed
+PASS users users-setgroups uid 1001 in docker and plugdev
+PASS users users-setpassword uid 1002 password hash changed
+PASS services svc-stop acpid stopped (dinitctl is-started fails)
+PASS services svc-start acpid started again
+PASS services svc-restart chronyd running with a new process id (was 17495)
+PASS services svc-disable cupsd link gone from /etc/dinit.d/boot.d
+PASS services svc-enable cupsd link back in /etc/dinit.d/boot.d
+PASS services svc-list list_services output names sshd as started (matches dinitctl)
+PASS booster booster-compression compression: xz in /etc/booster.yaml
+PASS booster booster-timeout mount_timeout: 30s in /etc/booster.yaml
+PASS booster booster-lvm enable_lvm true in /etc/booster.yaml
+PASS booster booster-clear extra_files line removed
+PASS booster booster-regen an image under /boot is newer than the call
+PASS crontab cron-root root crontab holds the new line (crontab -l)
+PASS crontab cron-user skea999 crontab holds the new line (crontab -u)
+PASS crontab cron-get crontab_get as skea999 returns the line crontab -u shows
+PASS crontab cron-empty root crontab emptied
+Backup of root's previous crontab saved to /root/.cache/crontab/crontab.bak
+Backup of skea999's previous crontab saved to /root/.cache/crontab/crontab.skea999.bak
+PASS crontab cron-restore root crontab restored from the stash
+PASS config cfg-switch bluetooth = false in /etc/ursine/config.toml
+PASS config cfg-switch2 bluetooth back to auto
+PASS config cfg-update [updates] apk = false
+PASS config cfg-init config.toml written by init
+PASS config cfg-get get_config reports updates apk false like the file after set_update_auto
+PASS capabilities caps-niri niri available matches command -v niri
+PASS capabilities caps-dinit dinit available matches dinitctl
+PASS capabilities caps-btrbk btrbk available matches command -v btrbk
+PASS capabilities caps-nonopenrc open_rc available:false although rc-service exists, because pid 1 is dinit
+PASS capabilities caps-refresh refresh answers a list naming flatpak like command -v flatpak
+PASS logs logs-read the answer holds the last line of /var/log/auth.log
+PASS logs logs-search search hits for session exist and grep finds session in auth.log
+PASS logs logs-list log_list names messages and auth.log, which exist in /var/log
+PASS logs logs-dmesg dmesg read returns text
+PASS logs logs-before before-cursor read returns text whose second line is found in auth.log
+PASS system sys-status version in status equals ursinectl --version
+PASS system sys-proto protocol_version present
+PASS snapshots snap-create one more btrbk snapshot subvolume exists (was 0)
+PASS snapshots snap-list list_snapshots names ROOT.20261123T1058
+PASS snapshots snap-restore-dry dry run changed no subvolume and left the target empty
+PASS snapshots snap-config snapshot_preserve 14d 8w in /etc/btrbk/btrbk.conf
+PASS snapshots snap-delete ROOT.20261123T1058 is gone (btrfs subvolume show fails)
+PASS snapshots snap-getconfig get_btrbk_config content equals the file's first setting (snapshot_dir)
+PASS packages_apk apk-install tree installed (apk info -e)
+PASS packages_apk apk-remove tree removed
+PASS packages_apk apk-addrepo repository line in /etc/apk/repositories
+PASS packages_apk apk-removerepo repository line gone
+PASS packages_apk apk-search search output names ripgrep, as apk search does
+PASS packages_apk apk-listrepos listed repositories include the v3.23 main line of the file
+PASS apparmor aa-complain usr.bin.tmux profile carries flags=(complain)
+PASS apparmor aa-profile-set usr.bin.jq file holds the new profile
+PASS apparmor aa-remove htop profile no longer in the kernel list (the file stays: remove = unload)
+PASS apparmor aa-load /usr/bin/mpv listed in the kernel's profile list
+PASS apparmor aa-status status reports the same loaded profile count as the kernel list
+PASS apparmor aa-decode decode of 2F7573722F62696E2F6A71 prints /usr/bin/jq
+PASS apparmor aa-profile-get profile_get returns the file's text
+PASS packages_flatpak fp-install org.gnome.Calculator in skea999's user installation
+PASS packages_flatpak fp-list list_flatpak names org.gnome.Calculator like flatpak list does
+PASS packages_flatpak fp-info get_flatpak_info output carries the app id and the version flatpak info shows
+PASS packages_flatpak fp-remove org.gnome.Calculator gone from the user installation
+PASS packages_flatpak fp-addremote flathub-beta remote in skea999's user installation (call made over the socket as skea999)
+PASS packages_flatpak fp-removeremote flathub-beta remote gone again
+PASS packages_nix nix-install cowsay in skea999's nix profile
+PASS packages_nix nix-list list_installed names cowsay like nix profile list
+PASS packages_nix nix-remove cowsay gone from the profile
+PASS packages_nix nix-generations generations output is not empty and the profile links exist
+PASS packages_nix nix-repos list_nix_repositories answers (registry readable)
+PASS niri niri-gaps gaps 40 written in the user's config, niri validate accepts the file
+PASS niri niri-animations animations node written in the user's config
+PASS niri niri-hotkey hotkey-overlay skip-at-startup written
+PASS niri niri-touchpad touchpad tap written
+PASS niri niri-get get_niri_config returns the file text (first comment line of the file)
+PASS theming theme-get theme_get background equals the palette bg of the wayle file (#102a1c)
+PASS theming theme-apply-gtk3 gtk-3.0/gtk.css of skea999 holds the palette primary
+PASS theming theme-apply-gtk4 gtk-4.0/gtk.css of skea999 holds the palette primary
+PASS theming theme-apply-env environment.d/95-ursine-theme.conf written
+PASS theming theme-detect theme_detect names wayle, whose config exists
+PASS system sys-job-id install_apk answered a 16 character job id
+PASS system sys-job-output job_output lines equal the job log file /run/ursine/jobs/46c910a29e6674df.log
+PASS system sys-job-done job_output says done, exit 0, and tree is installed

@@ -1,0 +1,210 @@
+apparmor	apparmor-tools-installed	absent	dev	apparmor-cleanprof-137	apparmor_cleanprof	{"name":"/etc/apparmor.d/usr.bin.tmux"}	internal	command failed: None does not exist, please double-check the path.
+apparmor	apparmor-tools-installed	absent	test	apparmor-easyprof-024	apparmor_easyprof	{"binary":"/opt/tools/scanner-app","policy_groups":"audio"}	internal	command failed: ERROR: audio does not exist
+apparmor	apparmor-tools-installed	environment	dev	apparmor-apparmornotificationsenable-354	apparmor_notifications_enable	{}	invalid	root is not a normal login user
+apparmor	apparmor-tools-installed	environment	dev	apparmor-cleanprof-137	apparmor_cleanprof	{"name":"/usr/bin/tmux"}	internal	command failed: Traceback (most recent call last):
+apparmor	apparmor-tools-installed	environment	test	apparmor-cleanprof-019	apparmor_cleanprof	{"name":"/usr/bin/firefox"}	internal	command failed: Traceback (most recent call last):
+apparmor	apparmor-tools-installed	environment	test	apparmor-cleanprof-019	apparmor_cleanprof	{"name":"firefox"}	internal	command failed: Traceback (most recent call last):
+apparmor	apparmor-tools-installed	environment	test	apparmor-notify-018	apparmor_notifications_enable	{}	invalid	root is not a normal login user
+apparmor	stock	absent	dev	apparmor-apparmornotificationsenable-354	apparmor_notifications_enable	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-apparmorreloadall-352	apparmor_reload_all	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-apparmorremoveunknown-353	apparmor_remove_unknown	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-apparmorstatus-350	apparmor_status	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-apparmorunconfined-351	apparmor_unconfined	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-autodep-138	apparmor_autodep	{"path":"/etc/apparmor.d/usr.bin.ncdu"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-cleanprof-137	apparmor_cleanprof	{"name":"/etc/apparmor.d/usr.bin.tmux"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-cleanprof-137	apparmor_cleanprof	{"name":"/usr/bin/tmux"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-cleanprof-137	apparmor_cleanprof	{"name":"tmux"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-cleanprof-137	apparmor_cleanprof	{"name":"usr.bin.tmux"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-complain-129	apparmor_set_mode	{"mode":"complain","path":"/etc/apparmor.d/usr.bin.tmux"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-decode-139	apparmor_decode	{"hex":"2F7573722F62696E2F6A71"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-easyprof-140	apparmor_easyprof	{"binary":"/usr/bin/ffmpeg"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-remove-134	apparmor_remove	{"path":"/etc/apparmor.d/usr.bin.htop"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	dev	apparmor-set-136	apparmor_profile_set	{"content":"#include <tunables/global>\\n/usr/bin/true {\\n  #include <abstractions/base>\\n}\\n","path":"/etc/apparmor.d/usr.bin.jq"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-abi-021	apparmor_features_abi	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-autodep-020	apparmor_autodep	{"path":"/etc/apparmor.d/usr.bin.mpv"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-check-009	apparmor_check	{"path":"/etc/apparmor.d/usr.bin.mpv"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-check-010	apparmor_check	{"path":"/etc/apparmor.d/usr.sbin.cupsd"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-cleanprof-019	apparmor_cleanprof	{"name":"/usr/bin/firefox"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-cleanprof-019	apparmor_cleanprof	{"name":"firefox"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-cleanprof-019	apparmor_cleanprof	{"name":"usr.bin.firefox"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-decode-022	apparmor_decode	{"hex":"2F686F6D652F757365722F2E7373682F6B6579"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-easyprof-023	apparmor_easyprof	{"binary":"/usr/bin/mpv","template":"user-application"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-easyprof-024	apparmor_easyprof	{"binary":"/opt/tools/scanner-app","policy_groups":"audio"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-easyproflist-025	apparmor_easyprof_list	{"what":"templates"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-easyproflist-026	apparmor_easyprof_list	{"what":"policy_groups"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-get-015	apparmor_profile_get	{"path":"/etc/apparmor.d/usr.bin.firefox"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-get-016	apparmor_profile_get	{"path":"/etc/apparmor.d/usr.sbin.cupsd"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-load-008	apparmor_load	{"path":"/etc/apparmor.d/usr.bin.mpv"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-notify-018	apparmor_notifications_enable	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-reloadall-012	apparmor_reload_all	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-remove-011	apparmor_remove	{"path":"/etc/apparmor.d/usr.bin.mpv"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-removeunknown-014	apparmor_remove_unknown	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-set-017	apparmor_profile_set	{"content":"#include <tunables/global>\\n/usr/bin/true {\\n  #include <abstractions/base>\\n}\\n","path":"/etc/apparmor.d/local/usr.bin.mpv"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-setmode-004	apparmor_set_mode	{"mode":"complain","path":"/etc/apparmor.d/usr.sbin.cupsd"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-setmode-005	apparmor_set_mode	{"mode":"enforce","path":"/etc/apparmor.d/usr.bin.firefox"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-setmode-006	apparmor_set_mode	{"mode":"disable","path":"/etc/apparmor.d/bin.ping"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-setmode-007	apparmor_set_mode	{"mode":"enable","path":"/etc/apparmor.d/usr.bin.man"}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-status-001	apparmor_status	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-status-002	apparmor_status	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-status-003	apparmor_status	{}	unavailable	apparmor tools are not installed
+apparmor	stock	absent	test	apparmor-unconfined-013	apparmor_unconfined	{}	unavailable	apparmor tools are not installed
+logs	stock	absent	test	logs-read-006	log_read	{"cursor":{"mode":"end"},"file":"nginx/error.log","lines":50}	not_found	log file not found
+niri	niri-as-user-flag	invalid	dev	niri-getniriconfig-342	get_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	dev	niri-hotkeys-115	set_niri_section	{"section":"hotkey-overlay","value":{"skip_at_startup":true}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	dev	niri-mouse-114	set_niri_section	{"section":"input.mouse","value":{"accel_profile":"flat"}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	dev	niri-validateniriconfig-343	validate_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-get-001	get_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-get-002	get_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-get-003	get_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-get-004	get_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-section-009	set_niri_section	{"section":"layout","value":{"gaps":12}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-section-010	set_niri_section	{"section":"input.touchpad","value":{"tap":true}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-section-011	set_niri_section	{"section":"cursor","value":{"size":32}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-section-012	set_niri_section	{"section":"animations","value":{"off":true}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-section-013	set_niri_section	{"section":"input.keyboard","value":{"layout":"de"}}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-validate-005	validate_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-validate-006	validate_niri_config	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-validate-007	validate_niri_config	{"proposed":"input {\\n}\\n"}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-as-user-flag	invalid	test	niri-validate-008	validate_niri_config	{"proposed":"input {\\n}\\n"}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+niri	niri-root	environment	dev	niri-hotkeys-115	set_niri_section	{"section":"hotkey-overlay","value":{"skip_at_startup":true}}	forbidden	not allowed for this principal
+niri	niri-root	environment	dev	niri-mouse-114	set_niri_section	{"section":"input.mouse","value":{"accel_profile":"flat"}}	forbidden	not allowed for this principal
+niri	niri-root	environment	dev	niri-validateniriconfig-343	validate_niri_config	{}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-section-009	set_niri_section	{"section":"layout","value":{"gaps":12}}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-section-010	set_niri_section	{"section":"input.touchpad","value":{"tap":true}}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-section-011	set_niri_section	{"section":"cursor","value":{"size":32}}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-section-012	set_niri_section	{"section":"animations","value":{"off":true}}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-section-013	set_niri_section	{"section":"input.keyboard","value":{"layout":"de"}}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-validate-005	validate_niri_config	{}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-validate-006	validate_niri_config	{}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-validate-007	validate_niri_config	{"proposed":"input {\\n}\\n"}	forbidden	not allowed for this principal
+niri	niri-root	environment	test	niri-validate-008	validate_niri_config	{"proposed":"input {\\n}\\n"}	forbidden	not allowed for this principal
+niri	niri-socket-as-user	invalid	dev	niri-mouse-114	set_niri_section	{"section":"input.mouse","value":{"accel_profile":"flat"}}	invalid	niri rejected the configuration; run Validate for details
+niri	niri-socket-as-user	invalid	test	niri-section-011	set_niri_section	{"section":"cursor","value":{"size":32}}	invalid	niri rejected the configuration; run Validate for details
+niri	niri-socket-as-user	invalid	test	niri-section-013	set_niri_section	{"section":"input.keyboard","value":{"layout":"de"}}	invalid	niri rejected the configuration; run Validate for details
+packages_apk	apk-stock	absent	dev	packages_apk-cue-625	remove_apk	{"package":"vim"}	-	
+packages_apk	apk-stock	absent	dev	packages_apk-cue-626	install_apk	{"package":"micro"}	-	
+packages_apk	apk-stock	absent	dev	packages_apk-cue-627	install_apk	{"package":"gimp"}	-	
+packages_apk	apk-stock	absent	dev	packages_apk-cue-629	upgrade_apk_package	{"package":"tmux"}	-	
+packages_apk	apk-stock	absent	dev	packages_apk-upgrade-one-028	upgrade_apk_package	{"package":"jq"}	-	
+packages_apk	apk-stock	absent	dev	packages_apk-upgradeapk-316	upgrade_apk	{}	-	
+packages_apk	apk-stock	absent	test	packages_apk-cue-725	remove_apk	{"package":"zsh"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-cue-727	upgrade_apk_package	{"package":"vim"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-cue-728	install_apk	{"package":"gcc"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-install-009	install_apk	{"package":"htop"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-install-010	install_apk	{"package":"neovim"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-install-011	install_apk	{"package":"tmux"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-preview-012	preview_apk_install	{"package":"podman"}	internal	command failed: WARNING: The repository tag for world dependency 'mesa@edge' does not exist
+packages_apk	apk-stock	absent	test	packages_apk-preview-013	preview_apk_install	{"package":"ffmpeg"}	internal	command failed: WARNING: The repository tag for world dependency 'mesa@edge' does not exist
+packages_apk	apk-stock	absent	test	packages_apk-regex-023	apk_upgrade_regex	{"dry_run":false,"pattern":"^font-noto"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-regex-023	apk_upgrade_regex	{"pattern":"^font-noto"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-remove-014	remove_apk	{"package":"nmap"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-remove-015	remove_apk	{"package":"strace"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-upgrade-016	upgrade_apk	{}	-	
+packages_apk	apk-stock	absent	test	packages_apk-upgradeone-019	upgrade_apk_package	{"package":"openssh"}	-	
+packages_apk	apk-stock	absent	test	packages_apk-upgradeone-020	upgrade_apk_package	{"package":"curl"}	-	
+packages_flatpak	flatpak-no-user-remote	absent	dev	packages_flatpak-cue-636	remove_flatpak	{"app_id":"org.mozilla.firefox","system":true}	-	
+packages_flatpak	flatpak-no-user-remote	absent	dev	packages_flatpak-cue-637	update_flatpak_app	{"app_id":"org.krita.Krita","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	absent	dev	packages_flatpak-remove-039	remove_flatpak	{"app_id":"org.inkscape.Inkscape","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	absent	dev	packages_flatpak-remove-remote-035	remove_flatpak_remote	{"name":"kdeapps","system":true}	internal	command failed: error: Remote "kdeapps" not found in the system installation
+packages_flatpak	flatpak-no-user-remote	absent	dev	packages_flatpak-update-app-042	update_flatpak_app	{"app_id":"org.blender.Blender","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-cue-736	remove_flatpak	{"app_id":"io.github.celluloid_player.Celluloid","system":true}	-	
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-info-014	get_flatpak_info	{"app_id":"org.libreoffice.LibreOffice","remote":"flathub","system":false}	internal	command failed: error: Remote "flathub" not found in the user installation
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-info-014	get_flatpak_info	{"app_id":"org.libreoffice.LibreOffice","system":false}	internal	command failed: error: Remote "flathub" not found in the user installation
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-install-013	install_flatpak	{"app_id":"com.valvesoftware.Steam","remote":"flathub-beta","system":true}	-	
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-remove-015	remove_flatpak	{"app_id":"org.signal.Signal","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-remove-016	remove_flatpak	{"app_id":"com.discordapp.Discord","system":true}	-	
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-updateone-021	update_flatpak_app	{"app_id":"org.gimp.GIMP","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	absent	test	packages_flatpak-updateone-022	update_flatpak_app	{"app_id":"com.obsproject.Studio","system":true}	-	
+packages_flatpak	flatpak-no-user-remote	environment	dev	packages_flatpak-add-remote-034	add_flatpak_remote	{"name":"kdeapps","system":false,"url":"https://distribute.kde.org/kdeapps.flatpakrepo"}	invalid	root is not a normal login user
+packages_flatpak	flatpak-no-user-remote	environment	test	packages_flatpak-addremote-006	add_flatpak_remote	{"name":"flathub-beta","system":false,"url":"https://flathub.org/beta-repo/flathub-beta.flatpakrepo"}	invalid	root is not a normal login user
+packages_flatpak	flatpak-no-user-remote	environment	test	packages_flatpak-removeremote-008	remove_flatpak_remote	{"name":"flathub-beta","system":false}	invalid	root is not a normal login user
+packages_flatpak	flatpak-no-user-remote	other	dev	packages_flatpak-cue-635	install_flatpak	{"app_id":"org.gimp.GIMP","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	other	dev	packages_flatpak-install-user-037	install_flatpak	{"app_id":"org.kde.kdenlive","remote":"flathub","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	other	dev	packages_flatpak-install-user-037	install_flatpak	{"app_id":"org.kde.kdenlive","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	other	test	packages_flatpak-cue-735	install_flatpak	{"app_id":"org.gnome.Calculator","system":false}	-	
+packages_flatpak	flatpak-no-user-remote	other	test	packages_flatpak-install-011	install_flatpak	{"app_id":"org.mozilla.firefox","system":false}	-	
+packages_flatpak	flatpak-remotes-socket	absent	dev	packages_flatpak-remove-remote-035	remove_flatpak_remote	{"name":"kdeapps","system":true}	internal	command failed: error: Remote "kdeapps" not found in the system installation
+packages_flatpak	flatpak-remotes-socket	absent	test	packages_flatpak-addremote-007	add_flatpak_remote	{"name":"gnome-nightly","system":true,"url":"https://nightly.gnome.org/gnome-nightly.flatpakrepo"}	internal	command failed: error: Remote gnome-nightly already exists
+packages_flatpak	flatpak-remotes-socket	other	dev	packages_flatpak-add-remote-034	add_flatpak_remote	{"name":"kdeapps","system":false,"url":"https://distribute.kde.org/kdeapps.flatpakrepo"}	internal	command failed: error: Can't load uri https://distribute.kde.org/kdeapps.flatpakrepo: While fetching https://distribute.kde.org/kdeapps.flatpakrepo: [6] Could not resolve hostname
+packages_flatpak	flatpak-user-remote	absent	dev	packages_flatpak-cue-636	remove_flatpak	{"app_id":"org.mozilla.firefox","system":true}	-	
+packages_flatpak	flatpak-user-remote	absent	dev	packages_flatpak-cue-637	update_flatpak_app	{"app_id":"org.krita.Krita","system":false}	-	
+packages_flatpak	flatpak-user-remote	absent	dev	packages_flatpak-remove-039	remove_flatpak	{"app_id":"org.inkscape.Inkscape","system":false}	-	
+packages_flatpak	flatpak-user-remote	absent	dev	packages_flatpak-remove-remote-035	remove_flatpak_remote	{"name":"kdeapps","system":true}	internal	command failed: error: Remote "kdeapps" not found in the system installation
+packages_flatpak	flatpak-user-remote	absent	dev	packages_flatpak-update-app-042	update_flatpak_app	{"app_id":"org.blender.Blender","system":false}	-	
+packages_flatpak	flatpak-user-remote	absent	test	packages_flatpak-addremote-007	add_flatpak_remote	{"name":"gnome-nightly","system":true,"url":"https://nightly.gnome.org/gnome-nightly.flatpakrepo"}	internal	command failed: error: Remote gnome-nightly already exists
+packages_flatpak	flatpak-user-remote	absent	test	packages_flatpak-cue-736	remove_flatpak	{"app_id":"io.github.celluloid_player.Celluloid","system":true}	-	
+packages_flatpak	flatpak-user-remote	absent	test	packages_flatpak-install-013	install_flatpak	{"app_id":"com.valvesoftware.Steam","remote":"flathub-beta","system":true}	-	
+packages_flatpak	flatpak-user-remote	absent	test	packages_flatpak-remove-015	remove_flatpak	{"app_id":"org.signal.Signal","system":false}	-	
+packages_flatpak	flatpak-user-remote	absent	test	packages_flatpak-remove-016	remove_flatpak	{"app_id":"com.discordapp.Discord","system":true}	-	
+packages_flatpak	flatpak-user-remote	absent	test	packages_flatpak-updateone-022	update_flatpak_app	{"app_id":"com.obsproject.Studio","system":true}	-	
+packages_flatpak	flatpak-user-remote	environment	dev	packages_flatpak-add-remote-034	add_flatpak_remote	{"name":"kdeapps","system":false,"url":"https://distribute.kde.org/kdeapps.flatpakrepo"}	invalid	root is not a normal login user
+packages_flatpak	flatpak-user-remote	environment	test	packages_flatpak-addremote-006	add_flatpak_remote	{"name":"flathub-beta","system":false,"url":"https://flathub.org/beta-repo/flathub-beta.flatpakrepo"}	invalid	root is not a normal login user
+packages_flatpak	flatpak-user-remote	environment	test	packages_flatpak-removeremote-008	remove_flatpak_remote	{"name":"flathub-beta","system":false}	invalid	root is not a normal login user
+packages_nix	nix-as-user	absent	test	packages_nix-rollback-021	rollback	{"generation":41}	-	
+packages_nix	nix-as-user	invalid	dev	packages_nix-prune-018	prune_generations	{"dry_run":false,"keep":7}	invalid	prune apply requires a previewed current generation
+packages_nix	nix-as-user	invalid	dev	packages_nix-storegc-313	store_gc	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+packages_nix	nix-as-user	invalid	test	packages_nix-gc-025	store_gc	{}	invalid	as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+packages_nix	nix-as-user	invalid	test	packages_nix-prune-026	prune_generations	{"dry_run":false,"keep":5}	invalid	prune apply requires a previewed current generation
+packages_nix	nix-as-user	other	test	packages_nix-search-003	search	{"query":"neovim-nightly","repo":"myflakes"}	internal	nix command failed: error:
+packages_nix	nix-root	absent	test	packages_nix-rollback-021	rollback	{"generation":41}	-	
+packages_nix	nix-root	environment	dev	packages_nix-add-repo-009	add_nix_repository	{"name":"small","system":false,"url":"github:NixOS/nixpkgs/nixos-unstable-small"}	invalid	root is not a normal login user
+packages_nix	nix-root	environment	dev	packages_nix-add-repo-009	add_nix_repository	{"name":"small","url":"github:NixOS/nixpkgs/nixos-unstable-small"}	invalid	root is not a normal login user
+packages_nix	nix-root	environment	test	packages_nix-addrepo-005	add_nix_repository	{"name":"nixos-unstable","system":false,"url":"github:NixOS/nixpkgs/nixos-unstable"}	invalid	root is not a normal login user
+packages_nix	nix-root	environment	test	packages_nix-addrepo-005	add_nix_repository	{"name":"nixos-unstable","url":"github:NixOS/nixpkgs/nixos-unstable"}	invalid	root is not a normal login user
+packages_nix	nix-root	invalid	dev	packages_nix-prune-018	prune_generations	{"dry_run":false,"keep":7}	invalid	prune apply requires a previewed current generation
+packages_nix	nix-root	invalid	test	packages_nix-prune-026	prune_generations	{"dry_run":false,"keep":5}	invalid	prune apply requires a previewed current generation
+packages_nix	nix-root	no_hardware	dev	packages_nix-search-007	search	{"query":"ncdu"}	-	killed after 90 s
+packages_nix	nix-root	other	test	packages_nix-search-003	search	{"query":"neovim-nightly","repo":"myflakes"}	internal	nix command failed: error:
+services	stock	other	dev	services-enable-070	service_action	{"name":"seatd","op":"enable"}	internal	command failed: dinitctl: failed to find service description.
+services	stock	other	dev	services-restart-072	service_action	{"name":"tlp","op":"restart"}	internal	command failed: dinitctl: failed to find service description.
+services	stock	other	dev	services-start-074	service_action	{"name":"wpa_supplicant","op":"start"}	internal	command failed: dinitctl: failed to find service description.
+services	stock	other	test	services-op-005	service_action	{"name":"cups","op":"stop"}	internal	command failed: dinitctl: failed to find service description.
+services	stock	other	test	services-op-007	service_action	{"name":"NetworkManager","op":"start"}	internal	command failed: dinitctl: failed to find service description.
+services	stock	other	test	services-op-010	service_action	{"name":"nginx","op":"stop"}	internal	command failed: dinitctl: failed to find service description.
+services	stock	other	test	services-op-011	service_action	{"name":"docker","op":"start"}	internal	command failed: dinitctl: failed to find service description.
+snapshots	snapshots	absent	dev	snapshots-delete-101	delete_snapshot	{"snapshot":"/mnt/btr/home.20261015T0300"}	invalid	snapshot is not managed by btrbk
+snapshots	snapshots	absent	dev	snapshots-initbtrbkconfig-338	init_btrbk_config	{}	conflict	btrbk configuration already exists
+snapshots	snapshots	absent	test	snapshots-delsnap-016	delete_snapshot	{"snapshot":"/.snapshots/home.20261020T0300"}	invalid	snapshot is not managed by btrbk
+snapshots	snapshots	absent	test	snapshots-delsnap-017	delete_snapshot	{"snapshot":"/.snapshots/root.20260915T0300"}	invalid	snapshot is not managed by btrbk
+snapshots	snapshots	absent	test	snapshots-initconfig-012	init_btrbk_config	{}	conflict	btrbk configuration already exists
+snapshots	snapshots	environment	test	snapshots-restore-009	restore_snapshot	{"dry_run":false,"snapshot":"/.snapshots/home.20261101T0300","target":"/home"}	internal	backup rotation failed for /home: Resource busy (os error 16)
+snapshots	snapshots	other	test	snapshots-create-006	create_snapshot	{"section":"home"}	internal	command failed: ERROR: Filter argument "home" does not match any volume, subvolume, target or group declaration
+system	stock	absent	dev	system-job-new-002	job_output	{"job_id":"51ac0fe8d2937b46","offset":0}	not_found	unknown job
+system	stock	absent	dev	system-job-new-002	job_output	{"job_id":"51ac0fe8d2937b46"}	not_found	unknown job
+system	stock	absent	dev	system-job-poll-001	job_output	{"job_id":"9e1d44c07fa2b3a8","offset":2048}	not_found	unknown job
+system	stock	absent	test	system-job-008	job_output	{"job_id":"3fa9c2e17b04d681"}	not_found	unknown job
+system	stock	absent	test	system-job-009	job_output	{"job_id":"3fa9c2e17b04d681","offset":4096}	not_found	unknown job
+system	stock	absent	test	system-job-010	job_output	{"job_id":"a1b2c3d4e5f60718","offset":0}	not_found	unknown job
+system	stock	absent	test	system-job-010	job_output	{"job_id":"a1b2c3d4e5f60718"}	not_found	unknown job
+system	stock	absent	test	system-job-011	job_output	{"job_id":"0c9e51d7aa3b2f64","offset":12288}	not_found	unknown job
+system	stock	absent	test	system-job-012	job_output	{"job_id":"77d0be21c4f93a85","offset":800}	not_found	unknown job
+theming	niri-root	environment	dev	theming-apply-117	theme_apply	{"show_minimize":true}	invalid	root is not a normal login user
+theming	niri-root	environment	dev	theming-apply-117	theme_apply	{}	invalid	root is not a normal login user
+theming	niri-root	environment	dev	theming-apply-hide-118	theme_apply	{"show_minimize":false}	invalid	root is not a normal login user
+theming	niri-root	environment	dev	theming-themedetect-344	theme_detect	{}	invalid	root is not a normal login user
+theming	niri-root	environment	dev	theming-themeget-345	theme_get	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-apply-601	theme_apply	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-apply-602	theme_apply	{"show_minimize":true}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-apply-603	theme_apply	{"show_minimize":false}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-detect-001	theme_detect	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-detect-002	theme_detect	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-detect-003	theme_detect	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-detect-004	theme_detect	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-detect-009	theme_detect	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-get-005	theme_get	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-get-006	theme_get	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-get-007	theme_get	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-get-008	theme_get	{}	invalid	root is not a normal login user
+theming	niri-root	environment	test	theming-get-011	theme_get	{}	invalid	root is not a normal login user
+theming	theming-as-user	other	dev	theming-apply-117	theme_apply	{"show_minimize":true}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	dev	theming-apply-117	theme_apply	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	dev	theming-apply-hide-118	theme_apply	{"show_minimize":false}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	dev	theming-themeget-345	theme_get	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-apply-601	theme_apply	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-apply-602	theme_apply	{"show_minimize":true}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-apply-603	theme_apply	{"show_minimize":false}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-get-005	theme_get	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-get-006	theme_get	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-get-007	theme_get	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-get-008	theme_get	{}	internal	wayle [styling] has no palette
+theming	theming-as-user	other	test	theming-get-011	theme_get	{}	internal	wayle [styling] has no palette
