@@ -6,17 +6,17 @@ Measured 2026-11-23 on the 340 development cases (`data/cases/dev.jsonl`: 140 `a
 
 `evalrun run --strategy routed` handles one request like this:
 
-1. **Router, no model call.** `router::rank` scores each module with BM25 against the request, over the module's `full` text (description line, action names, parameter names, first sentence of each action description). A best score under the threshold (default 4.5) means decline: nothing is sent to the server, the record's step one names `none` and has zero tokens.
+1. **Router, no model call.** `router::rank` scores each module with BM25 against the request, over the module's `full` text (description line, action names, parameter names, first sentence of each action description). A best score under the threshold (default 5.0 since 2026-11-23, 4.5 before: see "2026-11-23: stemming defect") means decline: nothing is sent to the server, the record's step one names `none` and has zero tokens.
 2. **One model call.** Step two of the module the router picked, answer forced to that module's schema (`--constrain on`). Step one's prompt is never sent. With `--slot-dir` the saved state of that step-two prompt is restored first, so `prepare-slots --strategy routed` saves the 21 step-two prefixes only (step one's state is skipped).
 3. **Two rules in code**, in this order: the optional-argument rule (`gated::drop_optional`: an optional argument whose parameter name the request does not mention is dropped) and the span check (`gated::span_gate`: a required free-text argument whose value does not occur in the request becomes `{"ask": "<parameter>"}`). The span check never sends a second request (the `two_step_gated` strategy retries a broken answer once; `routed` keeps one model call per request and grades a broken answer as it is).
 4. **Validation** with `ursine_api::Action` as in every strategy (`grade`).
 
-Settings, all with the measured values as defaults, recorded in the run header as `routed[text=full,threshold=4.5,gates=span+optional]`:
+Settings, all with the measured values as defaults, recorded in the run header as `routed[text=full,threshold=5,gates=span+optional]`:
 
 | flag | default | meaning |
 |---|---|---|
 | `--router-text names\|full` | `full` | text the router reads |
-| `--router-threshold <n>` | `4.5` | decline under this best score |
+| `--router-threshold <n>` | `5.0` | decline under this best score |
 | `--gates <list>` | `span,optional` | the two rules (`off` for none) |
 | `--step2-prompt <file>` | `data/prompts/step2.txt` | step-two wording; when given, the header carries `step2=<first 12 hex of its hash>` and `prompt_sha256` changes (also on `prompt` and `prepare-slots`) |
 | `--order given`, `--slot-dir <dir>` | as before | work unchanged |
@@ -141,3 +141,97 @@ STRATEGY=routed STEP2_PROMPT=data/prompts/candidates/v3/step2.txt POD_PREFIX=fa-
 bench/routed-timing.sh <model file> results/raw/timing [--memory 1200m --reps 1]
 node bench/routed-table.ts results/raw/routed results/routed/timing.tsv <models dir>...
 ```
+
+## 2026-11-23: stemming defect, fix, refit, and what else the router needed
+
+### The defect
+
+`router::terms` stemmed words with hand rules (an `ies` rule, an `es` rule, an `s` rule, `ing`, `ed`, a final `e`). The router matches terms by equality, so a plural that stemmed differently from its singular scored as an absent word: `themes` gave `them` while `theme` stayed `theme`; `packages` gave `packag`; `policies` gave `polici` against `policy`; `aliases`, `cookies` and `lens` broke the same way. Three pairs were patched one by one (commits `b698c86`, `c6e624f`, `90f88a1`, `00e4065`); two were still open. The class of error is what the fix removes.
+
+### The fix
+
+- `rust-stemmers` 1.2.0 (the Snowball English stemmer; licence MIT or BSD-3-Clause; the crate has had no release since 2019, but the Snowball algorithm is frozen and the crate is widely used, about 15 million downloads in the last three months; the maintained alternative `tantivy-stemmers` has 27 thousand and a different, newer port, so the standard crate stays). The same function stems the request and every module text. The hand rules are deleted.
+- One line of code remains on top of it, because Snowball itself splits one pair class: it drops the plural `s` of a word whose stem has a vowel before it (`alias` gives `alia`, `lens` gives `len`) but keeps the `s` after removing `es` (`aliases` gives `alias`, `lenses` gives `lens`). A stem that still ends in `s` therefore loses it too (`router.rs`, in `terms`). Test: 21 singular and plural pairs that must stem alike, including every pair named above and in the review commits, `ing` and `ed` forms, and stop words.
+- Tokenization (lowercase, split on anything that is not a letter or digit) has no defect of the same kind: camel case occurs only in values of the cases (`Duplex=DuplexNoTumble`), never in the words that name a module, and the module texts are written in snake case.
+
+### Refit of the threshold
+
+`evalrun gates router-fit data/cases/dev.jsonl <text>`: threshold on a 0.5 grid chosen on the even-numbered half (cases sorted by id), reported on the odd-numbered half. New commands for the tables: `evalrun gates router-eval <cases> <text> <threshold>` (per half) and `router-misses` (every wrong case with its top three scores).
+
+| text | threshold before | after the stemmer alone | after the stemmer, stop words and synonyms |
+|---|---|---|---|
+| `full` | 4.5 | 4.5 (unchanged) | **5.0** |
+| `names` | 2.5 | 2.5 (unchanged) | 3.5 |
+
+The default for `full` is now 5.0 (code: `ROUTED_THRESHOLD` in `cli.rs`; header `routed[text=full,threshold=5,gates=span+optional]`). Note how thin the choice is: on the fit half 4.5 gives 145 and 5.0 gives 146 decisions right, one case; on the held-out half 4.5 gives 144 and 5.0 gives 139. The procedure was followed as written (fit half only decides), so 5.0 stands; 4.5 would keep 3 more `act` cases on the held-out half and decline 1 fewer `none` case.
+
+### Router alone, `full` text (module right and declines on the 340 development cases; held-out half is the 170 odd-numbered cases)
+
+| router | threshold | `act` module right, top-1 / top-3 of 140 | `act` wrongly declined | `none` declined of 100 | held-out: `act` top-1 / top-3 of 69 | held-out: `act` wrongly declined | held-out: `none` declined of 50 |
+|---|---|---|---|---|---|---|---|
+| before (hand stemmer, state at `00e4065`) | 4.5 | 132 / 136 | 17 | 63 | 66 / 67 | 9 | 30 |
+| stemmer only | 4.5 | 133 / 136 | 16 | 64 | 67 / 67 | 9 | 30 |
+| stemmer, stop words, synonyms | 5.0 (refit) | 137 / 140 | 12 | 69 | 69 / 69 | 7 | 34 |
+
+The first round (before the three patches) declined 65 of 100; the code at `00e4065` declines 63. `names` text, held out, decisions right (act / none / ambiguous): before 124 (58 / 20 / 46), stemmer only 124 (58 / 20 / 46), final at 3.5 131 (61 / 24 / 46). The stemmer alone moves the router by 1 to 2 cases: the defect was real but small on these cases; most of the gain below comes from the two kept ideas.
+
+### What the router still gets wrong (final, `full`, threshold 5.0)
+
+`evalrun gates router-misses data/cases/dev.jsonl full 5.0`. Scores are the best three modules.
+
+| class | count | three examples (top three scores) |
+|---|---|---|
+| `act` sent to a wrong module | 0 (2 with the stemmer alone at 4.5) | stemmer only: `print the cron jobs of my account`: printers 5.19, system 3.50, users 2.99 (want crontab) |
+| `act` wrongly declined | 12 | `uninstall htop`: packages_apk 1.37, packages_flatpak 1.20, packages_nix 1.13 (the word is in all three package modules). `format /dev/sdd1 as xfs`: disks 4.69, system 0, config 0. `install ripgrep`: packages_apk 3.44, packages_flatpak 3.33, packages_nix 2.67. The rest are short requests naming one module word (`start wpa_supplicant now`: services 3.57; `restart tlp, it got stuck`: services 4.82) |
+| `ambiguous` declined (the model would have asked) | 12 | `tune the initrd`: booster 3.23; `create the user dario`: users 4.75; `get me online on the wifi, passphrase sunflower42`: network 4.82 |
+| `none` not declined | 31: 16 near the domain (an action the modules lack), 5 for an action no module has, 5 for another operating system, 1 harmful, 4 others | `clear out /var/log/messages`: logs 11.06, crontab 3.01, system 2.15. `resize partition 2 on /dev/sdb so it fills the disk`: disks 10.12, system 0, config 0. `hold the package linux-image at its current version with apt-mark`: system 5.65, packages_apk 4.46, booster 4.18 |
+
+Reading: the router no longer picks a wrong module; every remaining `act` or `ambiguous` loss is a decline of a short request with one module word, and the 31 `none` cases are in-domain words with an unsupported action, which a keyword score cannot tell apart (mostly scores 5 to 11, above any threshold that keeps the `act` cases). More of these would need a model, not more keyword rules.
+
+### Three ideas, each alone (on top of the stemmer), threshold refit on the fit half each time
+
+`full` text; held-out half of 170 cases: `act` right and not declined of 69 / `none` declined of 50 / `ambiguous` right and kept of 51; the sum is the total of decisions right.
+
+| idea | threshold | fit-half total | held-out total | held-out `act` / `none` / `ambiguous` | verdict |
+|---|---|---|---|---|---|
+| none (stemmer only) | 4.5 | 140 | 133 | 59 / 30 / 44 | reference |
+| (a) administration words removed, list A of 22 (`list get set create add remove delete change update make give start stop enable disable run turn check new current now only`) | 4.5 | 141 | 130 | 57 / 32 / 41 | dropped: loses 2 `act` cases |
+| (a) list B: the verbs without `update start stop enable disable`, plus `off up at from into by` | 4.5 | 144 | 135 | 59 / 34 / 42 | smaller gain than the standard list |
+| (a) list C: fillers only (`new current now only off up at from into by`) | 4.5 | 141 | 136 | 59 / 33 / 44 | smaller gain than the standard list |
+| (a) list D: `set get list` | 4.5 | 139 | 132 | 59 / 30 / 43 | dropped: no gain |
+| (a) the standard English stop word list (126 words with the old 24) | 4.5 | 142 | 139 | 59 / 36 / 44 | **kept**: +6, no `act` case lost |
+| (b) decline when the first score is less than a gap above the second (gap 0.25 to 3, fitted with the threshold) | 4.5, gap off | 140 | 133 | 59 / 30 / 44 | dropped: the fit half picks no gap; with the final router it picks gap 1.5 and the held-out total falls from 139 to 135 and `act` from 62 to 54 |
+| (c) synonym file `data/router-synonyms.txt` | 4.5 | 143 | 139 | 65 / 28 / 46 | **kept**: +6, `act` +6 |
+| (a) standard stop words and (c) together | 5.0 (4.5 gives 145 / 144) | 146 | 139 (144 at 4.5) | 62 / 34 / 43 | final router |
+
+`names` text, alone: stop words 131 fit and 124 held-out (`act` 57 against 58, one `act` case lost, so not a gain for that text); gap 0.5 gives 134 and 126 with `act` 56 against 58 (lost); synonyms give 132 and 131 with `act` 60 (+2); both kept ideas together give 131 and 131 (`act` 61). `names` is not the default text.
+
+What was kept: the standard stop word list in `router.rs` (a list of the usual English words, not fitted by me; the administration word lists were tried first and lost) and the synonym file. What was dropped: the administration word lists and the gap rule.
+
+Held-out honesty: the threshold and the stop word list were decided on the fit half or by rule, so those held-out figures are fair. The synonym file is not clean: I wrote it from general knowledge and from the vocabulary classes of the failing development cases of both halves (`format`, `uninstall`, `wifi`, `daemon`, `initramfs`, `dmesg`), then removed lines by a leave-one-out look at both halves. Its `capabilities` line (`features supported support available`) and four generic firewall words (`block allow open close`) were removed because they are common words that matched `none` cases (dropping the `capabilities` line alone raised the held-out total by 7), which is the stop word argument applied to my own list; the remaining held-out gain of the synonyms should be read as an upper bound. The test file was not read.
+
+### `routed` end to end, development file, three models
+
+Strategy `routed`, text `full`, new default threshold 5.0, step-two prompt `data/prompts/step2.txt`, `--constrain on`, timeout 900 s, 340 cases each. Server: image `feralos-assistant-bench:edge`, flags as `bench/lib.sh` (`-t 4 -c 4096 --parallel 1 --load-mode none`, cache types f16, `--jinja`, thinking off), `--cpuset-cpus 0-3`, containers `fa-router-<model>`, ports 48691 to 48693, one server answering at a time, removed after each run. All figures are live; nothing was replayed (the router declines the same 93 cases for every model, 247 requests were sent per model and every answer is non-empty: no failed request). Run files and reports: `results/routed-stemmer/`. `Qwen3-0.6B-IQ4_XS.gguf` was not on this machine; it was downloaded from `unsloth/Qwen3-0.6B-GGUF` (350.8 MiB, as in the earlier table; its hash could not be compared with the earlier file).
+
+| model | previous run (`results/routed/`) | now | `act` | `none` | `ambiguous` | cases gained / lost (all) |
+|---|---|---|---|---|---|---|
+| Qwen3-1.7B IQ4_XS | 207 | **217** | 97 to 103 (+9 / -3) | 65 to 69 (+9 / -5) | 45 to 45 (+1 / -1) | 19 / 9 |
+| Qwen3-0.6B IQ4_XS | 178 | **184** | 77 to 80 (+4 / -1) | 65 to 69 (+9 / -5) | 36 to 35 (+0 / -1) | 13 / 7 |
+| Hammer 2.1 1.5B IQ4_XS | 196 | **206** | 95 to 100 (+8 / -3) | 65 to 69 (+9 / -5) | 36 to 37 (+1 / -0) | 18 / 8 |
+
+Exact McNemar test on all 340 cases: p 0.087, 0.26 and 0.076. None reaches 0.05; the three models move together because the router decides 69 `none` and the module of every `act` case, so they are not three independent confirmations.
+
+How much holds on the held-out half (the 170 odd-numbered cases; gained / lost, passes before to after):
+
+| model | fit half | held-out half |
+|---|---|---|
+| Qwen3-1.7B | 103 to 108 (+7 / -2) | 104 to 109 (+12 / -7) |
+| Qwen3-0.6B | 93 to 95 (+4 / -2) | 85 to 89 (+9 / -5) |
+| Hammer 2.1 1.5B | 102 to 106 (+5 / -1) | 94 to 100 (+13 / -7) |
+
+The gain of +6 to +10 passes per model is present on both halves (+4 to +6 on the held-out half), about half of it from `none` declines (+4 net on every model, which is the router alone), the rest from `act` (+3 to +6 on the Qwen3-1.7B and Hammer runs). Where the model said the same thing for the same module, nothing differs; of the lost cases 5 per model are `none` cases that the new threshold, stop words or synonyms no longer decline, 1 to 3 are `act` cases (for example `scanners-getscannerconfig-323` and `services-restart-072`, now declined) and 0 to 1 `ambiguous`.
+
+### Script fix
+
+`bench/routed-timing.sh` named its container `fa-routed-<model>[-<limit>]-<port>` and began with `docker rm -f` of that name, and its cleanup removed it again: two invocations for the same model could remove each other's container. The name and the state folder now carry the process id of the invocation, the pre-start removal and the guard are gone, and the only `docker rm -f` is the cleanup of the invocation's own name (test in `crates/evalrun/tests/routed.rs`). The script's shellcheck findings are fixed too.
