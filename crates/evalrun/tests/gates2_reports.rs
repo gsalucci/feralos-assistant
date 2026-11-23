@@ -46,8 +46,7 @@ fn router_run_compose_replay_and_args() {
     let report = command(&args(&["router-eval", &path("cases.jsonl"), "full", "0"])).unwrap();
     assert!(report.contains("held-out half  act 0:"), "{report}");
     assert!(
-        report
-            .contains("all            act 1: top-1 1 top-3 1 wrongly declined 0 right and kept 1"),
+        report.contains("all            act 1: right 1 other module 0 declined 0 asked 0"),
         "{report}"
     );
     let misses = command(&args(&[
@@ -58,7 +57,7 @@ fn router_run_compose_replay_and_args() {
     ]))
     .unwrap();
     assert!(
-        misses.starts_with("declined\tact\tfit\tc1\twant services\t"),
+        misses.starts_with("ActDeclined\tact\tfit\tc1\twant services\t"),
         "{misses}"
     );
     let r0 = Run::read(std::path::Path::new(&path("r0.jsonl"))).unwrap();

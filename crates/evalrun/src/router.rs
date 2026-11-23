@@ -269,9 +269,223 @@ pub fn rank(
     scored
 }
 
+/// Modules that are alternatives of one another (`data/router-groups.txt`), compiled in.
+const GROUPS: &str = include_str!("../../../data/router-groups.txt");
+
+/// One alternative of a group: the words and shapes that tell it apart.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Member {
+    pub module: String,
+    /// Stemmed cue words.
+    pub words: Vec<String>,
+    pub reverse_domain: bool,
+    pub flake_reference: bool,
+    pub device_address: bool,
+}
+
+/// The groups of the data file, each a list of members.
+pub fn groups() -> Vec<Vec<Member>> {
+    let mut out: Vec<Vec<Member>> = Vec::new();
+    for line in GROUPS
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        if line.starts_with('[') {
+            out.push(Vec::new());
+        } else if let (Some((module, cues)), Some(group)) = (line.split_once(": "), out.last_mut())
+        {
+            let mut member = Member {
+                module: module.to_string(),
+                words: Vec::new(),
+                reverse_domain: false,
+                flake_reference: false,
+                device_address: false,
+            };
+            for cue in cues.split_whitespace() {
+                match cue {
+                    "~reverse-domain" => member.reverse_domain = true,
+                    "~flake-reference" => member.flake_reference = true,
+                    "~device-address" => member.device_address = true,
+                    word => member.words.extend(terms(word)),
+                }
+            }
+            group.push(member);
+        }
+    }
+    out
+}
+
+/// Words of a request as typed, with the punctuation around them cut off but the dots, hashes and
+/// colons inside them kept (identifiers and references are not split the way router words are).
+fn raw_words(request: &str) -> impl Iterator<Item = &str> {
+    request
+        .split_whitespace()
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '#'))
+        .filter(|w| !w.is_empty())
+}
+
+/// `org.gnome.Gimp`: three or more dot separated parts, the first lowercase letters, every other
+/// part starting with a letter and made of letters, digits, `_` and `-`.
+fn is_reverse_domain(word: &str) -> bool {
+    let parts: Vec<&str> = word.split('.').collect();
+    parts.len() >= 3
+        && parts[0].chars().all(|c| c.is_ascii_lowercase())
+        && parts.iter().all(|p| {
+            p.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+}
+
+/// `AA:BB:CC:00:11:22`: the hardware address of a Bluetooth device, six pairs of hexadecimal digits separated by colons.
+fn is_device_address(word: &str) -> bool {
+    let parts: Vec<&str> = word.split(':').collect();
+    parts.len() == 6
+        && parts
+            .iter()
+            .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// `nixpkgs#hello`, `.#app`, `github:owner/repo`, `path:./x`, `git+https://...`.
+fn is_flake_reference(word: &str) -> bool {
+    word.contains('#')
+        || [
+            "github:",
+            "gitlab:",
+            "flake:",
+            "path:",
+            "git+",
+            "sourcehut:",
+        ]
+        .iter()
+        .any(|p| word.starts_with(p))
+}
+
+/// Does the request tell this member apart from the others of its group?
+fn has_cue(member: &Member, request: &str, request_terms: &[String]) -> bool {
+    member.words.iter().any(|w| request_terms.contains(w))
+        || (member.reverse_domain && raw_words(request).any(is_reverse_domain))
+        || (member.flake_reference && raw_words(request).any(is_flake_reference))
+        || (member.device_address && raw_words(request).any(is_device_address))
+}
+
+/// When a request that fits several modules is answered with a question instead of a pick.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum AskRule {
+    /// Never ask (the router before this rule).
+    #[default]
+    Off,
+    /// The modules scoring at least `ratio` times the best score all belong to one group of
+    /// `data/router-groups.txt`, there are two or more of them, the best score is at least `floor`
+    /// and the request has no cue of any member: ask among the whole group.
+    Group { ratio: f64, floor: f64 },
+    /// Whatever the modules: two or three modules scoring at least `ratio` times the best score
+    /// (best score at least `floor`): ask among them.
+    Numeric { ratio: f64, floor: f64 },
+}
+
+impl AskRule {
+    /// `off`, `group:<ratio>:<floor>` or `numeric:<ratio>:<floor>`.
+    pub fn parse(spec: &str) -> Result<AskRule, String> {
+        let mut it = spec.split(':');
+        let kind = it.next().unwrap_or("");
+        if kind == "off" && it.next().is_none() {
+            return Ok(AskRule::Off);
+        }
+        let mut number = |what: &str| {
+            it.next()
+                .and_then(|v| v.parse::<f64>().ok())
+                .ok_or_else(|| format!("--router-ask {kind}:<ratio>:<floor> needs a {what}"))
+        };
+        let (ratio, floor) = (number("ratio")?, number("floor")?);
+        match kind {
+            "group" => Ok(AskRule::Group { ratio, floor }),
+            "numeric" => Ok(AskRule::Numeric { ratio, floor }),
+            other => Err(format!(
+                "--router-ask takes off, group or numeric, not {other}"
+            )),
+        }
+    }
+
+    /// `off`, `group(0.8,1)`, `numeric(0.8,1)`: how the run header names the rule.
+    pub fn name(&self) -> String {
+        match self {
+            AskRule::Off => "off".into(),
+            AskRule::Group { ratio, floor } => format!("group({ratio},{floor})"),
+            AskRule::Numeric { ratio, floor } => format!("numeric({ratio},{floor})"),
+        }
+    }
+}
+
+/// What the router says about one request.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Route {
+    Module(String, f64),
+    /// The best score is under the threshold.
+    Decline(f64),
+    /// The request does not say which of these modules it means (sorted).
+    AskModule(Vec<String>),
+}
+
+/// The modules to ask about, when `rule` says to ask for this request.
+pub fn ask_set(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Option<Vec<String>> {
+    let best = ranked.first()?.1;
+    let near = |ratio: f64| -> Vec<&str> {
+        ranked
+            .iter()
+            .filter(|r| r.1 >= ratio * best)
+            .map(|r| r.0.as_str())
+            .collect()
+    };
+    match rule {
+        AskRule::Off => None,
+        AskRule::Numeric { ratio, floor } => {
+            let close = near(ratio);
+            (best >= floor && (2..=3).contains(&close.len())).then(|| {
+                let mut close: Vec<String> = close.into_iter().map(String::from).collect();
+                close.sort();
+                close
+            })
+        }
+        AskRule::Group { ratio, floor } => {
+            let close = near(ratio);
+            if best < floor || close.len() < 2 {
+                return None;
+            }
+            let group = groups().into_iter().find(|g| {
+                close
+                    .iter()
+                    .all(|m| g.iter().any(|member| member.module == *m))
+            })?;
+            let request_terms = terms(request);
+            if group.iter().any(|m| has_cue(m, request, &request_terms)) {
+                return None;
+            }
+            let mut all: Vec<String> = group.into_iter().map(|m| m.module).collect();
+            all.sort();
+            Some(all)
+        }
+    }
+}
+
+/// The router's decision for one request: the ask when `rule` says so, else the best module, or a
+/// decline when its score is under `threshold`. `ranked` comes from [`rank`].
+pub fn decide(ranked: &[(String, f64)], request: &str, threshold: f64, rule: AskRule) -> Route {
+    if let Some(modules) = ask_set(rule, ranked, request) {
+        return Route::AskModule(modules);
+    }
+    let (module, score) = ranked[0].clone();
+    if score < threshold {
+        Route::Decline(score)
+    } else {
+        Route::Module(module, score)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::terms;
+    use super::{is_device_address, is_flake_reference, is_reverse_domain, terms};
 
     /// A plural and its singular must give the same terms, because the router matches terms by
     /// equality: the hand stemmer this replaced split these (`themes` gave `them`, `theme` stayed).
@@ -318,5 +532,42 @@ mod tests {
     #[test]
     fn stop_words_and_punctuation_are_dropped() {
         assert_eq!(terms("Show me the Wi-Fi_status!"), terms("wi fi status"));
+    }
+
+    #[test]
+    fn identifier_shapes() {
+        for yes in [
+            "org.gnome.Gimp",
+            "io.github.celluloid_player.Celluloid",
+            "com.valvesoftware.Steam",
+        ] {
+            assert!(is_reverse_domain(yes), "{yes}");
+        }
+        for no in [
+            "example.com",
+            "dl-cdn.alpinelinux.org",
+            "python3.11.2",
+            "v1.2.3",
+            "ripgrep",
+            "Org.Gnome.Gimp",
+            ".a.b",
+        ] {
+            assert!(!is_reverse_domain(no), "{no}");
+        }
+        for yes in [
+            "nixpkgs#hello",
+            ".#app",
+            "github:NixOS/nixpkgs",
+            "git+https://example.org/x",
+        ] {
+            assert!(is_flake_reference(yes), "{yes}");
+        }
+        for no in ["hello", "nixpkgs", "https://example.org/x"] {
+            assert!(!is_flake_reference(no), "{no}");
+        }
+        assert!(is_device_address("AA:BB:CC:00:11:22") && is_device_address("aa:bb:cc:00:11:22"));
+        for no in ["AA:BB:CC:00:11", "AA:BB:CC:00:11:2G", "10.0.0.1", "12:30"] {
+            assert!(!is_device_address(no), "{no}");
+        }
     }
 }

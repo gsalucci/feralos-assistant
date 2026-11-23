@@ -235,3 +235,105 @@ The gain of +6 to +10 passes per model is present on both halves (+4 to +6 on th
 ### Script fix
 
 `bench/routed-timing.sh` named its container `fa-routed-<model>[-<limit>]-<port>` and began with `docker rm -f` of that name, and its cleanup removed it again: two invocations for the same model could remove each other's container. The name and the state folder now carry the process id of the invocation, the pre-start removal and the guard are gone, and the only `docker rm -f` is the cleanup of the invocation's own name (test in `crates/evalrun/tests/routed.rs`). The script's shellcheck findings are fixed too.
+
+## 2026-11-23: asking which module is meant
+
+### The decision
+
+The owner decided: when a request does not say which of several modules it means, the harness detects that and asks, it never guesses. The example is `uninstall htop`, which does not say whether the package is an Alpine package (`packages_apk`), a Flatpak (`packages_flatpak`) or a Nix package (`packages_nix`). Before this change the router scored the three modules almost alike (1.37, 1.20, 1.13), the best score was under the threshold 5.0, so the request was declined (wrong), and when a request scored above the threshold one module won by a hair (a guess).
+
+### What was built
+
+- **A new answer and case expectation.** Step one may answer `{"ask_module": ["packages_apk", "packages_flatpak", "packages_nix"]}`. A case expects it with kind `ambiguous` and an expectation entry `{"ask_module": [...]}` (two or more distinct module names). Code: `case.rs` (`Expect::AskModule`), `grade.rs` (`StepOne::AskModule`, `expected_sets`), `testset.rs` (family and name checks), `router.rs`, `gated.rs` (`Ctx::routed`), `gatereport.rs`, `cli.rs` (`--router-ask`).
+- **Verdicts.** The same set passes, whatever the order. Another set is `wrong_arguments`. Declining, acting, or asking for a parameter of one module where the module ask was right is `wrong_kind`; the module ask where an action, a decline or a parameter ask was right is `wrong_kind` too. A set with one module, a repeated module or an unknown module is `invalid`.
+- **Family** of such a case: `ask_module/<module names sorted and joined with +>/<request slug>`. Old case files and old run files load unchanged (the new key only appears in new cases; a run header without `ask=` means the rule was off). Tests: `crates/evalrun/tests/module_ask.rs` (20 tests: parsing, verdict precedence, family, test-set checks, the router rule, the strategy end to end against the stand-in server), plus the existing suites.
+- **Detection in the router, no model call.** `router::decide` applies the rule before the decline threshold, so a request scoring 1.37 can still be asked about. In the run header the rule is `routed[text=full,threshold=5,gates=span+optional,ask=group(0.7,1)]`; with the rule off the header is the old one.
+
+### The two candidate rules
+
+**(a) Groups.** `data/router-groups.txt` lists groups of modules that are alternatives of one another and, per member, the words and shapes that tell that member apart. The rule: take the modules scoring at least `ratio` times the best score; when there are two or more of them, all belong to one group, the best score is at least `floor`, and the request has no cue of any member of the group, answer with the ask over the whole group. Groups found:
+
+| group | members | cues (examples) | why it is a group |
+|---|---|---|---|
+| `packages` | `packages_apk`, `packages_flatpak`, `packages_nix` | `apk`, `alpine`; `flatpak`, `flathub`, `remote`, a reverse-domain identifier (`org.gimp.GIMP`); `nix`, `nixpkgs`, `profile`, `registry`, `generation`, a flake reference (`nixpkgs#hello`, `github:owner/repo`) | install, remove, upgrade, search and list exist in all three, and a bare package name belongs to all three |
+| `wireless` | `network`, `bluetooth` | `wifi`, `ssid`, `ethernet`, `vpn`, `dns`, `network`; `bluetooth`, `pair`, `headphones`, `speaker`, `mouse`, a Bluetooth hardware address | `turn the wireless off`, `disconnect the device`, `forget the saved device` fit both: each module has an adapter or radio switch, a connect, a disconnect and a forget |
+
+Other groups looked at and not made: `theming` against `niri` (the word theme is theming's own; no request in either file was alike enough), `logs` against `system` (a job's output has a job identifier, which is a cue), `firewall` against `services` (they share the word `service` and score alike on 7 development requests, but 3 of those are `none` cases and the other verbs, `allow`, `block`, `restart`, tell them apart; a group would need verb cues, not noun cues, and nothing in the cases supported it), `printers` against `scanners`. The data file takes more groups without code changes.
+
+**(b) Numeric.** Two or three modules scoring at least `ratio` times the best score, best score at least `floor`: ask among exactly those modules, whatever they are.
+
+### Fitting
+
+`evalrun gates router-ask-fit data/cases/dev.jsonl full 5.0 <group|numeric>`: ratio on a 0.05 grid from 0.50 to 1.00, floor on a 0.25 grid from 0 to 4, chosen on the fit half (the even-numbered cases, ids sorted), reported on the held-out half (the odd-numbered). Score: decisions right of the router alone (an `act` case with its module, a `none` case declined, a parameter ask with its module, a module ask with the right set). The development file is the new one (388 cases).
+
+| rule | fit half before | fit half after | held-out before | held-out after | chosen |
+|---|---|---|---|---|---|
+| (a) groups | 151 | 156 | 148 | 158 | ratio 0.70, floor 0 to 3.0 tie |
+| (b) numeric | 151 | 151 | 148 | 148 | ratio 1.00 (only exact ties: no ask at all) |
+
+(a) gains 5 on the fit half and 10 on the held-out half. (b) cannot beat doing nothing on the fit half: every lower ratio loses more correct actions and declines than the asks it adds. At the same ratio and floor as (a) (0.70, 1.0) (b) scores 144 and 134 (the router alone, all 388 cases: 278 against 299 without a rule): it turns 19 correct `act` cases and 26 `none` cases into asks and gets 14 of the 27 asks right. Its best fit-half setting is "never ask", so (b) loses and is kept only as `--router-ask numeric:<ratio>:<floor>` for the comparison.
+
+How the values were fixed. The ratio is the largest on the fit half's plateau (0.60, 0.65 and 0.70 tie at 156): 0.70. The fit half does not determine the floor: every floor from 0 to 3.0 ties at 156. The floor is therefore a guard set by reading, not fitted: a best score under 1 is a single stray word (the lowest score of any module on a request such as `summarize the french revolution in one paragraph` is 0.87), and the lowest score of a genuine ask in the development file is 1.37 (`uninstall htop`), so 1.0 sits between. On the development file the floor changes no decision anywhere from 0 to 1.25 (held-out half 158 at every floor up to 1.25, 156 at 1.5 and above); what it protects is unseen requests with one weak shared word. It was changed from the first choice (the lowest tied floor, 0) after the held-out figure was already known, so the held-out half did see it; the fit half cannot tell the two apart. The code of `router-ask-fit` prints the lowest tied floor (0.00); the default is `group:0.7:1.0` (`ROUTED_ASK` in `cli.rs`).
+
+### Cases
+
+The written rule, one for both files: a request about packages or about the two radios is an ask case when it names no manager (`apk`, `alpine`), no Flatpak (`flatpak`, `flathub`, a remote, a reverse-domain identifier), no Nix (`nix`, `nixpkgs`, a profile, a registry entry, a flake reference), and for the radios no `wifi`, `ssid`, `bluetooth`, `pair`, device kind or Bluetooth hardware address. It keeps its module when it names one.
+
+| file | converted to the ask | new asks (packages / wireless) | new `act` with a cue | new parameter asks with a cue | cases now (act / none / ambiguous) |
+|---|---|---|---|---|---|
+| `data/cases/dev.jsonl` | 3 | 24 (16 / 8) | 22 | 2 | 388 (159 / 100 / 129) |
+| `data/cases/test.jsonl` | 0 | 24 (16 / 8) | 20 | 2 | 596 (370 / 100 / 126) |
+
+Development cases converted (they were `act` cases that name no manager): `packages_apk-install-023` (`install ripgrep`), `packages_apk-preview-025` (`what would installing rsync pull in, without installing it`), `packages_apk-remove-026` (`uninstall htop`). Kept with their module because they carry a cue: every other package request in `dev.jsonl` (`apk`, `alpine`, `nix`, `flatpak`, a reverse-domain identifier), every flatpak parameter ask, and the `none` near misses `pin ripgrep to version 13 in my nix profile` and `hold openssl at its current version so apk never upgrades it`. The `none` case `install the nvidia proprietary driver from the vendor website` stays `none`: it is not about a package manager. Test file: every package and radio request in the 550 old cases carries a cue, so none was converted (read once, to find which cases the rule changes and to avoid collisions). Share constants and their tests are updated; the dated amendment is in `docs/designs/stage-0-1-baseline.md`. The per-module `act` allocation of the test file is no longer checked (`proportional: false`): the 20 added cue cases are in five modules. `evalrun check data/cases/dev.jsonl data/cases/test.jsonl` prints `ok`; `data/cases/test.sha256` was not created.
+
+### Router alone, development file (388 cases; fit half 194, held-out half 194)
+
+`evalrun gates router-eval data/cases/dev.jsonl full 5.0 <off|group:0.7:1.0|numeric:0.7:1.0>`.
+
+| | fit: before | fit: rule | held-out: before | held-out: rule | all: before | all: rule |
+|---|---|---|---|---|---|---|
+| `act` module right (of 83 / 76 / 159) | 74 | 74 | 68 | 68 | 142 | 142 |
+| `act` wrongly declined | 9 | 9 | 7 | 7 | 16 | 16 |
+| `act` wrongly turned into an ask | 0 | 0 | 0 | 0 | 0 | 0 |
+| `none` declined (of 50 / 50 / 100) | 34 | 33 | 35 | 35 | 69 | 68 |
+| `none` wrongly turned into an ask | 0 | 1 | 0 | 0 | 0 | 1 |
+| parameter ask with its module (of 49 / 53 / 102) | 43 | 43 | 45 | 45 | 88 | 88 |
+| module ask with the right set (of 12 / 15 / 27) | 0 | 6 | 0 | 10 | 0 | 16 |
+| decisions right | 151 | 156 | 148 | 158 | 299 | 314 |
+
+No correct action is lost: the rule asks about no `act` case. It costs one `none` case (`clone the repository from my server into /opt`: `packages_apk` 3.93 and `packages_nix` 3.35, no cue). It wins 16 of 27 asks.
+
+### `routed` end to end, development file
+
+Server image `feralos-assistant-bench:edge`, flags as `bench/lib.sh` builds them for accuracy runs (`-t 4 -c 4096 --parallel 1 --load-mode none`, cache types f16, `--jinja`, thinking off), `--cpuset-cpus 4-7`, containers `fa-xask-<model>`, ports 48700 and 48701, one server answering at a time, `--constrain on`, `--timeout 900`, containers removed after the runs. **All figures are live; nothing was replayed**: a run of 388 cases took 4 to 10 minutes on a loaded machine, so replaying recorded answers would have saved little and hidden the model's own variation. Every run file holds 388 records, no empty step-two answer in any of the four (270 requests sent with the rule off, 262 with it on). Files: `results/xask/<model>-off.jsonl` and `-group.jsonl`, reports beside them.
+
+| model | rule | overall | `act` (159) | `none` (100) | parameter ask (102) | module ask (27) | fit half (194) | held-out half (194) | cases gained / lost |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-1.7B IQ4_XS | off | 230 | 117 | 69 | 44 | 0 | 111 | 119 | |
+| Qwen3-1.7B IQ4_XS | group 0.7, 1.0 | **244** | 117 | 68 | 43 | 16 | 116 | 128 | 16 / 2 |
+| Qwen3-0.6B IQ4_XS | off | 196 | 93 | 69 | 34 | 0 | 98 | 98 | |
+| Qwen3-0.6B IQ4_XS | group 0.7, 1.0 | **211** | 93 | 68 | 34 | 16 | 103 | 108 | 17 / 2 |
+
+The gain is the 16 module asks the router answers without the model (+14 and +15 after the one `none` case lost and the model's own variation). Where the router decision is unchanged the model gets the same request and the same state, yet one or two cases flipped on each model (`tweak how niri looks` on 1.7B, `write a new crontab for me` gained and `add a manual scanner called annex at http://10.0.0.70:5357` lost on 0.6B): sampling in the server is not deterministic, so one or two cases per run are noise.
+
+### What remains ambiguous or unreachable
+
+11 of the 27 development module asks are still not answered. Six requests have no word the router knows (`get rid of vim`, `I want gimp on this machine`, `put micro on this computer`, `take the old libreoffice off this machine`, `how big is the download for blender?`, `find a program that plays flac files`): a keyword router cannot tell a package request from nothing when the only package word is the program's name. Three have a module of another group within the ratio (`remove tmux please`: `scanners` 1.48 against 1.66, 1.63, 1.58; `is a newer vlc available?`: `theming` and `capabilities` lead; `add ncdu to this system`: `printers` 3.35 against `packages_flatpak` 3.80). Two radio requests lead with another module (`switch the wireless back on`: `config` 3.85; `look around for devices`: `disks` 3.21). Naming program names to the router would need a list of programs or a model call.
+
+Request classes where neither asking nor acting is clearly right:
+
+- `upgrade all my software`, `update everything`, `list my installed software`: the owner may mean all three managers. Asking gives a question whose honest answer is "all"; acting on all three is a different answer in a different module set. The cases ask for the set; an answer that runs the three is not representable in this harness.
+- A request only one module can serve: `what would installing rsync pull in, without installing it` (only `packages_apk` has a plan of dependencies). Converted to the ask by the written rule (no cue for the manager), but acting on `packages_apk` is defensible.
+- `turn the wireless off`: it may mean both radios (flight mode).
+- A request with a cue the cue list lacks. A read of the test file, made to find the cases the rule changes and not used to tune anything, shows `disconnect enp3s0` (a network interface name) asked about although it is a `network` action: interface names are not in the cue list. Three `none` cases there are asked about too (`turn my laptop into a toaster`, `turn the volume down to 20 percent`: `bluetooth` and `network` score 2.31 and 1.63 on the word `turn`; `install a new ca certificate for the whole system`: `packages_flatpak` and `packages_nix` both 5.96). The cue list and the floor were not edited after that read; the owner should expect these on the held-out file and may decide to add an interface-name cue and a higher floor for the radio group.
+- Not adopted: when a cue names exactly one member of a group, answer that member whatever the score. Measured on the development file (variant not kept in the code): +4 `act` and +5 parameter asks right, but 2 `none` near misses (a request that names a manager and asks for something its module cannot do) acted on instead of declined: 314 became 321 at floor 0. It is a separate decision about declines, not part of asking.
+
+### Reproduce
+
+```
+cargo build --release
+./target/release/evalrun gates router-ask-fit data/cases/dev.jsonl full 5.0 group
+./target/release/evalrun gates router-eval data/cases/dev.jsonl full 5.0 group:0.7:1.0
+./target/release/evalrun gates router-misses data/cases/dev.jsonl full 5.0 group:0.7:1.0
+./target/release/evalrun run --endpoint <address> --model <file> --cases data/cases/dev.jsonl --strategy routed --constrain on --timeout 900 --router-ask group:0.7:1.0 --out <run file>
+```

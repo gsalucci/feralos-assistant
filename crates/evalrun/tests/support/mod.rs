@@ -69,6 +69,7 @@ fn representative(m: &Matcher) -> Value {
 pub fn expected_texts(case: &Case) -> (String, Option<String>) {
     match &case.expect[0] {
         Expect::Decline => (json!({ "module": "none" }).to_string(), None),
+        Expect::AskModule { modules } => (json!({ "ask_module": modules }).to_string(), None),
         Expect::Ask { module, ask } => (
             json!({ "module": module }).to_string(),
             Some(json!({ "ask": ask[0] }).to_string()),

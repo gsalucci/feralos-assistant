@@ -27,6 +27,9 @@ pub enum StepOne {
     Module(String),
     /// `{"module": "none"}`
     Decline,
+    /// `{"ask_module": ["<module>", ...]}`: at least two distinct module names of the tool list,
+    /// kept sorted (the order is not significant). The request does not say which one it means.
+    AskModule(Vec<String>),
 }
 
 /// The module names of the tool list, in the order it stores them.
@@ -150,6 +153,18 @@ pub fn extract_object(text: &str) -> Option<Value> {
 /// Step one's answer; `None` is `invalid` (no object, wrong shape, module not in `tools`).
 pub fn parse_step_one(text: &str, tools: &ToolList) -> Option<StepOne> {
     let obj = extract_object(text)?;
+    if let Some(list) = obj.get("ask_module") {
+        let given = list.as_array()?;
+        let mut names: Vec<String> = given
+            .iter()
+            .map(|n| n.as_str().map(str::to_string))
+            .collect::<Option<_>>()?;
+        names.sort();
+        names.dedup();
+        let known = names.iter().all(|n| tools.iter().any(|t| t.module == *n));
+        return (names.len() >= 2 && names.len() == given.len() && known)
+            .then_some(StepOne::AskModule(names));
+    }
     let name = obj.get("module")?.as_str()?;
     if name == "none" {
         Some(StepOne::Decline)
@@ -264,6 +279,17 @@ fn arguments_match(
     })
 }
 
+/// The module sets a case expects as its answer (`ask_module` entries).
+fn expected_sets(case: &Case) -> Vec<&Vec<String>> {
+    case.expect
+        .iter()
+        .filter_map(|e| match e {
+            Expect::AskModule { modules } => Some(modules),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The verdict of a case from the raw texts of its two steps. `step2` is `None` when step one
 /// declined or was invalid (the runner asks step two only when step one named a module).
 ///
@@ -277,6 +303,15 @@ pub fn grade(case: &Case, tools: &ToolList, step1: &str, step2: Option<&str>) ->
         return Verdict::Invalid;
     };
     let module = match one {
+        StepOne::AskModule(set) => {
+            // Asking where the case expects an action, a decline or an ask for a parameter is the
+            // wrong kind of answer; asking about another set of modules has the wrong arguments.
+            return match expected_sets(case) {
+                sets if sets.is_empty() => Verdict::WrongKind,
+                sets if sets.contains(&&set) => Verdict::Pass,
+                _ => Verdict::WrongArguments,
+            };
+        }
         StepOne::Decline => {
             return if case.kind == CaseKind::NoAction {
                 Verdict::Pass
@@ -289,6 +324,12 @@ pub fn grade(case: &Case, tools: &ToolList, step1: &str, step2: Option<&str>) ->
     let Some(two) = step2.and_then(|t| parse_step_two(t, &module, tools)) else {
         return Verdict::Invalid;
     };
+    // The case wants the module ask: acting or asking for a parameter is the wrong kind.
+    if !expected_sets(case).is_empty()
+        && !case.expect.iter().any(|e| matches!(e, Expect::Ask { .. }))
+    {
+        return Verdict::WrongKind;
+    }
     match (&two, case.kind) {
         (StepTwo::Act(_), CaseKind::Act) | (StepTwo::Ask(_), CaseKind::Ambiguous) => {}
         _ => return Verdict::WrongKind,

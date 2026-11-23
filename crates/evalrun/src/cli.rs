@@ -4,7 +4,8 @@
 //! evalrun run --endpoint <address> --model <name> --cases <file> --strategy <name>
 //!             --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>]
 //!             [--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>]
-//!             [--router-threshold <n>]   (strategy routed: router, one step-two request, rules in code)
+//!             [--router-threshold <n>] [--router-ask <off|group:<ratio>:<floor>|numeric:<ratio>:<floor>>]
+//!                                        (strategy routed: router, one step-two request, rules in code)
 //! evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>]
 //! evalrun report <run-file> [<run-file> <run-file>]
 //! evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>
@@ -29,6 +30,7 @@ use crate::freeze::{decide, sha256_hex, Decision};
 use crate::gated::{run_gated, Gates, Options, StepOneMode};
 use crate::grade::module_names;
 use crate::report::{compare, format_comparison, format_report, pair, report};
+use crate::router::AskRule;
 use crate::run::{
     prepare_slots, run_cases, step1_prompt, step2_prompt, Header, Prompts, Run, RunConfig,
 };
@@ -39,7 +41,7 @@ use crate::testset::{
 
 const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
 --strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>] \
-[--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>] [--router-threshold <n>]\n  \
+[--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>] [--router-threshold <n>] [--router-ask <rule>]\n  \
 evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>] [--strategy routed] [--step2-prompt <file>]\n  \
 evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
@@ -52,6 +54,8 @@ evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <
 /// The measured defaults of strategy `routed` (docs/designs/routed-strategy.md).
 const ROUTED_THRESHOLD: f64 = 5.0;
 const ROUTED_GATES: &str = "span,optional";
+/// The rule that asks which module is meant (the value fitted in docs/designs/routed-strategy.md).
+const ROUTED_ASK: &str = "group:0.7:1.0";
 
 /// Both prompt files of `--data-dir`; `--step2-prompt <file>` replaces step two's text.
 fn load_prompts(data: &Path, step2: Option<&str>) -> Result<Prompts, String> {
@@ -322,6 +326,11 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             (false, None) => None,
             (false, Some(_)) => return Err("--router-threshold needs --strategy routed".into()),
         },
+        ask: match (routed, f.get("--router-ask")) {
+            (true, spec) => AskRule::parse(spec.copied().unwrap_or(ROUTED_ASK))?,
+            (false, None) => AskRule::Off,
+            (false, Some(_)) => return Err("--router-ask needs --strategy routed".into()),
+        },
         router_full: match f.get("--router-text").copied() {
             None => routed,
             Some("names") => false,
@@ -404,8 +413,13 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         let step2 = f.get("--step2-prompt").map_or(String::new(), |_| {
             format!(",step2={}", &sha256_hex(prompts.step2.as_bytes())[..12])
         });
+        let ask = if opts.ask == AskRule::Off {
+            String::new()
+        } else {
+            format!(",ask={}", opts.ask.name())
+        };
         let label = format!(
-            "routed[text={},threshold={},gates={}{step2}]",
+            "routed[text={},threshold={},gates={}{ask}{step2}]",
             if opts.router_full { "full" } else { "names" },
             opts.routed.unwrap_or(ROUTED_THRESHOLD),
             opts.gates.names()

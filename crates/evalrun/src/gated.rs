@@ -116,6 +116,8 @@ pub struct Options {
     /// Strategy `routed`: the router alone takes step one (no request; it declines when its best
     /// score is under this threshold), one step-two request follows on the module it picked.
     pub routed: Option<f64>,
+    /// Strategy `routed`: when the router answers with a question about which module is meant.
+    pub ask: router::AskRule,
 }
 
 /// How step one names the module.
@@ -646,7 +648,7 @@ impl Ctx<'_> {
     /// gates say. The span check never retries: one model call per request. The step-one record
     /// is empty but names the router's choice, so no tool counts it as a failed request.
     fn routed(&self, case: &Case, threshold: f64) -> Record {
-        let (module, score) = router::rank(
+        let ranked = router::rank(
             self.tools,
             &self.descs,
             &case.request,
@@ -655,12 +657,28 @@ impl Ctx<'_> {
             } else {
                 router::Text::Names
             },
-        )
-        .swap_remove(0);
-        let declined = score < threshold;
-        let picked = if declined { "none" } else { module.as_str() };
+        );
+        let route = router::decide(&ranked, &case.request, threshold, self.opts.ask);
         let mut step1 = StepRecord::empty();
-        step1.answer = say_module(picked);
+        let (module, score, picked) = match &route {
+            router::Route::AskModule(modules) => {
+                step1.answer = json!({ "ask_module": modules }).to_string();
+                (
+                    String::new(),
+                    ranked[0].1,
+                    format!("ask:{}", modules.join("+")),
+                )
+            }
+            router::Route::Decline(score) => {
+                step1.answer = say_module("none");
+                (String::new(), *score, "none".to_string())
+            }
+            router::Route::Module(module, score) => {
+                step1.answer = say_module(module);
+                (module.clone(), *score, module.clone())
+            }
+        };
+        let declined = !matches!(route, router::Route::Module(..));
         let mut info = GateInfo {
             events: vec![format!("router:{picked}:{score:.2}")],
             ..GateInfo::default()

@@ -72,25 +72,28 @@ pub struct Shares {
     pub min_ambiguous_per_module: usize,
 }
 
-/// `test.jsonl`: 550 cases, 350 act, 100 none, 100 ambiguous; at least 10 act per module, the rest
-/// in proportion to the number of actions; at least 2 ambiguous per module with a required argument.
+/// `test.jsonl`: 596 cases, 370 act, 100 none, 126 ambiguous; at least 10 act per module; at least 2
+/// ambiguous per module with a required argument. The 350 act cases of the first plan were spread
+/// over the modules in proportion to their actions; the 20 added on 2026-11-23 (cases that carry a
+/// cue for the manager or the radio, next to the module asks) are not, so the proportion is no
+/// longer checked (amendment 2026-11-23 of the plan).
 pub const TEST_SHARES: Shares = Shares {
-    total: 550,
-    act: 350,
+    total: 596,
+    act: 370,
     none: 100,
-    ambiguous: 100,
+    ambiguous: 126,
     min_act_per_module: Some(10),
-    proportional: true,
+    proportional: false,
     min_ambiguous_per_module: 2,
 };
 
-/// `dev.jsonl`: 340 cases, 140 act, 100 none, 100 ambiguous; at least 1 ambiguous per module with a
+/// `dev.jsonl`: 388 cases, 159 act, 100 none, 129 ambiguous; at least 1 ambiguous per module with a
 /// required argument. No per-module `act` minimum beyond [`check_shares`]'s `ModuleWithoutAct`.
 pub const DEV_SHARES: Shares = Shares {
-    total: 340,
-    act: 140,
+    total: 388,
+    act: 159,
     none: 100,
-    ambiguous: 100,
+    ambiguous: 129,
     min_act_per_module: None,
     proportional: false,
     min_ambiguous_per_module: 1,
@@ -117,9 +120,18 @@ fn check_case(case: &Case, tools: &ToolList) -> Vec<Violation> {
     let mut out = Vec::new();
     let id = &case.id;
     let modules = module_names(tools);
+    let known_modules = &modules;
     for e in &case.expect {
         match e {
             Expect::Decline => {}
+            Expect::AskModule { modules } => {
+                for module in modules.iter().filter(|m| !known_modules.contains(m)) {
+                    out.push(violation(
+                        ViolationKind::UnknownName,
+                        format!("{id}: no module {module}"),
+                    ));
+                }
+            }
             Expect::Ask { module, ask } => {
                 if !modules.contains(module) {
                     out.push(violation(
@@ -263,6 +275,9 @@ fn head(case: &Case, tools: &ToolList) -> Head {
     let slug = request_slug(&case.request);
     match case.expect.first() {
         None | Some(Expect::Decline) => Head::Plain(format!("none/{slug}")),
+        Some(Expect::AskModule { modules }) => {
+            Head::Plain(format!("ask_module/{}/{slug}", modules.join("+")))
+        }
         Some(Expect::Ask { module, ask }) => {
             let mut names = ask.clone();
             names.sort();

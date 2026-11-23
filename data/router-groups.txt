@@ -1,0 +1,15 @@
+# Modules that are alternatives of one another: a request that fits several of them and says nothing
+# that tells them apart is answered with a question ("which one?"), not with a guess.
+# A line `[name]` opens a group; each line below it is `module: cue word cue word ...`, the words that
+# tell that member apart from the others (matched after stemming, like every router word).
+# A cue written `~reverse-domain` or `~flake-reference` stands for a shape instead of a word:
+# `org.gnome.Gimp` (a Flatpak application identifier), `nixpkgs#hello` or `github:owner/repo` (a
+# flake reference), `~device-address` for the hardware address of a Bluetooth device, `AA:BB:CC:00:11:22`.
+# Written from general knowledge of how people name these things, not copied from any case file.
+[packages]
+packages_apk: apk apks alpine apkindex
+packages_flatpak: flatpak flatpaks flathub remote ~reverse-domain
+packages_nix: nix nixpkgs nixos flake flakes profile generation generations closure channel registry ~flake-reference
+[wireless]
+network: wifi wi fi ssid ethernet vpn lan dhcp ipv4 dns gateway network
+bluetooth: bluetooth pair paired pairing headphones headset earbuds airpods speaker keyboard mouse controller gamepad ~device-address

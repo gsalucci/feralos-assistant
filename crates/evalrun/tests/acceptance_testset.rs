@@ -346,7 +346,7 @@ fn shares_constants_follow_the_plan() {
             TEST_SHARES.none,
             TEST_SHARES.ambiguous
         ),
-        (550, 350, 100, 100)
+        (596, 370, 100, 126)
     );
     assert_eq!(
         (
@@ -354,7 +354,7 @@ fn shares_constants_follow_the_plan() {
             TEST_SHARES.min_ambiguous_per_module,
             TEST_SHARES.proportional
         ),
-        (Some(10), 2, true)
+        (Some(10), 2, false)
     );
     assert_eq!(
         (
@@ -363,7 +363,7 @@ fn shares_constants_follow_the_plan() {
             DEV_SHARES.none,
             DEV_SHARES.ambiguous
         ),
-        (340, 140, 100, 100)
+        (388, 159, 100, 129)
     );
     assert_eq!(DEV_SHARES.min_ambiguous_per_module, 1);
 }
@@ -434,6 +434,7 @@ fn module_of(c: &Case) -> &str {
         evalrun::case::Expect::Act { module, .. } | evalrun::case::Expect::Ask { module, .. } => {
             module
         }
+        evalrun::case::Expect::AskModule { modules } => &modules[0],
         evalrun::case::Expect::Decline => "none",
     }
 }

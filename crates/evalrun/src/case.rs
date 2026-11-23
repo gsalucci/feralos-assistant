@@ -48,6 +48,9 @@ pub enum Expect {
     },
     /// `{"module": m, "ask": [<parameter name>, ...]}`, at least one name.
     Ask { module: String, ask: Vec<String> },
+    /// `{"ask_module": [m, ...]}`: the request does not say which of these modules it means, so
+    /// the right answer asks. At least two distinct names, kept sorted: the order is not significant.
+    AskModule { modules: Vec<String> },
     /// `{"decline": true}`
     Decline,
 }
@@ -68,6 +71,8 @@ impl Case {
     pub fn module(&self) -> &str {
         match self.expect.first() {
             Some(Expect::Act { module, .. } | Expect::Ask { module, .. }) => module,
+            // The first of the sorted set, so a per-module count has a module to put the case under.
+            Some(Expect::AskModule { modules }) => &modules[0],
             _ => "none",
         }
     }
@@ -131,6 +136,25 @@ fn parse_expect(kind: CaseKind, entry: &Value) -> Result<Expect, String> {
                 args,
             })
         }
+        CaseKind::Ambiguous if obj.contains_key("ask_module") => {
+            let names = obj
+                .get("ask_module")
+                .and_then(Value::as_array)
+                .ok_or("`ask_module` must be a list of module names")?;
+            let mut modules = names
+                .iter()
+                .map(|n| match n.as_str() {
+                    Some(s) if !s.is_empty() => Ok(s.to_string()),
+                    _ => Err(format!("ask_module name {n} is not a non-empty string")),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            modules.sort();
+            modules.dedup();
+            if modules.len() < 2 || modules.len() != names.len() {
+                return Err("`ask_module` needs at least two distinct module names".into());
+            }
+            Ok(Expect::AskModule { modules })
+        }
         CaseKind::Ambiguous => {
             let module = string_field(obj, "module")?.to_string();
             let names = obj
@@ -152,7 +176,7 @@ fn parse_expect(kind: CaseKind, entry: &Value) -> Result<Expect, String> {
 
 /// Parse one JSON line. Errors name what is wrong: unknown `kind`, empty `request`, an `expect`
 /// that does not fit the `kind` (`none` is exactly `[{"decline":true}]`, `act` has only action
-/// entries, `ambiguous` has only ask entries and each carries a `module`), a malformed matcher.
+/// entries, `ambiguous` has only ask entries, each carrying a `module`, or `ask_module` entries), a malformed matcher.
 /// Unknown extra keys on the line are ignored.
 pub fn parse_case(line: &str) -> Result<Case, String> {
     let v: Value = serde_json::from_str(line).map_err(|e| format!("not JSON: {e}"))?;
