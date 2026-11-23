@@ -87,3 +87,51 @@ fn the_driver_refuses_to_start_without_a_ranking_file() {
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("rankings"), "{err}");
 }
+
+// ---- gap 5: a failed write of the audit file is reported ("Prompt injection", item 8)
+
+#[test]
+fn a_failed_write_of_the_audit_file_is_reported_to_the_person_and_to_the_caller() {
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let mut d = start(Params::default(), calls.clone()).unwrap();
+    d.set_ranker(Box::new(FirstOnly));
+    // a path under a file, so that opening it for append fails
+    let dir = std::env::temp_dir().join(format!("fa-audit-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("plain"), "x").unwrap();
+    d.set_audit_file(&dir.join("plain").join("audit.jsonl"));
+    let r = drive(&mut d);
+    // the change is confirmed first under the default list: the proposal is an audit entry
+    assert!(r.audit_error.is_some(), "{r:?}");
+    let note = Catalog::builtin().unwrap().say("audit_unsaved", &[]);
+    assert!(!note.starts_with("[missing"));
+    assert!(r.text.contains(note.split('{').next().unwrap().trim()), "{}", r.text);
+    // the entry is kept in memory all the same
+    assert!(!d.audit().is_empty());
+    // a writable file reports nothing
+    let mut ok = start(Params::default(), calls).unwrap();
+    ok.set_ranker(Box::new(FirstOnly));
+    ok.set_audit_file(&dir.join("audit.jsonl"));
+    let r = drive(&mut ok);
+    assert!(r.audit_error.is_none(), "{r:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+struct FirstOnly;
+impl Ranker for FirstOnly {
+    fn rank(&mut self, _request: &str) -> Option<Vec<String>> {
+        Some(vec!["set_wifi_enabled".into()])
+    }
+}
+
+/// Answer "1" to every list and question until the confirmation screen (an audit entry) is shown.
+fn drive(d: &mut Dialogue<'static>) -> Reply {
+    let mut r = d.message("switch on the wifi", 1);
+    for t in 2..8 {
+        if matches!(r.tag, Tag::Choose | Tag::FillIn) {
+            r = d.message("1", t);
+        }
+    }
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    r
+}

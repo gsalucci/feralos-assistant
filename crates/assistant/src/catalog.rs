@@ -829,6 +829,7 @@ pub const UI_KEYS: &[&str] = &[
     "wrong_run_which",
     "wrong_run_done",
     "wrong_run_unsaved",
+    "audit_unsaved",
     "wrong_run_none",
     "check_unavailable",
     "prompt_rule",

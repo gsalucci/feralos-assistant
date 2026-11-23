@@ -223,6 +223,9 @@ pub struct Reply {
     pub asked: Option<String>,
     /// What a destructive confirmation asks to be typed.
     pub typed: Option<String>,
+    /// The audit file could not be written for an entry of this message (why); the line saying
+    /// so is in `text` too, and the entry is kept in memory.
+    pub audit_error: Option<String>,
 }
 
 impl Reply {
@@ -235,6 +238,7 @@ impl Reply {
             call: None,
             asked: None,
             typed: None,
+            audit_error: None,
         }
     }
 }
@@ -307,6 +311,7 @@ pub struct Dialogue<'a> {
     /// A check that could not be made kept a candidate from being certain (said once).
     check_unavailable: bool,
     audit_file: Option<std::path::PathBuf>,
+    audit_error: Option<String>,
 }
 
 /// One unconfirmed change that ran, numbered for the session ("wrong run 2").
@@ -392,6 +397,7 @@ impl<'a> Dialogue<'a> {
             embedding_identity: String::new(),
             check_unavailable: false,
             audit_file: None,
+            audit_error: None,
         };
         d.install_direct_rule();
         d.refresh_list();
@@ -432,7 +438,8 @@ impl<'a> Dialogue<'a> {
     }
 
     /// Append every audit entry, as one JSON line, to this file. The entries hold the redacted
-    /// request only. shortcut: a failed write is not reported, report it when a front end exists.
+    /// request only. A failed write is reported with the reply (`Reply::audit_error`, a line of
+    /// text); the entry stays in memory.
     pub fn set_audit_file(&mut self, path: &std::path::Path) {
         self.audit_file = Some(path.to_path_buf());
     }
@@ -441,17 +448,15 @@ impl<'a> Dialogue<'a> {
         entry.request = self.cur_request.clone();
         if let Some(p) = &self.audit_file {
             use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new()
+            let line = json!({"id": entry.id, "request": entry.request, "sentence": entry.sentence,
+                "how": entry.how, "outcome": entry.outcome, "readback_ran": entry.readback_ran});
+            let written = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(p)
-            {
-                let _ = writeln!(
-                    f,
-                    "{}",
-                    json!({"id": entry.id, "request": entry.request, "sentence": entry.sentence,
-                        "how": entry.how, "outcome": entry.outcome, "readback_ran": entry.readback_ran})
-                );
+                .and_then(|mut f| writeln!(f, "{line}"));
+            if let Err(e) = written {
+                self.audit_error = Some(e.kind().to_string());
             }
         }
         self.audit.push(entry);
@@ -549,6 +554,16 @@ impl<'a> Dialogue<'a> {
 
     /// One message of the person; `now` is seconds on a clock the caller owns.
     pub fn message(&mut self, raw: &str, now: u64) -> Reply {
+        self.audit_error = None;
+        let mut r = self.message_inner(raw, now);
+        if let Some(why) = self.audit_error.take() {
+            r.text = format!("{}\n{}", r.text, self.cat.say("audit_unsaved", &[("reason", &why)]));
+            r.audit_error = Some(why);
+        }
+        r
+    }
+
+    fn message_inner(&mut self, raw: &str, now: u64) -> Reply {
         self.now = now;
         if matches!(self.mode, Mode::Idle) {
             if let Some(which) = self.parse_wrong_run(raw) {
