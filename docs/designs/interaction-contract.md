@@ -770,7 +770,7 @@ Defences, each one a property of the code, each with a test:
    therefore redacts the request, before the model sees the text and before anything is logged, whenever any
    of its lines holds a secret cue word. Redaction reads the lines of input hygiene step (b) (the raw message split at line
    breaks), **before** step (c) removes control characters, so a control character is still there for the fold below to
-   replace and for reading (5) to remove; it is never merged away first. A line is folded, in this order: (a) compatibility folding; (b) every combining mark removed; (c) every
+   replace and for reading (5) to remove; it is never merged away first. A line is folded in five steps, in this order: (a) compatibility folding; (b) all combining marks removed; (c) every
    other invisible character (zero-width, format, direction and control characters) replaced by a space, so that it
    separates words as the space it stands for (a zero-width space between `wifi` and `pin` is a word break); (d) the
    words and their parts are cut and the case boundaries are marked, on this text, **before any letter is lowercased**,
