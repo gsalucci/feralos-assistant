@@ -5,6 +5,8 @@
 
 pub mod case;
 pub mod cli;
+pub mod encoder;
+pub mod encoderreport;
 pub mod freeze;
 pub mod gated;
 pub mod gatereport;

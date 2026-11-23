@@ -1,0 +1,22 @@
+{
+  "param": "on",
+  "question": "Does the request say whether the Bluetooth adapter should be powered on or powered off?",
+  "values": [
+    { "value": "true", "label": "stated_on", "statements": [
+      "turn the adapter on",
+      "power it up",
+      "switch the radio on",
+      "enable it, power on",
+      "wake it up and activate it" ] },
+    { "value": "false", "label": "stated_off", "statements": [
+      "turn the adapter off",
+      "power it down",
+      "switch the radio off",
+      "disable it, power off",
+      "shut it down and deactivate it" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether to power it on or off.",
+      "Nothing is said about on or off for the adapter.",
+      "no mention of the power state wanted" ] }
+}

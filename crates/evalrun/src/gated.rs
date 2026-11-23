@@ -118,6 +118,9 @@ pub struct Options {
     pub routed: Option<f64>,
     /// Strategy `routed`: when the router answers with a question about which module is meant.
     pub ask: router::AskRule,
+    /// Strategy `routed` only: after the rules of code, an embedding model decides whether the
+    /// request states each required flag, and an answer with an unstated flag becomes an ask.
+    pub encoder: Option<crate::encoder::FlagGate>,
 }
 
 /// How step one names the module.
@@ -700,6 +703,16 @@ impl Ctx<'_> {
                     info.events.extend(event);
                 }
             }
+            if let Some(gate) = &self.opts.encoder {
+                match encoder_ask(gate, &text, &module, &case.request, self.tools) {
+                    Ok(Some(param)) => {
+                        text = json!({ "ask": param }).to_string();
+                        info.events.push(format!("ask-encoder:{param}"));
+                    }
+                    Ok(None) => {}
+                    Err(e) => info.events.push(format!("encoder-error:{e}")),
+                }
+            }
             step2 = Some(record);
             graded2 = Some(text);
         }
@@ -927,4 +940,23 @@ pub fn pre_gates(
         events.extend(e);
     }
     (text, events)
+}
+
+/// The parameter the encoder says the request leaves unstated, for a step-two answer that is an
+/// action of `module` (an ask or a broken answer has nothing to check).
+fn encoder_ask(
+    gate: &crate::encoder::FlagGate,
+    text: &str,
+    module: &str,
+    request: &str,
+    tools: &ToolList,
+) -> Result<Option<String>, String> {
+    let Some(map) = extract_object(text).and_then(|o| o.as_object().cloned()) else {
+        return Ok(None);
+    };
+    let tool = map
+        .get("action")
+        .and_then(Value::as_str)
+        .and_then(|a| tools.iter().find(|t| t.module == module && t.action == a));
+    tool.map_or(Ok(None), |t| gate.unstated(t, request))
 }

@@ -1,0 +1,21 @@
+{
+  "param": "op",
+  "question": "Does the request say which operation to perform: start, stop, restart, enable at boot, disable at boot, pair, connect, disconnect, trust, untrust or forget?",
+  "values": [
+    { "value": "start", "label": "stated_start", "statements": ["start the service", "launch it now", "bring it up and run it", "get it running"] },
+    { "value": "stop", "label": "stated_stop", "statements": ["stop the service", "shut it down now", "halt it", "kill the running service"] },
+    { "value": "restart", "label": "stated_restart", "statements": ["restart the service", "bounce it", "stop and start it again", "reload it by restarting"] },
+    { "value": "enable", "label": "stated_enable_at_boot", "statements": ["enable it at boot", "make it start automatically with the system", "start it on every boot", "enable the service permanently"] },
+    { "value": "disable", "label": "stated_disable_at_boot", "statements": ["disable it at boot", "do not start it automatically any more", "stop it from starting with the system", "disable the service permanently"] },
+    { "value": "pair", "label": "stated_pair", "statements": ["pair with the device", "set up pairing with it", "pair it for the first time", "bond with the device"] },
+    { "value": "connect", "label": "stated_connect", "statements": ["connect to the device", "connect it now", "attach to it", "link up with the device"] },
+    { "value": "disconnect", "label": "stated_disconnect", "statements": ["disconnect the device", "drop the connection to it", "detach it", "disconnect it now"] },
+    { "value": "trust", "label": "stated_trust", "statements": ["trust the device", "mark it as trusted", "allow it to connect automatically", "always trust it"] },
+    { "value": "untrust", "label": "stated_untrust", "statements": ["revoke trust in the device", "remove the trusted mark", "untrust it", "no longer trust it"] },
+    { "value": "forget", "label": "stated_forget", "statements": ["forget the device", "remove the device from the list", "unpair it and delete it", "discard the saved device entry"] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say which operation to perform.",
+      "Nothing is said about what should be done with it.",
+      "no mention of start, stop, restart or any other operation" ] }
+}

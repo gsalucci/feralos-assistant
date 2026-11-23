@@ -1,0 +1,22 @@
+{
+  "param": "dry_run",
+  "question": "Does the request say whether the change should really be applied or only previewed without changing anything?",
+  "values": [
+    { "value": "true", "label": "stated_preview_only", "statements": [
+      "only preview it, do not change anything",
+      "a dry run, show what would happen",
+      "list what would be affected without doing it",
+      "just simulate it, nothing should be modified",
+      "preview only" ] },
+    { "value": "false", "label": "stated_apply_for_real", "statements": [
+      "really do it, apply the change for real",
+      "go ahead and actually perform it",
+      "do it for real this time, not a preview",
+      "carry it out now and make the change",
+      "apply it for real" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether to apply the change or only preview it.",
+      "Nothing is said about a preview or a dry run.",
+      "no mention of whether the change is real or simulated" ] }
+}

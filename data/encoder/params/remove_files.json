@@ -1,0 +1,22 @@
+{
+  "param": "remove_files",
+  "question": "Does the request say whether the user's home directory and files should be deleted together with the account, or kept?",
+  "values": [
+    { "value": "true", "label": "stated_delete_files", "statements": [
+      "and delete their files too",
+      "remove the home directory as well",
+      "wipe everything including the data",
+      "permanently erase their data as well",
+      "erase the account and all its files" ] },
+    { "value": "false", "label": "stated_keep_files", "statements": [
+      "but keep their files",
+      "leave the home directory in place",
+      "remove only the account, not the data",
+      "keep the data and just drop the login",
+      "do not delete their files" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether the files are kept or deleted.",
+      "Nothing is said about the home directory or the data of the account.",
+      "no mention of what happens to the files" ] }
+}

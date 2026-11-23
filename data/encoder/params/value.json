@@ -1,0 +1,28 @@
+{
+  "param": "value",
+  "question": "Does the request say whether a module switch is forced on, forced off, or left to automatic detection?",
+  "values": [
+    { "value": "auto", "label": "stated_auto", "statements": [
+      "automatic mode",
+      "let it decide by itself, auto",
+      "leave it to detection",
+      "reset it to automatic",
+      "auto detect" ] },
+    { "value": "true", "label": "stated_on", "statements": [
+      "force it on",
+      "forced enabled, regardless of detection",
+      "always on",
+      "turn it on",
+      "switch it on" ] },
+    { "value": "false", "label": "stated_off", "statements": [
+      "force it off",
+      "forced disabled",
+      "always off",
+      "turn it off",
+      "stop it, switch it off" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether the switch is on, off or automatic.",
+      "Nothing is said about the value wanted for the switch.",
+      "no mention of on, off or auto" ] }
+}

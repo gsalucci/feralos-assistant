@@ -1,0 +1,22 @@
+{
+  "param": "pause",
+  "question": "Does the request say whether the printer should be paused or resumed?",
+  "values": [
+    { "value": "true", "label": "stated_pause", "statements": [
+      "pause the printer",
+      "hold it, stop printing for now",
+      "suspend the queue",
+      "put it on hold",
+      "stop it from printing" ] },
+    { "value": "false", "label": "stated_resume", "statements": [
+      "resume the printer",
+      "continue printing again",
+      "release the hold and restart the queue",
+      "let it print again",
+      "unpause it" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether to pause or to resume.",
+      "Nothing is said about pausing or resuming the printer.",
+      "no mention of the direction wanted, pause or resume" ] }
+}

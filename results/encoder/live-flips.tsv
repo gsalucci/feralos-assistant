@@ -1,0 +1,11 @@
+case	kind	without_gate	with_gate	gate_event
+packages_nix-prune-018	act	pass	wrong_kind	ask-encoder:dry_run
+packages_flatpak-ask-addflatpakremote-377	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-flatpak-update-148	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-getflatpakinfo-379	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-listflatpak-371	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-removeflatpakorphans-375	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-removeflatpakremote-373	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-searchflatpak-372	ambiguous	wrong_kind	pass	ask-encoder:system
+packages_flatpak-ask-updateflatpakapp-378	ambiguous	wrong_kind	pass	ask-encoder:system
+snapshots-ask-restoresnapshot-407	ambiguous	wrong_kind	pass	ask-encoder:dry_run

@@ -1,0 +1,22 @@
+{
+  "param": "source",
+  "question": "Does the request say whether the repository is a registry entry or a channel?",
+  "values": [
+    { "value": "registry", "label": "stated_registry", "statements": [
+      "a registry entry",
+      "in the flake registry",
+      "the registry",
+      "nix registry pin",
+      "a flake alias in the registry" ] },
+    { "value": "channel", "label": "stated_channel", "statements": [
+      "a channel",
+      "a nix channel",
+      "the channel list",
+      "nix-channel entry",
+      "a channel subscription" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether it is a registry entry or a channel.",
+      "Nothing is said about the kind of repository source.",
+      "no mention of registry or channel" ] }
+}

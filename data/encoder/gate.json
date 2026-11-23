@@ -1,0 +1,6 @@
+{
+  "model": "granite-embedding-30m-english-Q8_0",
+  "query_prefix": "",
+  "doc_prefix": "",
+  "flag_floor": 0.5635
+}

@@ -1,0 +1,22 @@
+{
+  "param": "all",
+  "question": "Does the request say whether to upgrade every installed package or only one named package?",
+  "values": [
+    { "value": "true", "label": "stated_everything", "statements": [
+      "upgrade everything",
+      "all packages, the whole system",
+      "every installed package",
+      "update all of them",
+      "bring all packages up to date" ] },
+    { "value": "false", "label": "stated_one_package", "statements": [
+      "just that one package",
+      "only the named package, nothing else",
+      "upgrade a single package",
+      "only this one and leave the rest",
+      "that package alone" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether to upgrade one package or all of them.",
+      "Nothing is said about the extent of the upgrade.",
+      "no mention of which packages are included" ] }
+}

@@ -1,0 +1,22 @@
+{
+  "param": "up",
+  "question": "Does the request say whether the saved connection should be brought up (activated) or taken down (deactivated)?",
+  "values": [
+    { "value": "true", "label": "stated_bring_up", "statements": [
+      "bring the connection up",
+      "activate it and connect",
+      "turn the profile on",
+      "start the connection",
+      "enable the connection" ] },
+    { "value": "false", "label": "stated_take_down", "statements": [
+      "take the connection down",
+      "deactivate it and disconnect",
+      "turn the profile off",
+      "stop the connection",
+      "disable the connection" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether to bring the connection up or down.",
+      "Nothing is said about activating or deactivating.",
+      "no mention of the direction wanted for the connection" ] }
+}

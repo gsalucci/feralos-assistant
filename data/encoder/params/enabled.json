@@ -1,0 +1,22 @@
+{
+  "param": "enabled",
+  "question": "Does the request say whether the feature should be turned on or turned off?",
+  "values": [
+    { "value": "true", "label": "stated_on", "statements": [
+      "turn it on",
+      "enable it",
+      "switch it on and activate it",
+      "start using it again, enabled",
+      "bring it back on" ] },
+    { "value": "false", "label": "stated_off", "statements": [
+      "turn it off",
+      "disable it",
+      "switch it off and deactivate it",
+      "stop it, disabled",
+      "shut it off" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether to turn it on or off.",
+      "Nothing is said about enabling or disabling, only that something should change.",
+      "no mention of on or off" ] }
+}

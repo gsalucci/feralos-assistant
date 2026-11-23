@@ -1,0 +1,22 @@
+{
+  "param": "system",
+  "question": "Does the request say whether the Flatpak or Nix action applies to the whole machine (all users) or only to the current user's own account?",
+  "values": [
+    { "value": "true", "label": "stated_all_users", "statements": [
+      "for all users of the machine",
+      "system-wide, for everyone on this computer",
+      "in the system installation, shared by every account",
+      "machine-wide, not just for me",
+      "for every user" ] },
+    { "value": "false", "label": "stated_only_me", "statements": [
+      "only for my own account",
+      "just for me, the current user",
+      "in my user installation, per user",
+      "for my user only, not for the whole machine",
+      "in my home, for myself" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether this is for all users or only for the current user.",
+      "Nothing is said about the scope: system-wide or per user.",
+      "no mention of which installation, system or user, is meant" ] }
+}

@@ -1,0 +1,22 @@
+{
+  "param": "show_minimize",
+  "question": "Does the request say whether the minimize button should be shown on windows?",
+  "values": [
+    { "value": "true", "label": "stated_show", "statements": [
+      "show the minimize button",
+      "keep the minimize button on windows",
+      "with a minimize button",
+      "include minimize in the title bar",
+      "windows should have minimize" ] },
+    { "value": "false", "label": "stated_hide", "statements": [
+      "hide the minimize button",
+      "without a minimize button",
+      "no minimize on windows",
+      "remove minimize from the title bar",
+      "windows should not have minimize" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say anything about the minimize button.",
+      "Nothing is said about minimize.",
+      "no mention of window buttons" ] }
+}

@@ -41,7 +41,7 @@ use crate::testset::{
 
 const USAGE: &str = "usage:\n  evalrun run --endpoint <address> --model <name> --cases <file> \
 --strategy <name> --constrain <on|off> --out <file> [--data-dir <dir>] [--timeout <seconds>] \
-[--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>] [--router-threshold <n>] [--router-ask <rule>]\n  \
+[--slot-dir <dir>] [--order <sorted|given>] [--step2-prompt <file>] [--router-threshold <n>] [--router-ask <rule>] [--encoder-gate <address>]\n  \
 evalrun prepare-slots --endpoint <address> --model <name> --slot-dir <dir> [--data-dir <dir>] [--strategy routed] [--step2-prompt <file>]\n  \
 evalrun report <run-file> [<run-file> <run-file>]\n  \
 evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
@@ -102,6 +102,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         Some("table") => table_command(&args[1..], out),
         Some("validate") => crate::validate::command(&args[1..], out),
         Some("gates") => write(out, &crate::gatereport::command(&args[1..])?),
+        Some("encoder") => write(out, &crate::encoder::command(&args[1..])?),
         _ => Err(USAGE.into()),
     }
 }
@@ -338,6 +339,25 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             Some("full") => true,
             Some(other) => return Err(format!("--router-text takes names or full, not {other}")),
         },
+        encoder: match (routed, f.get("--encoder-gate")) {
+            (true, Some(endpoint)) => {
+                let data = Path::new(f.get("--data-dir").copied().unwrap_or("data"));
+                let config = serde_json::from_str(&read_text(&data.join("encoder/gate.json"))?)
+                    .map_err(|e| format!("encoder/gate.json: {e}"))?;
+                let timeout = f
+                    .get("--timeout")
+                    .map_or(Ok(120), |t| t.parse::<u64>())
+                    .map_err(|e| format!("--timeout: {e}"))?;
+                Some(crate::encoder::FlagGate::new(
+                    endpoint,
+                    config,
+                    crate::encoder::load_statements(data)?,
+                    timeout,
+                )?)
+            }
+            (false, Some(_)) => return Err("--encoder-gate needs --strategy routed".into()),
+            _ => None,
+        },
         step_one: StepOneMode::parse(f.get("--step-one").copied().unwrap_or("plain"))?,
     };
     if !(gated || routed) && f.contains_key("--gates") {
@@ -419,8 +439,11 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         } else {
             format!(",ask={}", opts.ask.name())
         };
+        let encoder = opts.encoder.as_ref().map_or(String::new(), |g| {
+            format!(",encoder={}@{}", g.config.model, g.config.flag_floor)
+        });
         let label = format!(
-            "routed[text={},threshold={},gates={}{ask}{step2}]",
+            "routed[text={},threshold={},gates={}{ask}{step2}{encoder}]",
             if opts.router_full { "full" } else { "names" },
             opts.routed.unwrap_or(ROUTED_THRESHOLD),
             opts.gates.names()

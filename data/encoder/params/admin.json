@@ -1,0 +1,22 @@
+{
+  "param": "admin",
+  "question": "Does the request say whether the new account should be an administrator or an ordinary user?",
+  "values": [
+    { "value": "true", "label": "stated_admin", "statements": [
+      "an administrator account",
+      "with admin rights, in the wheel group",
+      "make them an admin",
+      "a superuser who can use sudo",
+      "with full administrative privileges" ] },
+    { "value": "false", "label": "stated_ordinary", "statements": [
+      "an ordinary user without admin rights",
+      "a normal unprivileged account",
+      "not an administrator",
+      "a standard user only",
+      "no sudo, no wheel group" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether the account is an administrator or an ordinary user.",
+      "Nothing is said about admin rights or privileges.",
+      "no mention of the kind of account" ] }
+}

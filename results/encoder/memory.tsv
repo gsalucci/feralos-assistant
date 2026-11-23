@@ -1,0 +1,15 @@
+jina-v5-nano	scores	v5-nano-retrieval-Q4_K_M.gguf	156966976	291
+jina-v5-small	scores	v5-small-retrieval-IQ4_XS.gguf	367803776	887
+jina-v3	scores	jina-embeddings-v3-Q4_K_M.gguf	410413312	662
+jina-v2-small	scores	jina-embeddings-v2-small-en-Q8_0.gguf	35147488	78
+bge-small	scores	bge-small-en-v1.5-q8_0.gguf	36806944	75
+granite-30m	scores	granite-embedding-30m-english-Q8_0.gguf	34474464	79
+embeddinggemma	scores	embeddinggemma-300M-qat-Q4_0.gguf	277852192	394
+qwen3-embedding	scores	Qwen3-Embedding-0.6B-Q8_0.gguf	639150592	1145
+qwen3-0.6b	choose	Qwen3-0.6B-IQ4_XS.gguf	367804096	1063
+qwen3-1.7b	choose	Qwen3-1.7B-IQ4_XS.gguf	1010383424	1719
+jina-reranker-v1-tiny	scores	jina-reranker-v1-tiny-en-Q8_0.gguf	36676960	86
+gte-reranker-modernbert	scores	gte-reranker-modernbert-base-Q4_K_M.gguf	106340352	198
+ms-marco-minilm	scores	ms-marco-MiniLM-L6-v2-Q8_0.gguf	25281216	64
+bge-reranker-v2-m3	scores	bge-reranker-v2-m3-Q4_K_M.gguf	438376864	709
+qwen3-reranker	scores	qwen3-reranker-0.6b-q8_0.gguf	639153184	1131
