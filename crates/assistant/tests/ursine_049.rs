@@ -74,6 +74,7 @@ fn the_destructive_set_is_ursines_plus_exactly_the_additions() {
 
 #[test]
 fn ursine_refuses_both_and_neither_and_the_project_says_so_before_it_asks() {
+    let cc = cat();
     for a in USER_ACTIONS {
         let base = |extra: Value| {
             let mut c = Call::new(a);
@@ -83,20 +84,21 @@ fn ursine_refuses_both_and_neither_and_the_project_says_so_before_it_asks() {
                 c.args.insert(k.clone(), v.clone());
             }
             // parameters the action does not take are not part of the call
-            let tool = cat();
-            let info = tool.action(a).unwrap();
+            let info = cc.action(a).unwrap();
             c.args.retain(|k, _| info.arg(k).is_some());
             c
         };
-        assert!(base(json!({"uid": 1001})).to_action().is_ok(), "{a} uid");
-        assert!(base(json!({"name": "bob"})).to_action().is_ok(), "{a} name");
+        assert!(cc.to_action(&base(json!({"uid": 1001}))).is_ok(), "{a} uid");
         assert!(
-            base(json!({"uid": 1001, "name": "bob"}))
-                .to_action()
+            cc.to_action(&base(json!({"name": "bob"}))).is_ok(),
+            "{a} name"
+        );
+        assert!(
+            cc.to_action(&base(json!({"uid": 1001, "name": "bob"})))
                 .is_err(),
             "{a} both"
         );
-        assert!(base(json!({})).to_action().is_err(), "{a} neither");
+        assert!(cc.to_action(&base(json!({}))).is_err(), "{a} neither");
     }
 }
 
@@ -145,8 +147,8 @@ fn the_guided_form_asks_for_one_of_the_two_and_sends_what_was_typed() {
     let c = cat();
     for (typed, key, value) in [("bob", "name", json!("bob")), ("1001", "uid", json!(1001))] {
         let mut form = new_form(&c, users_list());
-        let mut s = form.start();
-        s = feed(&mut form, "users", 0);
+        form.start();
+        let mut s = feed(&mut form, "users", 0);
         let Prompt::Action { names, .. } = &s.prompt else {
             panic!("{}", s.text)
         };

@@ -40,15 +40,15 @@ fn rule(name: &str) -> rules::Rule {
 }
 
 #[test]
-fn the_tool_list_has_142_actions_and_46_destructive() {
+fn the_tool_list_has_143_actions_and_46_destructive() {
     let tools = toolgen::load_tools(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/tools.json"),
     )
     .unwrap();
-    assert_eq!(tools.len(), 142);
+    assert_eq!(tools.len(), 143);
     assert_eq!(tools.iter().filter(|t| t.destructive).count(), 46);
     let c = cat();
-    assert_eq!(c.actions().len(), 142);
+    assert_eq!(c.actions().len(), 143);
     // the destructive set: the 46 ursine marks and the two the owner added
     assert_eq!(c.actions().iter().filter(|a| a.destructive).count(), 48);
     assert_eq!(
@@ -121,7 +121,7 @@ fn a_template_that_leaves_an_argument_out_is_caught() {
 }
 
 #[test]
-fn the_142_skeletons_are_pairwise_different() {
+fn the_143_skeletons_are_pairwise_different() {
     let c = cat();
     let mut seen: BTreeMap<String, String> = BTreeMap::new();
     for a in c.actions() {
@@ -130,7 +130,7 @@ fn the_142_skeletons_are_pairwise_different() {
             panic!("{} and {} share the skeleton {sk:?}", other, a.name);
         }
     }
-    assert_eq!(seen.len(), 142);
+    assert_eq!(seen.len(), 143);
 }
 
 #[test]
@@ -588,7 +588,7 @@ fn the_language_file_is_separate_and_holds_every_word_a_person_reads() {
 }
 
 #[test]
-fn every_parameter_of_the_142_actions_has_a_validity_decision() {
+fn every_parameter_of_the_143_actions_has_a_validity_decision() {
     use assistant::catalog::Valid;
     let c = cat();
     let mut decided = 0;
@@ -611,7 +611,7 @@ fn every_parameter_of_the_142_actions_has_a_validity_decision() {
             decided += 1;
         }
     }
-    assert_eq!(decided, 181, "the 181 parameters of data/tools.json");
+    assert_eq!(decided, 185, "the 185 parameters of data/tools.json");
     // a listed argument is decided as list, and nothing else is
     for a in c.actions() {
         for x in &a.args {

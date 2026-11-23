@@ -35,7 +35,7 @@ impl Proposer for Spy {
         let answer = match module {
             "network" => json!({"action": "connect_wifi", "ssid": "Cafe", "password": self.1}),
             "crontab" => json!({"action": "crontab_set", "content": self.1}),
-            "users" => json!({"action": "set_password", "uid": 1001, "new_password": self.1}),
+            "users" => json!({"action": "set_password", "name": "bob", "new_password": self.1}),
             _ => return Proposal::Nothing,
         };
         Proposal::from_value(&cat, module, &answer)
@@ -227,7 +227,7 @@ impl Rig {
                 },
                 (Tag::FillIn, Some(x)) if x == target => return a,
                 (Tag::FillIn, Some("ssid")) => "Cafe".to_string(),
-                (Tag::FillIn, Some("uid")) => "1".to_string(),
+                (Tag::FillIn, Some("uid")) => "bob".to_string(),
                 _ => return a,
             };
             a = self.say(&next, t);

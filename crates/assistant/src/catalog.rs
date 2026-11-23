@@ -115,6 +115,9 @@ pub struct ArgInfo {
     pub ask: String,
     /// A value that deserializes, from the tool list.
     pub example: Value,
+    /// The arguments of which a call names exactly one, this one among them (`uid`, `name`); empty
+    /// for any other argument. The first is the one the guided form asks about.
+    pub one_of: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -540,6 +543,11 @@ impl Catalog {
                     multiline: sa.multiline,
                     ask: la.ask.clone(),
                     example: p.example.clone(),
+                    one_of: if t.exactly_one.contains(&p.name) {
+                        t.exactly_one.clone()
+                    } else {
+                        Vec::new()
+                    },
                 });
             }
             let sentence = l.map(|l| l.sentence.clone()).unwrap_or_default();
@@ -655,6 +663,26 @@ pub(crate) fn skeleton_of(segs: &[Segment]) -> String {
             Segment::Slot(_) => "{}",
         })
         .collect()
+}
+
+impl Catalog {
+    /// The typed action as ursine's own type, or why ursine refuses it. ursine's type takes `uid` and
+    /// `name` as two optional fields; its daemon refuses both and neither, so this does too.
+    pub fn to_action(&self, call: &Call) -> Result<ursine_api::Action, String> {
+        if let Some(a) = self.action(&call.action) {
+            for x in a.args.iter().filter(|x| x.one_of.first() == Some(&x.name)) {
+                let given = x
+                    .one_of
+                    .iter()
+                    .filter(|n| call.args.contains_key(*n))
+                    .count();
+                if given != 1 {
+                    return Err(format!("give exactly one of {}", x.one_of.join(" and ")));
+                }
+            }
+        }
+        call.to_action()
+    }
 }
 
 impl ActionInfo {

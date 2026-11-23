@@ -28,7 +28,7 @@ fn same_variant(cat: &assistant::catalog::Catalog, call: &Call, ran: &Call) {
 }
 
 #[test]
-fn the_form_reaches_every_one_of_the_142_actions_with_no_model_and_no_network() {
+fn the_form_reaches_every_one_of_the_143_actions_with_no_model_and_no_network() {
     let c = cat();
     let mut reached = 0;
     for a in c.actions() {
@@ -41,7 +41,7 @@ fn the_form_reaches_every_one_of_the_142_actions_with_no_model_and_no_network() 
             reached += 1;
         }
     }
-    assert_eq!(reached, 284);
+    assert_eq!(reached, 286);
 }
 
 #[test]

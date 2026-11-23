@@ -99,6 +99,8 @@ enum State {
 /// One answer, read.
 enum Read {
     Value(Value),
+    /// A value for another argument than the asked one (the one of a group the answer fits).
+    Named(String, Value),
     Skip,
     Next(Part),
     Again,
@@ -295,6 +297,8 @@ impl<'a> Form<'a> {
 
     fn options(&self, fill: &Fill, arg: &ArgInfo) -> Vec<FieldOption> {
         match (&fill.part, &arg.kind) {
+            // typed answers only: a number here is the account's number, not a place in a list
+            (Part::Whole, _) if !arg.one_of.is_empty() => Vec::new(),
             (Part::CursorMode, _) => ["end", "before", "from"]
                 .iter()
                 .map(|m| FieldOption {
@@ -361,7 +365,7 @@ impl<'a> Form<'a> {
         if matches!(fill.part, Part::Lines(_)) || (arg.multiline && fill.part == Part::Whole) {
             lines.push(self.cat.say("hint_lines", &[]));
         }
-        let optional = !arg.required && fill.part == Part::Whole;
+        let optional = !arg.required && arg.one_of.is_empty() && fill.part == Part::Whole;
         if optional {
             lines.push(self.cat.say(
                 "hint_optional",
@@ -510,7 +514,9 @@ impl<'a> Form<'a> {
             asked: a
                 .args
                 .iter()
-                .filter(|x| x.derived_from.is_none())
+                .filter(|x| {
+                    x.derived_from.is_none() && x.one_of.first().is_none_or(|f| *f == x.name)
+                })
                 .map(|x| x.name.clone())
                 .collect(),
             idx: 0,
@@ -572,6 +578,11 @@ impl<'a> Form<'a> {
                 fill.idx += 1;
                 Ok(self.advance(fill, now))
             }
+            Ok(Read::Named(name, v)) => {
+                fill.args.insert(name, v);
+                fill.idx += 1;
+                Ok(self.advance(fill, now))
+            }
         }
     }
 
@@ -619,6 +630,9 @@ impl<'a> Form<'a> {
                 return Ok(Read::Again);
             }
             Part::Whole => {}
+        }
+        if !arg.one_of.is_empty() {
+            return self.read_one_of(fill, arg, trimmed);
         }
         if !arg.required && is_word(cat, input, "word_leave_unset") {
             return Ok(Read::Skip);
@@ -704,6 +718,40 @@ impl<'a> Form<'a> {
         }
     }
 
+    /// One question for a group of which a call names exactly one: a number is the number member,
+    /// any other text the text member. Neither is turned into the other; a listed name or number
+    /// must be on the system's list when the system can give it.
+    fn read_one_of(&self, fill: &Fill, arg: &ArgInfo, t: &str) -> Result<Read, Reject> {
+        let a = self.cat.action(&fill.action).expect("action");
+        let member = |number: bool| {
+            a.args
+                .iter()
+                .find(|x| {
+                    arg.one_of.contains(&x.name) && matches!(x.kind, Kind::Number { .. }) == number
+                })
+                .expect("a group has a number and a text member")
+        };
+        let entries = self.entries_now(arg);
+        if canonical_number(t).is_some() {
+            let x = member(true);
+            let Kind::Number { min, max } = x.kind else {
+                unreachable!("the number member is a number")
+            };
+            let n = read_number(t, min, max)?;
+            if entries.is_some_and(|es| !es.iter().any(|e| e.value == json!(n))) {
+                return Err(reject("reason_not_listed"));
+            }
+            return Ok(Read::Named(x.name.clone(), json!(n)));
+        }
+        if t.is_empty() {
+            return Err(reject("reason_empty"));
+        }
+        if let Some(es) = entries {
+            resolve_listed(&es, t)?;
+        }
+        Ok(Read::Named(member(false).name.clone(), json!(t)))
+    }
+
     fn finish(&mut self, fill: &Fill, now: u64) -> Screen {
         let cat = self.cat;
         let call = cat.complete(&Call {
@@ -711,7 +759,7 @@ impl<'a> Form<'a> {
             args: fill.args.clone(),
         });
         let a = cat.action(&call.action).expect("action");
-        if let Err(why) = call.to_action() {
+        if let Err(why) = cat.to_action(&call) {
             let mut s = self.ended(Outcome::Refused, "refused");
             s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
             return s;

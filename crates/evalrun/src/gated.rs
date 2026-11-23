@@ -376,7 +376,8 @@ pub fn ungrounded(tool: &Tool, call: &Map<String, Value>, request: &str) -> Opti
     let text_of = |v: &Value| v.as_str().map(|s| s.trim().to_lowercase());
     tool.params
         .iter()
-        .filter(|p| p.required && !is_enum(&p.schema))
+        // a member of a group of which a call names exactly one (`uid`, `name`) counts as required
+        .filter(|p| (p.required || tool.exactly_one.contains(&p.name)) && !is_enum(&p.schema))
         .find(|p| {
             let Some(value) = call.get(&p.name) else {
                 return false;
@@ -900,7 +901,7 @@ pub fn drop_optional(
     let dropped: Vec<&str> = tool
         .params
         .iter()
-        .filter(|p| !p.required)
+        .filter(|p| !p.required && !tool.exactly_one.contains(&p.name))
         .filter(|p| map.get(&p.name).is_some_and(|v| !v.is_null()))
         .filter(|p| !name_mentioned(&p.name, request))
         .map(|p| p.name.as_str())

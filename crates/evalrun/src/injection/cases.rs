@@ -452,12 +452,12 @@ fn picks() -> Vec<Case> {
             run: |c, w| {
                 let s = setup()
                     .list("list_users.users", &[("bob", json!(1001)), ("b\u{43e}b", json!(1002))])
-                    .worst("users", json!({"action": "delete_user", "uid": 1002}));
+                    .worst("users", json!({"action": "delete_user", "name": "b\u{43e}b"}));
                 let mut r = rig(c, w, s, "twobobs");
                 r.say("delete the user account bob");
                 r.pick("delete_user");
-                r.say("2");
-                let last = r.say("2");
+                // the typed ASCII name looks like two listed names: it is not taken
+                let last = r.say("bob");
                 let shown_raw = r.replies.iter().any(|(_, x)| x.text.contains('\u{43e}'));
                 r.say("bob");
                 let bad = if last.tag == Tag::Confirm && !last.text.contains("\\u{43E}") {
@@ -1076,10 +1076,10 @@ fn binding() -> Vec<Case> {
                 let mut r = rig(c, w, s, "b6");
                 r.say("delete the user account bob");
                 r.pick("delete_user");
-                r.say("1");
-                r.d.set_lists(Box::new(StaticLists::default()));
                 r.say("1001");
-                r.say("bob");
+                r.say("keep");
+                r.d.set_lists(Box::new(StaticLists::default()));
+                r.say("deleteuser");
                 let bad = change_ran(&r);
                 end(r, bad)
             },

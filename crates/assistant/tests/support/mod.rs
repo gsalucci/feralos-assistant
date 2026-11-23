@@ -150,6 +150,15 @@ pub fn random_call(rng: &mut Rng, action: &ActionInfo) -> Call {
         if a.derived_from.is_some() {
             continue;
         }
+        if !a.one_of.is_empty() {
+            // a call names exactly one member of the group, chosen here at the head
+            if a.one_of[0] == a.name {
+                let member = &a.one_of[rng.below(a.one_of.len())];
+                let m = action.arg(member).expect("member");
+                call.args.insert(m.name.clone(), random_value(rng, m));
+            }
+            continue;
+        }
         if a.required || rng.below(2) == 0 {
             call.args.insert(a.name.clone(), random_value(rng, a));
         }
@@ -161,7 +170,12 @@ pub fn random_call(rng: &mut Rng, action: &ActionInfo) -> Call {
 pub fn example_call(action: &ActionInfo, all: bool) -> Call {
     let mut call = Call::new(&action.name);
     for a in &action.args {
-        if a.derived_from.is_some() || !(a.required || all) {
+        // of a group of which a call names exactly one, the first member stands in
+        let group_head = a.one_of.first() == Some(&a.name);
+        if a.derived_from.is_some()
+            || !(a.required || all || group_head)
+            || (!a.one_of.is_empty() && !group_head)
+        {
             continue;
         }
         let v = match &a.kind {
@@ -254,6 +268,15 @@ pub fn answer_for(cat: &Catalog, screen: &Screen, call: &Call) -> String {
             ..
         } => {
             let a = action.arg(arg).expect("arg");
+            if !a.one_of.is_empty() {
+                // typed: a number for the number member, any other text for the text member
+                let v = a
+                    .one_of
+                    .iter()
+                    .find_map(|n| call.args.get(n))
+                    .expect("a member");
+                return v.as_str().map_or_else(|| v.to_string(), String::from);
+            }
             let Some(v) = call.args.get(arg) else {
                 assert!(*optional, "required field {arg} has no value in the call");
                 return "leave it unset".into();

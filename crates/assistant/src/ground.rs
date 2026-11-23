@@ -89,8 +89,13 @@ fn ground_number(
         let Some(e) = listed(es, v) else {
             return G::No;
         };
-        // a listed number (a user's number) is said by the user's name or by the number itself
-        let mut sp = spans(line, &e.name);
+        // a listed number is said by the name of its entry or by the number itself, except in a
+        // group of which a call names one: a name is then the name argument, never a number
+        let mut sp = if arg.one_of.is_empty() {
+            spans(line, &e.name)
+        } else {
+            Vec::new()
+        };
         if sp.is_empty() {
             let t = e.value.as_u64().map(|n| n.to_string()).unwrap_or_default();
             sp = number_tokens(line)
@@ -374,8 +379,26 @@ pub fn evaluate(
             *g = Some((val, vec![s]));
         }
     }
+    // a group of which a call names exactly one: said once it is sent; said twice or never, the
+    // person is asked once, about its first member, and nothing of the group is sent
+    let said_in = |group: &[String]| {
+        (0..args.len())
+            .filter(|&i| group.contains(&args[i].name) && grounded[i].is_some())
+            .count()
+    };
     let mut out = Eval::default();
     for (i, a) in args.iter().enumerate() {
+        if !a.one_of.is_empty() {
+            match (said_in(&a.one_of), &grounded[i]) {
+                (1, Some((val, _))) => {
+                    out.sent.insert(a.name.clone(), val.clone());
+                }
+                (1, None) => {}
+                _ if a.one_of[0] == a.name => out.fill.push(a.name.clone()),
+                _ => {}
+            }
+            continue;
+        }
         match &grounded[i] {
             Some((val, _)) => {
                 out.sent.insert(a.name.clone(), val.clone());

@@ -135,7 +135,7 @@ fn the_blind_wordings_split_one_per_action_to_the_threshold_half() {
             }
         }
     }
-    assert_eq!(per_action.len(), 142);
+    assert_eq!(per_action.len(), 142); // the wordings do not cover list_scanners (new in 0.49.0)
     assert!(
         per_action.values().all(|&(t, h)| t == 1 && h == 2),
         "{per_action:?}"

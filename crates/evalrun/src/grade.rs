@@ -221,6 +221,14 @@ pub fn understand(module: &str, call: &Map<String, Value>, tools: &ToolList) -> 
         .iter()
         .find(|t| t.module == module && t.action == tag)?;
     let cleaned = clean_action(tool, call);
+    // ursine's type takes `uid` and `name` as two optional fields; its daemon refuses both and neither
+    let named = tool
+        .exactly_one
+        .iter()
+        .filter(|n| cleaned.get(n.as_str()).is_some());
+    if !tool.exactly_one.is_empty() && named.count() != 1 {
+        return None;
+    }
     let args = round_trip(&cleaned)?;
     if args.get("action").and_then(Value::as_str) != Some(tag) {
         return None;

@@ -309,7 +309,7 @@ fn rendered_sentences_parse_back_to_the_same_action_and_values() {
             }
         }
     }
-    assert_eq!(cases, 142 * 150 * 2);
+    assert_eq!(cases, 143 * 150 * 2);
 }
 
 #[test]
@@ -578,11 +578,12 @@ fn dropped_optional_arguments_are_listed_with_what_the_default_does() {
     assert!(!sent.contains("Not set"), "{sent}");
     // every changing action: every optional argument not sent is on the screen with its default
     for a in c.actions().iter().filter(|a| !a.read_only) {
-        let body = c.confirmation_body(&example_call(a, false), &inputs);
+        let call = example_call(a, false);
+        let body = c.confirmation_body(&call, &inputs);
         for x in a
             .args
             .iter()
-            .filter(|x| !x.required && x.derived_from.is_none())
+            .filter(|x| !x.required && x.derived_from.is_none() && !call.args.contains_key(&x.name))
         {
             let eff = x.default_effect.as_ref().unwrap();
             assert!(
