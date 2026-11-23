@@ -1,0 +1,42 @@
+runs: 1 (one run)
+accuracy
+  overall: 0.5088 (173 of 340), interval 0.4559 to 0.5616
+  act: 0.5571 (78 of 140), interval 0.4744 to 0.6368
+  ambiguous: 0.3000 (30 of 100), interval 0.2189 to 0.3959
+  none: 0.6500 (65 of 100), interval 0.5525 to 0.7364
+  floor (always decline): 0.2941 (100 of 340)
+per module (for information only, small groups)
+  apparmor: 0.7368 (14 of 19), interval 0.5121 to 0.8819
+  bluetooth: 0.5556 (5 of 9), interval 0.2666 to 0.8112
+  booster: 0.6000 (3 of 5), interval 0.2307 to 0.8824
+  capabilities: 0.0000 (0 of 2), interval 0.0000 to 0.6576
+  config: 0.5000 (4 of 8), interval 0.2152 to 0.7848
+  crontab: 0.8000 (4 of 5), interval 0.3755 to 0.9638
+  disks: 0.5455 (6 of 11), interval 0.2801 to 0.7873
+  firewall: 0.3750 (6 of 16), interval 0.1848 to 0.6136
+  logs: 0.1429 (1 of 7), interval 0.0257 to 0.5131
+  network: 0.5625 (9 of 16), interval 0.3318 to 0.7690
+  niri: 0.4286 (3 of 7), interval 0.1582 to 0.7495
+  none: 0.6500 (65 of 100), interval 0.5525 to 0.7364
+  packages_apk: 0.4118 (7 of 17), interval 0.2161 to 0.6399
+  packages_flatpak: 0.2500 (6 of 24), interval 0.1200 to 0.4490
+  packages_nix: 0.3750 (9 of 24), interval 0.2116 to 0.5729
+  printers: 0.1429 (2 of 14), interval 0.0401 to 0.3994
+  scanners: 0.5000 (4 of 8), interval 0.2152 to 0.7848
+  services: 0.0833 (1 of 12), interval 0.0149 to 0.3539
+  snapshots: 0.6154 (8 of 13), interval 0.3552 to 0.8229
+  system: 0.6667 (4 of 6), interval 0.3000 to 0.9032
+  theming: 1.0000 (4 of 4), interval 0.5101 to 1.0000
+  users: 0.6154 (8 of 13), interval 0.3552 to 0.8229
+verdicts (summed over the runs)
+  pass: 173
+  invalid: 1
+  wrong_kind: 129
+  wrong_module: 3
+  wrong_action: 12
+  wrong_arguments: 22
+cases whose verdict differed between runs: 0
+speed (median of the per-run medians, warm-up cases left out)
+  prompt processing: 76.32 tokens per second
+  generation: 22.67 tokens per second
+  per case: 1.20 seconds
