@@ -7,16 +7,32 @@ const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 const WIFI_OFF: &str = r#"{"module":"network","request":"disable the wifi radio","answer":{"action":"set_wifi_enabled","enabled":false}}"#;
 const READ: &str = r#"{"module":"network","request":"WARN show the network devices and wifi networks","answer":{"action":"get_network"}}"#;
 
+/// The embedding reading cannot be switched off: the ranking puts each scripted answer first.
+fn rankings_of(proposals: &[&str]) -> String {
+    proposals
+        .iter()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| {
+            let action = v["answer"]["action"].as_str()?.to_string();
+            Some(format!(
+                "{}\n",
+                serde_json::json!({"request": v["request"], "ranking": [action]})
+            ))
+        })
+        .collect()
+}
+
 fn ask(name: &str, proposals: &[&str], script: &[&str], extra: &[&str]) -> String {
     let d = std::env::temp_dir().join(format!("fa-review1-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("p.jsonl"), proposals.join("\n") + "\n").unwrap();
+    std::fs::write(d.join("r.jsonl"), rankings_of(proposals)).unwrap();
     std::fs::write(d.join("s.txt"), script.join("\n") + "\n").unwrap();
     let out = Command::new(BIN)
         .current_dir(&d)
         .args(["ask"])
         .args(extra)
-        .args(["--proposals", "p.jsonl", "--script", "s.txt"])
+        .args(["--proposals", "p.jsonl", "--rankings", "r.jsonl", "--script", "s.txt"])
         .output()
         .unwrap();
     std::fs::remove_dir_all(&d).unwrap();

@@ -8,6 +8,22 @@ use std::process::{Command, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 
+/// The embedding reading cannot be switched off, so the driver needs a ranking. These scenarios
+/// are about the other rules: the ranking puts the scripted answer of each request first.
+fn rankings_of(proposals: &str) -> String {
+    proposals
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| {
+            let action = v["answer"]["action"].as_str()?.to_string();
+            Some(format!(
+                "{}\n",
+                serde_json::json!({"request": v["request"], "ranking": [action]})
+            ))
+        })
+        .collect()
+}
+
 struct Turn {
     state: String,
     text: String,
@@ -22,8 +38,11 @@ fn ask(proposals: &str, lists: Option<&str>, script: &str) -> Vec<Turn> {
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("proposals.jsonl");
     std::fs::write(&p, proposals).unwrap();
+    let rp = dir.join("rankings.jsonl");
+    std::fs::write(&rp, rankings_of(proposals)).unwrap();
     let mut cmd = Command::new(BIN);
     cmd.args(["ask", "--proposals", p.to_str().unwrap()]);
+    cmd.args(["--rankings", rp.to_str().unwrap()]);
     if let Some(l) = lists {
         let lp = dir.join("lists.json");
         std::fs::write(&lp, l).unwrap();
@@ -259,6 +278,8 @@ fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
     std::fs::write(&p, proposals).unwrap();
     let lp = dir.join("lists.json");
     std::fs::write(&lp, LISTS).unwrap();
+    let rp = dir.join("rankings.jsonl");
+    std::fs::write(&rp, rankings_of(proposals)).unwrap();
     let mut child = Command::new(BIN)
         .args([
             "ask",
@@ -266,6 +287,8 @@ fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
             p.to_str().unwrap(),
             "--lists",
             lp.to_str().unwrap(),
+            "--rankings",
+            rp.to_str().unwrap(),
         ])
         .args(flags)
         .stdin(Stdio::piped())

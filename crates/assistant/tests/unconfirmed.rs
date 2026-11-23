@@ -28,6 +28,19 @@ impl Proposer for Script {
     }
 }
 
+/// The ranking that keeps the embedding reading neutral in these scenarios: the scripted answer
+/// of the request is ranked first, so only the rule under test decides.
+impl Ranker for Script {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        self.0
+            .borrow()
+            .iter()
+            .find(|((_, r), _)| r == request)
+            .and_then(|(_, v)| v["action"].as_str())
+            .map(|a| vec![a.to_string()])
+    }
+}
+
 #[derive(Clone, Default)]
 struct Socket(Rc<RefCell<Vec<Call>>>);
 
@@ -55,7 +68,9 @@ fn rig(params: Params, list: &[&str]) -> Rig {
         Box::new(socket.clone()),
         Box::new(lists()),
         params,
-    );
+    )
+    .expect("start");
+    d.set_ranker(Box::new(script.clone()));
     d.set_unconfirmed(Some(list.iter().map(|s| s.to_string()).collect()));
     Rig { d, socket, script }
 }

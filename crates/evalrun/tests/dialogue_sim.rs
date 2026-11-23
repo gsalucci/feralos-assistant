@@ -42,7 +42,7 @@ fn the_null_build_scores_zero_resolved_without_the_guided_form() {
         params: Params::default(),
         null_build: true,
         lists: Default::default(),
-        ranker: None,
+        ranker: EmbedRanker::default().into(),
     };
     let p = empty_store(cat.clone(), "null");
     let reqs = dev();
@@ -72,7 +72,7 @@ fn a_build_that_proposes_the_first_candidate_as_certain_shows_wrong_changes_unde
         params,
         null_build: false,
         lists: Default::default(),
-        ranker: None,
+        ranker: EmbedRanker::default().into(),
     };
     let p = empty_store(cat.clone(), "mutant");
     let reqs = dev();
@@ -103,7 +103,7 @@ fn a_confirmation_the_person_never_gives_resolves_no_change() {
         params: Params::default(),
         null_build: false,
         lists: Default::default(),
-        ranker: None,
+        ranker: EmbedRanker::default().into(),
     };
     let p = empty_store(cat.clone(), "noanswer");
     let outs = run_set(&sim, &dev(), Person::Careful, &p);
@@ -248,4 +248,16 @@ fn the_priority_gate_counts_wrong_changes_that_ran_unconfirmed_apart() {
     assert!(run(&one, &zero).contains("ACCEPTED"));
     assert!(run(&one, &one).contains("ACCEPTED"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_measuring_commands_refuse_to_switch_the_embedding_reading_off() {
+    for args in [
+        vec!["sim", "--answers", "/dev/null", "--embed", "none"],
+        vec!["sim", "--answers", "/dev/null", "--embed-top", "0"],
+    ] {
+        let args: Vec<String> = args.into_iter().map(String::from).collect();
+        let e = evalrun::dialoguecmd::command(&args).unwrap_err();
+        assert!(e.contains("switched off"), "{args:?}: {e}");
+    }
 }

@@ -350,6 +350,39 @@ impl Proposer for ScriptedProposer {
     }
 }
 
+/// The ranking a run is given: shared, so that one ranker serves every dialogue of a run.
+#[derive(Clone)]
+pub struct SimRanker(pub Rc<RefCell<dyn assistant::dialogue::Ranker>>);
+
+impl assistant::dialogue::Ranker for SimRanker {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        self.0.borrow_mut().rank(request)
+    }
+}
+
+impl From<EmbedRanker> for SimRanker {
+    fn from(r: EmbedRanker) -> SimRanker {
+        SimRanker(Rc::new(RefCell::new(r)))
+    }
+}
+
+/// TEST ONLY, for the margin control of "When is a candidate certain": the stand-in's answer is
+/// ranked first for every request, so that the embedding reading never rejects it and only the
+/// margin is measured. It reads the script the stand-in answers from. It is built by the
+/// measuring command alone: the shipped path has no way to install it.
+pub struct AnswerFirstRanker(pub Rc<RefCell<BTreeMap<(String, String), Value>>>);
+
+impl assistant::dialogue::Ranker for AnswerFirstRanker {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        self.0
+            .borrow()
+            .iter()
+            .find(|((_, r), _)| r == request)
+            .and_then(|(_, v)| v["action"].as_str())
+            .map(|a| vec![a.to_string()])
+    }
+}
+
 struct Mock;
 
 impl Ursine for Mock {
@@ -511,8 +544,9 @@ pub struct Sim<'a> {
     pub null_build: bool,
     /// What the daemon would list (a fixture in the simulation).
     pub lists: StaticLists,
-    /// The embedding ranking, when the reading is in use.
-    pub ranker: Option<EmbedRanker>,
+    /// The embedding ranking. The reading cannot be switched off, so a run always has one: the
+    /// recorded rankings of the shipped path, or the test-only ranking of the margin control.
+    pub ranker: SimRanker,
 }
 
 impl Sim<'_> {
@@ -528,10 +562,9 @@ impl Sim<'_> {
             Box::new(Mock),
             Box::new(self.lists.clone()),
             self.params,
-        );
-        if let Some(r) = &self.ranker {
-            d.set_ranker(Box::new(r.clone()));
-        }
+        )
+        .expect("the settings of a run are checked when it is loaded");
+        d.set_ranker(Box::new(self.ranker.clone()));
         let gold_act = first_gold_action(&req.gold);
         let mut o = Outcome {
             id: req.id.clone(),

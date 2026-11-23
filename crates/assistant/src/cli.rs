@@ -259,12 +259,14 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         Box::new(Recorder),
         Box::new(lists),
         params,
-    );
-    if let Some(p) = rankings {
-        d.set_ranker(Box::new(crate::dialogue::RecordedRanker::open(
-            std::path::Path::new(&p),
-        )?));
-    }
+    )?;
+    // the embedding reading cannot be switched off: no ranking file, no start
+    let Some(p) = rankings else {
+        return Err("--rankings FILE is required: the embedding reading cannot be switched off".into());
+    };
+    d.set_ranker(Box::new(crate::dialogue::RecordedRanker::open(
+        std::path::Path::new(&p),
+    )?));
     let mut now = 0u64;
     let mut hidden = false;
     for raw in script.lines() {

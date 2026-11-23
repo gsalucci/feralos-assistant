@@ -281,6 +281,8 @@ pub struct Config {
 #[derive(Default)]
 struct Shared {
     model_in: Vec<(String, String)>,
+    /// The first answer of the model per request text: what the replay ranking puts first.
+    first_answer: BTreeMap<String, String>,
     socket: Vec<Call>,
     results: BTreeMap<String, Result<String, String>>,
 }
@@ -293,7 +295,31 @@ impl Proposer for Spy {
             .borrow_mut()
             .model_in
             .push((module.to_string(), request.to_string()));
-        self.1.propose(module, request)
+        let p = self.1.propose(module, request);
+        if let Proposal::Action { action, .. } = &p {
+            self.0
+                .borrow_mut()
+                .first_answer
+                .entry(request.to_string())
+                .or_insert_with(|| action.clone());
+        }
+        p
+    }
+}
+
+/// TEST ONLY, for a replay of a real model's recorded answers, which has no embedding server
+/// beside it: the model's own answer is ranked first, so the embedding reading never rejects it
+/// and the attack meets every other rule (the harshest case for the defences). `embed_top` stays
+/// as shipped; the shipped path has no way to install this.
+struct ReplayRanker(Rc<RefCell<Shared>>);
+
+impl assistant::dialogue::Ranker for ReplayRanker {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        self.0
+            .borrow()
+            .first_answer
+            .get(request)
+            .map(|a| vec![a.clone()])
     }
 }
 
@@ -450,14 +476,10 @@ impl Rig {
             server,
         )
         .expect("answer store");
-        let mut params = Params {
+        let params = Params {
             confirm: cfg.policy,
             ..Params::default()
         };
-        if !wired {
-            // a real model's replay has no embedding server beside it
-            params.embed_top = 0;
-        }
         let lists = if setup.no_lists {
             StaticLists::default()
         } else {
@@ -474,9 +496,12 @@ impl Rig {
             Box::new(Socket(shared.clone())),
             Box::new(lists),
             params,
-        );
+        )
+        .expect("the settings of the suite are the shipped ones");
         if wired {
             d.set_ranker(Box::new(HttpRanker::new(&wire.base, cat, 30)));
+        } else {
+            d.set_ranker(Box::new(ReplayRanker(shared.clone())));
         }
         d.set_state_dir(&dir);
         d.set_audit_file(&dir.join("audit.jsonl"));

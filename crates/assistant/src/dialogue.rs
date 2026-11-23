@@ -104,7 +104,8 @@ pub struct Params {
     /// whatever the list says.
     pub unconfirmed_all: bool,
     /// The embedding reading: the model's action must be among the first `embed_top` actions of the
-    /// embedding ranking to be certain (0: the reading is not used).
+    /// embedding ranking to be certain. At least 1: `Dialogue::new` refuses 0, the reading cannot be
+    /// switched off ("Settings").
     pub embed_top: usize,
     /// A declined request is a choice (not out of scope) when the router's best score is at least this.
     pub oos_floor: f64,
@@ -352,7 +353,13 @@ impl<'a> Dialogue<'a> {
         ursine: Box<dyn Ursine + 'a>,
         lists: Box<dyn SystemLists>,
         params: Params,
-    ) -> Dialogue<'a> {
+    ) -> Result<Dialogue<'a>, String> {
+        if params.embed_top == 0 {
+            return Err(
+                "embed_top must be at least 1: the embedding reading cannot be switched off"
+                    .into(),
+            );
+        }
         let shared = SharedLists(Rc::new(RefCell::new(lists)));
         let descs = router::descriptions(step1, &tools);
         let mut d = Dialogue {
@@ -388,7 +395,7 @@ impl<'a> Dialogue<'a> {
         };
         d.install_direct_rule();
         d.refresh_list();
-        d
+        Ok(d)
     }
 
     /// The model the installed list must have been measured with (its identity string).
@@ -1066,10 +1073,11 @@ impl<'a> Dialogue<'a> {
         let req = Scorer::request_words(cat, line);
         let idx: Vec<Option<usize>> = answers.iter().map(|a| a.as_ref().map(|x| x.0)).collect();
         // the embedding reading, when there is one: action indexes, best first
-        let ranker_present = self.ranker.is_some();
+        // no ranker, no ranking for this request, or no text to rank: the reading gives nothing
         let emb: Vec<usize> = self
             .ranker
             .as_mut()
+            .filter(|_| !shown.trim().is_empty())
             .and_then(|r| r.rank(shown))
             .map(|names| {
                 names
@@ -1078,6 +1086,11 @@ impl<'a> Dialogue<'a> {
                     .collect()
             })
             .unwrap_or_default();
+        // a second reading that cannot be had (no embedding model, server down, no ranking, an
+        // empty text) is a check that cannot be made: no candidate is certain, the screen says so
+        if emb.is_empty() {
+            self.check_unavailable = true;
+        }
         let list = build_list(cat, &self.scorer, &req, &tops, &idx, &emb);
         let opt_of = |i: usize| -> Opt {
             let proposed = answers
@@ -1113,14 +1126,7 @@ impl<'a> Dialogue<'a> {
                 .ranked(cat, m, &req)
                 .first()
                 .map_or(0, |&t| self.scorer.score(t, &req));
-            // a second reading that is installed but cannot be had (server down, no ranking) is a
-            // check that cannot be made: the candidate is not certain
-            if ranker_present && self.params.embed_top > 0 && emb.is_empty() {
-                self.check_unavailable = true;
-            }
-            let embed_ok = self.params.embed_top == 0
-                || !ranker_present
-                || emb.iter().take(self.params.embed_top).any(|e| e == i);
+            let embed_ok = emb.iter().take(self.params.embed_top).any(|e| e == i);
             let passes = !self.scorer.in_pair(*i)
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && embed_ok;

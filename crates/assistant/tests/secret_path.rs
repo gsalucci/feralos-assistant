@@ -100,7 +100,8 @@ fn rig(tag: &str, policy: ConfirmPolicy) -> Rig {
             confirm: policy,
             ..Params::default()
         },
-    );
+    )
+    .expect("start");
     d.set_ranker(Box::new(SpyRanker(seen.clone())));
     d.set_state_dir(&dir);
     d.set_audit_file(&dir.join("audit.jsonl"));

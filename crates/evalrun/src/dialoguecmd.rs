@@ -66,7 +66,7 @@ struct Env {
     store: Rc<RefCell<AnswerStore>>,
     params: Params,
     lists: assistant::lists::StaticLists,
-    ranker: Option<EmbedRanker>,
+    ranker: EmbedRanker,
 }
 
 fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
@@ -169,13 +169,17 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
         None => load_fixture(&root().join("data/fixtures/feralos-lists.json"))
             .map_err(|e| format!("{e} (give --lists FILE, or --lists none)"))?,
     };
+    // the embedding reading cannot be switched off ("Settings"): no ranking file, no run
+    if params.embed_top == 0 {
+        return Err("--embed-top: at least 1, the embedding reading cannot be switched off".into());
+    }
     let ranker = match f.get("embed") {
-        Some("none") => None,
-        Some(p) => Some(EmbedRanker::open(Path::new(p))?),
-        None => Some(
-            EmbedRanker::open(&root().join("results/dialogue/embed-ranks.jsonl"))
-                .map_err(|e| format!("{e} (give --embed FILE, or --embed none)"))?,
-        ),
+        Some("none") => {
+            return Err("--embed none: the embedding reading cannot be switched off".into())
+        }
+        Some(p) => EmbedRanker::open(Path::new(p))?,
+        None => EmbedRanker::open(&root().join("results/dialogue/embed-ranks.jsonl"))
+            .map_err(|e| format!("{e} (give --embed FILE)"))?,
     };
     Ok(Env {
         cat,
@@ -268,7 +272,7 @@ fn sim(f: &Flags) -> Result<String, String> {
         params: env.params,
         null_build: f.get("null").is_some(),
         lists: env.lists.clone(),
-        ranker: env.ranker.clone(),
+        ranker: env.ranker.clone().into(),
     };
     let proposer = StoreProposer(env.store.clone());
     let mut s = String::new();
@@ -445,10 +449,10 @@ fn wrong_answer(
 }
 
 fn margin_control(f: &Flags) -> Result<String, String> {
-    // the control isolates the margin: no embedding reading, no fixture lists
+    // the control isolates the margin: the embedding reading is held neutral by a test-only
+    // ranking (the stand-in's answer first), `embed_top` stays as shipped and the start check is
+    // not bypassed; no fixture lists
     let mut env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
-    env.params.embed_top = 0;
-    env.ranker = None;
     env.lists = Default::default();
     env.params.decline = Decline::OutOfScope;
     env.params.reads = ReadPolicy::Direct;
@@ -547,7 +551,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
             params,
             null_build: false,
             lists: env.lists.clone(),
-            ranker: env.ranker.clone(),
+            ranker: SimRanker(Rc::new(RefCell::new(AnswerFirstRanker(script.0.clone())))),
         };
         let mut counts: BTreeMap<&str, [u32; 4]> = BTreeMap::new();
         let mut right_turns = 0;
@@ -712,8 +716,10 @@ fn signals(f: &Flags) -> Result<String, String> {
         };
         let emb = env
             .ranker
-            .as_ref()
-            .and_then(|rk| rk.0.borrow().get(&r.request).cloned())
+            .0
+            .borrow()
+            .get(&r.request)
+            .cloned()
             .unwrap_or_default();
         let at = match &prop {
             Proposal::Action { action, .. } => emb.iter().position(|n| n == action),
@@ -1100,7 +1106,7 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
         params: env.params,
         null_build: false,
         lists: env.lists.clone(),
-        ranker: env.ranker.clone(),
+        ranker: env.ranker.clone().into(),
     };
     let proposer = StoreProposer(env.store.clone());
     let outs = run_set(&sim, &env.reqs, Person::Careful, &proposer);
