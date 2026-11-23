@@ -42,6 +42,7 @@ dependencies = [
  "sha2",
  "toolgen",
  "unicode-general-category",
+ "unicode-normalization",
  "unicode-script",
  "unicode-security",
  "ursine-api",

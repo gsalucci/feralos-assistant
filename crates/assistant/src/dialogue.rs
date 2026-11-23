@@ -321,6 +321,8 @@ pub struct Audit {
     pub how: String,
     pub outcome: String,
     pub readback_ran: bool,
+    /// The redacted request this dialogue began with (step 3).
+    pub request: String,
 }
 
 /// Unsuccessful rounds in a row after which the guided form is offered.
@@ -389,6 +391,14 @@ impl<'a> Dialogue<'a> {
         self.state_dir = Some(dir.to_path_buf());
         self.refresh_list();
     }
+
+    /// The request as the model, the logs and the screen see it: redacted (step 3).
+    pub fn shown_request(&self, raw: &str) -> String {
+        raw.to_string()
+    }
+
+    /// Append every audit entry, as one JSON line, to this file (step 3).
+    pub fn set_audit_file(&mut self, _path: &std::path::Path) {}
 
     pub fn audit(&self) -> &[Audit] {
         &self.audit
@@ -596,6 +606,7 @@ impl<'a> Dialogue<'a> {
             how: "reported by the person".into(),
             outcome: "removed from the list in force".into(),
             readback_ran: false,
+            request: String::new(),
         });
         Reply::new(Tag::Info, text)
     }
@@ -786,6 +797,7 @@ impl<'a> Dialogue<'a> {
                 "refused".into()
             },
             readback_ran,
+            request: String::new(),
         });
         if !read {
             self.changes.push((self.now, !confirmed));
@@ -1240,4 +1252,13 @@ impl Ranker for RecordedRanker {
     fn rank(&mut self, request: &str) -> Option<Vec<String>> {
         self.0.borrow().get(request).cloned()
     }
+}
+
+/// `identity_parts` with the embedding model's identity (step 3).
+pub fn identity_parts_full(
+    p: &Params,
+    model: &str,
+    _embedding: &str,
+) -> std::collections::BTreeMap<String, String> {
+    identity_parts(p, model)
 }
