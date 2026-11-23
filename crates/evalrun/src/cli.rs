@@ -344,6 +344,9 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     if routed && f.contains_key("--step-one") {
         return Err("--step-one does not apply to routed".into());
     }
+    if !(gated || routed) && f.contains_key("--step-one") {
+        return Err("--step-one needs --strategy two_step_gated".into());
+    }
     let constrain = match need("--constrain")? {
         "on" => true,
         "off" => false,

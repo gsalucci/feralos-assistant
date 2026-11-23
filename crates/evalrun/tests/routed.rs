@@ -346,9 +346,25 @@ fn routed_refuses_flags_it_never_runs() {
     assert!(err.contains("--router-text needs"), "{err}");
     let err = run_args(&["--strategy", "two_step_gated", "--router-text", "full"]).unwrap_err();
     assert!(err.contains("--router-text needs"), "{err}");
+    // Round 2: plain two_step never reads step-one modes, so it refuses them too.
+    for mode in ["labels", "router"] {
+        let err = run_args(&["--strategy", "two_step", "--step-one", mode]).unwrap_err();
+        assert!(err.contains("--step-one needs"), "{mode}: {err}");
+    }
     // Accepted: the flag is read by the router.
     for extra in [&["--strategy", "routed", "--router-text", "names"][..], &["--strategy", "two_step_gated", "--step-one", "router", "--router-text", "full"]] {
         let err = run_args(extra).unwrap_err();
         assert!(!err.contains("needs --strategy") && !err.contains("only"), "{err}");
     }
+}
+
+/// Review round 2, F003: the benchmark container name carries the port, and a live container of
+/// that name is refused before the cleanup trap exists (the trap would remove it).
+#[test]
+fn benchmark_container_name_has_the_port_and_a_live_one_is_not_removed() {
+    let script = std::fs::read_to_string(root().join("bench/routed-timing.sh")).unwrap();
+    assert!(script.contains("-$port\nname=\"fa-routed-$tag\""), "port in the name");
+    let guard = script.find("is running").expect("live-container guard");
+    let trap = script.find("trap cleanup EXIT").expect("trap");
+    assert!(guard < trap, "guard before the trap");
 }

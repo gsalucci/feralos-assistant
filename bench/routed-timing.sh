@@ -51,9 +51,11 @@ cleanup() {
   docker run --rm -v "$slots:/s" "$IMAGE" sh -c 'rm -rf /s/* /s/.[!.]*' >/dev/null 2>&1 || true
   rmdir "$slots" 2>/dev/null || true
 }
+# A live container of this name belongs to another run: refuse before the cleanup trap can remove it.
+[ -z "$(docker ps -q -f "name=^$name\$")" ] || die "container $name is running (same model, memory limit and port): use another --port"
+docker rm -f "$name" >/dev/null 2>&1 || true
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-docker rm -f "$name" >/dev/null 2>&1 || true
 
 load1() { cut -d' ' -f1 /proc/loadavg; }
 # Wait up to 20 minutes for a quiet machine (one-minute load under 3); print quiet or busy.
