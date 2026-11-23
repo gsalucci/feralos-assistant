@@ -892,10 +892,17 @@ pub fn report(rows: &[Row], configs: &[Config]) -> String {
 pub fn command(args: &[String]) -> Result<String, String> {
     if args.first().map(String::as_str) == Some("ranker-check") {
         // the live embedding reading against a real `llama-server --embedding`: the first actions of a ranking
-        let (endpoint, text) = (args.get(1).ok_or("ENDPOINT TEXT")?, args.get(2).ok_or("ENDPOINT TEXT")?);
+        let (endpoint, text) = (
+            args.get(1).ok_or("ENDPOINT TEXT")?,
+            args.get(2).ok_or("ENDPOINT TEXT")?,
+        );
         let mut r = HttpRanker::new(endpoint, catalog(), 300);
-        let top = assistant::dialogue::Ranker::rank(&mut r, text).ok_or("the embedding server did not answer")?;
-        return Ok(format!("{}\n", top.iter().take(3).cloned().collect::<Vec<_>>().join(", ")));
+        let top = assistant::dialogue::Ranker::rank(&mut r, text)
+            .ok_or("the embedding server did not answer")?;
+        return Ok(format!(
+            "{}\n",
+            top.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
+        ));
     }
     if args.first().map(String::as_str) == Some("show") {
         return show(args.get(1).map_or("", String::as_str));
