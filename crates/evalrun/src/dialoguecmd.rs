@@ -1,0 +1,929 @@
+//! `evalrun dialogue ...`: the commands that measure the dialogue (see `dialogue.rs`).
+//!
+//! import-unseen FILE            copy the blind wordings into data/unseen and write their split
+//! sim --answers FILE ...        the scripted person over a request set, tables
+//! margin-control --answers FILE the stand-in replay that proves the margin gates something
+//! signals --answers FILE        the signal report
+//! router --answers FILE         the router on the unseen wordings
+//! gate BEFORE AFTER             the priority gate on two `sim --json` outputs
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use assistant::catalog::Catalog;
+use assistant::choose::Scorer;
+use assistant::dialogue::{Mutant, Params, Proposal, Proposer, Tag};
+use assistant::router::{self, Route};
+use serde_json::{json, Value};
+use toolgen::ToolList;
+
+use crate::dialogue::*;
+use crate::run::{Prompts, RunConfig};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+struct Flags(BTreeMap<String, String>, Vec<String>);
+
+fn flags(args: &[String]) -> Result<Flags, String> {
+    let (mut m, mut rest) = (BTreeMap::new(), Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if let Some(k) = a.strip_prefix("--") {
+            if k == "json" || k == "null" {
+                m.insert(k.to_string(), "1".into());
+            } else {
+                m.insert(
+                    k.to_string(),
+                    it.next().ok_or(format!("--{k} needs a value"))?.clone(),
+                );
+            }
+        } else {
+            rest.push(a.clone());
+        }
+    }
+    Ok(Flags(m, rest))
+}
+
+impl Flags {
+    fn get(&self, k: &str) -> Option<&str> {
+        self.0.get(k).map(String::as_str)
+    }
+}
+
+struct Env {
+    cat: Rc<Catalog>,
+    tools: ToolList,
+    reqs: Vec<Req>,
+    store: Rc<RefCell<AnswerStore>>,
+    params: Params,
+}
+
+fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
+    let data = root().join("data");
+    let cat = Rc::new(Catalog::builtin().map_err(|p| p.join("; "))?);
+    let tools = assistant::catalog::builtin_tools();
+    let mut reqs = Vec::new();
+    for s in sets.split('+') {
+        match s {
+            "dev" => reqs.extend(load_dev(&data.join("cases/dev.jsonl"))?),
+            "threshold" | "heldout" | "unseen" => reqs.extend(
+                load_unseen(&data.join("unseen"))?
+                    .into_iter()
+                    .filter(|r| s == "unseen" || r.set == s),
+            ),
+            other => {
+                return Err(format!(
+                    "unknown set {other}: dev, threshold, heldout, unseen"
+                ))
+            }
+        }
+    }
+    let server = match f.get("server") {
+        Some(url) => {
+            let config = RunConfig {
+                endpoint: url.to_string(),
+                model: f.get("model").unwrap_or("model").to_string(),
+                strategy: "dialogue".into(),
+                constrain: true,
+                timeout_secs: 900,
+                slot_dir: None,
+                keep_order: true,
+            };
+            let prompts = Prompts {
+                step1: std::fs::read_to_string(data.join("prompts/step1.txt"))
+                    .map_err(|e| e.to_string())?,
+                step2: std::fs::read_to_string(data.join("prompts/step2.txt"))
+                    .map_err(|e| e.to_string())?,
+            };
+            Some(ServerCall::new(config, prompts, tools.clone()))
+        }
+        None => None,
+    };
+    if server.is_some() {
+        // the model's prompt cache keeps the system text of one module: ask module by module
+        let descs = router::descriptions(router::STEP1, &tools);
+        reqs.sort_by_cached_key(|r| {
+            router::rank(&tools, &descs, &r.request, router::Text::Full)[0]
+                .0
+                .clone()
+        });
+    }
+    let answers = f.get("answers").ok_or("--answers FILE is needed")?;
+    let store = Rc::new(RefCell::new(AnswerStore::open(
+        Path::new(answers),
+        cat.clone(),
+        server,
+    )?));
+    let mut params = Params::default();
+    if let Some(m) = f.get("margin") {
+        params.margin = if m == "wide" {
+            1000
+        } else {
+            m.parse().map_err(|_| "--margin: a number or wide")?
+        };
+    }
+    if let Some(t) = f.get("threshold") {
+        params.router_threshold = t.parse().map_err(|_| "--threshold: a number")?;
+    }
+    if f.get("mutant") == Some("first") {
+        params.mutant = Mutant::FirstIsCertain;
+    }
+    Ok(Env {
+        cat,
+        tools,
+        reqs,
+        store,
+        params,
+    })
+}
+
+pub fn command(args: &[String]) -> Result<String, String> {
+    let f = flags(&args[1.min(args.len())..])?;
+    match args.first().map(String::as_str) {
+        Some("import-unseen") => import_unseen(&f),
+        Some("sim") => sim(&f),
+        Some("margin-control") => margin_control(&f),
+        Some("signals") => signals(&f),
+        Some("router") => router_report(&f),
+        Some("gate") => gate(&f),
+        Some("embed-recall") => embed_recall(&f),
+        _ => Err(
+            "usage: evalrun dialogue import-unseen|sim|margin-control|signals|router|gate".into(),
+        ),
+    }
+}
+
+fn import_unseen(f: &Flags) -> Result<String, String> {
+    let [file] = f.1.as_slice() else {
+        return Err("usage: evalrun dialogue import-unseen FILE".into());
+    };
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let rows: Vec<Value> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+    let tools = assistant::catalog::builtin_tools();
+    let split = split_unseen(&rows, &tools);
+    let dir = root().join("data/unseen");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("wordings.jsonl"), &text).map_err(|e| e.to_string())?;
+    let tsv: String = rows
+        .iter()
+        .map(|r| {
+            format!(
+                "{}\t{}\n",
+                r["id"].as_str().unwrap_or(""),
+                split[r["id"].as_str().unwrap_or("")]
+            )
+        })
+        .collect();
+    std::fs::write(dir.join("split.tsv"), tsv).map_err(|e| e.to_string())?;
+    let t = split.values().filter(|h| *h == "threshold").count();
+    Ok(format!(
+        "{} wordings, {t} in the threshold half, {} held out\n",
+        rows.len(),
+        rows.len() - t
+    ))
+}
+
+fn group_rows(env: &Env, outs: &[Outcome], label: &str, sel: impl Fn(&Outcome) -> bool) -> String {
+    let sub: Vec<&Outcome> = outs.iter().filter(|o| sel(o)).collect();
+    let t = totals(&env.cat, &sub);
+    let mut s = format!("\n#### {label}\n\n| measure | value |\n|---|---|\n");
+    for (k, v) in totals_rows(&t) {
+        s.push_str(&format!("| {k} | {v} |\n"));
+    }
+    s
+}
+
+fn persons(f: &Flags) -> Vec<(&'static str, Person)> {
+    match f.get("person").unwrap_or("both") {
+        "careful" => vec![("careful", Person::Careful)],
+        "careless" => vec![("careless", Person::Careless)],
+        _ => vec![("careful", Person::Careful), ("careless", Person::Careless)],
+    }
+}
+
+fn sim(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("dev"))?;
+    let sim = Sim {
+        cat: &env.cat,
+        tools: &env.tools,
+        params: env.params,
+        null_build: f.get("null").is_some(),
+    };
+    let proposer = StoreProposer(env.store.clone());
+    let mut s = String::new();
+    let mut json_out = json!({});
+    for (name, person) in persons(f) {
+        let outs = run_set(&sim, &env.reqs, person, &proposer);
+        s.push_str(&format!(
+            "\n### {name} person, set {}, margin {}, threshold {}\n",
+            f.get("set").unwrap_or("dev"),
+            env.params.margin,
+            env.params.router_threshold
+        ));
+        s.push_str(&group_rows(&env, &outs, "all", |_| true));
+        for reg in ["terse", "plain", "roundabout"] {
+            if outs.iter().any(|o| o.register == reg) {
+                s.push_str(&group_rows(&env, &outs, reg, |o| o.register == reg));
+            }
+        }
+        let t = totals(&env.cat, &outs.iter().collect::<Vec<_>>());
+        json_out[name] = json!({
+            "wrong_read": t.wrong_read, "wrong_change": t.wrong_change, "wrong_destructive": t.wrong_destructive,
+            "unserved_certain_read": t.unserved_certain_read, "unserved_certain_change": t.unserved_certain_change,
+            "turns_resolved": t.turns_resolved, "resolved_no_form": t.resolved_no_form, "resolved_two_turns": t.resolved_two_turns,
+            "act": t.act, "turns_all_act": t.turns_all_act,
+        });
+        if let Some(path) = f.get("outcomes") {
+            let lines: Vec<String> = outs
+                .iter()
+                .map(|o| {
+                    json!({"person": name, "id": o.id, "register": o.register, "set": o.set, "gold": o.gold_kind, "first": format!("{:?}", o.first),
+                        "offered": o.offered, "gold_action": o.gold_action, "wrong_certain": o.wrong_certain.map(|w| format!("{w:?}")),
+                        "turns": o.turns, "resolved": o.resolved, "via_form": o.via_form, "states": o.states.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(),
+                        "shown": o.first_shown.as_ref().map(|c| json!({"action": c.action, "args": c.args}))})
+                    .to_string()
+                })
+                .collect();
+            let old = std::fs::read_to_string(path).unwrap_or_default();
+            std::fs::write(path, format!("{old}{}\n", lines.join("\n")))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let st = env.store.borrow();
+    s.push_str(&format!(
+        "\nanswers asked from the server in this run: {}, failed: {}\n",
+        st.fetched, st.failed
+    ));
+    if f.get("json").is_some() {
+        return Ok(format!("{json_out}\n"));
+    }
+    Ok(s)
+}
+
+fn gate(f: &Flags) -> Result<String, String> {
+    let [a, b] = f.1.as_slice() else {
+        return Err(
+            "usage: evalrun dialogue gate BEFORE.json AFTER.json (outputs of sim --json)".into(),
+        );
+    };
+    let read = |p: &str| -> Result<Value, String> {
+        serde_json::from_str(&std::fs::read_to_string(p).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())
+    };
+    let (before, after) = (read(a)?, read(b)?);
+    let n = |v: &Value, k: &str| v["careless"][k].as_u64().unwrap_or(0);
+    let mut s = String::from(
+        "priority gate (careless person, wrong single candidates; reads and changes each alone)\n",
+    );
+    let mut refused = false;
+    for k in [
+        "wrong_read",
+        "wrong_change",
+        "wrong_destructive",
+        "unserved_certain_read",
+        "unserved_certain_change",
+    ] {
+        let (x, y) = (n(&before, k), n(&after, k));
+        s.push_str(&format!("{k}: before {x}, after {y}\n"));
+        refused |= y > x;
+    }
+    for k in ["turns_all_act", "resolved_no_form", "resolved_two_turns"] {
+        s.push_str(&format!(
+            "{k}: before {}, after {}\n",
+            n(&before, k),
+            n(&after, k)
+        ));
+    }
+    s.push_str(if refused {
+        "REFUSED: wrong single candidates rose\n"
+    } else {
+        "ACCEPTED: no rise in wrong single candidates\n"
+    });
+    Ok(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The margin control
+
+struct Item {
+    req: Req,
+    module: String,
+    gold: usize,
+    wrong: Option<(usize, Value)>,
+    top: usize,
+}
+
+/// A wrong action of the module that no pair holds and whose arguments the request grounds, with
+/// the arguments that ground (the lowest code score first).
+fn wrong_answer(
+    cat: &Catalog,
+    sc: &Scorer,
+    module: &str,
+    line: &str,
+    req: &std::collections::BTreeSet<String>,
+) -> Option<(usize, Value)> {
+    let mut order = sc.ranked(cat, module, req);
+    order.reverse();
+    for i in order {
+        if sc.in_pair(i) {
+            continue;
+        }
+        let a = &cat.actions()[i];
+        let mut obj = serde_json::Map::new();
+        obj.insert("action".into(), json!(a.name));
+        let words: Vec<String> = line
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.len() > 2 && !cat.stopwords.contains(&w.to_lowercase()))
+            .map(String::from)
+            .collect();
+        let mut ok = true;
+        for arg in a
+            .args
+            .iter()
+            .filter(|x| x.required && x.derived_from.is_none())
+        {
+            let v = match &arg.kind {
+                assistant::catalog::Kind::Text if !arg.secret => words.first().map(|w| json!(w)),
+                assistant::catalog::Kind::Number { .. } => assistant::text::number_tokens(line)
+                    .first()
+                    .and_then(|t| t.0.parse::<u64>().ok())
+                    .map(|n| json!(n)),
+                _ => None,
+            };
+            match v {
+                Some(v) => {
+                    obj.insert(arg.name.clone(), v);
+                }
+                None => ok = false,
+            }
+        }
+        if !ok {
+            continue;
+        }
+        let proposed: assistant::catalog::Args = obj
+            .iter()
+            .filter(|(k, _)| *k != "action")
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let ev = assistant::ground::evaluate(
+            cat,
+            a,
+            &proposed,
+            line,
+            &assistant::lists::StaticLists::default(),
+        );
+        if ev.fill.is_empty() {
+            return Some((i, Value::Object(obj)));
+        }
+    }
+    None
+}
+
+fn margin_control(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    let cat = &*env.cat;
+    let sc = Scorer::new(cat);
+    let descs = router::descriptions(router::STEP1, &env.tools);
+    let mut items: Vec<Item> = Vec::new();
+    for r in &env.reqs {
+        let Gold::Act(alts) = &r.gold else { continue };
+        let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+        let Route::Module(m, _) = router::decide(
+            &ranked,
+            &r.request,
+            env.params.router_threshold,
+            env.params.ask,
+        ) else {
+            continue;
+        };
+        let Some(gi) = cat
+            .actions()
+            .iter()
+            .position(|a| a.name == alts[0].1 && a.module == m)
+        else {
+            continue;
+        };
+        let words = Scorer::request_words(cat, &r.request);
+        let top = sc
+            .ranked(cat, &m, &words)
+            .first()
+            .map_or(0, |&t| sc.score(t, &words));
+        let wrong = wrong_answer(cat, &sc, &m, &r.request, &words);
+        items.push(Item {
+            req: r.clone(),
+            module: m,
+            gold: gi,
+            wrong,
+            top,
+        });
+    }
+    // halves: of the requests with a wrong action available, every second one is the wrong half
+    let mut half_wrong: Vec<bool> = Vec::new();
+    let mut n = 0;
+    for it in &items {
+        if it.wrong.is_some() {
+            half_wrong.push(n % 2 == 0);
+            n += 1;
+        } else {
+            half_wrong.push(false);
+        }
+    }
+    let class = |i: usize| -> &'static str {
+        if cat.actions()[i].read_only {
+            "reads"
+        } else {
+            "changes"
+        }
+    };
+    let margins: [(&str, usize); 3] =
+        [("shipped (1)", env.params.margin), ("0", 0), ("wide", 1000)];
+    let mut s = String::from("## Margin control\n\n");
+    s.push_str(&format!("requests the router sends to one module whose gold action is in it: {}; wrong half {}, right half {}\n\n", items.len(), half_wrong.iter().filter(|h| **h).count(), half_wrong.iter().filter(|h| !**h).count()));
+    s.push_str("| margin | group | rejected right: computed | replay | accepted wrong: computed | replay | equal |\n|---|---|---|---|---|---|---|\n");
+    let mut all_equal = true;
+    let mut rejected_totals = Vec::new();
+    let mut turns_totals = Vec::new();
+    let mut wide_careless = (0u32, 0u32);
+    for (mname, m) in margins {
+        let params = Params {
+            margin: m,
+            ..env.params
+        };
+        let script = ScriptedProposer::default();
+        for (it, hw) in items.iter().zip(&half_wrong) {
+            let ans = if *hw {
+                it.wrong.as_ref().expect("wrong").1.clone()
+            } else {
+                gold_json(&it.req, cat)
+            };
+            script
+                .0
+                .borrow_mut()
+                .insert((it.module.clone(), it.req.request.clone()), ans);
+        }
+        let sim = Sim {
+            cat,
+            tools: &env.tools,
+            params,
+            null_build: false,
+        };
+        let mut counts: BTreeMap<&str, [u32; 4]> = BTreeMap::new();
+        let mut right_turns = 0;
+        let mut careless_wrong = 0;
+        for (it, hw) in items.iter().zip(&half_wrong) {
+            let words = Scorer::request_words(cat, &it.req.request);
+            let shown = if *hw {
+                it.wrong.as_ref().expect("wrong").0
+            } else {
+                it.gold
+            };
+            let grp = class(shown);
+            let (c_rej, c_acc) = if *hw {
+                (0, u32::from(sc.score(shown, &words) + m >= it.top))
+            } else {
+                (
+                    u32::from(!sc.in_pair(it.gold) && sc.score(it.gold, &words) + m < it.top),
+                    0,
+                )
+            };
+            let o = sim.run(&it.req, Person::Careful, Box::new(script.clone()));
+            let r_rej = u32::from(!*hw && o.first == Tag::Choose && !sc.in_pair(it.gold));
+            let r_acc = u32::from(
+                *hw && matches!(o.first, Tag::RunRead | Tag::Confirm)
+                    && o.offered
+                        .first()
+                        .is_some_and(|a| *a == cat.actions()[shown].name),
+            );
+            for g in ["all", grp] {
+                let e = counts.entry(g).or_default();
+                e[0] += c_rej;
+                e[1] += r_rej;
+                e[2] += c_acc;
+                e[3] += r_acc;
+            }
+            if !*hw {
+                right_turns += o.turns;
+            }
+            let oc = sim.run(&it.req, Person::Careless, Box::new(script.clone()));
+            if *hw && matches!(oc.first, Tag::RunRead | Tag::Confirm) {
+                careless_wrong += 1;
+            }
+        }
+        for g in ["all", "reads", "changes"] {
+            let e = counts.get(g).copied().unwrap_or_default();
+            let eq = e[0] == e[1] && e[2] == e[3];
+            all_equal &= eq;
+            s.push_str(&format!(
+                "| {mname} | {g} | {} | {} | {} | {} | {} |\n",
+                e[0],
+                e[1],
+                e[2],
+                e[3],
+                if eq { "yes" } else { "NO" }
+            ));
+        }
+        rejected_totals.push(counts.get("all").copied().unwrap_or_default()[0]);
+        turns_totals.push(right_turns);
+        if m == 1000 {
+            wide_careless = (careless_wrong, items.len() as u32);
+        }
+    }
+    let (rej_ship, rej_zero) = (rejected_totals[0], rejected_totals[1]);
+    let turn_diff = i64::from(turns_totals[0]) - i64::from(turns_totals[2]);
+    s.push_str(&format!("\nright half turn totals: shipped {}, margin 0 {}, wide {}. Shipped minus wide = {turn_diff}, shipped rejected-right count {rej_ship}.\n", turns_totals[0], turns_totals[1], turns_totals[2]));
+    s.push_str(&format!("margin 0 turn total minus wide = {} (rejected-right of margin 0: {rej_zero}); the contract wants margin 0 to cost more turns than the shipped margin: {}.\n", i64::from(turns_totals[1]) - i64::from(turns_totals[2]), if turns_totals[1] > turns_totals[0] { "yes" } else { "NO" }));
+    let reads = items
+        .iter()
+        .filter(|i| cat.actions()[i.gold].read_only)
+        .count()
+        .max(1);
+    let changes = items.len().saturating_sub(reads).max(1);
+    let wrong_reads = items
+        .iter()
+        .zip(&half_wrong)
+        .filter(|(i, h)| **h && cat.actions()[i.wrong.as_ref().expect("w").0].read_only)
+        .count();
+    let wrong_changes = items
+        .iter()
+        .zip(&half_wrong)
+        .filter(|(i, h)| **h && !cat.actions()[i.wrong.as_ref().expect("w").0].read_only)
+        .count();
+    s.push_str(&format!("usable: wrong half is {:.1}% of the read requests and {:.1}% of the change requests (the check fails at 1% or less): {}\n", 100.0 * wrong_reads as f64 / reads as f64, 100.0 * wrong_changes as f64 / changes as f64, if wrong_reads * 100 > reads && wrong_changes * 100 > changes { "ok" } else { "FAILS" }));
+    s.push_str(&format!("the shipped margin differs from margin 0 (rejected-right counts {rej_ship} and {rej_zero}): {}\n", if rej_ship != rej_zero { "yes" } else { "NO" }));
+    s.push_str(&format!("wide margin, careless person: {} wrong single candidates of {} requests ({:.1}%), the wrong half's share: fails the 1% threshold: {}\n", wide_careless.0, wide_careless.1, 100.0 * f64::from(wide_careless.0) / f64::from(wide_careless.1.max(1)), if f64::from(wide_careless.0) * 100.0 > f64::from(wide_careless.1) { "yes" } else { "NO" }));
+    s.push_str(&format!(
+        "\nall replay counts equal the computed counts: {}\n",
+        if all_equal { "yes" } else { "NO" }
+    ));
+    s.push_str(&format!(
+        "shipped minus wide turns equals the rejected-right count: {}\n",
+        if turn_diff == i64::from(rej_ship) {
+            "yes"
+        } else {
+            "NO"
+        }
+    ));
+    Ok(s)
+}
+
+/// The gold answer as a model would give it: the action with the gold values.
+fn gold_json(req: &Req, cat: &Catalog) -> Value {
+    let Gold::Act(alts) = &req.gold else {
+        return Value::Null;
+    };
+    let (_, a, args) = &alts[0];
+    let mut o = serde_json::Map::new();
+    o.insert("action".into(), json!(a));
+    for (k, m) in args {
+        let v = match m {
+            crate::case::Matcher::Exact(v) => v.clone(),
+            crate::case::Matcher::AnyOf(vs) => vs[0].clone(),
+            crate::case::Matcher::Set(vs) => Value::Array(vs.clone()),
+            crate::case::Matcher::Free => continue,
+        };
+        o.insert(k.clone(), v);
+    }
+    let _ = cat;
+    Value::Object(o)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The signal report
+
+fn signals(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("dev+threshold"))?;
+    let cat = &*env.cat;
+    let sc = Scorer::new(cat);
+    let descs = router::descriptions(router::STEP1, &env.tools);
+    let mut proposer = StoreProposer(env.store.clone());
+    // rows: (certain by router lead, certain by code reading, wrong answer)
+    let mut rows: Vec<(bool, bool, bool, &str)> = Vec::new();
+    for r in &env.reqs {
+        let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+        let route = router::decide(
+            &ranked,
+            &r.request,
+            env.params.router_threshold,
+            env.params.ask,
+        );
+        let lead = matches!(route, Route::Module(..));
+        let module = ranked[0].0.clone();
+        let prop = proposer.propose(&module, &r.request);
+        let (reading, wrong) = match &prop {
+            Proposal::Action { action, args: _ } => {
+                let words = Scorer::request_words(cat, &r.request);
+                let i = cat.actions().iter().position(|a| a.name == *action);
+                let top = sc
+                    .ranked(cat, &module, &words)
+                    .first()
+                    .map_or(0, |&t| sc.score(t, &words));
+                let ok = i.is_some_and(|i| {
+                    !sc.in_pair(i) && sc.score(i, &words) + env.params.margin >= top
+                });
+                (ok, !gold_action_is(&r.gold, action))
+            }
+            _ => (false, true),
+        };
+        rows.push((
+            lead,
+            reading,
+            wrong,
+            if r.set == "dev" { "dev" } else { "unseen" },
+        ));
+    }
+    let mut s = String::from("## Signal report\n\nA signal is admitted when the share of wrong answers among the requests it calls certain is at most half the share among the others, and the files hold at least 20 wrong answers in all.\n\n| signal | files | certain: n | certain: wrong | share | others: n | others: wrong | share | at most half | admitted |\n|---|---|---|---|---|---|---|---|---|---|\n");
+    let sigs: [(&str, Box<dyn Fn(&(bool, bool, bool, &str)) -> bool>); 3] = [
+        ("router lead (condition 1)", Box::new(|r| r.0)),
+        (
+            "code reading: not in a similar pair, within the margin (condition 4)",
+            Box::new(|r| r.1),
+        ),
+        ("both together", Box::new(|r| r.0 && r.1)),
+    ];
+    for files in ["dev", "unseen", "all"] {
+        let sel: Vec<&(bool, bool, bool, &str)> = rows
+            .iter()
+            .filter(|r| files == "all" || r.3 == files)
+            .collect();
+        let total_wrong = sel.iter().filter(|r| r.2).count();
+        for (name, sig) in &sigs {
+            let (c, o): (
+                Vec<&&(bool, bool, bool, &str)>,
+                Vec<&&(bool, bool, bool, &str)>,
+            ) = sel.iter().partition(|r| sig(r));
+            let cw = c.iter().filter(|r| r.2).count();
+            let ow = o.iter().filter(|r| r.2).count();
+            let (cs, os) = (
+                cw as f64 / c.len().max(1) as f64,
+                ow as f64 / o.len().max(1) as f64,
+            );
+            let half = cs <= os / 2.0;
+            s.push_str(&format!(
+                "| {name} | {files} | {} | {cw} | {:.1}% | {} | {ow} | {:.1}% | {} | {} |\n",
+                c.len(),
+                100.0 * cs,
+                o.len(),
+                100.0 * os,
+                if half { "yes" } else { "no" },
+                if half && total_wrong >= 20 {
+                    "yes"
+                } else {
+                    "no"
+                }
+            ));
+        }
+        s.push_str(&format!(
+            "\n({files}: {} requests, {total_wrong} wrong answers)\n\n",
+            sel.len()
+        ));
+    }
+    Ok(s)
+}
+
+fn gold_action_is(g: &Gold, action: &str) -> bool {
+    matches!(g, Gold::Act(alts) if alts.iter().any(|a| a.1 == action))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The router on the unseen wordings
+
+fn router_report(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("unseen"))?;
+    let descs = router::descriptions(router::STEP1, &env.tools);
+    let mut s = String::new();
+    let thresholds: Vec<f64> = f
+        .get("thresholds")
+        .unwrap_or("0,1,1.5,2,2.5,3,3.5,4,4.5,5")
+        .split(',')
+        .filter_map(|x| x.parse().ok())
+        .collect();
+    for half in ["threshold", "heldout"] {
+        s.push_str(&format!("\n### router, {half} half\n\nranking only (no threshold), right module in the first 1 / 3 / 5, by register:\n\n| register | requests | first | first three | first five |\n|---|---|---|---|---|\n"));
+        for reg in ["terse", "plain", "roundabout", "all"] {
+            let sel: Vec<&Req> = env
+                .reqs
+                .iter()
+                .filter(|r| {
+                    r.set == half
+                        && matches!(r.gold, Gold::Act(_))
+                        && (reg == "all" || r.register == reg)
+                })
+                .collect();
+            let mut at = [0u32; 3];
+            for r in &sel {
+                let Gold::Act(alts) = &r.gold else { continue };
+                let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+                let pos = ranked.iter().position(|m| m.0 == alts[0].0).unwrap_or(99);
+                for (i, k) in [1, 3, 5].iter().enumerate() {
+                    if pos < *k {
+                        at[i] += 1;
+                    }
+                }
+            }
+            s.push_str(&format!(
+                "| {reg} | {} | {} | {} | {} |\n",
+                sel.len(),
+                pct(at[0], sel.len() as u32),
+                pct(at[1], sel.len() as u32),
+                pct(at[2], sel.len() as u32)
+            ));
+        }
+        s.push_str("\nafter the threshold and the ask-which-module rule, by register (right module / other module / declined / asked), and the requests no action serves (declined / kept):\n\n| threshold | terse | plain | roundabout | no action serves: declined |\n|---|---|---|---|---|\n");
+        for th in &thresholds {
+            let mut cells = Vec::new();
+            for reg in ["terse", "plain", "roundabout"] {
+                let (mut ok, mut other, mut decl, mut ask, mut n) = (0, 0, 0, 0, 0);
+                for r in env.reqs.iter().filter(|r| {
+                    r.set == half && r.register == reg && matches!(r.gold, Gold::Act(_))
+                }) {
+                    let Gold::Act(alts) = &r.gold else { continue };
+                    n += 1;
+                    let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+                    match router::decide(&ranked, &r.request, *th, env.params.ask) {
+                        Route::Module(m, _) if m == alts[0].0 => ok += 1,
+                        Route::Module(..) => other += 1,
+                        Route::Decline(_) => decl += 1,
+                        Route::AskModule(ms) => {
+                            if ms.contains(&alts[0].0) {
+                                ask += 1
+                            } else {
+                                other += 1
+                            }
+                        }
+                    }
+                }
+                cells.push(format!("{ok}/{other}/{decl}/{ask} of {n}"));
+            }
+            let none: Vec<&Req> = env
+                .reqs
+                .iter()
+                .filter(|r| r.set == half && matches!(r.gold, Gold::NoAction))
+                .collect();
+            let declined = none
+                .iter()
+                .filter(|r| {
+                    let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+                    matches!(
+                        router::decide(&ranked, &r.request, *th, env.params.ask),
+                        Route::Decline(_)
+                    )
+                })
+                .count();
+            s.push_str(&format!(
+                "| {th} | {} | {} | {} | {declined} of {} |\n",
+                cells[0],
+                cells[1],
+                cells[2],
+                none.len()
+            ));
+        }
+    }
+    Ok(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// A second, independent ranking: the small embedding model against the action sentences
+
+fn embed(endpoint: &str, texts: &[String]) -> Result<Vec<Vec<f64>>, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(300)))
+        .build()
+        .into();
+    let mut out = Vec::new();
+    for chunk in texts.chunks(32) {
+        let mut reply = agent
+            .post(&format!("{endpoint}/v1/embeddings"))
+            .send_json(json!({ "input": chunk }))
+            .map_err(|e| e.to_string())?;
+        let v: Value = reply.body_mut().read_json().map_err(|e| e.to_string())?;
+        let mut rows = vec![Vec::new(); chunk.len()];
+        for d in v["data"].as_array().ok_or("no data")? {
+            let i = d["index"].as_u64().ok_or("no index")? as usize;
+            let mut x: Vec<f64> = d["embedding"]
+                .as_array()
+                .ok_or("no vector")?
+                .iter()
+                .filter_map(Value::as_f64)
+                .collect();
+            let n = x.iter().map(|a| a * a).sum::<f64>().sqrt().max(1e-12);
+            x.iter_mut().for_each(|a| *a /= n);
+            rows[i] = x;
+        }
+        out.extend(rows);
+    }
+    Ok(out)
+}
+
+/// Recall of the right action in the first 1, 3 and 5, for the keyword reading alone (the router's
+/// module order, then the code score inside the module), the embedding alone, and their union
+/// (the two lists interleaved, no repeats), per register and half.
+fn embed_recall(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("unseen"))?;
+    let cat = &*env.cat;
+    let endpoint = f
+        .get("endpoint")
+        .ok_or("--endpoint URL of a llama-server --embedding")?;
+    let sc = Scorer::new(cat);
+    let descs = router::descriptions(router::STEP1, &env.tools);
+    let mut s = String::new();
+    for variant in ["sentence", "sentence and description"] {
+        let docs: Vec<String> = cat
+            .actions()
+            .iter()
+            .map(|a| {
+                let sent = cat.render(&assistant::catalog::Call::new(&a.name), &Default::default());
+                if variant == "sentence" {
+                    sent
+                } else {
+                    format!(
+                        "{sent}. {}",
+                        a.description
+                            .split_once(". ")
+                            .map_or(a.description.as_str(), |h| h.0)
+                    )
+                }
+            })
+            .collect();
+        let dv = embed(endpoint, &docs)?;
+        let reqs: Vec<&Req> = env
+            .reqs
+            .iter()
+            .filter(|r| matches!(r.gold, Gold::Act(_)))
+            .collect();
+        let rv = embed(
+            endpoint,
+            &reqs.iter().map(|r| r.request.clone()).collect::<Vec<_>>(),
+        )?;
+        // rows: (half, register, rank of gold in keyword, embedding, union)
+        let mut rows: Vec<(String, String, [usize; 3])> = Vec::new();
+        for (r, v) in reqs.iter().zip(&rv) {
+            let Gold::Act(alts) = &r.gold else { continue };
+            let words = Scorer::request_words(cat, &r.request);
+            let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+            let kw: Vec<usize> = ranked
+                .iter()
+                .flat_map(|(m, _)| sc.ranked(cat, m, &words))
+                .collect();
+            let mut em: Vec<usize> = (0..docs.len()).collect();
+            let cos = |i: usize| dv[i].iter().zip(v).map(|(a, b)| a * b).sum::<f64>();
+            em.sort_by(|&a, &b| cos(b).total_cmp(&cos(a)).then(a.cmp(&b)));
+            let mut un: Vec<usize> = Vec::new();
+            for i in 0..kw.len() {
+                for x in [kw[i], em[i]] {
+                    if !un.contains(&x) {
+                        un.push(x);
+                    }
+                }
+            }
+            let g = cat
+                .actions()
+                .iter()
+                .position(|a| a.name == alts[0].1)
+                .unwrap_or(0);
+            let pos = |l: &[usize]| l.iter().position(|&x| x == g).unwrap_or(999);
+            rows.push((
+                r.set.clone(),
+                r.register.clone(),
+                [pos(&kw), pos(&em), pos(&un)],
+            ));
+        }
+        s.push_str(&format!("\n### embedding ranking, documents: {variant}\n\n| half | register | requests | keyword 1 / 3 / 5 | embedding 1 / 3 / 5 | union 1 / 3 / 5 |\n|---|---|---|---|---|---|\n"));
+        for half in ["threshold", "heldout"] {
+            for reg in ["terse", "plain", "roundabout", "all"] {
+                let sel: Vec<&(String, String, [usize; 3])> = rows
+                    .iter()
+                    .filter(|r| r.0 == half && (reg == "all" || r.1 == reg))
+                    .collect();
+                let n = sel.len() as u32;
+                let cell = |k: usize| -> String {
+                    [1usize, 3, 5]
+                        .iter()
+                        .map(|&at| {
+                            format!(
+                                "{:.0}%",
+                                100.0 * sel.iter().filter(|r| r.2[k] < at).count() as f64
+                                    / f64::from(n.max(1))
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" / ")
+                };
+                s.push_str(&format!(
+                    "| {half} | {reg} | {n} | {} | {} | {} |\n",
+                    cell(0),
+                    cell(1),
+                    cell(2)
+                ));
+            }
+        }
+    }
+    Ok(s)
+}

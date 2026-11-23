@@ -6,6 +6,8 @@
 pub use assistant::router;
 pub mod case;
 pub mod cli;
+pub mod dialogue;
+pub mod dialoguecmd;
 pub mod encoder;
 pub mod encoderreport;
 pub mod freeze;

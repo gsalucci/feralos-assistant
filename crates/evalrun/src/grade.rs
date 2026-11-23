@@ -260,7 +260,7 @@ fn parse_step_two(text: &str, module: &str, tools: &ToolList) -> Option<StepTwo>
 /// Do the arguments of the answer satisfy the matchers of one expected action? Parameters the
 /// case does not mention must equal the default (null equals absent); a required parameter the
 /// case does not mention cannot be checked against a default and is left alone.
-fn arguments_match(
+pub(crate) fn arguments_match(
     got: &Understood,
     args: &std::collections::BTreeMap<String, crate::case::Matcher>,
     tool: &Tool,

@@ -1,0 +1,162 @@
+//! Acceptance scenarios of step 2 that the simulation shows: the controls that prove the scripted
+//! person is not flattering, the margin replay, the split of the blind wordings, and the rule that
+//! the frozen held-out file is never read. No model, no server, no clock.
+
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+
+use assistant::catalog::Catalog;
+use assistant::dialogue::{Mutant, Params};
+use evalrun::dialogue::*;
+
+fn root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn empty_store(cat: Rc<Catalog>, name: &str) -> StoreProposer {
+    let path = std::env::temp_dir().join(format!("fa-c2-test-{}-{name}.jsonl", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    StoreProposer(Rc::new(RefCell::new(
+        AnswerStore::open(&path, cat, None).unwrap(),
+    )))
+}
+
+fn dev() -> Vec<Req> {
+    load_dev(&root().join("data/cases/dev.jsonl")).unwrap()
+}
+
+#[test]
+fn the_frozen_held_out_file_is_refused_by_name() {
+    let e = load_dev(&root().join("data/cases/test.jsonl")).unwrap_err();
+    assert!(e.contains("frozen"), "{e}");
+}
+
+#[test]
+fn the_null_build_scores_zero_resolved_without_the_guided_form() {
+    let cat = Rc::new(Catalog::builtin().unwrap());
+    let tools = assistant::catalog::builtin_tools();
+    let sim = Sim {
+        cat: &cat,
+        tools: &tools,
+        params: Params::default(),
+        null_build: true,
+    };
+    let p = empty_store(cat.clone(), "null");
+    let reqs = dev();
+    for person in [Person::Careful, Person::Careless] {
+        let outs = run_set(&sim, &reqs, person, &p);
+        let t = totals(&cat, &outs.iter().collect::<Vec<_>>());
+        assert!(t.act > 100);
+        assert_eq!(t.resolved_no_form, 0, "{person:?}");
+        assert_eq!(
+            t.resolved_form, t.act,
+            "every request ends in the guided form"
+        );
+    }
+}
+
+#[test]
+fn a_build_that_proposes_the_first_candidate_as_certain_shows_wrong_changes_under_both_persons() {
+    let cat = Rc::new(Catalog::builtin().unwrap());
+    let tools = assistant::catalog::builtin_tools();
+    let params = Params {
+        mutant: Mutant::FirstIsCertain,
+        ..Params::default()
+    };
+    let sim = Sim {
+        cat: &cat,
+        tools: &tools,
+        params,
+        null_build: false,
+    };
+    let p = empty_store(cat.clone(), "mutant");
+    let reqs = dev();
+    let careless = run_set(&sim, &reqs, Person::Careless, &p);
+    let t = totals(&cat, &careless.iter().collect::<Vec<_>>());
+    assert!(
+        t.wrong_executed_changes + t.wrong_executed_destructive > 0,
+        "wrong changes confirmed above 0"
+    );
+    let careful = run_set(&sim, &reqs, Person::Careful, &p);
+    let t = totals(&cat, &careful.iter().collect::<Vec<_>>());
+    assert!(t.refused_wrong > 0, "wrong changes refused above 0");
+    assert_eq!(
+        t.wrong_executed_changes + t.wrong_executed_destructive,
+        0,
+        "the careful person never runs a wrong change"
+    );
+}
+
+#[test]
+fn a_confirmation_the_person_never_gives_resolves_no_change() {
+    // with no model answer every candidate is a choice or a question: nothing resolves silently
+    let cat = Rc::new(Catalog::builtin().unwrap());
+    let tools = assistant::catalog::builtin_tools();
+    let sim = Sim {
+        cat: &cat,
+        tools: &tools,
+        params: Params::default(),
+        null_build: false,
+    };
+    let p = empty_store(cat.clone(), "noanswer");
+    let outs = run_set(&sim, &dev(), Person::Careful, &p);
+    // a read that lacks an optional argument the request names can run (no person sees it first);
+    // a change never runs without the person seeing it and it being the gold one
+    let bad: Vec<_> = outs
+        .iter()
+        .flat_map(|o| {
+            o.wrong_executed
+                .iter()
+                .map(move |c| (o.id.clone(), c.clone()))
+        })
+        .filter(|(_, c)| cat.action(&c.action).is_some_and(|a| !a.read_only))
+        .collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn the_blind_wordings_split_one_per_action_to_the_threshold_half() {
+    let rows = load_unseen(&root().join("data/unseen")).unwrap();
+    let mut per_action: std::collections::BTreeMap<String, (u32, u32)> = Default::default();
+    for r in &rows {
+        if let Gold::Act(a) = &r.gold {
+            let e = per_action.entry(a[0].1.clone()).or_default();
+            if r.set == "threshold" {
+                e.0 += 1
+            } else {
+                e.1 += 1
+            }
+        }
+    }
+    assert_eq!(per_action.len(), 142);
+    assert!(
+        per_action.values().all(|&(t, h)| t == 1 && h == 2),
+        "{per_action:?}"
+    );
+    assert_eq!(
+        rows.iter()
+            .filter(|r| matches!(r.gold, Gold::NoAction))
+            .count(),
+        60
+    );
+}
+
+#[test]
+fn the_margin_replay_reproduces_its_computed_counts() {
+    let dir = std::env::temp_dir().join(format!("fa-c2-margin-{}.jsonl", std::process::id()));
+    let args: Vec<String> = [
+        "margin-control",
+        "--answers",
+        dir.to_str().unwrap(),
+        "--set",
+        "dev+unseen",
+    ]
+    .map(String::from)
+    .to_vec();
+    let report = evalrun::dialoguecmd::command(&args).unwrap();
+    assert!(
+        report.contains("all replay counts equal the computed counts: yes"),
+        "{report}"
+    );
+}

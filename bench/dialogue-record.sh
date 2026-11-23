@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Record one model's step-two answers for every request of the dialogue measurements (development
+# file and the blind wordings), through the engine at router threshold 0 so that every request
+# reaches the model of its top module. One container, named fa-c2-<tag>, removed at exit.
+# usage: bench/dialogue-record.sh <tag> <model file in /home/moze/Sources/feralos-assistant/models> <port 48730-48739>
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+tag=$1 file=$2 port=$3
+name="fa-c2-$tag"
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+docker run -d --name "$name" --cpuset-cpus 0-3 -p "127.0.0.1:$port:8080" \
+  -v /home/moze/Sources/feralos-assistant/models:/models:ro feralos-assistant-bench:edge \
+  llama-server -m "/models/$file" -t 4 -c 4096 --parallel 1 --load-mode none --cache-type-k f16 \
+  --cache-type-v f16 --jinja --chat-template-kwargs '{"enable_thinking":false}' --host 0.0.0.0 --port 8080 >/dev/null
+until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")" = 200 ]; do
+  [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || { echo "server died"; exit 1; }
+  sleep 0.5 # readiness poll interval
+done
+mkdir -p "$ROOT/results/dialogue"
+"$ROOT/target/release/evalrun" dialogue sim --set dev+unseen --threshold 0 --person careful \
+  --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
+  > "$ROOT/results/dialogue/$tag-record.log"
+tail -3 "$ROOT/results/dialogue/$tag-record.log"

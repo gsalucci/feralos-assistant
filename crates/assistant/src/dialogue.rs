@@ -155,7 +155,7 @@ pub struct Reply {
 }
 
 impl Reply {
-    fn new(tag: Tag, text: String) -> Reply {
+    pub fn new(tag: Tag, text: String) -> Reply {
         Reply {
             text,
             tag,
