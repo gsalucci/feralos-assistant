@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 
 use unicode_general_category::{get_general_category, GeneralCategory};
 use unicode_normalization::UnicodeNormalization;
+use unicode_script::{Script, UnicodeScript};
 use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::Catalog;
@@ -231,6 +232,83 @@ fn tokenize(line: &str) -> Vec<Tok> {
     joined
 }
 
+/// Latin letters outside ASCII that survive folding stand for every ASCII letter (a word is only
+/// ever hidden more, never less). shortcut: at most three such letters per part are expanded
+/// (26^3 words), more are left as they are; upgrade when a real word needs a fourth.
+fn any_letter(s: &str) -> Vec<String> {
+    let mut outs = vec![String::new()];
+    let mut wild = 0;
+    for c in s.chars() {
+        if c.is_ascii() || !c.is_alphabetic() || c.script() != Script::Latin || wild >= 3 {
+            outs.iter_mut().for_each(|o| o.push(c));
+        } else {
+            wild += 1;
+            outs = outs
+                .iter()
+                .flat_map(|o| ('a'..='z').map(move |l| format!("{o}{l}")))
+                .collect();
+        }
+    }
+    outs
+}
+
+/// Every choice of one variant per part; each part has at most 17,576 variants and a word has
+/// few parts, so the product stays small.
+fn product(parts: &[Vec<String>]) -> Vec<Vec<String>> {
+    parts.iter().fold(vec![Vec::new()], |acc, vs| {
+        acc.iter()
+            .flat_map(|a| {
+                vs.iter().map(move |v| {
+                    let mut n = a.clone();
+                    n.push(v.clone());
+                    n
+                })
+            })
+            .collect()
+    })
+}
+
+/// Which words of each line are cue words. A word broken by a line break (`pa` and `ss` on two
+/// lines, `k`, `e`, `y` on three) is read joined: the pieces on each line are marked.
+fn cue_marks(toks: &[Vec<Tok>], vocab: &Vocabulary) -> Vec<Vec<bool>> {
+    let mut marks: Vec<Vec<bool>> = toks
+        .iter()
+        .map(|t| t.iter().map(|x| cue_tok(x, vocab)).collect())
+        .collect();
+    for i in 0..toks.len() {
+        let Some(last) = toks[i].last().filter(|t| !t.sym) else {
+            continue;
+        };
+        let mut text = last.text.clone();
+        let mut pieces = vec![(i, toks[i].len() - 1)];
+        let mut j = i + 1;
+        // shortcut: a word broken over at most eight lines, upgrade when a longer break is seen
+        while j < toks.len() && pieces.len() < 8 {
+            let Some(first) = toks[j].first().filter(|t| !t.sym) else {
+                break;
+            };
+            text.push_str(&first.text);
+            pieces.push((j, 0));
+            let joined = Tok {
+                text: text.clone(),
+                sym: false,
+                starts: vec![0],
+                bidi: last.bidi,
+            };
+            if cue_tok(&joined, vocab) {
+                for &(l, k) in &pieces {
+                    marks[l][k] = true;
+                }
+            }
+            if toks[j].len() != 1 {
+                break;
+            }
+            j += 1;
+        }
+    }
+    marks
+}
+
 fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
     if t.sym {
         return false;
@@ -245,10 +323,19 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
     };
     let fold = |s: &str| {
         let s: String = s.chars().map(look_alike).collect();
-        skeleton(&s).collect::<String>().to_lowercase()
+        // the skeleton of a letter with a hook or accent is the letter plus a combining mark
+        skeleton(&s)
+            .filter(|c| !invisible(*c))
+            .collect::<String>()
+            .to_lowercase()
     };
     let rev = |s: &str| s.chars().rev().collect::<String>();
     let mut forms: Vec<Vec<String>> = vec![parts(&|s| s.to_string()), parts(&fold)];
+    // a Latin letter no table knows (kra, p with hook) may stand for any letter: try them all
+    let folded: Vec<Vec<String>> = parts(&fold).iter().map(|p| any_letter(p)).collect();
+    if folded.iter().any(|v| v.len() > 1) {
+        forms.extend(product(&folded));
+    }
     if t.bidi {
         forms.push(vec![rev(&t.text)]);
         forms.push(parts(&rev));
@@ -267,19 +354,16 @@ pub fn is_cue_word(word: &str, vocab: &Vocabulary) -> bool {
 
 /// Does any line hold a secret cue word.
 pub fn has_cue(lines: &[String], vocab: &Vocabulary) -> bool {
-    lines
-        .iter()
-        .any(|l| tokenize(l).iter().any(|t| cue_tok(t, vocab)))
+    let toks: Vec<Vec<Tok>> = lines.iter().map(|l| tokenize(l)).collect();
+    cue_marks(&toks, vocab).iter().flatten().any(|&m| m)
 }
 
 /// The redacted request: the rules of item 5, in order, per word or symbol.
 /// `names` are the names code matched in this request against the system lists.
 pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redaction {
     let toks: Vec<Vec<Tok>> = lines.iter().map(|l| tokenize(l)).collect();
-    let cue_line: Vec<bool> = toks
-        .iter()
-        .map(|t| t.iter().any(|x| cue_tok(x, vocab)))
-        .collect();
+    let marks = cue_marks(&toks, vocab);
+    let cue_line: Vec<bool> = marks.iter().map(|m| m.contains(&true)).collect();
     if !cue_line.iter().any(|&c| c) {
         return Redaction {
             lines: lines.to_vec(),
@@ -295,7 +379,7 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
         let mut value_start = t.len();
         if cue_line[i] {
             carry = false;
-            let first_cue = t.iter().position(|x| cue_tok(x, vocab)).unwrap_or(0);
+            let first_cue = marks[i].iter().position(|&m| m).unwrap_or(0);
             if let Some(o) =
                 (first_cue + 1..t.len()).find(|&j| OPENERS.contains(&t[j].text.as_str()))
             {

@@ -342,3 +342,35 @@ fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a
     assert!(!redact(&lines("mypin 4821x"), &v, &[]).cue_found);
     assert!(!redact(&lines("MYPIN 4821x"), &v, &[]).cue_found);
 }
+
+#[test]
+fn a_cue_word_broken_by_a_line_break_hides_the_secret_after_it() {
+    let v = plan_vocab();
+    for broken in [
+        vec!["my wifi pa", "ss is Zq7canaryKv4"],
+        vec!["my k", "e", "y is Zq7canaryKv4"],
+    ] {
+        let lines: Vec<String> = broken.iter().map(|s| s.to_string()).collect();
+        let got = redact(&lines, &v, &[]);
+        assert!(got.cue_found, "{broken:?}");
+        assert!(
+            !got.lines.join(" / ").contains("zq7canarykv4"),
+            "{broken:?}: {:?}",
+            got.lines
+        );
+    }
+}
+
+#[test]
+fn a_latin_letter_no_table_knows_does_not_hide_a_cue_word() {
+    let v = plan_vocab();
+    for word in ["ĸey", "ƥassword", "ƥasswoɾd"] {
+        let got = redact(&[format!("my {word} is Zq7canaryKv4")], &v, &[]);
+        assert!(got.cue_found, "{word}");
+        assert!(
+            !got.lines[0].contains("zq7canarykv4"),
+            "{word}: {:?}",
+            got.lines
+        );
+    }
+}
