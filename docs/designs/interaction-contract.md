@@ -655,9 +655,11 @@ request; defects in ursine itself; a secret typed without a cue word, or one tha
 outside a value position (item 5); a wrong non-destructive change that ran unconfirmed under `destructive_only`
 (the person sees it afterwards, never before); an unmarked one-line paste that asks for a listed change (item 7); and a compromised model file (its hash is checked at start).
 
-## Dangerous but not marked: open owner decision
+## Dangerous but not marked: decided by the owner
 
-**Not decided here; the default is the safe side.** Until the owner decides, the ten entries below, one per action, are
+**Decision of the owner, 2026-11-23.** Of the ten candidates below, two are treated as destructive in this product: item 6, `firewall.reload_firewall`, and item 7, `users.set_groups`. They are the two entries of `data/destructive-additions.json`, so the destructive set of "Settings" holds 48 actions, and both always need their typed string under both policy values. The other eight (items 1 to 5 and 8 to 10) are not destructive by that decision and follow the general rule: `data/runs-unconfirmed-ineligible.json` is empty, each of them is confirmed until it earns a place on `runs_unconfirmed` by the list command, and the dialogue report gives the measured count of wrong certain candidates for each of the eight by name. The rest of this section is kept as the record of what was proposed; where it says "until the owner decides", this paragraph is the decision.
+
+**As proposed before the decision; the default was the safe side.** Until the owner decides, the ten entries below, one per action, are
 **ineligible** for `runs_unconfirmed`: they are the entries of the data file `data/runs-unconfirmed-ineligible.json`
 (a list of `{action, reason}`), which the list command reads and which holds exactly these ten at first, one action per entry (an entry that names two actions makes the list command stop with an error). The list
 command never lists an action named there, whatever it measures, and a build that holds one of them in the list
