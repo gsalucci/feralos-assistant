@@ -6,7 +6,7 @@ Measured 2026-11-23 on the 340 development cases (`data/cases/dev.jsonl`: 140 `a
 
 `evalrun run --strategy routed` handles one request like this:
 
-1. **Router, no model call.** `router::rank` scores each module with BM25 against the request, over the module's `full` text (description line, action names, parameter names, first sentence of each action description). A best score under the threshold (default 5.0 since 2026-11-23, 4.5 before: see "2026-11-23: stemming defect") means decline: nothing is sent to the server, the record's step one names `none` and has zero tokens.
+1. **Router, no model call.** `router::rank` scores each module with BM25 against the request, over the module's `full` text (description line, action names, parameter names, first sentence of each action description). A best score under the threshold (default 4.5 since the settings of the held-out run, 5.0 from 2026-11-23 to then, 4.5 before: see "Settings fixed before the held-out run") means decline: nothing is sent to the server, the record's step one names `none` and has zero tokens.
 2. **One model call.** Step two of the module the router picked, answer forced to that module's schema (`--constrain on`). Step one's prompt is never sent. With `--slot-dir` the saved state of that step-two prompt is restored first, so `prepare-slots --strategy routed` saves the 21 step-two prefixes only (step one's state is skipped).
 3. **Two rules in code**, in this order: the optional-argument rule (`gated::drop_optional`: an optional argument whose parameter name the request does not mention is dropped) and the span check (`gated::span_gate`: a required free-text argument whose value does not occur in the request becomes `{"ask": "<parameter>"}`). The span check never sends a second request (the `two_step_gated` strategy retries a broken answer once; `routed` keeps one model call per request and grades a broken answer as it is).
 4. **Validation** with `ursine_api::Action` as in every strategy (`grade`).
@@ -16,7 +16,7 @@ Settings, all with the measured values as defaults, recorded in the run header a
 | flag | default | meaning |
 |---|---|---|
 | `--router-text names\|full` | `full` | text the router reads |
-| `--router-threshold <n>` | `5.0` | decline under this best score |
+| `--router-threshold <n>` | `4.5` | decline under this best score |
 | `--gates <list>` | `span,optional` | the two rules (`off` for none) |
 | `--step2-prompt <file>` | `data/prompts/step2.txt` | step-two wording; when given, the header carries `step2=<first 12 hex of its hash>` and `prompt_sha256` changes (also on `prompt` and `prepare-slots`) |
 | `--order given`, `--slot-dir <dir>` | as before | work unchanged |
@@ -337,3 +337,49 @@ cargo build --release
 ./target/release/evalrun gates router-misses data/cases/dev.jsonl full 5.0 group:0.7:1.0
 ./target/release/evalrun run --endpoint <address> --model <file> --cases data/cases/dev.jsonl --strategy routed --constrain on --timeout 900 --router-ask group:0.7:1.0 --out <run file>
 ```
+
+## Settings fixed before the held-out run (2026-11-23)
+
+Everything below was decided on `data/cases/dev.jsonl` (388 cases) alone. `data/cases/test.jsonl` was not run through any model, and no router command was run on it. From the commit that records `data/cases/test.sha256` nothing that is evaluated changes in response to the held-out results.
+
+### The decline threshold, on the whole development file
+
+The default 5.0 had been chosen on the fit half only, on a margin of one case; 4.5 was 5 better on the other half. Decided here on all 388 cases with the current router (Snowball stemmer, standard stop words, synonym file, ask-which-module rule `group:0.7:1.0`), `evalrun gates router-eval data/cases/dev.jsonl full <threshold> group:0.7:1.0`, decisions right of the router alone:
+
+| threshold | 3.5 | 4.0 | **4.5** | 5.0 | 5.5 | 6.0 |
+|---|---|---|---|---|---|---|
+| all 388 | 307 | 312 | **320** | 316 | 303 | 291 |
+| fit half (194) | 153 | 156 | 159 | 157 | 151 | 146 |
+| held-out half (194) | 154 | 156 | 161 | 159 | 152 | 145 |
+
+4.5 is best on all 388 cases, and on each half. No tie, so the tie rule (toward 4.5) was not needed. The default changes from 5.0 to 4.5 (`ROUTED_THRESHOLD` in `crates/evalrun/src/cli.rs`; the header test in `crates/evalrun/tests/routed.rs` expects `threshold=4.5`). Router alone at 4.5 on the 388 cases: `act` module right 148 of 159 (14 wrongly declined was 10 now), `none` declined 63, parameter asks right 93, module asks right 16.
+
+### The configuration that is measured
+
+| setting | value |
+|---|---|
+| strategy | `routed` |
+| router text | `full` |
+| router threshold | 4.5 |
+| gates | `span,optional` |
+| ask which module | `group:0.7:1.0` (ratio 0.7 from the fit half plateau, floor 1.0 set by reading), cues in `data/router-groups.txt` |
+| step-two prompt | `data/prompts/step2.txt` (default) |
+| thinking | off (`--chat-template-kwargs {"enable_thinking":false}`) |
+| answer | forced to the module schema (`--constrain on`) |
+| temperature, seed | 0, the fixed seed of `run.rs` |
+| timeout | `--timeout 900` |
+| server | `llama-server -t 4 -c 4096 --parallel 1 --cache-type-k f16 --cache-type-v f16 --jinja`, image `feralos-assistant-bench:edge` |
+| run header | `routed[text=full,threshold=4.5,gates=span+optional,ask=group(0.7,1)]` |
+
+### The development figure of this configuration
+
+`Qwen3-1.7B-IQ4_XS.gguf`, one live run on the 388 development cases, local container `fa-final-dev` pinned to processors 0-3, 4 threads, port 48720, one server at a time, removed after the run. Files: `results/final/Qwen3-1.7B-IQ4_XS-routed-dev.jsonl` and `.report.txt`.
+
+| | passes | interval |
+|---|---|---|
+| overall | 248 of 388 (0.639) | 0.590 to 0.685 |
+| `act` | 122 of 159 | |
+| `none` | 63 of 100 | |
+| `ambiguous` (parameter and module asks) | 63 of 129 | |
+
+Verdicts: pass 248, wrong_kind 114, wrong_module 1, wrong_action 6, wrong_arguments 19. A first run with this command had used a binary built before the threshold change (its header said `threshold=5`: 247 of 388); it was discarded and the run repeated with the rebuilt binary.

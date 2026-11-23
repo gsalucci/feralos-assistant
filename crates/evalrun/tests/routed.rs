@@ -291,7 +291,7 @@ fn the_command_line_records_the_settings() {
     );
     assert_eq!(
         a.header.strategy,
-        "routed[text=full,threshold=5,gates=span+optional,ask=group(0.7,1)]"
+        "routed[text=full,threshold=4.5,gates=span+optional,ask=group(0.7,1)]"
     );
     assert!(
         b.header.strategy.contains(",step2="),
