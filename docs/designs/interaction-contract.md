@@ -284,7 +284,7 @@ Every request ends in exactly one of five states. All of them are decided in cod
   as before; only values code offers are picks. Then: every argument grounded, a read runs
   and a change goes to "Confirm a change" with the full rendered sentence (a destructive one to the stronger
   confirmation), except that a listed non-destructive change runs directly under `destructive_only`, as a read
-  does (the pick is not a confirmation and none is needed); an argument missing, or present but not grounded
+  does (the pick is not a confirmation and none is needed), unless a name the person picked was shown cut, in which case it always goes to "Confirm a change" (see the cut-name rule in this item); an argument missing, or present but not grounded
   (the model's answer in another module, a
   code-scored action with no value, "sshd" taken from nowhere), goes to "Fill in" for that argument, for reads
   too. Nothing destructive, and nothing that needs confirmation, runs on a pick, and nothing runs on a pick with
@@ -814,11 +814,9 @@ Defences, each one a property of the code, each with a test:
    written, a stated miss, upgrade when a real word needs a fourth); (4) on a line that holds a direction override the
    word is also read backwards, whole and part by part; (5) with the invisible characters removed instead of
    replaced by a space (see the fold above). **A cue word broken across lines inside one message** is read
-   joined, on the lines of the request after input hygiene (item 7: for the joining, a line that is empty or holds only whitespace and invisible format characters (zero-width
-   space, byte-order mark, soft hyphen, direction marks) is skipped, so "the next line" is always the next line that
-   holds a visible character, and such a line between two pieces neither stops the joining nor counts as a piece): the last word of a line is joined with the first word of the next line, and of the
+   joined, on the same lines the redaction reads (those of input hygiene step (b), before control characters are removed; the joining never reads lines after step (c)). For the joining a line is first folded by steps (a) to (c) above, and a line that then holds no letter and no digit (an empty line, whitespace, invisible format characters, control characters, combining marks alone, any mix of them) is skipped, so "the next line" is always the next line that holds a letter or a digit, and such a line between two pieces neither stops the joining nor counts as a piece: the last word of a line is joined with the first word of the next line, and of the
    following lines while each holds a single word, up to eight pieces; when the joined word is a cue word every
-   piece is marked as a cue (`pa` and `ss` on two lines, `pa`, empty line, `ss` the same, `pa`, a line of only U+200B, `ss` the same, `k`, `e` and `y` on
+   piece is marked as a cue (`pa` and `ss` on two lines, `pa`, empty line, `ss` the same, `pa`, a line of only U+200B, `ss` the same, `pa`, a line of only U+0001, `ss` the same, `pa`, a line of only a combining mark (U+0301), `ss` the same, `k`, `e` and `y` on
    three). The joined word is one part, so a short stem must stand at its start. A ninth piece is not joined, a stated miss: the cue is then not found. The three limits of
    this item that come from the code, the three look-alike letters per part (3), the eight pieces and the
    200 characters of a paste-marked line (item 7), are starting values, awaiting the owner, like `MAX_OPTIONS`:
