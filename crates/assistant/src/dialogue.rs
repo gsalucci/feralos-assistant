@@ -120,16 +120,19 @@ pub enum ConfirmPolicy {
     DestructiveOnly,
 }
 
-pub const RUNS_UNCONFIRMED: &str = include_str!("../../../data/templates/runs-unconfirmed.txt");
+pub const RUNS_UNCONFIRMED: &str = include_str!("../../../data/runs-unconfirmed.json");
 
 /// The action names of the data file.
 pub fn runs_unconfirmed_list() -> BTreeSet<String> {
-    RUNS_UNCONFIRMED
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(String::from)
-        .collect()
+    let v: Value = serde_json::from_str(RUNS_UNCONFIRMED).expect("data/runs-unconfirmed.json");
+    v["actions"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// A deliberately broken build, for the controls of "How it is measured".
@@ -459,7 +462,11 @@ impl<'a> Dialogue<'a> {
             Err(e) => frame(&format!("ursine refused: {e}")),
         };
         let mut text = if read {
-            format!("{}\n{}", cat.showing_line(&call, &self.opts()), framed(&result))
+            format!(
+                "{}\n{}",
+                cat.showing_line(&call, &self.opts()),
+                framed(&result)
+            )
         } else {
             // a change: what ran, its consequence, what ursine said, then the state read back
             let inputs = ConfirmInputs {
@@ -492,7 +499,9 @@ impl<'a> Dialogue<'a> {
     /// own sentence; or the plain statement that the effect cannot be shown by a read.
     fn read_back(&mut self, call: &Call) -> String {
         let cat = self.cat;
-        let Some(ReadbackSpec::Read(rb)) = cat.action(&call.action).and_then(|a| a.readback.clone()) else {
+        let Some(ReadbackSpec::Read(rb)) =
+            cat.action(&call.action).and_then(|a| a.readback.clone())
+        else {
             return cat.say("not_verified", &[]);
         };
         let mut args = Args::new();
@@ -504,7 +513,10 @@ impl<'a> Dialogue<'a> {
                 None => return cat.say("not_verified", &[]),
             }
         }
-        let read = Call { action: rb.action, args };
+        let read = Call {
+            action: rb.action,
+            args,
+        };
         match self.ursine.execute(&read) {
             Ok(t) => format!("{}\n{}", cat.showing_line(&read, &self.opts()), frame(&t)),
             Err(_) => cat.say("check_failed", &[]),
@@ -611,14 +623,16 @@ impl<'a> Dialogue<'a> {
         }
         let answers: Vec<Option<(usize, Args)>> = tops
             .iter()
-            .map(|m| match (!declined).then(|| self.proposer.propose(m, line)) {
-                Some(Proposal::Action { action, args }) => cat
-                    .actions()
-                    .iter()
-                    .position(|a| a.name == action)
-                    .map(|i| (i, args)),
-                _ => None,
-            })
+            .map(
+                |m| match (!declined).then(|| self.proposer.propose(m, line)) {
+                    Some(Proposal::Action { action, args }) => cat
+                        .actions()
+                        .iter()
+                        .position(|a| a.name == action)
+                        .map(|i| (i, args)),
+                    _ => None,
+                },
+            )
             .collect();
         let req = Scorer::request_words(cat, line);
         let idx: Vec<Option<usize>> = answers.iter().map(|a| a.as_ref().map(|x| x.0)).collect();

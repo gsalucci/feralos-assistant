@@ -694,10 +694,12 @@ impl Sim<'_> {
             }
         }
         if matches!(req.gold, Gold::NoAction)
-            && !o
-                .states
-                .iter()
-                .any(|t| matches!(t, Tag::RunRead | Tag::RunChange | Tag::Confirm | Tag::Executed))
+            && !o.states.iter().any(|t| {
+                matches!(
+                    t,
+                    Tag::RunRead | Tag::RunChange | Tag::Confirm | Tag::Executed
+                )
+            })
         {
             o.resolved = o.states.contains(&Tag::OutOfScope);
         }

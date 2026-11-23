@@ -160,3 +160,30 @@ fn the_margin_replay_reproduces_its_computed_counts() {
         "{report}"
     );
 }
+
+#[test]
+fn the_list_command_lists_nothing_while_the_data_is_below_the_volume_the_rule_asks_for() {
+    // 60 distinct certain wordings and 10 on the threshold half per action: the files of today
+    // hold at most 3 wordings of one action, so the list is empty and the command says so
+    let path = std::env::temp_dir().join(format!("fa-c2-list-{}.jsonl", std::process::id()));
+    let args: Vec<String> = [
+        "unconfirmed-list",
+        "--answers",
+        path.to_str().unwrap(),
+        "--set",
+        "dev+unseen",
+    ]
+    .map(String::from)
+    .to_vec();
+    let report = evalrun::dialoguecmd::command(&args).unwrap();
+    assert!(report.contains("qualify: 0"), "{report}");
+    let listed = std::fs::read_to_string(root().join("data/runs-unconfirmed.json")).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&listed).unwrap();
+    assert_eq!(v["actions"].as_array().unwrap().len(), 0);
+    let rule: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("data/runs-unconfirmed-rule.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(rule["min_certain_wordings"], 60);
+    assert_eq!(rule["min_threshold_half_wordings"], 10);
+}

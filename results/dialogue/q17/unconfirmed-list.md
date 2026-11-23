@@ -1,65 +1,59 @@
 ## Actions that may run unconfirmed
 
-Rule: listed only when the setting (development requests and the threshold half) holds no wrong certain candidate for the action and at least 3 certain candidates. The held-out half only reports.
+Rule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least 60 distinct certain wordings, at least 10 of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file (0 entries). Wordings are counted after the normalisation of the plan.
 
-non-destructive changing actions: 46; observed as certain at least once: 27; qualify (minimum 3): 2
+non-destructive changing actions: 44 (the destructive set holds 48 actions); observed as certain at least once: 25; qualify: 0
 
-- with minimum 2: 9 qualify
-- with minimum 3: 2 qualify
-- with minimum 4: 0 qualify
-- with minimum 5: 0 qualify
-- with minimum 6: 0 qualify
+What the best action reached, to show how far the rule is from the data: Some((9, "bluetooth_action"))
 
-| module | action | certain (setting) | wrong (setting) | certain (held out) | wrong (held out) | listed |
-|---|---|---|---|---|---|---|
-| config | init | 2 | 1 | 2 | 1 | no |
-| config | set_module_switch | 0 | 0 | 0 | 0 | no |
-| config | set_update_auto | 0 | 0 | 0 | 0 | no |
-| packages_nix | add_nix_repository | 0 | 0 | 0 | 0 | no |
-| packages_nix | install | 3 | 0 | 0 | 0 | yes |
-| packages_nix | upgrade | 0 | 0 | 1 | 0 | no |
-| packages_apk | add_apk_repository | 2 | 2 | 1 | 1 | no |
-| packages_apk | install_apk | 0 | 0 | 0 | 0 | no |
-| packages_apk | list_apk_updates | 1 | 0 | 1 | 0 | no |
-| packages_flatpak | add_flatpak_remote | 1 | 0 | 0 | 0 | no |
-| packages_flatpak | install_flatpak | 0 | 0 | 0 | 0 | no |
-| printers | add_printer | 0 | 0 | 0 | 0 | no |
-| printers | add_printer_manual | 0 | 0 | 0 | 0 | no |
-| printers | set_default_printer | 2 | 0 | 1 | 0 | no |
-| printers | set_printer_options | 0 | 0 | 0 | 0 | no |
-| printers | pause_printer | 2 | 1 | 0 | 0 | no |
-| scanners | set_scanner_device | 1 | 0 | 1 | 0 | no |
-| scanners | set_scanner_discovery | 0 | 0 | 0 | 0 | no |
-| firewall | set_default_firewall_zone | 5 | 3 | 2 | 0 | no |
-| firewall | add_firewall_service | 0 | 0 | 0 | 0 | no |
-| firewall | add_firewall_port | 0 | 0 | 0 | 0 | no |
-| firewall | create_firewall_service | 0 | 0 | 0 | 0 | no |
-| firewall | reload_firewall | 2 | 0 | 2 | 0 | no |
-| services | service_action | 7 | 4 | 2 | 1 | no |
-| disks | mount_disk | 5 | 3 | 0 | 0 | no |
-| bluetooth | set_bluetooth_power | 0 | 0 | 0 | 0 | no |
-| bluetooth | scan_bluetooth | 2 | 0 | 2 | 0 | no |
-| bluetooth | bluetooth_action | 9 | 3 | 0 | 0 | no |
-| network | set_wifi_enabled | 0 | 0 | 1 | 0 | no |
-| network | connect_wifi | 0 | 0 | 0 | 0 | no |
-| network | connect_network | 3 | 0 | 0 | 0 | yes |
-| network | disconnect_network | 1 | 0 | 1 | 0 | no |
-| network | set_network_connection | 1 | 0 | 0 | 0 | no |
-| snapshots | create_snapshot | 3 | 3 | 0 | 0 | no |
-| snapshots | init_btrbk_config | 2 | 0 | 2 | 0 | no |
-| snapshots | set_btrbk_config | 0 | 0 | 0 | 0 | no |
-| users | create_user | 0 | 0 | 0 | 0 | no |
-| users | set_groups | 2 | 0 | 2 | 0 | no |
-| niri | set_niri_section | 2 | 2 | 2 | 2 | no |
-| booster | booster_config_set | 2 | 0 | 2 | 0 | no |
-| apparmor | apparmor_load | 0 | 0 | 0 | 0 | no |
-| apparmor | apparmor_remove | 0 | 0 | 2 | 0 | no |
-| apparmor | apparmor_reload_all | 2 | 0 | 2 | 0 | no |
-| apparmor | apparmor_profile_set | 0 | 0 | 0 | 0 | no |
-| apparmor | apparmor_notifications_enable | 3 | 1 | 1 | 0 | no |
-| apparmor | apparmor_autodep | 0 | 0 | 0 | 0 | no |
+| module | action | wordings held: development / threshold half / held-out half | lacks (50 / 10 / 10) | certain wordings (setting) | of them on the threshold half | wrong (setting) | certain wordings (held out) | wrong (held out) | listed |
+|---|---|---|---|---|---|---|---|---|---|
+| config | init | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 0 | 1 | 2 | 1 | no |
+| config | set_module_switch | 3 / 1 / 2 | 47 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| config | set_update_auto | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| packages_nix | add_nix_repository | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| packages_nix | install | 3 / 1 / 2 | 47 / 9 / 8 | 3 | 0 | 0 | 0 | 0 | no |
+| packages_nix | upgrade | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
+| packages_apk | add_apk_repository | 0 / 1 / 2 | 50 / 9 / 8 | 2 | 1 | 2 | 1 | 1 | no |
+| packages_apk | install_apk | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| packages_apk | list_apk_updates | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| packages_flatpak | add_flatpak_remote | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| packages_flatpak | install_flatpak | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| printers | add_printer | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| printers | add_printer_manual | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| printers | set_default_printer | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
+| printers | set_printer_options | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| printers | pause_printer | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 0 | 1 | 0 | 0 | no |
+| scanners | set_scanner_device | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| scanners | set_scanner_discovery | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| firewall | set_default_firewall_zone | 1 / 1 / 2 | 49 / 9 / 8 | 5 | 4 | 3 | 2 | 0 | no |
+| firewall | add_firewall_service | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| firewall | add_firewall_port | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| firewall | create_firewall_service | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| services | service_action | 5 / 1 / 2 | 45 / 9 / 8 | 7 | 1 | 4 | 2 | 1 | no |
+| disks | mount_disk | 1 / 1 / 2 | 49 / 9 / 8 | 5 | 2 | 3 | 0 | 0 | no |
+| bluetooth | set_bluetooth_power | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| bluetooth | scan_bluetooth | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 2 | 0 | no |
+| bluetooth | bluetooth_action | 6 / 1 / 2 | 44 / 9 / 8 | 9 | 0 | 3 | 0 | 0 | no |
+| network | set_wifi_enabled | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
+| network | connect_wifi | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| network | connect_network | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 0 | 0 | 0 | no |
+| network | disconnect_network | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 1 | 0 | 1 | 0 | no |
+| network | set_network_connection | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
+| snapshots | create_snapshot | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 0 | 3 | 0 | 0 | no |
+| snapshots | init_btrbk_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
+| snapshots | set_btrbk_config | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| users | create_user | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 2 | 2 | 2 | no |
+| booster | booster_config_set | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
+| apparmor | apparmor_load | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 2 | 0 | no |
+| apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
+| apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| apparmor | apparmor_notifications_enable | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 1 | 1 | 1 | 0 | no |
+| apparmor | apparmor_autodep | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 
-Per module (certain / wrong, setting; certain / wrong, held out):
+Per module, non-destructive changes shown as certain and wrong (setting: certain / wrong; held out: certain / wrong):
 
 | module | setting | held out |
 |---|---|---|
@@ -68,7 +62,7 @@ Per module (certain / wrong, setting; certain / wrong, held out):
 | booster | 2 / 0 | 2 / 0 |
 | config | 2 / 1 | 2 / 1 |
 | disks | 5 / 3 | 0 / 0 |
-| firewall | 7 / 3 | 4 / 0 |
+| firewall | 5 / 3 | 2 / 0 |
 | network | 5 / 0 | 2 / 0 |
 | niri | 2 / 2 | 2 / 2 |
 | packages_apk | 3 / 2 | 2 / 1 |
@@ -78,9 +72,9 @@ Per module (certain / wrong, setting; certain / wrong, held out):
 | scanners | 1 / 0 | 1 / 0 |
 | services | 7 / 4 | 2 / 1 |
 | snapshots | 5 / 3 | 2 / 0 |
-| users | 2 / 0 | 2 / 0 |
+| users | 0 / 0 | 0 / 0 |
 
-Wrong non-destructive changes that would have run, every case (held-out cases of a listed action remove it from the list):
+Wrong non-destructive changes that would have run, every case (a held-out case for a listed action removes it from the list):
 
 | request id | request | shown | gold | half | action listed |
 |---|---|---|---|---|---|

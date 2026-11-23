@@ -1,4 +1,0 @@
-# Actions that may run without a confirmation under the policy `destructive_only`: one action name
-# per line. Produced by `evalrun dialogue unconfirmed-list` from the measurements (never by hand):
-# an action is listed only when it had no wrong certain candidate and at least the minimum number of
-# certain candidates were observed. Any non-destructive change that is not listed is confirmed.

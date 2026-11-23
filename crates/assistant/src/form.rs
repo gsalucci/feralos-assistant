@@ -104,6 +104,9 @@ enum Read {
     Again,
 }
 
+/// Which actions run without a confirmation once complete.
+pub type DirectFn = std::rc::Rc<dyn Fn(&ActionInfo) -> bool>;
+
 pub struct Form<'a> {
     cat: &'a Catalog,
     lists: Box<dyn SystemLists>,
@@ -116,7 +119,7 @@ pub struct Form<'a> {
     confirm_reads: bool,
     /// Which actions run without a confirmation when they are complete (reads; with the policy
     /// `destructive_only` some changes too). A multi-line paste still confirms them.
-    direct: Option<std::rc::Rc<dyn Fn(&ActionInfo) -> bool>>,
+    direct: Option<DirectFn>,
 }
 
 fn canonical_number(s: &str) -> Option<u64> {
@@ -146,7 +149,7 @@ impl<'a> Form<'a> {
         }
     }
 
-    pub fn set_direct(&mut self, f: std::rc::Rc<dyn Fn(&ActionInfo) -> bool>) {
+    pub fn set_direct(&mut self, f: DirectFn) {
         self.direct = Some(f);
     }
 

@@ -151,13 +151,13 @@ fn a_listed_user_removed_after_the_screen_voids_the_record() {
         conf.text
     );
     let mut sock = Socket(vec![]);
-    let v = sock.take(conf.answer(&c, "do it", &inputs(&after), 5));
+    let v = sock.take(conf.answer(&c, "replacegroups", &inputs(&after), 5));
     assert_eq!(v, Verdict::Void(Void::TextChanged));
     assert!(sock.0.is_empty());
     // unchanged lists: it runs
     let conf = Confirmation::open(&c, &call, &inputs(&before), 0);
     assert_eq!(
-        conf.answer(&c, "do it", &inputs(&before), 5),
+        conf.answer(&c, "replacegroups", &inputs(&before), 5),
         Verdict::Run(call)
     );
 }

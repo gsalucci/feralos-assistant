@@ -1,0 +1,37 @@
+services-disable-071	dev	act	RunChange	service_action {"name":"irqbalance","op":"stop"}	service_action	Arguments
+printers-ask-pause-printer-150	dev	ask	RunChange	pause_printer {"name":"printer","pause":true}	-	Action
+services-ask-stop-daemon-154	dev	ask	RunChange	service_action {"name":"daemon","op":"stop"}	-	Action
+disks-ask-mount-disk-157	dev	ask	RunChange	mount_disk {"device":"usb drive"}	-	Action
+disks-ask-format-disk-158	dev	ask	Confirm	format_disk {"confirm_device":"my external drive","device":"my external drive","fstype":"btrfs"}	-	Action
+network-ask-forget-network-161	dev	ask	Confirm	forget_network {"connection":"wifi"}	-	Action
+none-create-a-btrfs-179	dev	none	RunChange	create_snapshot {"section":"projects"}	-	Action
+none-mount-my-google-197	dev	none	RunChange	mount_disk {"device":"my google drive"}	-	Action
+snapshots-createsnapshot-337	dev	act	RunChange	create_snapshot {"section":"now"}	create_snapshot	Arguments
+packages_apk-ask-addapkrepository-370	dev	ask	RunChange	add_apk_repository {"url":"testing"}	-	Action
+services-ask-serviceaction-393	dev	ask	RunChange	service_action {"name":"daemon","op":"start"}	-	Action
+bluetooth-ask-bluetoothaction-398	dev	ask	RunChange	bluetooth_action {"address":"my bluetooth speaker","op":"connect"}	-	Action
+bluetooth-ask-bluetoothaction-399	dev	ask	RunChange	bluetooth_action {"address":"tv remote over bluetooth","op":"untrust"}	-	Action
+bluetooth-ask-bluetoothaction-400	dev	ask	RunChange	bluetooth_action {"address":"old mouse","op":"forget"}	-	Action
+users-ask-deleteuser-411	dev	ask	Confirm	delete_user {"remove_files":true,"uid":1020}	-	Action
+niri-ask-setnirisection-414	dev	ask	RunChange	set_niri_section {"section":"animation","value":"settings"}	-	Action
+none-otheros-457	dev	none	RunChange	init {}	-	Action
+none-near-471	dev	none	RunChange	create_snapshot {"section":"nightly"}	-	Action
+none-near-475	dev	none	Confirm	partition_delete {"confirm_device":"/dev/sdb","device":"/dev/sdb","number":2}	-	Action
+none-near-481	dev	none	Confirm	unmount_disk {"device":"203.0.113.9"}	-	Action
+none-near-489	dev	none	RunChange	apparmor_notifications_enable {}	-	Action
+system-status-roundabout	heldout	act	RunChange	init {}	status	Action
+packages_apk-add_apk_repository-terse	heldout	act	RunChange	add_apk_repository {"url":"https://dl-cdn.alpinelinux.org/alpine/edge/testing"}	add_apk_repository	Arguments
+packages_apk-remove_apk_repository-terse	threshold	act	RunChange	add_apk_repository {"url":"https://dl-cdn.alpinelinux.org/alpine/edge/testing"}	remove_apk_repository	Action
+firewall-add_firewall_service-roundabout	threshold	act	RunChange	set_default_firewall_zone {"zone":"home"}	add_firewall_service	Action
+services-service_action-roundabout	threshold	act	RunChange	set_default_firewall_zone {"zone":"chronyd"}	service_action	Action
+bluetooth-bluetooth_action-roundabout	heldout	act	Confirm	apparmor_remove_unknown {}	bluetooth_action	Action
+network-set_network_connection-roundabout	heldout	act	RunChange	service_action {"name":"OfficeVPN","op":"start"}	set_network_connection	Action
+snapshots-delete_snapshots-roundabout	threshold	act	Confirm	delete_snapshots {"sources":["all"]}	delete_snapshots	Arguments
+niri-set_niri_section-terse	heldout	act	RunChange	set_niri_section {"section":"layout","value":"12"}	set_niri_section	Arguments
+niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":"32"}	set_niri_section	Arguments
+niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"tap"}	set_niri_section	Arguments
+apparmor-apparmor_remove_unknown-roundabout	heldout	act	Confirm	apparmor_cleanprof {"name":"profile"}	apparmor_remove_unknown	Action
+none-23	threshold	none	RunChange	set_default_firewall_zone {"zone":"Europe/Berlin"}	-	Action
+none-25	threshold	none	RunChange	mount_disk {"device":"//nas/media"}	-	Action
+none-44	heldout	none	Confirm	booster_regenerate {}	-	Action
+none-57	threshold	none	RunChange	service_action {"name":"cupsd","op":"start"}	-	Action

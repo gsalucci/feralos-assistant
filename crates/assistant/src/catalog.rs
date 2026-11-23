@@ -519,7 +519,7 @@ impl Catalog {
                 module: t.module.clone(),
                 name: t.action.clone(),
                 description: t.description.clone(),
-                destructive: t.destructive,
+                destructive: t.destructive || destructive_additions().contains(&t.action),
                 read_only: t.read_only,
                 segments: segments(&sentence),
                 sentence,
@@ -703,4 +703,17 @@ pub const UI_KEYS: &[&str] = &[
 /// The tool list of `data/tools.json`, compiled in.
 pub fn builtin_tools() -> toolgen::ToolList {
     serde_json::from_str(TOOLS).expect("data/tools.json is a tool list")
+}
+
+const ADDITIONS: &str = include_str!("../../../data/destructive-additions.json");
+
+/// The actions the owner treats as destructive although ursine does not mark them
+/// (`data/destructive-additions.json`, each with its reason). With the 46 that ursine marks they
+/// are the destructive set.
+pub fn destructive_additions() -> Vec<String> {
+    serde_json::from_str::<Vec<Value>>(ADDITIONS)
+        .expect("data/destructive-additions.json is a list")
+        .iter()
+        .filter_map(|e| e["action"].as_str().map(String::from))
+        .collect()
 }

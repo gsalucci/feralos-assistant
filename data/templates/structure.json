@@ -755,7 +755,8 @@
     },
     "reload_firewall": {
       "args": {},
-      "readback": "none"
+      "readback": "none",
+      "confirm_target": "confirm_word"
     },
     "list_services": {
       "args": {}
@@ -1114,7 +1115,8 @@
       "readback": {
         "action": "list_users",
         "args": {}
-      }
+      },
+      "confirm_target": "confirm_word"
     },
     "get_niri_config": {
       "args": {}

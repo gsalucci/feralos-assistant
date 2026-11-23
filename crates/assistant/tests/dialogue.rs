@@ -264,14 +264,23 @@ fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(script.as_bytes())
+        .unwrap();
     let out = child.wait_with_output().unwrap();
     let _ = std::fs::remove_dir_all(&dir);
     String::from_utf8(out.stdout)
         .unwrap()
         .split("\n> ")
         .map(|b| {
-            let mut t = Turn { state: String::new(), text: String::new(), calls: Vec::new() };
+            let mut t = Turn {
+                state: String::new(),
+                text: String::new(),
+                calls: Vec::new(),
+            };
             for l in b.lines().skip(1) {
                 if let Some(s) = l.strip_prefix("@state ") {
                     t.state = s.to_string();
@@ -288,24 +297,76 @@ fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
 }
 
 #[test]
-fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_others_are_confirmed() {
+fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_others_are_confirmed(
+) {
     // every non-destructive change unconfirmed (the measurement setting): runs, shows what ran
-    let t = ask_with(&["--confirm", "destructive", "--unconfirmed", "all"], APK, "install ripgrep with apk\n");
+    let t = ask_with(
+        &["--confirm", "destructive", "--unconfirmed", "all"],
+        APK,
+        "install ripgrep with apk\n",
+    );
     assert_eq!(t[0].state, "RunChange", "{}", t[0].text);
     assert_eq!(t[0].calls.len(), 1);
-    assert!(t[0].text.contains("ursine ran this change"), "{}", t[0].text);
-    assert!(t[0].text.contains("ursine reported success"), "{}", t[0].text);
+    assert!(
+        t[0].text.contains("ursine ran this change"),
+        "{}",
+        t[0].text
+    );
+    assert!(
+        t[0].text.contains("ursine reported success"),
+        "{}",
+        t[0].text
+    );
     // the shipped list is empty until a measurement fills it: the change is confirmed
-    let t = ask_with(&["--confirm", "destructive"], APK, "install ripgrep with apk\n");
+    let t = ask_with(
+        &["--confirm", "destructive"],
+        APK,
+        "install ripgrep with apk\n",
+    );
     assert_eq!(t[0].state, "Confirm");
     assert_eq!(calls(&t), 0);
     // a destructive change still waits for its typed string under every setting
     let d = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
 "#;
-    let t = ask_with(&["--confirm", "destructive", "--unconfirmed", "all"], d, "delete partition 2 of sda\ndo it\n");
+    let t = ask_with(
+        &["--confirm", "destructive", "--unconfirmed", "all"],
+        d,
+        "delete partition 2 of sda\ndo it\n",
+    );
     assert_eq!(t[0].state, "Confirm");
     assert_eq!(calls(&t), 0);
     // a paste: even a directly running action is confirmed when it comes from a multi-line message
-    let t = ask_with(&["--confirm", "destructive", "--unconfirmed", "all"], APK, "@multi who painted the mona lisa\\ninstall ripgrep with apk\n");
+    let t = ask_with(
+        &["--confirm", "destructive", "--unconfirmed", "all"],
+        APK,
+        "@multi who painted the mona lisa\\ninstall ripgrep with apk\n",
+    );
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+}
+
+#[test]
+fn the_two_added_destructive_actions_need_their_typed_string_under_both_policies() {
+    let fw = r#"{"module":"firewall","request":"reload the firewall","answer":{"action":"reload_firewall"}}
+"#;
+    let groups = r#"{"module":"users","request":"replace the groups of the user 1001 by wheel","answer":{"action":"set_groups","uid":1001,"groups":["wheel"]}}
+"#;
+    for (p, req, word) in [
+        (fw, "reload the firewall", "reloadfirewall"),
+        (
+            groups,
+            "replace the groups of the user 1001 by wheel",
+            "replacegroups",
+        ),
+    ] {
+        for flags in [
+            vec!["--confirm", "every"],
+            vec!["--confirm", "destructive", "--unconfirmed", "all"],
+        ] {
+            let t = ask_with(&flags, p, &format!("{req}\ndo it\n"));
+            assert_eq!(t[0].state, "Confirm", "{req}: {}", t[0].text);
+            assert_eq!(calls(&t), 0, "do it is never accepted for {req}");
+            let t = ask_with(&flags, p, &format!("{req}\n{word}\n"));
+            assert_eq!(calls(&t), 1, "{req}: {}", t.last().unwrap().text);
+        }
+    }
 }

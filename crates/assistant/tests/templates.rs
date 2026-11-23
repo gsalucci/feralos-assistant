@@ -63,6 +63,12 @@ fn the_tool_list_has_142_actions_and_46_destructive() {
     assert_eq!(tools.iter().filter(|t| t.destructive).count(), 46);
     let c = cat();
     assert_eq!(c.actions().len(), 142);
+    // the destructive set: the 46 ursine marks and the two the owner added
+    assert_eq!(c.actions().iter().filter(|a| a.destructive).count(), 48);
+    assert_eq!(
+        assistant::catalog::destructive_additions(),
+        vec!["reload_firewall", "set_groups"]
+    );
 }
 
 #[test]
@@ -211,7 +217,7 @@ fn every_destructive_action_has_a_confirm_target_and_a_word_nobody_else_has() {
             panic!("{} and {} share the confirmation word {w}", other, a.name);
         }
     }
-    assert_eq!(n, 46);
+    assert_eq!(n, 48);
     for a in c.actions().iter().filter(|a| !a.destructive) {
         assert!(
             a.confirm_target.is_none(),

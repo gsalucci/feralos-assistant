@@ -1,0 +1,5 @@
+{
+  "min_certain_wordings": 60,
+  "min_threshold_half_wordings": 10,
+  "heldout_check_wordings": 10
+}

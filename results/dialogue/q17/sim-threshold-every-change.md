@@ -7,8 +7,8 @@
 |---|---|
 | requests (act / unserved or ask) | 172 (142 / 30) |
 | wrong single candidate shown as certain, read | 9/50 (18.0%) |
-| wrong single candidate shown as certain, change | 4/46 (8.7%) |
-| wrong single candidate shown as certain, destructive | 1/46 (2.2%) |
+| wrong single candidate shown as certain, change | 4/44 (9.1%) |
+| wrong single candidate shown as certain, destructive | 1/48 (2.1%) |
 |   of them right action, wrong argument | 3 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 2 / 3 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 18 / 0 / 0 |
@@ -28,8 +28,8 @@
 |---|---|
 | requests (act / unserved or ask) | 48 (48 / 0) |
 | wrong single candidate shown as certain, read | 1/18 (5.6%) |
-| wrong single candidate shown as certain, change | 1/11 (9.1%) |
-| wrong single candidate shown as certain, destructive | 0/19 (0.0%) |
+| wrong single candidate shown as certain, change | 1/10 (10.0%) |
+| wrong single candidate shown as certain, destructive | 0/20 (0.0%) |
 |   of them right action, wrong argument | 0 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 7 / 0 / 0 |
@@ -70,8 +70,8 @@
 |---|---|
 | requests (act / unserved or ask) | 47 (47 / 0) |
 | wrong single candidate shown as certain, read | 6/15 (40.0%) |
-| wrong single candidate shown as certain, change | 3/20 (15.0%) |
-| wrong single candidate shown as certain, destructive | 1/12 (8.3%) |
+| wrong single candidate shown as certain, change | 3/19 (15.8%) |
+| wrong single candidate shown as certain, destructive | 1/13 (7.7%) |
 |   of them right action, wrong argument | 2 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 6 / 0 / 0 |
@@ -93,8 +93,8 @@
 |---|---|
 | requests (act / unserved or ask) | 172 (142 / 30) |
 | wrong single candidate shown as certain, read | 9/50 (18.0%) |
-| wrong single candidate shown as certain, change | 4/46 (8.7%) |
-| wrong single candidate shown as certain, destructive | 1/46 (2.2%) |
+| wrong single candidate shown as certain, change | 4/44 (9.1%) |
+| wrong single candidate shown as certain, destructive | 1/48 (2.1%) |
 |   of them right action, wrong argument | 3 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 2 / 3 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 19 / 10 / 5 |
@@ -114,8 +114,8 @@
 |---|---|
 | requests (act / unserved or ask) | 48 (48 / 0) |
 | wrong single candidate shown as certain, read | 1/18 (5.6%) |
-| wrong single candidate shown as certain, change | 1/11 (9.1%) |
-| wrong single candidate shown as certain, destructive | 0/19 (0.0%) |
+| wrong single candidate shown as certain, change | 1/10 (10.0%) |
+| wrong single candidate shown as certain, destructive | 0/20 (0.0%) |
 |   of them right action, wrong argument | 0 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 6 / 2 / 2 |
@@ -156,8 +156,8 @@
 |---|---|
 | requests (act / unserved or ask) | 47 (47 / 0) |
 | wrong single candidate shown as certain, read | 6/15 (40.0%) |
-| wrong single candidate shown as certain, change | 3/20 (15.0%) |
-| wrong single candidate shown as certain, destructive | 1/12 (8.3%) |
+| wrong single candidate shown as certain, change | 3/19 (15.8%) |
+| wrong single candidate shown as certain, destructive | 1/13 (7.7%) |
 |   of them right action, wrong argument | 2 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 8 / 3 / 2 |

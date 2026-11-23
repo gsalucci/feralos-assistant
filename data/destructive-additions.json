@@ -1,0 +1,4 @@
+[
+  {"action": "reload_firewall", "reason": "It drops every firewall rule that was not saved permanently, which can cut off a remote session."},
+  {"action": "set_groups", "reason": "It replaces all of the user's groups and can remove the administrators' group (wheel), including from the person's own account."}
+]

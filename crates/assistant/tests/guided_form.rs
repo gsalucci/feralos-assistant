@@ -192,7 +192,7 @@ fn a_destructive_action_gives_zero_calls_until_its_typed_string_is_given() {
             s.text
         );
     }
-    assert_eq!(n, 46);
+    assert_eq!(n, 48);
 }
 
 #[test]

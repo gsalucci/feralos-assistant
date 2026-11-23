@@ -104,22 +104,22 @@
     "cursor_offset_ask": "At which byte of the file?",
     "setting_value_ask": "The new value of {key}:",
     "hidden_input": "(typed text is not shown)",
-  "word_none_of_these": "none of these",
-  "offer_guided": "That was not settled in two rounds. Nothing was run. Say guided form to pick the action yourself, or send a new request.",
-  "nothing_to_do": "There is nothing in that message.",
-  "out_of_scope": "ursine has no action for that. The nearest modules are: {modules}. Say guided form to pick an action yourself.",
-  "from_line": "From line {n}: {line}",
-  "from_line_option": "From line {n}: {line}: {sentence}",
-  "choose_intro": "Which of these do you mean?",
-  "choose_options": "Answer with a number, or say: none of these, rephrase, cancel, or guided form.",
-  "lines_left_out": "Lines {lines} not offered: send one line alone to see it.",
-  "rephrase_ask": "Say it another way.",
-  "not_an_option": "That is not one of the options.",
-  "ran_change": "ursine ran this change:",
-  "reported_success": "ursine reported success.",
-  "reported_refusal": "ursine refused: {reason}",
-  "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
-  "check_failed": "ursine reported success; the check afterwards failed, so it is not verified."
+    "word_none_of_these": "none of these",
+    "offer_guided": "That was not settled in two rounds. Nothing was run. Say guided form to pick the action yourself, or send a new request.",
+    "nothing_to_do": "There is nothing in that message.",
+    "out_of_scope": "ursine has no action for that. The nearest modules are: {modules}. Say guided form to pick an action yourself.",
+    "from_line": "From line {n}: {line}",
+    "from_line_option": "From line {n}: {line}: {sentence}",
+    "choose_intro": "Which of these do you mean?",
+    "choose_options": "Answer with a number, or say: none of these, rephrase, cancel, or guided form.",
+    "lines_left_out": "Lines {lines} not offered: send one line alone to see it.",
+    "rephrase_ask": "Say it another way.",
+    "not_an_option": "That is not one of the options.",
+    "ran_change": "ursine ran this change:",
+    "reported_success": "ursine reported success.",
+    "reported_refusal": "ursine refused: {reason}",
+    "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
+    "check_failed": "ursine reported success; the check afterwards failed, so it is not verified."
   },
   "actions": {
     "status": {
@@ -2049,7 +2049,8 @@
     "reload_firewall": {
       "sentence": "Reload the firewall",
       "consequence": "Rules that were not saved permanently are dropped.",
-      "args": {}
+      "args": {},
+      "confirm_word": "reloadfirewall"
     },
     "list_services": {
       "sentence": "The services, whether each one is running and whether it starts at boot",
@@ -2852,7 +2853,8 @@
             "groups"
           ]
         }
-      }
+      },
+      "confirm_word": "replacegroups"
     },
     "get_niri_config": {
       "sentence": "The niri configuration, as typed settings",
