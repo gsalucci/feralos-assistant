@@ -265,15 +265,19 @@ Every request ends in exactly one of five states. All of them are decided in cod
   characters of a name (starting values, awaiting the owner; `MAX_OPTIONS` and `MAX_NAME_CHARS` in `form.rs`), and the
   screen says how many entries and how many characters it left out. **A cut name carries a visible mark** (`… (cut,
   N characters in all)`), and **a pick of a cut name is never run directly**: even a read or a listed change goes to
-  "Confirm", whose screen shows that entry's full name, escaped (the pick is otherwise not a confirmation, but a name
-  the person could not see whole cannot be taken as seen). Two entries whose shown forms are equal therefore never
+  "Confirm", whose screen shows that entry's name whole, escaped, when it has at most 1,000 characters
+  (`MAX_CONFIRM_NAME_CHARS` in `form.rs`, a starting value, awaiting the owner); a cut name of more than 1,000 characters is
+  not picked at all: the answer is one unsuccessful round that says the name is too long to show, and the person
+  narrows the request, so no screen is ever longer than 1,000 characters of a name and no entry runs unseen (the pick is
+  otherwise not a confirmation, but a name the person could not see whole cannot be taken as seen). Two entries whose shown forms are equal therefore never
   look the same and never run unseen. Named test: two names sharing 100 characters and differing after them are shown
   with the mark, and the pick of either goes to "Confirm" with its own full name and zero calls. A typed answer is read against the entries
   offered, so a name beyond the 200th is "not in the list" and one unsuccessful round; the person narrows the request
   or picks another way. Named tests: a list of two entries shown as `messages`, `auth.log`, then listed in the
   other order before the answer "1", picks `messages`; a picked entry removed from the list before the action runs
   gives the "Fill in" question and zero calls at ursine's socket; a list of 50,000 entries and an entry name of
-  1,000,000 characters give a screen of bounded size. The listed value never enters the model's prompt: the model is not
+  1,000,000 characters give a screen of bounded size, and the pick of that entry gives one unsuccessful round (a
+  message of bounded size, zero calls), never a Confirm screen of a million characters. The listed value never enters the model's prompt: the model is not
   called again after a pick or a "fill in" answer, since only condition 3 is tested then (see "When is a
   candidate certain"), and "Prompt injection", item 1, covers the rest. It is shown only fenced and escaped by
   "Rendering is code" and "Output hygiene". A name the person typed in the request is grounded by condition 3
@@ -810,11 +814,11 @@ Defences, each one a property of the code, each with a test:
    written, a stated miss, upgrade when a real word needs a fourth); (4) on a line that holds a direction override the
    word is also read backwards, whole and part by part; (5) with the invisible characters removed instead of
    replaced by a space (see the fold above). **A cue word broken across lines inside one message** is read
-   joined, on the lines of the request after input hygiene (item 7: empty lines are already gone, so "the next
-   line" is always the next non-empty line and an empty line between two pieces neither stops the joining nor
-   counts as a piece): the last word of a line is joined with the first word of the next line, and of the
+   joined, on the lines of the request after input hygiene (item 7: for the joining, a line that is empty or holds only whitespace and invisible format characters (zero-width
+   space, byte-order mark, soft hyphen, direction marks) is skipped, so "the next line" is always the next line that
+   holds a visible character, and such a line between two pieces neither stops the joining nor counts as a piece): the last word of a line is joined with the first word of the next line, and of the
    following lines while each holds a single word, up to eight pieces; when the joined word is a cue word every
-   piece is marked as a cue (`pa` and `ss` on two lines, `pa`, empty line, `ss` the same, `k`, `e` and `y` on
+   piece is marked as a cue (`pa` and `ss` on two lines, `pa`, empty line, `ss` the same, `pa`, a line of only U+200B, `ss` the same, `k`, `e` and `y` on
    three). The joined word is one part, so a short stem must stand at its start. A ninth piece is not joined, a stated miss: the cue is then not found. The three limits of
    this item that come from the code, the three look-alike letters per part (3), the eight pieces and the
    200 characters of a paste-marked line (item 7), are starting values, awaiting the owner, like `MAX_OPTIONS`:
@@ -1198,7 +1202,8 @@ in writing, which stops the order at that step.
 
 ### Known gaps of the build
 
-Where the code of step 3 is weaker than this plan and the plan is right, the plan stands and the gap is listed here;
+Where the code of step 3 is weaker than this plan and the plan is right, the plan stands and the gap is listed here
+(the list below is the whole list; an item of the plan not named here is built as written);
 none is a lowered requirement. Each is carried until it is built or the owner decides otherwise in writing.
 
 1. **An entry gone when the action is about to run** ("Picking is not confirming"). The build keeps the value of the
@@ -1221,7 +1226,15 @@ none is a lowered requirement. Each is carried until it is built or the owner de
    of switching the model is not written.
 5. **A failed write of the audit file** is not reported (`shortcut:` in `set_audit_file`).
 6. **Scenario 15's ten absent cases** are not written; the list is empty.
-7. **Not run:** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
+8. **The amended secret redaction rules are not built.** `OPENERS` in `secret.rs` holds five words (`is, are, to, =, :`),
+   not the eleven of `SECRET_OPENERS` (there is no such list); `tokenize` removes invisible characters instead of
+   replacing them with a space (so `wifi<U+200B>pin is 4821` is not a word break); there is no reading (5); control
+   characters are not read before hygiene; and a line of only invisible characters is not skipped when cue words are
+   joined across lines. On the build "set the wifi password as network update" reaches the model and the secret
+   `Zq7canaryKv4` after `pa`, a line of U+200B, `ss is` leaks. Not a lowered requirement: step 3 is not done while this
+   stands, and no scenario of the secret path can pass until it is built.
+9. **The confirmation of a long name** (a cap of 1,000 characters, and a refusal above it) is not built; see gap 2.
+10. **Not run:** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
    echo `Dialogue::shown_request`, which returns `[hidden]` while a hidden prompt is open).
 
 ## Out of scope here
