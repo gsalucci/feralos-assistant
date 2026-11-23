@@ -23,7 +23,8 @@ fn real_prompts() -> Prompts {
     }
 }
 
-/// The measured defaults: full router text, threshold 4.5, both rules.
+/// Full router text, both rules, and a threshold (4.5) the stand-in requests score above; the
+/// default threshold of the command line is checked by the header test below.
 fn routed() -> Options {
     Options {
         routed: Some(4.5),
@@ -290,7 +291,7 @@ fn the_command_line_records_the_settings() {
     );
     assert_eq!(
         a.header.strategy,
-        "routed[text=full,threshold=4.5,gates=span+optional]"
+        "routed[text=full,threshold=5,gates=span+optional]"
     );
     assert!(
         b.header.strategy.contains(",step2="),

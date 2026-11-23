@@ -1035,6 +1035,26 @@ fn the_router_ranks_the_module_of_an_obvious_request_first() {
     );
 }
 
+/// Words the module descriptions lack (`data/router-synonyms.txt`) route, and the common English
+/// stop words do not: `uninstall` and `wifi` score, `from` and `about` add nothing.
+#[test]
+fn synonyms_route_and_stop_words_do_not() {
+    let tools = real_tools();
+    let descs = evalrun::router::descriptions(&real_prompts().step1, &tools);
+    let rank =
+        |request: &str| evalrun::router::rank(&tools, &descs, request, evalrun::router::Text::Full);
+    assert_eq!(rank("join the wifi guestnet")[0].0, "network");
+    assert!(
+        rank("uninstall htop")[0].0.starts_with("packages_"),
+        "{:?}",
+        rank("uninstall htop")[0]
+    );
+    assert_eq!(
+        evalrun::router::terms("about the printers from here"),
+        ["printer"]
+    );
+}
+
 #[test]
 fn optional_arguments_the_request_does_not_speak_of_are_dropped() {
     let tools = real_tools();

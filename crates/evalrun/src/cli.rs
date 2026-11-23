@@ -50,7 +50,7 @@ evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <
 (run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback,null] [--oracle on] [--reverse on] [--step-one plain|labels|router] [--only-step-one on] [--router-text names|full])";
 
 /// The measured defaults of strategy `routed` (docs/designs/routed-strategy.md).
-const ROUTED_THRESHOLD: f64 = 4.5;
+const ROUTED_THRESHOLD: f64 = 5.0;
 const ROUTED_GATES: &str = "span,optional";
 
 /// Both prompt files of `--data-dir`; `--step2-prompt <file>` replaces step two's text.
@@ -307,7 +307,7 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         }
     };
     // Strategy `routed`, measured best on the development cases: the router reads the full text,
-    // declines under a best score of 4.5, and both rules of code are on.
+    // declines under a best score of 5.0, and both rules of code are on.
     let default_gates = if routed { ROUTED_GATES } else { "" };
     let opts = Options {
         gates: Gates::parse(f.get("--gates").copied().unwrap_or(default_gates))?,

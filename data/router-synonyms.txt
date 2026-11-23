@@ -1,0 +1,23 @@
+# Words people use for a module that its description line and action descriptions do not contain.
+# One line per module: `module: word word ...`. The router adds them to that module's text.
+# Written from general knowledge of how people talk about a machine, not copied from any case file.
+system: version status
+config: settings preferences option
+packages_nix: program software application install uninstall remove upgrade package nixpkgs
+packages_apk: program software application install uninstall remove upgrade package alpine
+packages_flatpak: program software application install uninstall remove upgrade package flathub app
+printers: print printing printout queue cups paper
+scanners: scan scanning scanned document
+firewall: firewalld reload reread
+services: daemon daemons startup boot running restart openrc
+disks: drive usb partition filesystem mount unmount format
+bluetooth: pair pairing headphones speaker keyboard wireless
+network: wifi wi-fi wireless ethernet internet dns ssid connect join disconnect connection link
+snapshots: snapshot backup restore rollback
+users: account login administrator admin password group
+niri: window windows workspace monitor screen tiling
+theming: theme dark light colour color appearance
+logs: dmesg syslog journal messages kernel
+crontab: cron schedule scheduled timer job
+booster: initrd initramfs boot image
+apparmor: security confinement profile

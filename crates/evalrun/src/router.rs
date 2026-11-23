@@ -17,9 +17,136 @@ pub enum Text {
     Full,
 }
 
-const STOP: [&str; 24] = [
-    "the", "a", "an", "to", "of", "my", "me", "i", "is", "for", "and", "in", "on", "it", "what",
-    "how", "please", "show", "can", "you", "this", "that", "with", "all",
+/// Words that carry no module information: the standard English stop words (the Snowball list, less
+/// its contractions) and the request fillers `show` and `please`. Measured against the 24-word list
+/// this replaced, on the development cases: docs/designs/routed-strategy.md.
+const STOP: [&str; 126] = [
+    "the",
+    "a",
+    "an",
+    "to",
+    "of",
+    "my",
+    "me",
+    "i",
+    "is",
+    "for",
+    "and",
+    "in",
+    "on",
+    "it",
+    "what",
+    "how",
+    "please",
+    "show",
+    "can",
+    "you",
+    "this",
+    "that",
+    "with",
+    "all",
+    "myself",
+    "we",
+    "our",
+    "ours",
+    "ourselves",
+    "your",
+    "yours",
+    "yourself",
+    "yourselves",
+    "he",
+    "him",
+    "his",
+    "himself",
+    "she",
+    "her",
+    "hers",
+    "herself",
+    "its",
+    "itself",
+    "they",
+    "them",
+    "their",
+    "theirs",
+    "themselves",
+    "whom",
+    "these",
+    "those",
+    "am",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "having",
+    "do",
+    "does",
+    "did",
+    "doing",
+    "but",
+    "if",
+    "or",
+    "because",
+    "as",
+    "until",
+    "while",
+    "about",
+    "against",
+    "between",
+    "into",
+    "through",
+    "during",
+    "before",
+    "after",
+    "above",
+    "below",
+    "from",
+    "up",
+    "down",
+    "out",
+    "off",
+    "over",
+    "under",
+    "again",
+    "further",
+    "then",
+    "once",
+    "here",
+    "there",
+    "when",
+    "where",
+    "why",
+    "both",
+    "each",
+    "few",
+    "more",
+    "most",
+    "other",
+    "some",
+    "such",
+    "no",
+    "nor",
+    "not",
+    "only",
+    "own",
+    "same",
+    "so",
+    "than",
+    "too",
+    "very",
+    "s",
+    "t",
+    "will",
+    "just",
+    "don",
+    "should",
+    "now",
+    "by",
+    "at",
 ];
 
 /// Lowercase words of a text; underscores and punctuation split, words are stemmed with the Snowball
@@ -41,8 +168,12 @@ pub fn terms(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Words people use for a module that its description and action texts lack: lines
+/// `module: word word`, one data file (`data/router-synonyms.txt`), compiled in.
+const SYNONYMS: &str = include_str!("../../../data/router-synonyms.txt");
+
 /// `(module, description line)` of step one's prompt: the lines `name: description` whose name is a
-/// module (or `none`).
+/// module (or `none`). A module's synonyms follow its description line.
 pub fn descriptions(step1: &str, tools: &ToolList) -> Vec<(String, String)> {
     let mut names = module_names(tools);
     names.push("none".into());
@@ -50,8 +181,21 @@ pub fn descriptions(step1: &str, tools: &ToolList) -> Vec<(String, String)> {
         .lines()
         .filter_map(|l| l.split_once(": "))
         .filter(|(n, _)| names.iter().any(|m| m == n))
-        .map(|(n, d)| (n.to_string(), d.to_string()))
+        .map(|(n, d)| (n.to_string(), format!("{d} {}", synonyms(n))))
         .collect()
+}
+
+/// The synonym words of `module`; empty when the file has no line for it.
+fn synonyms(module: &str) -> &'static str {
+    SYNONYMS
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .find_map(|l| {
+            l.split_once(": ")
+                .filter(|(m, _)| *m == module)
+                .map(|(_, w)| w)
+        })
+        .unwrap_or("")
 }
 
 fn module_text(tools: &ToolList, descs: &[(String, String)], module: &str, text: Text) -> String {
