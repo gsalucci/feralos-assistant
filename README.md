@@ -15,7 +15,7 @@ cargo fmt --check
 cargo clippy --workspace --all-targets
 ```
 
-The workspace has two crates. `toolgen` reads the ursine sources and will write the tool list and the answer schemas into `data/`. `evalrun` is the grader, the runner, the report and the test-set checks; it is a library with a small command line on top, so that tests can call every part. `ursine-api` from the submodule is a path dependency (the grader asks it whether an action is valid). There is no async runtime and there is no Python.
+The workspace has three crates. `assistant` is the product (see "The assistant" below). `toolgen` reads the ursine sources and will write the tool list and the answer schemas into `data/`. `evalrun` is the grader, the runner, the report and the test-set checks; it is a library with a small command line on top, so that tests can call every part. `ursine-api` from the submodule is a path dependency (the grader asks it whether an action is valid). There is no async runtime and there is no Python.
 
 ## Run the tests
 
@@ -32,6 +32,27 @@ Three test files carry the three acceptance scenarios of the plan that need no r
 | `crates/evalrun/tests/acceptance_testset.rs` | 3, test-set integrity |
 
 Scenario 5 without a model is in `crates/evalrun/tests/acceptance_table.rs` (table, decision rule, `bench/row.sh` order). Scenario 4 and the real rows need a model: see "Measuring". Test data is in `tests/fixtures/`. The tests use no clock and no sleeping: the stand-in model endpoint answers when a request arrives.
+
+## The assistant (step 1 of the interaction contract: templates and the guided form)
+
+`crates/assistant` is the product crate (library and a small command line driver); `evalrun` stays the evaluation crate. It needs no model, no network and no clock of its own. The plan is `docs/designs/interaction-contract.md`; this step is its "Order of work" item 1.
+
+- `data/templates/structure.json`: what does not depend on a language, per action: `confirm_target`, `readback`, and per argument `list` (the read that lists its values), `secret` or `not_secret`, `choices`, `min`, `max`, `derived_from` (`confirm_device` copies `device` and has no slot), `allow_empty`, `multiline`.
+- `data/templates/en.json`: every word a person reads, per action: `sentence` (a slot `{arg}` for every argument), `consequence` (`"none"`, one line, or `{"by": arg, "lines": {value: line, "unset": line}}`), `confirm_word`, and per argument `ask`, `cues`, `default_effect`, `values` (label and cue words of a flag or fixed-list value); plus `stopwords`, the module labels and the `ui` texts of the screens. Another language is another file with the same keys, `data/templates/<language>.json`; nothing else changes.
+- `data/templates/similar-pairs.txt` is computed by code (a test fails when it is stale): `cargo run -q -p assistant -- similar-pairs > data/templates/similar-pairs.txt`.
+- `data/tools.json` stays the source of the actions, their arguments and the `destructive` and `read_only` marks.
+
+`cargo run -q -p assistant -- check` runs the data rules (coverage, slots, skeletons, text hygiene, destructive actions, consequences, readbacks, secret decisions, default effects, cue words, position cues, lists, screen texts); the tests run each rule and also break the data on purpose to show the rule fails.
+
+Try the guided form (answers one per line from standard input or `--script FILE`; `@wait N` moves the clock, `@lists FILE` swaps the system lists; the answer to a hidden prompt is never echoed; it stops at "ursine would run this now" and calls nothing):
+
+```
+printf "disks\nlist_disks\n" | cargo run -q -p assistant -- form
+printf "packages_apk\nremove_apk\nbash\nbash\n" | cargo run -q -p assistant -- form    # a destructive change waits for its typed string
+cargo run -q -p assistant -- form --lists lists.json --script script.txt
+```
+
+`lists.json` is `{"list_users.users": [{"name": "bob", "value": 1001}]}`; without a list the form takes the typed name and the screen says it was not checked.
 
 ## What fails today, and why
 
