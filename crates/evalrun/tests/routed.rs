@@ -326,3 +326,29 @@ fn the_command_line_records_the_settings() {
         "routed[text=names,threshold=2.5,gates=off]"
     );
 }
+
+fn run_args(extra: &[&str]) -> Result<(), String> {
+    let mut args: Vec<String> = ["run", "--endpoint", "http://127.0.0.1:1", "--model", "m", "--cases", "/nonexistent", "--constrain", "off", "--data-dir", "data", "--timeout", "2", "--out", "/nonexistent/o.jsonl"]
+        .map(String::from)
+        .to_vec();
+    args.extend(extra.iter().map(|s| s.to_string()));
+    evalrun::cli::run_cli(&args, &mut Vec::new())
+}
+
+/// Review round 1, F002: a flag the strategy would accept and never run is refused.
+#[test]
+fn routed_refuses_flags_it_never_runs() {
+    for gates in ["margin=1", "none=2", "fallback", "span,fallback"] {
+        let err = run_args(&["--strategy", "routed", "--gates", gates]).unwrap_err();
+        assert!(err.contains("span, null and optional only"), "{gates}: {err}");
+    }
+    let err = run_args(&["--strategy", "two_step", "--router-text", "full"]).unwrap_err();
+    assert!(err.contains("--router-text needs"), "{err}");
+    let err = run_args(&["--strategy", "two_step_gated", "--router-text", "full"]).unwrap_err();
+    assert!(err.contains("--router-text needs"), "{err}");
+    // Accepted: the flag is read by the router.
+    for extra in [&["--strategy", "routed", "--router-text", "names"][..], &["--strategy", "two_step_gated", "--step-one", "router", "--router-text", "full"]] {
+        let err = run_args(extra).unwrap_err();
+        assert!(!err.contains("needs --strategy") && !err.contains("only"), "{err}");
+    }
+}

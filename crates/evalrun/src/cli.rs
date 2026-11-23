@@ -333,6 +333,14 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     if !(gated || routed) && f.contains_key("--gates") {
         return Err("--gates needs --strategy two_step_gated or routed".into());
     }
+    if routed
+        && (opts.gates.margin.is_some() || opts.gates.none_gap.is_some() || opts.gates.fallback)
+    {
+        return Err("strategy routed runs the gates span, null and optional only".into());
+    }
+    if f.contains_key("--router-text") && !(routed || opts.step_one == StepOneMode::Router) {
+        return Err("--router-text needs --strategy routed or --step-one router".into());
+    }
     if routed && f.contains_key("--step-one") {
         return Err("--step-one does not apply to routed".into());
     }

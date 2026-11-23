@@ -2,7 +2,7 @@
 # Speed and memory of strategy `routed` with the recommended server line (prompt states on disk,
 # --cache-ram 0, context 1024, --load-mode none), one model, one memory limit, on THIS machine.
 #   bench/routed-timing.sh <model file> <out dir> [--memory <limit>] [--reps N] [--port N]
-# Container fa-routed-<model>[-<limit>], image feralos-assistant-bench:edge, processors 0-3, four
+# Container fa-routed-<model>[-<limit>]-<port>, image feralos-assistant-bench:edge, processors 0-3, four
 # threads, one server answering at a time. Models are read from the shared models folder, else
 # from models/ of this worktree. Before every timing run it waits (at most 20 minutes) for a
 # one-minute load under 3; a run that went ahead anyway is marked `busy`. Appends one line per
@@ -34,7 +34,7 @@ if [ -f "$SHARED/$model" ]; then dir=$(realpath "$SHARED"); else dir=$ROOT/model
 [ -f "$dir/$model" ] || die "no model $model"
 evalrun=$ROOT/target/release/evalrun
 [ -x "$evalrun" ] || die "build evalrun first"
-tag=$(basename "$model" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')${limit:+-$limit}
+tag=$(basename "$model" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')${limit:+-$limit}-$port
 name="fa-routed-$tag"
 slots="$out/slots-$tag"
 mkdir -p "$slots"

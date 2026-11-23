@@ -21,19 +21,60 @@ const STOP: [&str; 24] = [
     "how", "please", "show", "can", "you", "this", "that", "with", "all",
 ];
 
-/// Lowercase words of a text; underscores and punctuation split, a plural or `ing` or `ed` ending
-/// is cut (`services` and `service` meet).
+/// One word to its stem, so that a plural, a singular and an `ing` or `ed` form meet: the plural
+/// ending goes first (`es` only after `ss`, `x`, `ch`, `sh`, `z`; else `s`, but not `ss`), then `ing`
+/// or `ed`, then a final `e` (`themes` and `theme` both give `them`).
+fn stem(w: &str) -> &str {
+    let mut w = w;
+    if w.len() > 3 {
+        if ["sses", "xes", "ches", "shes", "zes"]
+            .iter()
+            .any(|e| w.ends_with(e))
+        {
+            w = &w[..w.len() - 2];
+        } else if w.ends_with('s') && !w.ends_with("ss") {
+            w = &w[..w.len() - 1];
+        }
+    }
+    for e in ["ing", "ed"] {
+        if w.len() > e.len() + 2 && w.ends_with(e) {
+            w = &w[..w.len() - e.len()];
+            break;
+        }
+    }
+    if w.len() > 3 && w.ends_with('e') {
+        w = &w[..w.len() - 1];
+    }
+    w
+}
+
+/// Lowercase words of a text; underscores and punctuation split, words are stemmed.
 pub fn terms(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !STOP.contains(w))
-        .map(|w| {
-            let cut = ["ing", "ed", "es", "s"]
-                .iter()
-                .find(|e| w.len() > e.len() + 2 && w.ends_with(**e));
-            cut.map_or(w, |e| &w[..w.len() - e.len()]).to_string()
-        })
+        .map(|w| stem(w).to_string())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::terms;
+
+    #[test]
+    fn plural_and_singular_stem_alike() {
+        for (a, b) in [
+            ("themes", "theme"),
+            ("packages", "package"),
+            ("services", "service"),
+            ("boxes", "box"),
+            ("processes", "process"),
+            ("settings", "setting"),
+            ("files", "file"),
+        ] {
+            assert_eq!(terms(a), terms(b), "{a} vs {b}");
+        }
+    }
 }
 
 /// `(module, description line)` of step one's prompt: the lines `name: description` whose name is a
