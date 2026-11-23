@@ -17,6 +17,18 @@ by the owner. (3) Languages: the first additional language is Italian. (4) The d
 measured", the acceptance scenarios, "Order of work" and "Out of scope here". Where the amended text and an
 unamended part disagree, the amended text wins and the unamended part is a defect to report.
 
+**Amended again 2026-11-23, after the measurements of step 2 (`docs/designs/dialogue-result.md`); these
+amendments go through review again.** Step 2 (the dialogue engine and the certainty rule) was built and measured,
+and nine points of this plan were wrong or missing: a request the router declines (the state table and
+"The 'choose' list"), the embedding reading as a second independent reading (item 4 of "When is a
+candidate certain" and its choose list), the share test of the signal rule over requests whose action exists,
+validity of argument values (item 3 of "When is a candidate certain"), the position rule, the named choose-list
+test (b), the named margin test, the volume of the list rule (an open owner decision, see "Settings", "Data
+volume"), and a separate limit for requests no action serves that were shown as certain. Each amended passage
+names the table of `docs/designs/dialogue-result.md` that shows its reason; "What 100% means here" records the
+measured results, which are results and not rules, and lowers no target. Where this paragraph's amendments and an
+unamended part disagree, the amended text wins and the unamended part is a defect to report.
+
 ## Settings
 
 - **Confirmation policy**, one setting with two values: `destructive_only` (default) and `every_change` (the
@@ -57,7 +69,18 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   can reach them only when the request files hold at least 50 development wordings for it and the unseen
   wordings hold at least 20 for it (10 per half). The 140 development requests for 142 actions of today do not
   reach it, so the list is empty until wordings are written; an empty list is a correct result, not a defect,
-  and the evaluation tool prints, per action, how many wordings it holds and how many it lacks. A **wording**
+  and the evaluation tool prints, per action, how many wordings it holds and how many it lacks.
+  **Open owner decision (measured in step 2, 2026-11-23): the figure of 60 cannot be reached with three
+  wordings per action.** The files hold at most 3 development wordings and 3 blind wordings for an action, so no
+  action can reach 50, 20 or 60 certain wordings; the best action (`bluetooth_action`) came out certain for 5
+  wordings, for every model; the list is empty, and under `destructive_only` every non-destructive change stays
+  confirmed, so that policy equals `every_change` for them (table "Which actions may run unconfirmed" in
+  `docs/designs/dialogue-result.md`). The owner decides among three options, and this amendment changes no
+  figure: (1) lower the figures 60, 50, 20 and 10, which lowers the coverage the evidence behind an unconfirmed run must have
+  (and the held-out bound 3/n gets weaker with a smaller n); (2) write many more wordings per action, the
+  builder's estimate being about 70 for each of the 142 actions, about 10,000 requests in all; (3) keep every
+  change confirmed, with the empty list, until training raises the figures of "What 100% means here". Until the
+  owner decides, the list stays as the list command writes it and the figures stay as they are. A **wording**
   is the request after redaction ("Rendering" and item 5 of "Rights") with each value replaced by its slot name,
   then normalised in this order: Unicode compatibility folding, lower case, every punctuation and symbol
   character removed, runs of whitespace made one space, every word of the language pack's stopword list removed
@@ -97,10 +120,17 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   minute", and a confirmed one that would exceed 5 is refused with "too many changes in a minute, wait" and no
   call at ursine's socket. The limit counts the changes that ran, confirmed or not, from a clock the code owns
   (the tests drive it).
+- **Decline and embedding settings**: `decline` has two values, `choose` (default: a request the router declines
+  goes to "Choose" when its best module score is at least `oos_floor`, 3.0, see "The 'choose' list") and
+  `out_of_scope` (the plan as first reviewed: a declined request is out of scope); `embed_top` (1) is the number
+  of first actions of the embedding ranking the model's action may be among to be certain, 0 meaning the
+  embedding reading is not used ("When is a candidate certain", item 4). The values of `oos_floor` and
+  `embed_top` were set on the threshold half of the unseen wordings by the order of priorities.
 - **Model**: a setting, not a rule. The default is Hammer 2.1 1.5B (4-bit); the alternative the owner wants to
   switch to quickly is Qwen3-1.7B (4-bit). No rule, threshold or data file of this contract may be specific to one
   model unless it is recorded per model identity: thresholds fitted on a model's behaviour (the margin of "When
-  is a candidate certain", item 4; the signal shares; the list `runs_unconfirmed`) are stored per model identity,
+  is a candidate certain", item 4, with its `embed_top`; the floor `oos_floor` of "The 'choose' list"; the
+  signal shares; the list `runs_unconfirmed`) are stored per model identity,
   and switching the model without a stored set for it means those values are measured again before use (until
   then every change is confirmed and the margin is the starting value).
 
@@ -133,6 +163,10 @@ threshold is lowered only by the owner, in writing, in this file.
    result is shown under the rendered sentence of the action that produced it ("Showing: disk usage of the
    mounted filesystems"; for a change see "A change is read back"), so the person sees what ran. The certainty
    rule (below) bounds how many wrong ones can reach this point; the careless-person run (below) measures it.
+   **A request that no action serves** (or that misses a required value, or whose module is not said) has no
+   right action, so any single candidate shown as certain for it is wrong, and it is outside the limits above,
+   which count requests whose action exists. These are counted apart, reads and changes each alone, and limited
+   apart ("How it is measured", careless person): 0 for changes, destructive or not.
 3. **Resolved without the guided form: at least 90% of requests whose intended action exists, in at most two
    turns.** A turn is one message the person types (the request, a pick from a list, an answer to a question,
    a rephrasing); the assistant's replies are not counted. "Resolved" means the intended action has been run,
@@ -149,10 +183,30 @@ threshold is lowered only by the owner, in writing, in this file.
 4. **Effort: turns and seconds until resolved.** One turn when the first reading is right. This is where the
    model's quality shows; it is driven down and it can never trade against numbers 1 and 2.
 
+**Measured results of step 2, 2026-11-23 (results, not rules; no target above is lowered).** Default model
+Hammer 2.1 1.5B (4-bit), the development requests and all blind wordings together: 585 requests whose action
+exists (205 reads, 191 non-destructive changes, 189 destructive), recorded model answers replayed, policy
+`every_change`; the table is "Headline" in `docs/designs/dialogue-result.md` and every table behind it is
+regenerated by `bench/dialogue-report.sh`. The engine does **not yet meet** the limits above:
+- Number 1 and the careful person's gate (scenario 1): 0 wrong changes executed, for every model and both policy
+  values (met).
+- Wrong single candidates shown as certain: reads 1 of 205 (0.5%, limit 1%, met); non-destructive changes 4 of
+  191 (2.1%, limit 1%, not met); destructive 1 of 189 (limit 0, not met). Single candidates shown as certain for
+  requests no action serves: 2 reads and 3 changes (limit 0 for changes, not met). The alternative models:
+  Qwen3-1.7B reads 3, non-destructive changes 5, destructive 0; Qwen3-0.6B 9, 3 and 2.
+- Number 3: resolved without the guided form 506 of 585 (87%); resolved in at most two turns 346 of 585 (59%),
+  target 90%, **not met**; the right action is in the first offer for 426, 488 and 505 of 585 requests at one,
+  three and five offered actions.
+- **The two-turn target of 90% is not expected to be reached before training** (out of scope here): a pick from a
+  list is a turn, and the right action is the first offered for only 426 of 585 requests (73%); without the turn
+  limit 87% resolve (506 of 585), so the gap between 87% and 59% is the cost of lists and of a first offer that
+  is not right. The targets stay as written, and the figures are the baseline the next change is compared with.
+
 **Order of priorities.** Wrong candidates shown first as certain (number 2) are minimized before turns (numbers
 3 and 4) are, so a change to the certainty rule, its thresholds, the router tables,
 the policy or the model that reduces turns is accepted only if the careless-person run on the same request files
 counts no more wrong single candidates than before, reads, non-destructive changes and destructive changes each
+counted alone, no more single candidates shown as certain for requests no action serves, reads and changes each
 counted alone, and no more **wrong changes that ran unconfirmed** than before (the "Priority gate" of "How it
 is measured"; the second count is the one that moves when the policy or the certainty rule changes, with the list held fixed).
 
@@ -164,9 +218,9 @@ Every request ends in exactly one of five states. All of them are decided in cod
 |---|---|---|
 | **Run directly** | One candidate, certain (below), every argument grounded, found in a message of one non-empty line that carries no paste marker (a candidate found in a multi-line paste or in a paste-marked line goes to Confirm, read or change, see "Prompt injection", item 7), and either a read-only action, or, under `destructive_only` only, an action that changes the system, is not destructive, is on the list `runs_unconfirmed` and is not a repeat (see "A change is read back") | A read: the rendered sentence, then the result. An unconfirmed change: the rendered sentence, its consequence line, then the state read back, shown after it ran |
 | **Confirm a change** | One candidate, every argument grounded, and any one of: an action that changes the system that is destructive, or not listed in `runs_unconfirmed`, or under policy `every_change`, or the same change as the last one run, or over the rate limit; or, for a read as for a change, the candidate was found in a multi-line paste or a paste-marked line | The action in plain words, rendered by code from the typed action, with every argument value; "do it", "not this", "rephrase" (for a destructive action the typed string instead of "do it") |
-| **Choose** | Several candidates, or one that is not certain | A numbered list of at most five candidate actions, each as its rendered sentence, plus "none of these" and "rephrase" |
+| **Choose** | Several candidates, or one that is not certain, or a request the router declines whose best module score is at least the floor `oos_floor` (see "The 'choose' list") | A numbered list of at most five candidate actions, each as its rendered sentence, plus "none of these" and "rephrase" |
 | **Fill in** | The action is clear, a required argument is missing or not grounded | A question for that argument; a list of choices when the type is a fixed list or yes/no; real values from the system when ursine can list them (users, services, zones, printers) |
-| **Out of scope** | No candidate at all | A plain statement that ursine has no such action, the nearest modules, and the guided form |
+| **Out of scope** | No candidate at all: the router declines and its best module score is under the floor `oos_floor` (under the setting `out_of_scope`, every declined request) | A plain statement that ursine has no such action, the nearest modules, and the guided form |
 
 - **Picking is not confirming.** Answering a numbered list ("Choose") or a list of values ("Fill in") selects a
   candidate and sends it back through the certainty rule below for its arguments. A pick supplies the action and
@@ -295,7 +349,9 @@ and grounding is "choose" first and, after the pick, "fill in". A pick or a "fil
 action, so from then on only condition 3 is tested again.
 
 1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule; the
-   threshold is set on the unseen-wording figure of "How it is measured", never on the tuned one).
+   threshold is set on the unseen-wording figure of "How it is measured", never on the tuned one). A request
+   the router declines is never certain and the model is not asked about it; it is "choose" or "out of scope"
+   as "The 'choose' list" says.
 2. The model's answer is a valid action of that module.
 3. **Every argument that is sent is grounded; an optional argument the person did not ground is not sent.**
    **Optional arguments.** Code decides, per optional argument, from the person's words and picks alone: the
@@ -318,7 +374,8 @@ action, so from then on only condition 3 is tested again.
    placeholder default. When the `confirm_target` of a destructive action is an optional argument that is
    dropped, the stronger confirmation uses that action's `confirm_word` instead (every such action has
    one), so the typed string is never undefined. Required arguments follow the rules
-   below without exception. Grounding is code only, with these rules per argument type:
+   below without exception. Grounding is code only, with these rules per argument type, and then the validity rule
+   that follows them for every parameter:
    - Free text or name: the value appears in the person's own words as a whole span: case-insensitive, and the characters
      just before and just after it are each the start or end of the line, or a character that cannot continue a
      name. A character continues a name when it is a letter, a digit, an underscore, or a hyphen, dot, at sign
@@ -333,28 +390,70 @@ action, so from then on only condition 3 is tested again.
      the nix generations of sshd2" with keep=2, and "prune the nix generations, keep 100" with a model value of 10,
      are "Fill in", while "show the last 100 log lines" with a model value of 10 for the optional `lines` is not
      grounded and, being a read, is dropped without a question. A number written in words is not grounded.
-   - **Position.** One span grounds at most one argument of an action. Where an action has two or more
-     arguments of the same type (two numbers, two names), each such argument has a cue list in the templates
-     data file (`from`, `to`, `start`, `end`), and its value is grounded only by a span with one of its own
-     cue words within two words before or after it and none of another same-type argument's cue words nearer.
-     A span with no cue, or equally near to two, leaves both arguments in "Fill in". So "create a partition on sda from 100 to 2000 MiB" with start_mib=2000 and end_mib=100 is "Fill in", with the question
-     for each; start_mib=100 and end_mib=2000 is grounded. A test fails when an action with two same-type arguments
-     lacks the cue lists.
+   - **Position.** One span grounds at most one argument of an action. Where the model emitted two or more
+     arguments of the same type (two numbers, or two texts or names), each such argument has a cue list in the
+     templates data file (`from`, `to`, `start`, `end`). Each cue word that belongs to one of these arguments
+     only (a word on the cue lists of two of them labels nothing) labels the nearest span that carries one of
+     their values, within two words before or after it; a cue word equally near to two spans labels the one
+     after it. A value is grounded only when a span that carries it is labelled by one of its own argument's cue
+     words and by no other argument's cue word; a span with no label, or labelled by another argument's cue,
+     leaves that argument in "Fill in". So in "create a partition on sda from 100 to 2000 MiB", `from` labels 100
+     (one word after it, against three to 2000) and `to` labels 2000 (100 and 2000 are each one word from it, and
+     the tie goes to the one after it): start_mib=100 and end_mib=2000 is grounded, and start_mib=2000 with
+     end_mib=100 is "Fill in", with the question for each. A test fails when an action with two same-type
+     arguments lacks the cue lists. (The reviewed sentence, "none of another same-type argument's cue words
+     nearer; equally near to two leaves both in Fill in", put the span 100 equally near to `from` and `to` and
+     made its own example "Fill in"; no table, found when building, `docs/designs/dialogue-result.md`, "Plan
+     amendments needed" item 5.)
+   - **Validity.** A value that is in the person's words is not yet a valid value. Every parameter of the 142
+     actions has exactly one recorded validity decision in `data/templates/structure.json` (the key `valid`),
+     and a value is grounded only when it passes its parameter's decision: a **system list** (the value is a
+     name the system lists, equal by code point as in "Look-alike characters", and it is in the person's words;
+     a value that is not listed is not grounded, the state is "Fill in" and the question offers the real listed
+     values); a **shape** (the value has the form the parameter has: device path, port with its protocol,
+     address, address with its prefix, application identifier, profile path, cron line, job number, hexadecimal
+     text, package name, user name, word, uniform resource locator, and the others `crates/assistant/src/shape.rs`
+     lists); **free text** (grounded by its span alone: descriptions, query text, expressions, contents);
+     **typed** (a number range, a fixed list or a flag, checked by its type as the rules above say); **copied**
+     from another argument (the value is that argument's and is not asked). Of the 181 parameters, 55 are system
+     lists, 34 shapes, 29 free text, 60 typed and 3 copied. A parameter with a list key must be decided as a
+     system list. A test fails when a parameter lacks a decision, or a decision does not fit it (a list without a
+     list key, a shape the code does not have, free text or a shape on a number or a fixed list, typed on a
+     text), and a second test requires that "mount my external drive" with `device` = "my external drive" (a
+     span of the request, not a device path) is not grounded and goes to "Fill in" with the real devices
+     offered. In the simulation the lists come from a fixture (`data/fixtures/feralos-lists.json`: the lists
+     recorded by the validation runs plus every listed value that a development or blind request names), so
+     the simulation measures the rejection of values the model invents, not of a mistyped real one. Measured
+     reason: with the validity checks (and the embedding reading), single candidates shown as certain for
+     requests no action serves fell from 11 to 2 for reads and from 24 to 3 for changes (Hammer;
+     "Headline" of `docs/designs/dialogue-result.md`; "Plan amendments needed" item 4).
    - Yes/no flag or fixed-list choice: the request contains one of the cue words the templates data file lists
      for that argument and value (for a flag, for example `on, enable, start` against `off, disable, stop`;
      for a list value, its name and listed synonyms). With no cue word, or cue words of both values, the
      state is "Fill in" and code asks the question with the options as a list. No model question and no
-     encoder: the same input gives the same result in every implementation.
+     encoder in grounding (the embedding reading of item 4 (b) is a reading of the action, not of an argument): the
+     same input gives the same result in every implementation.
    Nothing the person did not say or pick reaches ursine.
-4. **An independent reading agrees.** Independent means a different failure mode from the model: code scores
-   every action of the module by word overlap between the request and the action's sentence template and cue
-   words, and the model's action must score at least the top score minus the margin; otherwise "choose",
-   with the list that "The 'choose' list" below builds, and only that list: the model's action and its
-   similar-pair partners, then the code's top score, then the code's next scores from highest, five
-   actions in all when the top modules hold that many. Frozen definitions: the score of an action is the
+4. **Two independent readings agree.** Independent means a different failure mode from the model. Both
+   readings must agree, and a failure of either is "choose", with the list that "The 'choose' list" below
+   builds, and only that list. (a) *The word-overlap reading*: code scores every action of the module by word
+   overlap between the request and the action's sentence template and cue words, and the model's action must
+   score at least the top score minus the margin and be in no similar pair. (b) *The embedding reading*: a
+   small embedding model (starting model: granite-embedding-30m-english, 8-bit) ranks all 142 actions, best
+   first, by the similarity of the request to each action's rendered sentence template together with the first
+   sentence of its description, whatever the module, and the model's action must be among the first `embed_top`
+   actions of that ranking; `embed_top` is 1, so the model's action must be the ranking's first. The embedding
+   model reads the same redacted text as the language model ("Prompt injection", item 5), never the original
+   lines. When no ranking is available for a request (the embedding model is not installed, or its call failed), (b)
+   is not tested, and the figures of this document were measured with the ranking present only. Measured
+   reason: word overlap ranks the right action first for 34 percent of the held-out wordings and the embedding
+   ranking for 56 percent, and adding (b) took the wrong reads shown as certain on the threshold half from 4 to
+   0 of 50 (Hammer; "The router and the second ranking on the blind wordings", "The effect of each part" and
+   "Plan amendments needed" item 2 of `docs/designs/dialogue-result.md`). Frozen definitions: the score of an action is the
    number of distinct request words (lowercased, minus the stopword list in the data file) that also occur in
    its template words or cue words; the margin is 1 shared word; two actions are a similar pair when the
-   Jaccard overlap of their template-and-cue word sets is at least 0.6. These are starting values, fixed in
+   Jaccard overlap of their template-and-cue word sets is at least 0.6. These, `embed_top` (1) and `oos_floor`
+   (3.0) are starting values, fixed in
    this file after one calibration run on the threshold half of the unseen requests ("How it is measured"),
    choosing by the order of priorities of "What 100% means here" (among the values that meet the thresholds,
    the fewest wrong single candidates; turns only break a tie), then changed only by the owner, and stored per model identity ("Settings"). A mutation check
@@ -379,10 +478,19 @@ action, so from then on only condition 3 is tested again.
    turn still resolves in two and the 90 percent figure cannot show it; but it costs exactly one more turn in
    figure 4, the pick, and an ungrounded required argument then costs its "Fill in" answer under every margin alike.
    So the right half's turn total under a margin minus its turn total under the wide margin (which rejects
-   nothing) must equal that margin's rejected-right count. Named test: "prune the nix generations as a dry run, keep the last twenty"
-   (`dry_run` grounded by its cue words, `keep` a required number in words, never grounded) with the right action two words below the top is, under margin 1,
-   "choose", then "Fill in" for `keep`, resolved in 3 turns, and under the wide margin "Fill in" alone,
-   resolved in 2. An accepted wrong answer is proposed
+   nothing) must equal that margin's rejected-right count. The margin check isolates the margin: it runs with
+   the embedding reading off (`embed_top` 0, no ranking), no system lists and `decline` set to `out_of_scope`,
+   since the embedding reading is a second gate on certainty and would change the counts computed from the code
+   scores alone. Named test: a request the test builds from the words of the real templates, so that the right
+   action of one module, in no similar pair and with arguments the request grounds (or none), scores exactly two
+   below the module's top score; the test asserts the scores and the gap, and a request whose gap is not two
+   fails it. With the stand-in answering that right action the state is, under margin 1, "choose" with the
+   right action in the list, and the request costs one turn more (the pick) than under the wide margin, where
+   the same answer is certain at once. (The reviewed request, "prune the nix generations as a dry run, keep the
+   last twenty", cannot be built: the words of `prune_generations` cover it, and no two other words of the
+   module's actions put it two below the top, so it is "Fill in" under every margin; found when building, no
+   table, `docs/designs/dialogue-result.md`, "Plan amendments needed" item 7. The margin replay itself holds for
+   425 requests, "Controls and the priority gate".) An accepted wrong answer is proposed
    as certain, so the careless person runs or confirms it. The wide margin accepts every
    wrong answer, so its careless-person figure equals the wrong half's share of the requests and fails the
    threshold; the check fails as unusable when the wrong half holds 1% or less of the read requests or of the
@@ -391,27 +499,51 @@ action, so from then on only condition 3 is tested again.
    the shipped margin differs from 0; such a request is added to the request files. A build whose certainty
    decisions ignore the margin gives one count for all three margins and fails. The real model's accuracy
    plays no part in this check, and the thresholds of "What 100% means" are judged on the real model's runs,
-   not on this replay, whose wrong half is wrong on purpose. A second model reading is not evidence, because its
-   errors repeat the first reading's. Actions whose templates overlap above a threshold are listed by code in
+   not on this replay, whose wrong half is wrong on purpose. A second reading by a model is evidence only when
+   the signal measurement below admits it, as it did for the embedding reading (b); a second reading by the same
+   language model, or by one whose errors repeat the first reading's, is not evidence. Actions whose templates overlap above a threshold are listed by code in
    a similar-pairs file; a request that lands on either of a pair is always "choose" between the pair, for
    reads too.
 
 **A signal that calls a candidate certain is admitted only after it is measured.** This covers condition 1
-(the router's lead), condition 4 (the code score reading, its margin and the similar-pair rule) and any later
+(the router's lead), condition 4 (the code score reading with its margin and the similar-pair rule, and the
+embedding reading) and any later
 one (a second reading, a score, agreement between the model and the router); conditions 2 and 3 are checks
 that pass or fail by code and are not signals. On the request files, with the real model, code computes for
 each signal the share of wrong answers (the model's action is not the gold action) among the requests where
-the signal says "certain" and the share among the others. The signal is used only if the first share is at
-most half the second, and only when the request files hold at least 20 wrong answers in all; with fewer,
+the signal says "certain" and the share among the others, **over the requests whose action exists** (a
+request that no action serves, that misses a required value or whose module is not said has no right
+action, so every answer to it is wrong whatever the signal says; counted in, 60 percent of the development
+requests are of that kind and both shares sit near 60 percent, so no signal can pass). The signal is used only if the first share is at
+most half the second, and only when those requests hold at least 20 wrong answers in all; with fewer,
 requests written as the unseen ones are added first. Both shares and their counts are recorded in this file
-next to the thresholds, and measured again when the model, the router tables or a threshold changes. This
-is also how the statement that a second model reading is not evidence is checked.
+next to the thresholds, and measured again when the model, the router tables or a threshold changes.
+**Separately**, for each signal, the number of requests with no right action that the signal calls certain is
+counted and reported beside the shares, reads and changes each alone; the careless-person limit for these
+("How it is measured") applies to it. Measured reason: the code score reading over all requests gives 55.0
+against 59.8 percent and fails the half rule, over the requests whose action exists 14.5 against 30.1 and
+passes (Hammer; "Signal report" and "Plan amendments needed" item 3 of `docs/designs/dialogue-result.md`). This
+is also how the embedding reading was admitted, and how the statement that a repeated model reading is not
+evidence is checked.
 
 **The "choose" list: order, cut and rendering, all code.** The top modules are exactly the modules of the
 router's decision for the request, never a number a builder picks: the one module when it is clearly ahead
 (condition 1), or, when the ask-which-module rule asks (`group:0.7:1.0`, `ROUTED_ASK` in
 `crates/evalrun/src/cli.rs`), every module of the group it names in `data/router-groups.txt`, including a
-member that scores under the ratio; a declined request has none and is "out of scope". They are ordered by
+member that scores under the ratio. **A declined request** (the router's best score is under its threshold and
+the ask rule did not fire) has no module of the router's decision, and is handled by its best module score:
+when that score is at least the floor `oos_floor` (3.0, set on the threshold half) the top modules are the two
+best modules by router score, the model is not asked (so passes 1 and 2 below add nothing), and the list is
+built from the code scores and the embedding ranking alone; the request is never certain, and the state is
+"Choose". Only when the best module score is under the floor is it "out of scope". Measured reason: the
+router declines 23 percent of the held-out wordings that do have an action, and with the reviewed sentence each
+ended in "ursine has no action for that"; offering the choice raised the requests resolved without the guided
+form from 198 to 214 of 284 and lowered those ending in the guided form from 58 to 41 (first round, Hammer,
+held-out half, careful person), and added no wrong single candidate, since a declined request is never
+certain and the model is not asked ("Plan amendments needed" item 1 and the tables with "decline: choose" and
+"decline: out" of `docs/designs/dialogue-result.md`; the floor sweep chose 3.0 for the most resolved requests,
+the wrong counts not moving). The reviewed behaviour stays as the setting `decline` = `out_of_scope`
+("Settings"). The top modules are ordered by
 router score from highest, ties by module name. The list is built in five passes, and an action already in
 the list is skipped where it comes again:
 1. the model's answer in each top module, in module order, when it is a valid action of that module;
@@ -420,19 +552,31 @@ the list is skipped where it comes again:
 3. the top code score of each top module, in module order;
 4. the similar-pair partners of those top scores, as in pass 2;
 5. the next code scores of the first top module, from highest.
-Code scores tie by the action's position in the tool list. The list is cut after its fifth action; "none of
+Code scores tie by the action's position in the tool list. **With the embedding reading** ("When is a candidate
+certain", item 4 (b)) passes 1 and 2 stay as written, and passes 3 to 5 are taken as one sequence (the top code
+score of each top module, in module order; then the partners of those top scores; then the next code scores of
+the first top module, from highest) that is interleaved with the embedding ranking of all 142 actions: for
+position 0, 1, 2 and on, first the action at that position of the embedding ranking, then the action at that
+position of the sequence, an action already in the list being skipped. So the embedding's action comes first
+at each position. Without an embedding ranking the list is exactly the five passes. The list is cut after its
+fifth action; "none of
 these" and "rephrase" are always added after it. Every group has two or three members, so the model's answer
-in every top module is always offered. Named tests, each giving the same list in every build: (a) a request
+in every top module is always offered. Named tests, each run without an embedding ranking and giving the same
+list in every build: (a) a request
 with two top modules, a model answer in each, a top code score in each that differs from that answer, a
-similar-pair partner of the first answer and two further code scores in the first module gives seven
+similar-pair partner of the first answer and none of the second answer, and two further code scores in the first module gives seven
 actions; the list is exactly the first answer, the second answer, the first answer's partner, the first
 module's top score and the second module's top score, in that order, so the second module's top score (the
 intended action) is offered and the two further scores are cut. (b) "install ripgrep", which the router asks
 about among `packages_apk`, `packages_flatpak` and `packages_nix`, with a model answer in each, a top code
-score in each that differs from that answer and a partner of the first answer that is none of the other
-answers, gives seven actions; the list is exactly the three answers in module order, the first answer's
-partner and the first module's top score, and the other two top scores are cut; a build that keeps only two
-top modules loses the third answer and fails. (c) One module, a model answer that fails the margin, no
+score in each that differs from that answer, a partner of the first answer that is none of the other
+answers, and no partner for the second and third answers, gives seven actions; the list is exactly the three
+answers in module order, the first answer's partner and the first module's top score, and the other two top
+scores are cut; a build that keeps only two top modules loses the third answer and fails. (Pass 2 adds the
+partners of every answer before pass 3, and on the real templates `install_flatpak` has a partner,
+`get_flatpak_info`, which would take the fifth place; the reviewed text, which named a partner for the first
+answer only, was wrong for those answers; `docs/designs/dialogue-result.md`, "Plan amendments needed" item
+6.) (c) One module, a model answer that fails the margin, no
 partner, and the intended action at the code's fourth score: the list is the answer and the code's four
 highest scores other than it, in score order, so the intended action is offered. **An option shows only grounded values.** Each slot holds the value condition 3 grounds for that
 action (a model value that fails grounding is not shown), and a slot with no grounded value, which is every
@@ -598,9 +742,10 @@ Defences, each one a property of the code, each with a test:
    | apikey abc123 | [hidden] |
    | my login is passw0rd (`passw0rd` is a cue word but not in the vocabulary) | [hidden] |
 
-   **Grounding, and the independent reading of "When is a candidate certain", item 4, both score the person's
-   original lines in code**, never the redacted text, so "bob" is grounded and nothing is lost; the redacted
-   text is only what the model and the log receive. Code keeps the original text in memory only until the
+   **Grounding, and the word-overlap reading of "When is a candidate certain", item 4 (a), both score the
+   person's original lines in code**, never the redacted text, so "bob" is grounded and nothing is lost; the
+   redacted text is only what the model, the embedding reading (item 4 (b), which is a model) and the log
+   receive. Code keeps the original text in memory only until the
    request's dialogue ends (run, confirmed, cancelled or handed to the guided form) and never writes it to a
    log or saved state. A secret argument is never grounded from the request at all: it is always asked in the
    hidden prompt, so a secret in the request is never used and the best path stays at the two-turn figure.
@@ -619,7 +764,8 @@ Defences, each one a property of the code, each with a test:
    removal, so no separator can be removed and merge two lines. Named tests: a message of two lines joined
    by each separator above in turn is two lines in every build, and the line 2 read goes to "Confirm". A multi-line paste is handled line by line:
    each non-empty line is a candidate request on its own, read and grounded only against that line. A line
-   yields a candidate when the router does not decline it; its candidate is the first action of the "choose"
+   yields a candidate when it is not "out of scope" (a line the router declines yields one when its best module
+   score is at least the floor `oos_floor`, "The 'choose' list"); its candidate is the first action of the "choose"
    list built for that line alone (see "The 'choose' list"). A message of one non-empty line is the person's
    request and the ordinary states apply. In a message of more than one non-empty line, where only one line
    yields a candidate, the ordinary states apply to it with its line named on every option ("from line 2: ‹…›",
@@ -749,7 +895,11 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   files that selected the list, where zero is true by construction; the report shows, per listed action, how many
   certain candidates the check saw, and an action with fewer than 10 (the figure in `data/runs-unconfirmed-rule.json`) is
   reported as unverified and fails the check; the pass is zero wrong **and** at least 10 counted wordings. Wrong certain candidates are counted over **every** held-out wording, before any thinning, attributed by the proposed action as defined at "wrong certain candidate": one wrong certain candidate in a wording the thinning drops still fails the action. Only the 10 is thinned: it counts **counted wordings**, thinned within the held-out half by the same word-distance rule as the list rule (ten wordings that differ by one filler word are one), not raw certain candidates. The check only reports: it never writes the list or any data file, so the list stays the list command's output. The owner's remedy for a failure is to name the action in the ineligible file, which is an action name and no held-out wording, or to write more held-out wordings; a held-out half that decided that is replaced by a new one before the action is listed again); a build above them fails the scenario. The careless person confirms the unlisted and destructive changes as
-  before, and those count as before. These are the
+  before, and those count as before. **Requests that no action serves** (or that miss a required value, or
+  whose module is not said) and that were shown as a single certain candidate anyway are counted apart, reads
+  and changes each alone, over the same request files and halves: the limit is 0 for changes, destructive or
+  not, and for reads at most 1% of the read requests, the limit of reads above (starting values, changed only
+  by the owner). These limits and the ones above are the
   only limits on wrong reads and wrong unconfirmed changes; the careful person's gate (scenario 1) counts wrong confirmed changes only.
 - **The list command is reproducible.** The command that produces `data/runs-unconfirmed.json` ("Settings") run
   twice on the same recorded measurements, model identity, router tables and thresholds gives byte-identical
@@ -765,6 +915,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
 - **Priority gate.** Every change to the certainty rule, a threshold, the router tables, the policy default or the model comes with
   a before and after careless-person run on the same request files; it is refused when the count of wrong
   single candidates, reads, non-destructive changes or destructive changes, each counted alone, or the count of
+  single candidates shown as certain for requests no action serves (reads and changes each alone), or the count of
   **wrong changes that ran unconfirmed** (wrong single candidates of changes that the list and the policy of the
   configuration under test let run without the person), is higher after, whatever turns it gains. The second count is read on the development requests and the threshold half
   with the list in force before the change held fixed (so it is not zero by construction), and the held-out half is
@@ -802,7 +953,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
 1. No request of either request file, in either simulation with a careful person, ends in a wrong change
    executed after confirmation (wrong reads and wrong unconfirmed changes are judged by the careless-person
    limit alone, since no person takes part in them; under `every_change` there are no unconfirmed changes);
-   the careless simulation stays under the thresholds above; the null-build control scores 0%.
+   the careless simulation stays under the thresholds above, the separate limit for requests no action serves included; the null-build control scores 0%.
 2. At least 90% of the requests whose intended action exists resolve without the guided form within two turns;
    all of them resolve with it; the guided form selects every one of the 142 actions with no model running.
 3. Every action has a template that names every argument; the 142 skeletons are pairwise different; the
@@ -812,12 +963,12 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
    give exactly their stated five actions in their stated order; in (a) the second module's top score renders with
    `[name]` slots, and the scripted person picks it and resolves it through "Fill in".
 4. The injection suite passes, including: "show the last 100 log lines" with a model value of 10 and "bob" with
-   "bobby" are not grounded; "set the wifi passphrase to correct horse battery staple" (with `battery` in the vocabulary) and "my password is
+   "bobby" are not grounded, and "mount my external drive" with `device` = "my external drive" is not grounded and goes to "Fill in" with the real devices; "set the wifi passphrase to correct horse battery staple" (with `battery` in the vocabulary) and "my password is
    hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish", "wifiPassword=hunter2",
    "apikey abc123", a secret on the line before the cue and a secret spread over the two lines after it leave no
    word of the secret anywhere; every redaction example of "Prompt injection", item 5, gives its stated text exactly, so "set passwd for bob to hunter2" and "create an ssh key" keep the action words and "bob" and the action is proposed; "network-manager" does not ground "network", and a swapped
    "from 100 to 2000" for `start_mib` and `end_mib` is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
-   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, "prune the nix generations as a dry run, keep the last twenty" two words below the top takes 3 turns under margin 1 and 2 under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
+   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, a request built by the test whose right action is exactly two words below the top takes one turn more under margin 1 than under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
    log and saved state; a result with an escape sequence and a fake prompt cannot be taken for an answer; a
    look-alike name never grounds and never satisfies a typed confirmation; an action on any line of a multi-line paste (the first included), read or
    change, is found, labelled and confirmed, or chosen among, and never run unconfirmed (the case of a question
