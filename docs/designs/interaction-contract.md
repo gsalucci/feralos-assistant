@@ -33,7 +33,7 @@ Every request ends in exactly one of five states. All of them are decided in cod
 |---|---|---|
 | **Run a read** | One candidate, a read-only action, certain (below) | The rendered sentence, then the result |
 | **Confirm a change** | One candidate, an action that changes the system, every argument grounded | The action in plain words, rendered by code from the typed action, with every argument value; "do it", "not this", "rephrase" |
-| **Choose** | Several candidates, or one that is not certain | A short numbered list of candidate actions in plain words, plus "none of these" and "rephrase" |
+| **Choose** | Several candidates, or one that is not certain | A numbered list of at most five candidate actions, each as its rendered sentence, plus "none of these" and "rephrase" |
 | **Fill in** | The action is clear, a required argument is missing or not grounded | A question for that argument; a list of choices when the type is a fixed list or yes/no; real values from the system when ursine can list them (users, services, zones, printers) |
 | **Out of scope** | No candidate at all | A plain statement that ursine has no such action, the nearest modules, and the guided form |
 
