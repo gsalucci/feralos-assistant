@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Recall of the right action in the first 1, 3 and 5 for the keyword reading, the small embedding
+# model and their union, on the blind wordings. One container fa-c2-emb, removed at exit.
+# usage: bench/dialogue-embed.sh [port 48730-48739]
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+port=${1:-48732}
+name=fa-c2-emb
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+docker run -d --name "$name" --cpuset-cpus 0-3 -p "127.0.0.1:$port:8080" \
+  -v /home/moze/Sources/feralos-assistant/models:/models:ro feralos-assistant-bench:edge \
+  llama-server -m /models/granite-embedding-30m-english-Q8_0.gguf -t 4 -c 4096 -b 4096 -ub 4096 \
+  --parallel 1 --embedding --host 0.0.0.0 --port 8080 >/dev/null
+until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")" = 200 ]; do
+  [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || { echo "server died"; exit 1; }
+  sleep 0.3 # readiness poll interval
+done
+"$ROOT/target/release/evalrun" dialogue embed-recall --set unseen --answers "$(mktemp -u)" \
+  --endpoint "http://127.0.0.1:$port" > "$ROOT/results/dialogue/embed-recall.md"
+cat "$ROOT/results/dialogue/embed-recall.md"
