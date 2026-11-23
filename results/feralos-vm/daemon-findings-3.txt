@@ -1,0 +1,1112 @@
+Daemon findings, third pass: ten open questions settled on an installed FeralOS machine (ursine v0.48.0 run in process through ursinectl-0.48.0, as root).
+Date 2026-11-23. The machine was installed afresh that day on the build server xps9700 (the earlier box on medion had lost its files), then its disk was saved as the clean copy and used from there.
+Part A (sections 1 to 10) ran in one script on the first boot of the clean copy. Part B (A1 to A7) ran after the guest was put back to the clean copy, to repeat questions 1 and 2 from clean states and to check things part A raised. Part C (B1, B2) and part D (D1, D2) ran on the same boot as part B.
+Every command is shown with what it printed (output cut at 1500 characters unless stated) and its exit code. The commands for guest state (dinitctl, apk, btrbk, ls, cat, grep) are the guest's own tools.
+Notes: in part B the line "/bin/sh: can't open '/root/validate/fixture.sh'" is harmless (the clean copy has no fixture folder; part A had run the fixture first). In section 2 and A2 the @edge repository lines were added to /etc/apk/repositories as the temporary fix of the earlier pass (daemon-findings.txt section 5), because the stock install cannot change packages. In section 8 the first two calls were refused because the daemon's pattern check rejects a backslash; A6 repeats them with a pattern it accepts.
+
+Answers
+ 1. enable on a stopped, not enabled service also STARTS it (dinitctl enable: link made, service started, "start due to dependent(s)"); enable on a service that already has its link but is stopped does nothing and leaves it stopped; disable removes the link but does NOT stop a running service. disable of a name that does not exist answers success with the service list (dinitctl itself fails: "failed to find service description", exit 1); enable and start of that name fail.
+ 2. upgrade_apk_package on an installed package with a newer version available does NOT upgrade it (all nine networkmanager packages stay at 1.52.2-r0) and it removed nine unrelated packages (clevis, jose, libpwquality, ...) as apk's own orphan clean-up (a plain `apk add --simulate` shows the same Purging lines); on a package that is not installed (tree) it installs it.
+ 3. Yes: one create_snapshot call also deletes older snapshots according to the shipped retention (btrbk prints `---` for the deleted one); the oldest snapshot of the day (the one from the install) is kept, and each new one replaces the previous one of the same day.
+ 4. No password is locked: the shadow field holds the hash of the literal password "!" (passwd -S says P, usable), and su with the password "!" succeeds (with admin=true the account is also in wheel). Not the locked account the source comment promises.
+ 5. Yes: a second call with one other option removes the option set by the first call (the first block is left empty); options written below the first `subvolume` line (the shipped file has them there) are never removed or replaced, so on the shipped file the call does not change the effective policy (btrbk keeps showing 7d 4w 3m).
+ 6. scan_bluetooth with no adapter answers success with an empty adapter and no devices, after 8.0 seconds (get_bluetooth answers the same in 0.0 seconds).
+ 7. Yes: the fourth restore deletes the oldest backup copy; three remain (.ursine-backup, .1, .2) and the copy holding gen1 is gone.
+ 8. Yes: flatpak_remove_regex with dry_run=true lists runtimes (org.freedesktop.Platform, org.gnome.Platform, ...) as well as applications, as bare ids, repeated once per branch.
+ 9. No: nix 2.31.5 refuses the command the daemon builds: "error: unrecognised flag '--to'" (nix profile diff-closures has no such flag); without a generation the call works.
+10. The rewrite keeps only the device list and the discovery line: all comments, the [blacklist] section, the `ip` entry and the other [options] entry are lost; the previous file survives only as airscan.conf.ursine-backup.
+
+######## PART A (first boot of the clean copy)
+== 1. service_action enable and disable under dinit (acpid)
+-- guest set-up: take acpid out of the boot set and stop it
+
+$ dinitctl disable acpid
+Service 'acpid' has been disabled.
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STOPPING
+    Process ID: 1575
+[exit 0]
+
+$ ls -l /etc/dinit.d/boot.d/acpid
+ls: cannot access '/etc/dinit.d/boot.d/acpid': No such file or directory
+[exit 2]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=acpid op=enable
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-pre.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devices.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devd","state":"started","enabled":false,"init":"dinit"},{"name":"early-prepare.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-pseudofs","state":"started","enabled":false,"init":"dinit"},{"name":"early-kernel-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfs","state":"started","enabled":false,"init":"dinit"},{"name":"early-cgroups","state":"started","enabled":false,"init":"dinit"},{"name":"early-modules-early","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfiles-dev","state":"started","enabled":false,"init":"dinit"},{"name":"early-devmon","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-settle","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-trigger","state":"started","enabled":false,"init":"dinit"},{"name":"early-cryptdisks","state":"started","en[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STARTED
+    Activation: start due to dependent(s)
+    Process ID: 3018
+[exit 0]
+
+$ ls -l /etc/dinit.d/boot.d/acpid
+lrwxrwxrwx 1 root root 18 Nov 23 17:15 /etc/dinit.d/boot.d/acpid -> /lib/dinit.d/acpid
+[exit 0]
+-- enabled but stopped: stop it, keep the link
+
+$ dinitctl stop acpid
+Service 'acpid' stopped.
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STOPPED
+[exit 0]
+
+$ ls -l /etc/dinit.d/boot.d/acpid
+lrwxrwxrwx 1 root root 18 Nov 23 17:15 /etc/dinit.d/boot.d/acpid -> /lib/dinit.d/acpid
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=acpid op=enable
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-pre.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devices.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devd","state":"started","enabled":false,"init":"dinit"},{"name":"early-prepare.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-pseudofs","state":"started","enabled":false,"init":"dinit"},{"name":"early-kernel-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfs","state":"started","enabled":false,"init":"dinit"},{"name":"early-cgroups","state":"started","enabled":false,"init":"dinit"},{"name":"early-modules-early","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfiles-dev","state":"started","enabled":false,"init":"dinit"},{"name":"early-devmon","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-settle","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-trigger","state":"started","enabled":false,"init":"dinit"},{"name":"early-cryptdisks","state":"started","en[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STOPPED
+[exit 0]
+-- running and enabled: disable through the daemon
+
+$ dinitctl start acpid
+Service 'acpid' started.
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STARTED
+    Activation: explicitly started
+    Process ID: 3061
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=acpid op=disable
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-pre.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devices.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devd","state":"started","enabled":false,"init":"dinit"},{"name":"early-prepare.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-pseudofs","state":"started","enabled":false,"init":"dinit"},{"name":"early-kernel-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfs","state":"started","enabled":false,"init":"dinit"},{"name":"early-cgroups","state":"started","enabled":false,"init":"dinit"},{"name":"early-modules-early","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfiles-dev","state":"started","enabled":false,"init":"dinit"},{"name":"early-devmon","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-settle","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-trigger","state":"started","enabled":false,"init":"dinit"},{"name":"early-cryptdisks","state":"started","en[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STARTED
+    Activation: explicitly started
+    Process ID: 3061
+[exit 0]
+
+$ ls -l /etc/dinit.d/boot.d/acpid
+ls: cannot access '/etc/dinit.d/boot.d/acpid': No such file or directory
+[exit 2]
+-- a name that does not exist
+
+$ ls /etc/dinit.d/nosuchservice /etc/dinit.d/boot.d/nosuchservice
+ls: cannot access '/etc/dinit.d/nosuchservice': No such file or directory
+ls: cannot access '/etc/dinit.d/boot.d/nosuchservice': No such file or directory
+[exit 2]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=nosuchservice op=disable
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started","enabled":false,"init":"dinit"},{"name":"local.target","state":"started","enabled":false,"init":"dinit"},{"name":"pre-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-local.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-fs-pre.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devices.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-devd","state":"started","enabled":false,"init":"dinit"},{"name":"early-prepare.target","state":"started","enabled":false,"init":"dinit"},{"name":"early-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-pseudofs","state":"started","enabled":false,"init":"dinit"},{"name":"early-kernel-env","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfs","state":"started","enabled":false,"init":"dinit"},{"name":"early-cgroups","state":"started","enabled":false,"init":"dinit"},{"name":"early-modules-early","state":"started","enabled":false,"init":"dinit"},{"name":"early-tmpfiles-dev","state":"started","enabled":false,"init":"dinit"},{"name":"early-devmon","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-settle","state":"started","enabled":false,"init":"dinit"},{"name":"early-dev-trigger","state":"started","enabled":false,"init":"dinit"},{"name":"early-cryptdisks","state":"started","en[exit 0]
+
+$ dinitctl disable nosuchservice
+dinitctl: failed to find service description.
+dinitctl: check service description file exists / service name spelling.
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=nosuchservice op=enable
+code: Internal
+error: command failed: dinitctl: failed to find service description.
+dinitctl: check service description file exists / service name spelling.
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes services service_action name=nosuchservice op=start
+code: Internal
+error: command failed: dinitctl: failed to find service description.
+dinitctl: check service description file exists / service name spelling.
+[exit 1]
+
+== 2. upgrade_apk_package (the temporary fix of the earlier pass: @edge repository lines added)
+
+$ cat /etc/apk/repositories
+https://dl-cdn.alpinelinux.org/alpine/v3.23/main
+https://dl-cdn.alpinelinux.org/alpine/v3.23/community
+@edge https://dl-cdn.alpinelinux.org/alpine/edge/main
+@edge https://dl-cdn.alpinelinux.org/alpine/edge/community
+[exit 0]
+
+$ apk update
+v3.23.8-70-g379722d3f2b [https://dl-cdn.alpinelinux.org/alpine/v3.23/main]
+v3.23.8-71-ga2a1c9ed857 [https://dl-cdn.alpinelinux.org/alpine/v3.23/community]
+v20260805-7042-g3e0b09a214d [https://dl-cdn.alpinelinux.org/alpine/edge/main]
+v20260805-7064-gc1e1d4d2395 [https://dl-cdn.alpinelinux.org/alpine/edge/community]
+FeralOS src [https://skea999.github.io/feralos-aports/feralos-aports]
+OK: 56734 distinct packages available
+[exit 0]
+
+$ apk version -l <
+Installed:                                Available:
+libnm-1.52.2-r0                         < 1.54.3-r0 
+networkmanager-1.52.2-r0                < 1.54.3-r0 
+networkmanager-bluetooth-1.52.2-r0      < 1.54.3-r0 
+networkmanager-cli-1.52.2-r0            < 1.54.3-r0 
+networkmanager-lang-1.52.2-r0           < 1.54.3-r0 
+networkmanager-openrc-1.52.2-r0         < 1.54.3-r0 
+networkmanager-tui-1.52.2-r0            < 1.54.3-r0 
+networkmanager-wifi-1.52.2-r0           < 1.54.3-r0 
+networkmanager-wwan-1.52.2-r0           < 1.54.3-r0 
+[exit 0]
+
+$ apk info -v networkmanager-bluetooth
+networkmanager-bluetooth: BlueTooth device plugin for NetworkManager
+networkmanager-bluetooth: https://networkmanager.dev
+networkmanager-bluetooth: 65 KiB
+networkmanager-bluetooth: BlueTooth device plugin for NetworkManager
+networkmanager-bluetooth: https://networkmanager.dev
+networkmanager-bluetooth: 65 KiB
+networkmanager-bluetooth: BlueTooth device plugin for NetworkManager
+networkmanager-bluetooth: https://networkmanager.dev
+networkmanager-bluetooth: 65 KiB
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes packages_apk upgrade_apk_package package=networkmanager-bluetooth
+(1/9) Purging clevis (23-r0)
+(2/9) Purging jose (14-r0)
+(3/9) Purging libpwquality-lang (1.4.5-r5)
+(4/9) Purging libpwquality (1.4.5-r5)
+(5/9) Purging cracklib-words (2.10.3-r0)
+(6/9) Purging cracklib (2.10.3-r0)
+(7/9) Purging libjose (14-r0)
+(8/9) Purging luksmeta (10-r0)
+(9/9) Purging udisks2-libs (2.11.0-r1)
+Executing busybox-1.37.0-r31.trigger
+OK: 3544.9 MiB in 1220 packages
+[exit 0]
+
+$ apk info -v networkmanager-bluetooth networkmanager libnm
+libnm: GObject-based client library for NetworkManager
+libnm: https://networkmanager.dev
+libnm: 1143 KiB
+libnm: GObject-based client library for NetworkManager
+libnm: https://networkmanager.dev
+libnm: 1151 KiB
+libnm: GObject-based client library for NetworkManager
+libnm: https://networkmanager.dev
+libnm: 1167 KiB
+networkmanager: Network Management daemon
+networkmanager: https://networkmanager.dev
+networkmanager: 3463 KiB
+networkmanager: Network Management daemon
+networkmanager: https://networkmanager.dev
+networkmanager: 3484 KiB
+networkmanager: Network Management daemon
+networkmanager: https://networkmanager.dev
+networkmanager: 3606 KiB
+networkmanager-bluetooth: BlueTooth device plugin for NetworkManager
+networkmanager-bluetooth: https://networkmanager.dev
+networkmanager-bluetooth: 65 KiB
+networkmanager-bluetooth: BlueTooth device plugin for NetworkManager
+networkmanager-bluetooth: https://networkmanager.dev
+networkmanager-bluetooth: 65 KiB
+networkmanager-bluetooth: BlueTooth device plugin for NetworkManager
+networkmanager-bluetooth: https://networkmanager.dev
+networkmanager-bluetooth: 65 KiB
+[exit 0]
+
+$ apk version -l <
+Installed:                                Available:
+libnm-1.52.2-r0                         < 1.54.3-r0 
+networkmanager-1.52.2-r0                < 1.54.3-r0 
+networkmanager-bluetooth-1.52.2-r0      < 1.54.3-r0 
+networkmanager-cli-1.52.2-r0            < 1.54.3-r0 
+networkmanager-lang-1.52.2-r0           < 1.54.3-r0 
+networkmanager-openrc-1.52.2-r0         < 1.54.3-r0 
+networkmanager-tui-1.52.2-r0            < 1.54.3-r0 
+networkmanager-wifi-1.52.2-r0           < 1.54.3-r0 
+networkmanager-wwan-1.52.2-r0           < 1.54.3-r0 
+[exit 0]
+-- the same package, upgrade with the apk flag, for comparison (guest command)
+
+$ apk add --simulate --upgrade networkmanager-bluetooth
+(1/8) Upgrading libnm (1.52.2-r0 -> 1.54.3-r0)
+(2/8) Upgrading networkmanager (1.52.2-r0 -> 1.54.3-r0)
+(3/8) Upgrading networkmanager-wwan (1.52.2-r0 -> 1.54.3-r0)
+(4/8) Upgrading networkmanager-bluetooth (1.52.2-r0 -> 1.54.3-r0)
+(5/8) Upgrading networkmanager-openrc (1.52.2-r0 -> 1.54.3-r0)
+(6/8) Upgrading networkmanager-lang (1.52.2-r0 -> 1.54.3-r0)
+(7/8) Upgrading networkmanager-cli (1.52.2-r0 -> 1.54.3-r0)
+(8/8) Upgrading networkmanager-tui (1.52.2-r0 -> 1.54.3-r0)
+OK: 3545.0 MiB in 1220 packages
+[exit 0]
+-- a package that is not installed
+
+$ apk info -e tree
+
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes packages_apk upgrade_apk_package package=tree
+(1/1) Installing tree (2.2.1-r0)
+Executing busybox-1.37.0-r31.trigger
+OK: 3545.0 MiB in 1221 packages
+[exit 0]
+
+$ apk info -e tree
+tree
+[exit 0]
+
+== 3. create_snapshot and retention (btrbk configuration as shipped)
+
+$ cat /etc/btrbk/btrbk.conf
+# btrbk configuration for FeralOS
+# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare
+# and keep_* were removed upstream — the old config failed at parse, so cron
+# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk
+# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot
+# counts as "daily" when taken at 02:00
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots create_snapshot
+{"stdout":"--------------------------------------------------------------------------------\nBackup Summary (btrbk command line client, version 0.32.6)\n\n    Date:   Mon Nov 23 17:15:50 2026\n    Config: /etc/btrbk/btrbk.conf\n\nOptions:\n    snapshot: No backups created\n    snapshot: Preserved all backups\n\nLegend:\n    ===  up-to-date subvolume (source snapshot)\n    +++  created subvolume (source snapshot)\n    ---  deleted subvolume\n    ***  received subvolume (non-incremental)\n    >>>  received subvolume (incremental)\n--------------------------------------------------------------------------------\n/\n+++ /btrbk/snapshots/ROOT.20261123T1715\n"}
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1715
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots create_snapshot
+{"stdout":"--------------------------------------------------------------------------------\nBackup Summary (btrbk command line client, version 0.32.6)\n\n    Date:   Mon Nov 23 17:16:51 2026\n    Config: /etc/btrbk/btrbk.conf\n\nOptions:\n    snapshot: No backups created\n    snapshot: Preserved all backups\n\nLegend:\n    ===  up-to-date subvolume (source snapshot)\n    +++  created subvolume (source snapshot)\n    ---  deleted subvolume\n    ***  received subvolume (non-incremental)\n    >>>  received subvolume (incremental)\n--------------------------------------------------------------------------------\n/\n+++ /btrbk/snapshots/ROOT.20261123T1716\n--- /btrbk/snapshots/ROOT.20261123T1715\n"}
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1716
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots create_snapshot
+{"stdout":"--------------------------------------------------------------------------------\nBackup Summary (btrbk command line client, version 0.32.6)\n\n    Date:   Mon Nov 23 17:17:52 2026\n    Config: /etc/btrbk/btrbk.conf\n\nOptions:\n    snapshot: No backups created\n    snapshot: Preserved all backups\n\nLegend:\n    ===  up-to-date subvolume (source snapshot)\n    +++  created subvolume (source snapshot)\n    ---  deleted subvolume\n    ***  received subvolume (non-incremental)\n    >>>  received subvolume (incremental)\n--------------------------------------------------------------------------------\n/\n+++ /btrbk/snapshots/ROOT.20261123T1717\n--- /btrbk/snapshots/ROOT.20261123T1716\n"}
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1717
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots create_snapshot
+{"stdout":"--------------------------------------------------------------------------------\nBackup Summary (btrbk command line client, version 0.32.6)\n\n    Date:   Mon Nov 23 17:18:53 2026\n    Config: /etc/btrbk/btrbk.conf\n\nOptions:\n    snapshot: No backups created\n    snapshot: Preserved all backups\n\nLegend:\n    ===  up-to-date subvolume (source snapshot)\n    +++  created subvolume (source snapshot)\n    ---  deleted subvolume\n    ***  received subvolume (non-incremental)\n    >>>  received subvolume (incremental)\n--------------------------------------------------------------------------------\n/\n+++ /btrbk/snapshots/ROOT.20261123T1718\n--- /btrbk/snapshots/ROOT.20261123T1717\n"}
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1718
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots create_snapshot
+{"stdout":"--------------------------------------------------------------------------------\nBackup Summary (btrbk command line client, version 0.32.6)\n\n    Date:   Mon Nov 23 17:19:54 2026\n    Config: /etc/btrbk/btrbk.conf\n\nOptions:\n    snapshot: No backups created\n    snapshot: Preserved all backups\n\nLegend:\n    ===  up-to-date subvolume (source snapshot)\n    +++  created subvolume (source snapshot)\n    ---  deleted subvolume\n    ***  received subvolume (non-incremental)\n    >>>  received subvolume (incremental)\n--------------------------------------------------------------------------------\n/\n+++ /btrbk/snapshots/ROOT.20261123T1719\n--- /btrbk/snapshots/ROOT.20261123T1718\n"}
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1719
+[exit 0]
+
+$ btrbk -c /etc/btrbk/btrbk.conf list snapshots
+SOURCE_SUBVOLUME  SNAPSHOT_SUBVOLUME                   STATUS
+/                 /btrbk/snapshots/ROOT.20261123T1711  -
+/                 /btrbk/snapshots/ROOT.20261123T1719  up-to-date
+[exit 0]
+
+== 4. create_user
+
+$ ursinectl-0.48.0 --json --yes users create_user name=zed fullname=Zed Test admin=false
+{"created":"zed"}
+[exit 0]
+
+$ grep ^zed /etc/shadow
+zed:$6$DVc1hrlRAGPhokY/$KT0BJ/h0.fpjdND.v74LxEkWZ/sU6U/ngmzHB94godtQFTnB3vqoliLgYs4hXX6uMfkhp7H79fr57doRv1v890:20780::::::
+[exit 0]
+
+$ grep ^zed /etc/passwd
+zed:x:1012:1012:Zed Test:/home/zed:/bin/sh
+[exit 0]
+
+$ passwd -S zed
+zed P 2026-11-23 -1 -1 -1 -1
+[exit 0]
+
+$ su skea999 -s /bin/sh -c su zed -s /bin/sh -c id </dev/null
+Password: 
+su: incorrect password
+[exit 1]
+-- documented way to give it a password: set_password
+
+$ ursinectl-0.48.0 --json --yes users set_password uid=1012 new_password=-
+{"password_set":1012}
+[exit 0]
+
+$ grep ^zed: /etc/shadow
+zed:$6$vXXss2JBfvjwQDnr$dQLAkPL947acxzu/
+[exit 0]
+
+$ passwd -S zed
+zed P 2026-11-23 -1 -1 -1 -1
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes users delete_user uid=1012 remove_files=true
+{"deleted":1012}
+[exit 0]
+
+== 5. set_btrbk_config
+
+$ cat /etc/btrbk/btrbk.conf
+# btrbk configuration for FeralOS
+# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare
+# and keep_* were removed upstream — the old config failed at parse, so cron
+# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk
+# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot
+# counts as "daily" when taken at 02:00
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots set_btrbk_config settings={"snapshot_preserve":"14d 4w"}
+{"path":"/etc/btrbk/btrbk.conf","exists":true,"content":"# --- Ursine managed options ---\nsnapshot_preserve 14d 4w\n# --- end Ursine managed options ---\n\n# btrbk configuration for FeralOS\n# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare\n# and keep_* were removed upstream — the old config failed at parse, so cron\n# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk\n# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).\nsnapshot_dir         /btrbk/snapshots\nsubvolume            /\nincremental          yes\ntimestamp_format     long\n# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot\n# counts as \"daily\" when taken at 02:00\npreserve_hour_of_day 2\nsnapshot_preserve    7d 4w 3m\nsnapshot_preserve_min latest\n\n","settings":{"snapshot_preserve":"14d 4w"}}
+[exit 0]
+
+$ cat /etc/btrbk/btrbk.conf
+# --- Ursine managed options ---
+snapshot_preserve 14d 4w
+# --- end Ursine managed options ---
+
+# btrbk configuration for FeralOS
+# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare
+# and keep_* were removed upstream — the old config failed at parse, so cron
+# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk
+# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot
+# counts as "daily" when taken at 02:00
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots set_btrbk_config settings={"timestamp_format":"short"}
+{"path":"/etc/btrbk/btrbk.conf","exists":true,"content":"# --- Ursine managed options ---\ntimestamp_format short\n# --- end Ursine managed options ---\n\n# --- Ursine managed options ---\n# --- end Ursine managed options ---\n\n# btrbk configuration for FeralOS\n# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare\n# and keep_* were removed upstream — the old config failed at parse, so cron\n# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk\n# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).\nsnapshot_dir         /btrbk/snapshots\nsubvolume            /\nincremental          yes\ntimestamp_format     long\n# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot\n# counts as \"daily\" when taken at 02:00\npreserve_hour_of_day 2\nsnapshot_preserve    7d 4w 3m\nsnapshot_preserve_min latest\n\n","settings":{"timestamp_format":"short"}}
+[exit 0]
+
+$ cat /etc/btrbk/btrbk.conf
+# --- Ursine managed options ---
+timestamp_format short
+# --- end Ursine managed options ---
+
+# --- Ursine managed options ---
+# --- end Ursine managed options ---
+
+# btrbk configuration for FeralOS
+# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare
+# and keep_* were removed upstream — the old config failed at parse, so cron
+# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk
+# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot
+# counts as "daily" when taken at 02:00
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+[exit 0]
+
+== 6. scan_bluetooth (no adapter)
+
+$ bluetoothctl list
+
+[exit 0]
+
+$ bluetoothctl show
+No default controller available
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes bluetooth scan_bluetooth
+{"adapter":{"address":"","name":"","powered":false,"discoverable":false},"devices":[]}
+[exit 0]
+seconds: 8.0
+
+$ ursinectl-0.48.0 --json --yes bluetooth get_bluetooth
+{"adapter":{"address":"","name":"","powered":false,"discoverable":false},"devices":[]}
+[exit 0]
+seconds (get_bluetooth): 0.0
+
+== 7. restore_snapshot four times onto an unmounted target
+
+$ findmnt /mnt/rt
+
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes snapshots restore_snapshot snapshot=/.snapshots/home.20261101T0300 target=/mnt/rt dry_run=false
+{"dry_run":false,"snapshot":"/.snapshots/home.20261101T0300","target":"/mnt/rt","backup":"/mnt/rt.ursine-backup","stdout":"Create snapshot of '/.snapshots/home.20261101T0300' in '/mnt/rt'\n","stderr":""}
+[exit 0]
+listing of /mnt after restore 1:
+/mnt/rt
+/mnt/rt.ursine-backup
+  /mnt/rt.ursine-backup holds: gen1 
+
+$ ursinectl-0.48.0 --json --yes snapshots restore_snapshot snapshot=/.snapshots/home.20261101T0300 target=/mnt/rt dry_run=false
+{"dry_run":false,"snapshot":"/.snapshots/home.20261101T0300","target":"/mnt/rt","backup":"/mnt/rt.ursine-backup","stdout":"Create snapshot of '/.snapshots/home.20261101T0300' in '/mnt/rt'\n","stderr":""}
+[exit 0]
+listing of /mnt after restore 2:
+/mnt/rt
+/mnt/rt.ursine-backup
+/mnt/rt.ursine-backup.1
+  /mnt/rt.ursine-backup holds: gen2 
+  /mnt/rt.ursine-backup.1 holds: gen1 
+
+$ ursinectl-0.48.0 --json --yes snapshots restore_snapshot snapshot=/.snapshots/home.20261101T0300 target=/mnt/rt dry_run=false
+{"dry_run":false,"snapshot":"/.snapshots/home.20261101T0300","target":"/mnt/rt","backup":"/mnt/rt.ursine-backup","stdout":"Create snapshot of '/.snapshots/home.20261101T0300' in '/mnt/rt'\n","stderr":""}
+[exit 0]
+listing of /mnt after restore 3:
+/mnt/rt
+/mnt/rt.ursine-backup
+/mnt/rt.ursine-backup.1
+/mnt/rt.ursine-backup.2
+  /mnt/rt.ursine-backup holds: gen3 
+  /mnt/rt.ursine-backup.1 holds: gen2 
+  /mnt/rt.ursine-backup.2 holds: gen1 
+
+$ ursinectl-0.48.0 --json --yes snapshots restore_snapshot snapshot=/.snapshots/home.20261101T0300 target=/mnt/rt dry_run=false
+{"dry_run":false,"snapshot":"/.snapshots/home.20261101T0300","target":"/mnt/rt","backup":"/mnt/rt.ursine-backup","stdout":"Create snapshot of '/.snapshots/home.20261101T0300' in '/mnt/rt'\n","stderr":""}
+[exit 0]
+listing of /mnt after restore 4:
+/mnt/rt
+/mnt/rt.ursine-backup
+/mnt/rt.ursine-backup.1
+/mnt/rt.ursine-backup.2
+  /mnt/rt.ursine-backup holds: gen4 
+  /mnt/rt.ursine-backup.1 holds: gen3 
+  /mnt/rt.ursine-backup.2 holds: gen2 
+ursine configuration of the number of copies:
+[backup_configs]
+# previous file versions kept per backup target (1-10)
+copies = 3
+
+== 8. flatpak_remove_regex dry run lists runtimes
+
+$ sh -c flatpak list --system --app --columns=application,ref
+app.drey.KeyRack	app.drey.KeyRack/x86_64/stable
+com.github.tchx84.Flatseal	com.github.tchx84.Flatseal/x86_64/stable
+com.logseq.Logseq	com.logseq.Logseq/x86_64/stable
+io.github.zarestia_dev.rclone-manager	io.github.zarestia_dev.rclone-manager/x86_64/stable
+[exit 0]
+
+$ sh -c flatpak list --system --runtime --columns=application,ref
+org.freedesktop.Platform	org.freedesktop.Platform/x86_64/25.08
+org.freedesktop.Platform.GL.default	org.freedesktop.Platform.GL.default/x86_64/25.08
+org.freedesktop.Platform.GL.default	org.freedesktop.Platform.GL.default/x86_64/25.08-extra
+org.freedesktop.Platform.GL.default	org.freedesktop.Platform.GL.default/x86_64/26.08
+org.freedesktop.Platform.GL.default	org.freedesktop.Platform.GL.default/x86_64/26.08-extra
+org.freedesktop.Platform.codecs-extra	org.freedesktop.Platform.codecs-extra/x86_64/25.08-extra
+org.freedesktop.Platform.codecs-extra	org.freedesktop.Platform.codecs-extra/x86_64/26.08-extra
+org.gnome.Platform	org.gnome.Platform/x86_64/50
+org.gnome.Platform	org.gnome.Platform/x86_64/51
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes flatpak flatpak_remove_regex pattern=^org\.freedesktop\.Platform system=true dry_run=true
+code: Invalid
+error: invalid regex pattern
+[exit 1]
+
+$ ursinectl-0.48.0 --json --yes flatpak flatpak_upgrade_regex pattern=^org\.gnome\.Platform system=true dry_run=true
+code: Invalid
+error: invalid regex pattern
+[exit 1]
+
+== 9. diff_closures with a generation number
+
+$ nix --version
+nix (Nix) 2.31.5
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes nix install package=hello
+unpacking 'github:NixOS/nixpkgs/0dc498bfe49baeb18b0f9891e800b53bb2603193' into the Git cache...
+these 5 paths will be fetched (10.83 MiB download, 36.24 MiB unpacked):
+  /nix/store/pagq7gjgxqbi09g0091x2cxwq2kwxyx8-glibc-2.42-103
+  /nix/store/vmg6xkpgylls4kmzd2di3w4886c34bwp-hello-2.12.3
+  /nix/store/9br0r2ha5l05vgz0vprx5x6qk95wb1xi-libidn2-2.3.8
+  /nix/store/8d3i3gbkykk49napivn47klzg4225760-libunistring-1.4.2
+  /nix/store/3y5kz09v351q95k45l2cn692skw2x910-xgcc-15.3.0-libgcc
+copying path '/nix/store/3y5kz09v351q95k45l2cn692skw2x910-xgcc-15.3.0-libgcc' from 'https://cache.nixos.org'...
+copying path '/nix/store/8d3i3gbkykk49napivn47klzg4225760-libunistring-1.4.2' from 'https://cache.nixos.org'...
+copying path '/nix/store/9br0r2ha5l05vgz0vprx5x6qk95wb1xi-libidn2-2.3.8' from 'https://cache.nixos.org'...
+copying path '/nix/store/pagq7gjgxqbi09g0091x2cxwq2kwxyx8-glibc-2.42-103' from 'https://cache.nixos.org'...
+copying path '/nix/store/vmg6xkpgylls4kmzd2di3w4886c34bwp-hello-2.12.3' from 'https://cache.nixos.org'...
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes nix install package=cowsay
+these 12 paths will be fetched (18.00 MiB download, 69.92 MiB unpacked):
+  /nix/store/y3wsyn8qwa6l34pwn3p3602jnwc8p0q1-acl-2.4.0
+  /nix/store/g23wn4x1ny1bwgn3g5d2s0zhvhsk0r8a-attr-2.6.0
+  /nix/store/8favl12dxjfxwzgqq5jh53k2kjn19nn9-bash-5.3p9
+  /nix/store/p7ip75rls2g87d1yy4568djpa244c7ww-coreutils-9.11
+  /nix/store/b1zz9qal5a0zxwgc64yl9jzp3ax1mjpl-cowsay-3.8.4
+  /nix/store/cfcllbq81idmxayjh0msac0ck9pm9q91-cowsay-3.8.4-man
+  /nix/store/zsxcf54ml6jr2wjqh29a30lh46h166wi-gcc-15.3.0-lib
+  /nix/store/2363dpqxdj1i2xwr3fxnxvz6qkvkprcf-gcc-15.3.0-libgcc
+  /nix/store/7rcmn800p2z9igkimssaymrzayqmvsap-gmp-with-cxx-6.3.0
+  /nix/store/dcfwccwwqmksmvn3ngpnghgayyazxx59-libxcrypt-4.5.2
+  /nix/store/f41qarmcx7bdva55fg3b4mlwk93w12s4-perl-5.42.3
+  /nix/store/z40ci0k5kkb1b9w7hb3lnabr8h6dmjsj-zlib-1.3.2
+copying path '/nix/store/cfcllbq81idmxayjh0msac0ck9pm9q91-cowsay-3.8.4-man' from 'https://cache.nixos.org'...
+copying path '/nix/store/8favl12dxjfxwzgqq5jh53k2kjn19nn9-bash-5.3p9' from 'https://cache.nixos.org'...
+copying path '/nix/store/y3wsyn8qwa6l34pwn3p3602jnwc8p0q1-acl-2.4.0' from 'https://cache.nixos.org'...
+copying path '/nix/store/g23wn4x1ny1bwgn3g5d2s0zhvhsk0r8a-attr-2.6.0' from 'https://cache.nixos.org'...
+copying path '/nix/store/dcfwccwwqmksmvn3ngpnghgayyazxx59-libxcrypt-4.5.2' from 'https://cache.nixos.org'...
+copying path '/nix/store/z40ci0k5kkb1b9w7hb3lnabr8h6dmjsj-zlib-1.3.2' from 'https://cache.nixos.org'...
+copying path '/nix/store/2363dpqxdj1i2xwr3fxnxvz6qkvkprcf-gcc-15.3.0-libg[exit 0]
+
+$ nix profile history
+Version 1 (2026-11-23):
+  flake:nixpkgs#legacyPackages.x86_64-linux.hello: ∅ -> 2.12.3
+
+Version 2 (2026-11-23) <- 1:
+  flake:nixpkgs#legacyPackages.x86_64-linux.cowsay: ∅ -> 3.8.4, 3.8.4-man
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes nix generations
+{"lines":["Version 2 (2026-11-23) <- 1:","  flake:nixpkgs#legacyPackages.x86_64-linux.cowsay: ∅ -> 3.8.4, 3.8.4-man","Version 1 (2026-11-23):","  flake:nixpkgs#legacyPackages.x86_64-linux.hello: ∅ -> 2.12.3"]}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes nix diff_closures generation=2
+code: Internal
+error: nix command failed: error: unrecognised flag '--to'
+Try 'nix --help' for more information.
+[exit 1]
+
+$ nix profile diff-closures --to 2
+error: unrecognised flag '--to'
+Try 'nix --help' for more information.
+[exit 1]
+
+$ nix profile diff-closures
+Version 1 -> 2:
+  acl: ∅ → 2.4.0, +134.4 KiB
+  attr: ∅ → 2.6.0, +88.8 KiB
+  bash: ∅ → 5.3p9, +1809.3 KiB
+  coreutils: ∅ → 9.11, +1764.4 KiB
+  cowsay: ∅ → 3.8.4, +51.2 KiB
+  gcc: ∅ → 15.3.0, +10268.7 KiB
+  gmp-with-cxx: ∅ → 6.3.0, +765.1 KiB
+  libxcrypt: ∅ → 4.5.2, +141.0 KiB
+  perl: ∅ → 5.42.3, +56449.1 KiB
+  zlib: ∅ → 1.3.2, +129.5 KiB
+[exit 0]
+
+== 10. set_scanner_discovery enabled=false
+
+$ cat /etc/sane.d/airscan.conf
+# airscan.conf written by the administrator, with comments
+# manual devices
+[devices]
+"Office" = http://192.168.1.50/eSCL, ESCL
+; a second one, commented out
+#"Garage" = http://192.168.1.51/eSCL, ESCL
+
+[options]
+# keep discovery for now
+discovery = enable
+; timeout in seconds
+model-dns-sd = disable
+[blacklist]
+#model = "Xerox*"
+ip = 10.0.0.0/8
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes scanners set_scanner_discovery enabled=false
+{"path":"/etc/sane.d/airscan.conf","exists":true,"discovery_disabled":true,"devices":[{"name":"Office","address":"http://192.168.1.50/eSCL","protocol":"ESCL"}],"detected":[{"id":"airscan:e0:Office","description":"eSCL Office ip=192.168.1.50"}]}
+[exit 0]
+
+$ cat /etc/sane.d/airscan.conf
+[devices]
+"Office" = http://192.168.1.50/eSCL, ESCL
+
+[options]
+discovery = disable
+[exit 0]
+
+$ ls /etc/sane.d/ -a
+.
+..
+abaton.conf
+agfafocus.conf
+airscan.conf
+airscan.conf.ursine-backup
+apple.conf
+artec.conf
+artec_eplus48u.conf
+avision.conf
+bh.conf
+canon.conf
+canon630u.conf
+canon_dr.conf
+canon_lide70.conf
+canon_pp.conf
+cardscan.conf
+coolscan.conf
+coolscan2.conf
+coolscan3.conf
+dc210.conf
+dc240.conf
+dc25.conf
+dell1600n_net.conf
+dll.aliases
+dll.conf
+dll.d
+dmc.conf
+epjitsu.conf
+epson.conf
+epson2.conf
+epsonds.conf
+escl.conf
+fujitsu.conf
+genesys.conf
+gphoto2.conf
+gt68xx.conf
+hp.conf
+hp3900.conf
+hp4200.conf
+hp5400.conf
+hpsj5s.conf
+hs2p.conf
+ibm.conf
+kodak.conf
+kodakaio.conf
+kvs1025.conf
+leo.conf
+lexmark.conf
+lexmark_x2600.conf
+ma1509.conf
+magicolor.conf
+matsushita.conf
+microtek.conf
+microtek2.conf
+mustek.conf
+mustek_pp.conf
+mustek_usb.conf
+nec.conf
+net.conf
+p5.conf
+pie.conf
+pieusb.conf
+pixma.conf
+plustek.conf
+plustek_pp.conf
+qcam.conf
+ricoh.conf
+rts8891.conf
+s9036.conf
+saned.conf
+sceptre.conf
+sharp.conf
+sm3840.conf
+snapscan.conf
+sp15c.conf
+st400.conf
+stv680.conf
+tamarack.conf
+teco1.conf
+teco2.conf
+teco3.conf
+u12.conf
+umax.conf
+umax1220u.conf
+umax_pp.conf
+v4l.conf
+xerox_mfp.conf
+[exit 0]
+
+$ cat /etc/sane.d/airscan.conf.ursine-backup
+# airscan.conf written by the administrator, with comments
+# manual devices
+[devices]
+"Office" = http://192.168.1.50/eSCL, ESCL
+; a second one, commented out
+#"Garage" = http://192.168.1.51/eSCL, ESCL
+
+[options]
+# keep discovery for now
+discovery = enable
+; timeout in seconds
+model-dns-sd = disable
+[blacklist]
+#model = "Xerox*"
+ip = 10.0.0.0/8
+[exit 0]
+
+== end
+
+######## PART B (guest put back to the clean copy)
+== A1. service_action under dinit, clean states (acpid), with a pause after each guest command so the state has settled
+
+$ dinitctl disable acpid
+/bin/sh: can't open '/root/validate/fixture.sh': No such file or directory
+Service 'acpid' has been disabled.
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STOPPED
+[exit 0]
+
+$ ls /etc/dinit.d/boot.d/acpid
+ls: cannot access '/etc/dinit.d/boot.d/acpid': No such file or directory
+[exit 2]
+-- disable of an existing service that is not enabled and not running
+
+$ sh -c ursinectl-0.48.0 --json --yes services service_action name=acpid op=disable | head -c 120
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started",
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STOPPED
+[exit 0]
+-- enable of the stopped, not enabled service
+
+$ sh -c ursinectl-0.48.0 --json --yes services service_action name=acpid op=enable | head -c 120
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started",
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STARTED
+    Activation: start due to dependent(s)
+    Process ID: 2361
+[exit 0]
+
+$ ls -l /etc/dinit.d/boot.d/acpid
+lrwxrwxrwx 1 root root 18 Nov 23 17:33 /etc/dinit.d/boot.d/acpid -> /lib/dinit.d/acpid
+[exit 0]
+-- disable of the running, enabled service
+
+$ sh -c ursinectl-0.48.0 --json --yes services service_action name=acpid op=disable | head -c 120
+{"services":[{"name":"system","state":"started","enabled":true,"init":"dinit"},{"name":"login.target","state":"started",
+[exit 0]
+
+$ dinitctl status acpid
+Service: acpid
+    State: STARTED
+    Activation: start due to dependent(s)
+    Process ID: 2361
+[exit 0]
+
+$ ls /etc/dinit.d/boot.d/acpid
+ls: cannot access '/etc/dinit.d/boot.d/acpid': No such file or directory
+[exit 2]
+
+== A2. apk add of an installed package: does apk itself purge packages (simulation, nothing is changed)
+
+$ apk add --simulate networkmanager-bluetooth
+(1/9) Purging clevis (23-r0)
+(2/9) Purging jose (14-r0)
+(3/9) Purging libpwquality-lang (1.4.5-r5)
+(4/9) Purging libpwquality (1.4.5-r5)
+(5/9) Purging cracklib-words (2.10.3-r0)
+(6/9) Purging cracklib (2.10.3-r0)
+(7/9) Purging libjose (14-r0)
+(8/9) Purging luksmeta (10-r0)
+(9/9) Purging udisks2-libs (2.11.0-r1)
+OK: 3544.9 MiB in 1220 packages
+[exit 0]
+
+$ apk add --simulate --upgrade networkmanager-bluetooth
+( 1/17) Purging clevis (23-r0)
+( 2/17) Purging jose (14-r0)
+( 3/17) Purging libpwquality-lang (1.4.5-r5)
+( 4/17) Purging libpwquality (1.4.5-r5)
+( 5/17) Purging cracklib-words (2.10.3-r0)
+( 6/17) Purging cracklib (2.10.3-r0)
+( 7/17) Purging libjose (14-r0)
+( 8/17) Purging luksmeta (10-r0)
+( 9/17) Purging udisks2-libs (2.11.0-r1)
+(10/17) Upgrading libnm (1.52.2-r0 -> 1.54.3-r0)
+(11/17) Upgrading networkmanager (1.52.2-r0 -> 1.54.3-r0)
+(12/17) Upgrading networkmanager-wwan (1.52.2-r0 -> 1.54.3-r0)
+(13/17) Upgrading networkmanager-bluetooth (1.52.2-r0 -> 1.54.3-r0)
+(14/17) Upgrading networkmanager-openrc (1.52.2-r0 -> 1.54.3-r0)
+(15/17) Upgrading networkmanager-lang (1.52.2-r0 -> 1.54.3-r0)
+(16/17) Upgrading networkmanager-cli (1.52.2-r0 -> 1.54.3-r0)
+(17/17) Upgrading networkmanager-tui (1.52.2-r0 -> 1.54.3-r0)
+OK: 3545.0 MiB in 1220 packages
+[exit 0]
+
+$ apk version networkmanager-bluetooth
+Installed:                                Available:
+networkmanager-bluetooth-1.52.2-r0      < 1.54.3-r0 
+[exit 0]
+
+== A3. create_snapshot: what btrbk printed in one call (the deletion is in the output)
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+[exit 0]
+
+$ sh -c ursinectl-0.48.0 --json --yes snapshots create_snapshot | jq -r .stdout
+--------------------------------------------------------------------------------
+Backup Summary (btrbk command line client, version 0.32.6)
+
+    Date:   Mon Nov 23 17:34:30 2026
+    Config: /etc/btrbk/btrbk.conf
+
+Options:
+    snapshot: No backups created
+    snapshot: Preserved all backups
+
+Legend:
+    ===  up-to-date subvolume (source snapshot)
+    +++  created subvolume (source snapshot)
+    ---  deleted subvolume
+    ***  received subvolume (non-incremental)
+    >>>  received subvolume (incremental)
+--------------------------------------------------------------------------------
+/
++++ /btrbk/snapshots/ROOT.20261123T1734
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1734
+[exit 0]
+
+== A4. create_user: what the password field is
+
+$ ursinectl-0.48.0 --json --yes users create_user name=zed fullname=Zed Test admin=false
+{"created":"zed"}
+[exit 0]
+
+$ sh -c grep '^zed' /etc/shadow | cut -d: -f1,2 | cut -c1-30
+zed:$6$XXDwwFRpqazaigiR$VOXuZP
+[exit 0]
+salt of that hash: XXDwwFRpqazaigiR
+
+$ sh -c openssl passwd -6 -salt XXDwwFRpqazaigiR '!' | cut -c1-30
+$6$XXDwwFRpqazaigiR$VOXuZPWVSV
+[exit 0]
+
+$ sh -c grep '^zed' /etc/shadow | cut -d: -f2 | cut -c1-30
+$6$XXDwwFRpqazaigiR$VOXuZPWVSV
+[exit 0]
+/usr/sbin/chpasswd
+/usr/sbin/chpasswd is owned by shadow-4.18.0-r1
+-- login with the password '!' (su asks on a terminal made by script(1))
+
+$ script -qec su skea999 -s /bin/sh -c 'su zed -s /bin/sh -c id' /dev/null
+sh: script: not found
+[exit 127]
+
+$ script -qec su skea999 -s /bin/sh -c 'su zed -s /bin/sh -c id' /dev/null
+sh: script: not found
+[exit 127]
+
+$ ursinectl-0.48.0 --json --yes users create_user name=zedadmin fullname=Zed Admin admin=true
+{"created":"zedadmin"}
+[exit 0]
+
+$ sh -c grep '^zedadmin' /etc/shadow | cut -d: -f1,2 | cut -c1-30
+zedadmin:$6$RaHL6MR9iaibUpza$U
+[exit 0]
+
+$ id zedadmin
+uid=1002(zedadmin) gid=1003(zedadmin) groups=1003(zedadmin),10(wheel)
+[exit 0]
+
+== A5. set_btrbk_config on the shipped file: is the effective value changed
+
+$ sh -c btrbk -c /etc/btrbk/btrbk.conf list config 2>&1 | head -5
+SOURCE_SUBVOLUME  SNAPSHOT_PATH     SNAPSHOT_NAME  TARGET_PATH
+/                 /btrbk/snapshots  ROOT           -
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes snapshots set_btrbk_config settings={"snapshot_preserve":"14d 4w"}
+{"path":"/etc/btrbk/btrbk.conf","exists":true,"content":"# --- Ursine managed options ---\nsnapshot_preserve 14d 4w\n# --- end Ursine managed options ---\n\n# btrbk configuration for FeralOS\n# btrbk >= 0.32 syntax (Alpine's btrbk 0.32.6): run_as/compact/logdir/compare\n# and keep_* were removed upstream — the old config failed at parse, so cron\n# never created a snapshot. Runs as ROOT via root's crontab (upstream: btrbk\n# needs root for btrfs subvolume snapshot; the deprecated run_as is gone).\nsnapshot_dir         /btrbk/snapshots\nsubvolume            /\nincremental          yes\ntimestamp_format     long\n# matches the cron schedule (maintenanceCron.snapshots = 02:00): a snapshot\n# counts as \"daily\" when taken at 02:00\npreserve_hour_of_day 2\nsnapshot_preserve    7d 4w 3m\nsnapshot_preserve_min latest\n\n","settings":{"snapshot_preserve":"14d 4w"}}
+[exit 0]
+
+$ sh -c head -4 /etc/btrbk/btrbk.conf
+# --- Ursine managed options ---
+snapshot_preserve 14d 4w
+# --- end Ursine managed options ---
+[exit 0]
+
+$ sh -c btrbk -c /etc/btrbk/btrbk.conf list config 2>&1 | head -5
+SOURCE_SUBVOLUME  SNAPSHOT_PATH     SNAPSHOT_NAME  TARGET_PATH
+/                 /btrbk/snapshots  ROOT           -
+[exit 0]
+
+$ sh -c btrbk -c /etc/btrbk/btrbk.conf dryrun 2>&1 | head -20
+--------------------------------------------------------------------------------
+Backup Summary (btrbk command line client, version 0.32.6)
+
+    Date:   Mon Nov 23 17:34:33 2026
+    Config: /etc/btrbk/btrbk.conf
+    Dryrun: YES
+
+Legend:
+    ===  up-to-date subvolume (source snapshot)
+    +++  created subvolume (source snapshot)
+    ---  deleted subvolume
+    ***  received subvolume (non-incremental)
+    >>>  received subvolume (incremental)
+--------------------------------------------------------------------------------
+/
++++ /btrbk/snapshots/ROOT.20261123T1734_1
+--- /btrbk/snapshots/ROOT.20261123T1734
+
+NOTE: Dryrun was active, none of the operations above were actually executed!
+[exit 0]
+
+== A6. flatpak pattern actions, a pattern the validator accepts
+
+$ ursinectl-0.48.0 --json --yes flatpak flatpak_remove_regex pattern=^org.freedesktop.Platform system=true dry_run=true
+{"dry_run":true,"would_change":["org.freedesktop.Platform","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.codecs-extra","org.freedesktop.Platform.codecs-extra"]}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes flatpak flatpak_remove_regex pattern=^org.gnome.Platform system=true dry_run=true
+{"dry_run":true,"would_change":["org.gnome.Platform","org.gnome.Platform"]}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes flatpak flatpak_upgrade_regex pattern=^org.gnome.Platform system=true dry_run=true
+{"dry_run":true,"would_change":["org.gnome.Platform","org.gnome.Platform"]}
+[exit 0]
+
+== A7. nix profile diff-closures: the flags of nix 2.31.5
+
+$ sh -c nix profile diff-closures --help 2>&1 | grep -E '^ *--|Synopsis|nix profile diff-closures' | head -20
+nix profile diff-closures - show the closure difference
+Synopsis
+nix profile diff-closures [option...] 
+      │ # nix profile diff-closures --profile /nix/var/nix/profiles/system
+[exit 0]
+
+$ sh -c nix profile rollback --help 2>&1 | grep -E -- '--to' | head -3
+      │ # nix profile rollback --to 510
+older than the currently active version, or if --to N is
+  · --to version
+[exit 0]
+
+== end
+
+######## PART C (same boot as part B)
+== B1. create_snapshot twice more, the second call after 61 seconds: what btrbk prints when it deletes
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1734
+[exit 0]
+
+$ sh -c ursinectl-0.48.0 --json --yes snapshots create_snapshot | jq -r .stdout | sed -n '/^\//,$p'
+/
++++ /btrbk/snapshots/ROOT.20261123T1736
+--- /btrbk/snapshots/ROOT.20261123T1734
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1736
+[exit 0]
+
+$ sh -c ursinectl-0.48.0 --json --yes snapshots create_snapshot | jq -r .stdout | sed -n '/^\//,$p'
+/
++++ /btrbk/snapshots/ROOT.20261123T1737
+--- /btrbk/snapshots/ROOT.20261123T1736
+[exit 0]
+
+$ ls /btrbk/snapshots
+ROOT.20261123T1711
+ROOT.20261123T1737
+[exit 0]
+
+== B2. create_user: log in with the password '!' (standard input carries the password to su)
+
+$ ursinectl-0.48.0 --json --yes users create_user name=zed fullname=Zed Test admin=false
+{"created":"zed"}
+[exit 0]
+
+$ passwd -S zed
+zed P 2026-11-23 -1 -1 -1 -1
+[exit 0]
+
+$ su skea999 -s /bin/sh -c su zed -s /bin/sh -c "id"
+Password: 
+uid=1001(zed) gid=1002(zed) groups=1002(zed)
+[exit 0]
+
+$ su skea999 -s /bin/sh -c su zed -s /bin/sh -c "id"
+Password: 
+su: incorrect password
+[exit 1]
+
+$ sh -c ursinectl-0.48.0 --json --yes users delete_user uid=1001 remove_files=true
+{"deleted":1001}
+[exit 0]
+
+== end
+
+######## PART D (same boot as part B)
+== D1. set_btrbk_config on the shipped file: the effective policy (same boot as part B; the call of A5 set snapshot_preserve 14d 4w)
+
+$ sh -c grep -v '^#' /etc/btrbk/btrbk.conf
+snapshot_preserve 14d 4w
+
+snapshot_dir         /btrbk/snapshots
+subvolume            /
+incremental          yes
+timestamp_format     long
+preserve_hour_of_day 2
+snapshot_preserve    7d 4w 3m
+snapshot_preserve_min latest
+[exit 0]
+
+$ sh -c btrbk -c /etc/btrbk/btrbk.conf --format raw list config
+format="config" source_url='/' source_host='' source_port='' source_subvolume='/' snapshot_path='/btrbk/snapshots' snapshot_name='ROOT' target_url='' target_host='' target_port='' target_path='' target_type='' snapshot_preserve='7d 4w 3m (sunday, 02:00)' target_preserve='' source_rsh='' target_rsh=''
+[exit 0]
+
+== D2. list_flatpak and the pattern preview on the same installation
+
+$ sh -c ursinectl-0.48.0 --json --yes flatpak list_flatpak system=true | jq -c '.packages[]|{app_id,kind,branch}'
+{"app_id":"app.drey.KeyRack","kind":"app","branch":"stable"}
+{"app_id":"com.github.tchx84.Flatseal","kind":"app","branch":"stable"}
+{"app_id":"com.logseq.Logseq","kind":"app","branch":"stable"}
+{"app_id":"io.github.zarestia_dev.rclone-manager","kind":"app","branch":"stable"}
+{"app_id":"org.freedesktop.Platform","kind":"runtime","branch":"25.08"}
+{"app_id":"org.freedesktop.Platform.GL.default","kind":"runtime","branch":"25.08"}
+{"app_id":"org.freedesktop.Platform.GL.default","kind":"runtime","branch":"25.08-extra"}
+{"app_id":"org.freedesktop.Platform.GL.default","kind":"runtime","branch":"26.08"}
+{"app_id":"org.freedesktop.Platform.GL.default","kind":"runtime","branch":"26.08-extra"}
+{"app_id":"org.freedesktop.Platform.codecs-extra","kind":"runtime","branch":"25.08-extra"}
+{"app_id":"org.freedesktop.Platform.codecs-extra","kind":"runtime","branch":"26.08-extra"}
+{"app_id":"org.gnome.Platform","kind":"runtime","branch":"50"}
+{"app_id":"org.gnome.Platform","kind":"runtime","branch":"51"}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes flatpak flatpak_remove_regex pattern=Mesa system=true dry_run=true
+{"dry_run":true,"would_change":["org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default"]}
+[exit 0]
+
+== end
