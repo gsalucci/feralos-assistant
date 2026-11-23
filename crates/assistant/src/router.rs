@@ -7,7 +7,16 @@ use std::collections::HashMap;
 use rust_stemmers::{Algorithm, Stemmer};
 use toolgen::ToolList;
 
-use crate::grade::module_names;
+/// The module names of the tool list, in the order it stores them.
+pub fn module_names(tools: &ToolList) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for t in tools {
+        if !names.contains(&t.module) {
+            names.push(t.module.clone());
+        }
+    }
+    names
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Text {

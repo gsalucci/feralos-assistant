@@ -9,4 +9,5 @@ pub mod form;
 pub mod lists;
 pub mod render;
 pub mod rules;
+pub mod router;
 pub mod similar;

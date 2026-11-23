@@ -12,7 +12,7 @@ ursine-api.workspace = true
 sha2 = "0.10"
 # Blocking client, plain http only: the server is on the loopback or the local network.
 ureq = { version = "3", default-features = false, features = ["json"] }
-rust-stemmers = "1.2"
+assistant = { path = "../assistant" }
 
 [lints]
 workspace = true

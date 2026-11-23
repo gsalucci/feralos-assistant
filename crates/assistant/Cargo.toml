@@ -9,6 +9,7 @@ toolgen.workspace = true
 ursine-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+rust-stemmers = "1.2"
 unicode-script = "0.5"
 unicode-security = "0.1"
 unicode-general-category = "1"

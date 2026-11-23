@@ -35,6 +35,7 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 name = "assistant"
 version = "0.1.0"
 dependencies = [
+ "rust-stemmers",
  "serde",
  "serde_json",
  "toolgen",
@@ -225,7 +226,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "evalrun"
 version = "0.1.0"
 dependencies = [
- "rust-stemmers",
+ "assistant",
  "serde",
  "serde_json",
  "sha2",
