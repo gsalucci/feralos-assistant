@@ -1793,6 +1793,10 @@
         }
       }
     },
+    "list_scanners": {
+      "sentence": "The scanners the system can find",
+      "args": {}
+    },
     "get_scanner_config": {
       "sentence": "The scanner configuration and the scanners found",
       "args": {}
@@ -2327,7 +2331,6 @@
     },
     "scan_bluetooth": {
       "sentence": "Scan for nearby Bluetooth devices for about 8 seconds, then list the devices",
-      "consequence": "The adapter looks for nearby devices for about 8 seconds, then stops.",
       "args": {}
     },
     "bluetooth_action": {
@@ -2773,26 +2776,39 @@
       }
     },
     "delete_user": {
-      "sentence": "Delete the user with the number {uid} {remove_files}",
+      "sentence": "Delete the user with the login name {name} or the number {uid} {remove_files}",
       "consequence": {
         "by": "remove_files",
         "lines": {
           "true": "The home folder and the mail of this user are deleted; files the user owns elsewhere stay.",
-          "false": "The home folder and all files of this user stay on the disk."
+          "false": "The home folder and all files of this user stay on the disk.",
+          "unset": "The home folder and all files of this user stay on the disk."
         }
       },
       "confirm_word": "deleteuser",
       "args": {
         "uid": {
-          "ask": "Which user? Pick one from the list.",
+          "ask": "Which user? Type the login name, or the number of the account.",
           "cues": [
             "user",
             "uid",
             "account"
-          ]
+          ],
+          "default_effect": "The user is the one the login name says."
+        },
+        "name": {
+          "ask": "The login name of the user.",
+          "cues": [
+            "user",
+            "login",
+            "named",
+            "called"
+          ],
+          "default_effect": "The user is the one the number says."
         },
         "remove_files": {
           "ask": "Delete the files of the user too, or keep them?",
+          "default_effect": "The files of the user stay on the disk.",
           "values": {
             "true": {
               "label": "and delete their files",
@@ -2815,17 +2831,28 @@
       }
     },
     "set_password": {
-      "sentence": "Set a new password for the user with the number {uid}: {new_password}",
+      "sentence": "Set a new password for the user with the login name {name} or the number {uid}: {new_password}",
       "consequence": "The old password stops working.",
       "confirm_word": "setpassword",
       "args": {
         "uid": {
-          "ask": "Which user? Pick one from the list.",
+          "ask": "Which user? Type the login name, or the number of the account.",
           "cues": [
             "user",
             "uid",
             "account"
-          ]
+          ],
+          "default_effect": "The user is the one the login name says."
+        },
+        "name": {
+          "ask": "The login name of the user.",
+          "cues": [
+            "user",
+            "login",
+            "named",
+            "called"
+          ],
+          "default_effect": "The user is the one the number says."
         },
         "new_password": {
           "ask": "The new password (it is not shown)",
@@ -2847,16 +2874,27 @@
       "args": {}
     },
     "set_groups": {
-      "sentence": "Replace the groups of the user with the number {uid} by {groups}",
+      "sentence": "Replace the groups of the user with the login name {name} or the number {uid} by {groups}",
       "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed; an empty list removes the user from all of them. You cannot remove your own wheel membership.",
       "args": {
         "uid": {
-          "ask": "Which user? Pick one from the list.",
+          "ask": "Which user? Type the login name, or the number of the account.",
           "cues": [
             "user",
             "uid",
             "account"
-          ]
+          ],
+          "default_effect": "The user is the one the login name says."
+        },
+        "name": {
+          "ask": "The login name of the user.",
+          "cues": [
+            "user",
+            "login",
+            "named",
+            "called"
+          ],
+          "default_effect": "The user is the one the number says."
         },
         "groups": {
           "ask": "Which groups, separated by commas? Pick from the list.",
@@ -3236,7 +3274,7 @@
       }
     },
     "apparmor_easyprof": {
-      "sentence": "A new AppArmor profile for the program {binary}, from the template {template} and the policy groups {policy_groups}; nothing is written",
+      "sentence": "A new AppArmor profile for the program {binary}, from the template {template}, the policy groups {policy_groups} and the template variables {template_vars}; nothing is written",
       "args": {
         "binary": {
           "ask": "For which program? Give its path.",
@@ -3260,6 +3298,15 @@
             "group",
             "groups",
             "policy"
+          ]
+        },
+        "template_vars": {
+          "ask": "Which template variables, separated by commas? Each is an at sign, the name between curly brackets, an equals sign and the value.",
+          "cues": [
+            "variable",
+            "variables",
+            "define",
+            "set"
           ]
         }
       }

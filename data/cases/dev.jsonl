@@ -107,7 +107,7 @@
 {"id":"network-ask-forget-network-161","family":"network/ask-connection/wipe-a-saved-wifi-profile","request":"wipe a saved wifi profile","kind":"ambiguous","expect":[{"module":"network","ask":["connection"]}]}
 {"id":"snapshots-ask-delete-snapshot-162","family":"snapshots/ask-snapshot/get-rid-of-an-old-snapshot","request":"get rid of an old snapshot","kind":"ambiguous","expect":[{"module":"snapshots","ask":["snapshot"]}]}
 {"id":"snapshots-ask-restore-preview-163","family":"snapshots/ask-snapshot/preview-a-restore-into-mntcheck","request":"preview a restore into /mnt/check","kind":"ambiguous","expect":[{"module":"snapshots","ask":["snapshot"]}]}
-{"id":"users-ask-delete-user-164","family":"users/ask-uid/remove-an-account-for-good-files-included","request":"remove an account for good, files included","kind":"ambiguous","expect":[{"module":"users","ask":["uid"]}]}
+{"id":"users-ask-delete-user-164","family":"users/ask-uid/remove-an-account-for-good-files-included","request":"remove an account for good, files included","kind":"ambiguous","expect":[{"module":"users","ask":["uid"]},{"module":"users","ask":["name"]}]}
 {"id":"users-ask-set-password-165","family":"users/ask-new_password/set-a-new-password-for-uid-1003","request":"set a new password for uid 1003","kind":"ambiguous","expect":[{"module":"users","ask":["new_password"]}]}
 {"id":"niri-ask-niri-setting-166","family":"niri/ask-section+value/tweak-how-niri-looks","request":"tweak how niri looks","kind":"ambiguous","expect":[{"module":"niri","ask":["section","value"]}]}
 {"id":"logs-ask-log-search-167","family":"logs/ask-file/any-segfault-lines-in-the-logs","request":"any segfault lines in the logs?","kind":"ambiguous","expect":[{"module":"logs","ask":["file"]}]}
@@ -256,7 +256,7 @@
 {"id":"users-ask-createuser-410","family":"users/ask-name/make-a-new-admin-account-for-giulia-bianchi","request":"make a new admin account for Giulia Bianchi","kind":"ambiguous","expect":[{"module":"users","ask":["name"]}]}
 {"id":"users-ask-deleteuser-411","family":"users/ask-remove_files/delete-the-account-with-uid-1020","request":"delete the account with uid 1020","kind":"ambiguous","expect":[{"module":"users","ask":["remove_files"]}]}
 {"id":"users-ask-setgroups-412","family":"users/ask-groups/change-the-groups-of-uid-1015","request":"change the groups of uid 1015","kind":"ambiguous","expect":[{"module":"users","ask":["groups"]}]}
-{"id":"users-ask-setgroups-413","family":"users/ask-uid/put-someone-into-the-groups-wheel-and-lp","request":"put someone into the groups wheel and lp","kind":"ambiguous","expect":[{"module":"users","ask":["uid"]}]}
+{"id":"users-ask-setgroups-413","family":"users/ask-uid/put-someone-into-the-groups-wheel-and-lp","request":"put someone into the groups wheel and lp","kind":"ambiguous","expect":[{"module":"users","ask":["uid"]},{"module":"users","ask":["name"]}]}
 {"id":"niri-ask-setnirisection-414","family":"niri/ask-value/change-my-niri-animation-settings","request":"change my niri animation settings","kind":"ambiguous","expect":[{"module":"niri","ask":["value"]}]}
 {"id":"niri-ask-setnirisection-415","family":"niri/ask-value/change-the-niri-output-settings","request":"change the niri output settings","kind":"ambiguous","expect":[{"module":"niri","ask":["value"]}]}
 {"id":"logs-ask-logsearch-416","family":"logs/ask-file/search-a-log-for-the-word-timeout-and-give-me-20-hits","request":"search a log for the word timeout and give me 20 hits","kind":"ambiguous","expect":[{"module":"logs","ask":["file"]}]}

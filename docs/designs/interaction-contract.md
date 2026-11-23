@@ -755,7 +755,7 @@ Defences, each one a property of the code, each with a test:
 
 1. **The model never reads system output.** Code carries results from ursine to the person, through the
    output sanitizer above. When a second step needs a value from the system (a user's number for a name), code
-   fetches it and code matches it; the model is not shown it. Any later design that feeds results back must
+   fetches it and code matches it (since ursine v0.49.0 the three user actions take the login name itself, so no number is looked up for them: see `docs/designs/ursine-0.49-migration.md`); the model is not shown it. Any later design that feeds results back must
    feed typed fields only, never text.
 2. **The model can only emit one typed action of one module**, forced by the schema and checked by ursine's
    types. It cannot run a command, chain actions or leave the module the router chose.

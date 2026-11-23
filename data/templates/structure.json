@@ -763,6 +763,9 @@
     "get_scanner_config": {
       "args": {}
     },
+    "list_scanners": {
+      "args": {}
+    },
     "set_scanner_device": {
       "args": {
         "name": {
@@ -1067,11 +1070,7 @@
       }
     },
     "scan_bluetooth": {
-      "args": {},
-      "readback": {
-        "action": "get_bluetooth",
-        "args": {}
-      }
+      "args": {}
     },
     "bluetooth_action": {
       "args": {
@@ -1309,6 +1308,9 @@
         },
         "remove_files": {
           "valid": "typed"
+        },
+        "name": {
+          "valid": "shape:username"
         }
       },
       "confirm_target": "confirm_word",
@@ -1327,6 +1329,9 @@
         "new_password": {
           "secret": true,
           "valid": "free"
+        },
+        "name": {
+          "valid": "shape:username"
         }
       },
       "confirm_target": "confirm_word",
@@ -1345,6 +1350,9 @@
         "groups": {
           "list": "list_groups.groups",
           "valid": "list"
+        },
+        "name": {
+          "valid": "shape:username"
         }
       },
       "readback": {
@@ -1618,6 +1626,9 @@
           "valid": "shape:word"
         },
         "policy_groups": {
+          "valid": "free"
+        },
+        "template_vars": {
           "valid": "free"
         }
       }
