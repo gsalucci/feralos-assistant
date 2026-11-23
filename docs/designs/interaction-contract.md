@@ -40,7 +40,12 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   test and its provenance; a change to them is a new measurement, made by running the list command again. A **wrong certain candidate** is a certain single candidate that is not the gold request
   exactly: a different action, or the right action with any argument value that differs from the gold value
   (a name grounded in the wrong role of two arguments of one type counts), or an argument present that the gold
-  request leaves unset. An action is listed only when all of these hold, counted over **distinct wordings**: zero wrong certain
+  request leaves unset. **A wrong certain candidate counts against the action it proposes**, never against the
+  action of the gold request: a certain candidate for `network.set_wifi_enabled` on a request whose gold is
+  `firewall.reload_firewall` is one wrong certain candidate of `network.set_wifi_enabled`, so that action is not
+  listed while it exists, whichever request produced it. Every count in this document headed "per action", "per module and
+  action" or "every action on the list" attributes by the proposed action in this way, and the list command and the held-out check both
+  scan the certain candidates of all requests, not only those whose gold is the action. An action is listed only when all of these hold, counted over **distinct wordings**: zero wrong certain
   candidates, counted per request (one wrong certain request inside a wording is one wrong certain candidate), on the development requests and on the threshold half of the unseen wordings ("Unseen wording"); at
   least 60 **counted wordings** (a wording with at least one certain request, thinned as below); zero errors in `n` independent
   observations bounds the true wrong rate near `3/n` (5% at 95% confidence for 60), and that holds only for independent observations, so the count is thinned: wordings are taken in the bytewise
@@ -742,7 +747,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   half of the unseen wordings and on request files the list command did not use for admission** (never on the
   files that selected the list, where zero is true by construction; the report shows, per listed action, how many
   certain candidates the check saw, and an action with fewer than 10 (the figure in `data/runs-unconfirmed-rule.json`) is
-  reported as unverified and fails the check; "0 wrong" over at least 10 is the pass. The check only reports: it never writes the list or any data file, so the list stays the list command's output. The owner's remedy for a failure is to name the action in the ineligible file, which is an action name and no held-out wording, or to write more held-out wordings; a held-out half that decided that is replaced by a new one before the action is listed again); a build above them fails the scenario. The careless person confirms the unlisted and destructive changes as
+  reported as unverified and fails the check; "0 wrong" over at least 10 is the pass. The 10 are **counted wordings**, thinned within the held-out half by the same word-distance rule as the list rule (ten wordings that differ by one filler word are one), not raw certain candidates, and the wrong ones are attributed by the proposed action as defined at "wrong certain candidate". The check only reports: it never writes the list or any data file, so the list stays the list command's output. The owner's remedy for a failure is to name the action in the ineligible file, which is an action name and no held-out wording, or to write more held-out wordings; a held-out half that decided that is replaced by a new one before the action is listed again); a build above them fails the scenario. The careless person confirms the unlisted and destructive changes as
   before, and those count as before. These are the
   only limits on wrong reads and wrong unconfirmed changes; the careful person's gate (scenario 1) counts wrong confirmed changes only.
 - **The list command is reproducible.** The command that produces `data/runs-unconfirmed.json` ("Settings") run
