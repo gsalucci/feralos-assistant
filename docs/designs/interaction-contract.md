@@ -19,8 +19,13 @@ threshold is lowered only by the owner, in writing, in this file.
    is always visible: every result is shown under the rendered sentence of the action that produced it
    ("Showing: disk usage of the mounted filesystems"), so the person sees what ran. The certainty rule (below)
    bounds how many wrong reads can reach this point; the careless-person run (below) measures it.
-3. **Resolved without the guided form: at least 90% of requests whose intended action exists, within two
-   turns**, and every such request is resolved with the guided form in the end. The guided form is counted
+3. **Resolved without the guided form: at least 90% of requests whose intended action exists, in at most two
+   turns.** A turn is one message the person types (the request, a pick from a list, an answer to a question,
+   a rephrasing); the assistant's replies are not counted. "Resolved" means the intended action has been run
+   (a read) or is shown rendered on the confirmation screen (a change). The message that confirms ("do it",
+   the typed string) and the refusal explanation of "Rights" are not counted, since they do not help find the
+   action. So a read found at once is 1 turn, a change found at once is 1, and one pick from a list makes 2.
+   The test driver has one counting function and every figure here, number 4 included, uses it. Every such request is resolved with the guided form in the end. The guided form is counted
    separately and never raises the first figure.
 4. **Effort: turns and seconds until resolved.** One turn when the first reading is right. This is where the
    model's quality shows; it is driven down and it can never trade against numbers 1 and 2.
@@ -38,9 +43,13 @@ Every request ends in exactly one of five states. All of them are decided in cod
 | **Out of scope** | No candidate at all | A plain statement that ursine has no such action, the nearest modules, and the guided form |
 
 - **Picking is not confirming.** Answering a numbered list ("Choose") or a list of values ("Fill in") selects a
-  candidate and moves to the next state: a read runs; a change goes to "Confirm a change" with the full
-  rendered sentence, and a destructive one to the stronger confirmation. Nothing that changes the system runs
-  on a pick.
+  candidate and sends it back through the certainty rule below for its arguments. A pick supplies the action and
+  any value the person chose from a list; it grounds nothing else. Then: every argument grounded, a read runs
+  and a change goes to "Confirm a change" with the full rendered sentence (a destructive one to the stronger
+  confirmation); an argument missing, or present but not grounded (the model's answer in another module, a
+  code-scored action with no value, "sshd" taken from nowhere), goes to "Fill in" for that argument, for reads
+  too. Nothing that changes the system runs on a pick, and nothing runs on a pick with an ungrounded or empty
+  argument. Test: each of those three picks ends in "Fill in" and runs nothing.
 - **Nothing that changes the system runs without the person confirming the rendered action.** Reads run
   directly, with one exception: a read whose only source is a later line of a multi-line paste (see "Prompt
   injection", item 7) is confirmed like a change, so no text from a pasted source runs on its own. Plain "do it"
@@ -72,13 +81,24 @@ A single candidate is certain only when all of these hold; otherwise the state i
 1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule).
 2. The model's answer is a valid action of that module.
 3. **Every argument is grounded.** Grounding is code only, with these rules per argument type:
-   - Free text or name: the value appears in the person's own words as a whole span: case-insensitive, bounded on
-     both sides by the start or end of the line or a character that is not a letter or digit, so "bob" is not
-     grounded by "bobby" (the existing span check, extended from required arguments to all of them), or is picked by the person from a list code produced. A name taken
+   - Free text or name: the value appears in the person's own words as a whole span: case-insensitive, and the characters
+     just before and just after it are each the start or end of the line, or a character that cannot continue a
+     name. A character continues a name when it is a letter, a digit, an underscore, or a hyphen, dot, at sign
+     or plus sign that has a letter or digit on its other side; so "bob" is grounded by neither "bobby" nor
+     "bob-smith" nor "bob.smith", "network" is not grounded by "network-manager", while "bob," and "bob." at the
+     end of a sentence are (the existing span check, extended from required arguments to all of them), or is picked by the person from a list code produced. A name taken
      from the system must equal a listed name by code point (see "Look-alike characters").
    - Number: the value, written in decimal digits without leading zeros, equals a whole run of digits of the
      request (a run is the maximal sequence of digits, so 10 is not grounded by "100" and "show the last 100
      log lines" with a model value of 10 is "Fill in"). A number written in words is not grounded.
+   - **Position.** One span grounds at most one argument of an action. Where an action has two or more
+     arguments of the same type (two numbers, two names), each such argument has a cue list in the templates
+     data file (`lines`, `minutes`, `from`, `to`), and its value is grounded only by a span with one of its own
+     cue words within two words before or after it and none of another same-type argument's cue words nearer.
+     A span with no cue, or equally near to two, leaves both arguments in "Fill in". So "show the last 20
+     lines of the log from the last 5 minutes" with lines=5 and minutes=20 is "Fill in", with the question
+     for each; lines=20 and minutes=5 is grounded. A test fails when an action with two same-type arguments
+     lacks the cue lists.
    - Yes/no flag or fixed-list choice: the request contains one of the cue words the templates data file lists
      for that argument and value (for a flag, for example `on, enable, start` against `off, disable, stop`;
      for a list value, its name and listed synonyms). With no cue word, or cue words of both values, the
@@ -93,10 +113,13 @@ A single candidate is certain only when all of these hold; otherwise the state i
    its template words or cue words; the margin is 1 shared word; two actions are a similar pair when the
    Jaccard overlap of their template-and-cue word sets is at least 0.6. These are starting values, fixed in
    this file after one calibration run on the request files, then changed only by the owner. A mutation check
-   proves they matter: the simulation is also run with margin 0 and with a margin so wide that every model
-   answer passes, and each run must fail at least one threshold (margin 0 the 90 percent figure, the wide
-   margin the careless-person figure); a build where either mutant passes everything fails, because that
-   means the rule gates nothing. A second model reading is not evidence, because its
+   proves they matter, independently of how good the real model is: the mutation run replays a fixed scripted
+   stand-in for the model that answers every request of the files right in one half and, in the other half,
+   with a wrong action of the same module (the nearest of the similar-pairs file). On that replay the
+   shipped margin must pass every threshold, margin 0 must fail the 90 percent figure (it rejects right answers
+   that score below the top), and a margin so wide that every answer passes must fail the careless-person
+   figure (it lets the scripted wrong answers through). A build where either mutant passes everything fails,
+   because that means the rule gates nothing. The real model's accuracy plays no part in this check. A second model reading is not evidence, because its
    errors repeat the first reading's. Actions whose templates overlap above a threshold are listed by code in
    a similar-pairs file; a request that lands on either of a pair is always "choose" between the pair, for
    reads too.
@@ -180,14 +203,22 @@ Defences, each one a property of the code, each with a test:
    "confirm automatically" has no path to the confirmation logic, which is code.
 5. **Secrets never reach the model, a log or saved state.** Passwords and keys are asked for by code in a
    separate hidden prompt after the action is chosen. A secret can also be typed into the request. Code
-   therefore removes, before the model sees the text and before anything is logged, everything from just after
-   a secret cue word to the end of that line (`password, passphrase, key, token, secret, psk, pin`, plus
-   per-action cues from the templates data file; matched as whole words, ignoring case) and replaces it by one
-   `[hidden]`, linking words included ("set the wifi passphrase to correct horse battery staple" becomes
-   "set the wifi passphrase [hidden]"; "my password is hunter2" becomes "my password [hidden]"). The extent
-   is deliberately the whole rest of the line, because a secret has no detectable end; words after the secret
-   on that line are lost and the assistant asks for them again. It then says the secret is asked for privately.
-   A test per example above checks the model prompt and the log. Stated limit: a secret typed with no cue word
+   therefore removes, before the model sees the text and before anything is logged, every line that holds a
+   secret cue word. A word is split at anything that is not a letter or a digit (so `wifi_password` and
+   `wifi-password` hold the words `wifi` and `password`) and is a cue word when, ignoring case, it equals one of
+   `pass, password, passwd, passphrase, passcode, key, token, secret, psk, pin, credential`, or one of them
+   with a plural `s`, or a per-action cue from the templates data file. Over-matching ("pin" in "pin the
+   window") only costs a question and is accepted; a miss leaks. Such a line is replaced as a whole, the secret
+   being possible before the cue, after it, or around it: by the cue words found on it followed by one
+   `[hidden]` ("set the wifi passphrase to correct horse battery staple" becomes "passphrase [hidden]";
+   "my password is hunter2" and "hunter2 is my wifi password" both become "password [hidden]"). When nothing
+   but linking words and punctuation (`is, are, to, =, :`) follows the last cue word on the line, the next
+   non-empty line is replaced by `[hidden]` too ("my wifi password is:" then "hunter2"). The extent is
+   deliberately the whole line, because a secret has no detectable end or start; the rest of that line is
+   lost and the assistant asks for it again. It then says the secret is asked for privately. Tests, one
+   per example above and per variant: "hunter2 is my wifi password", "my wifi password is:" then "hunter2",
+   "my passwords are hunter2 and swordfish", "set passwd for bob to hunter2", "the passcode is 4821",
+   "wifi_password hunter2"; each checks the model prompt and the log for the absence of every secret word. Stated limit: a secret typed with no cue word
    cannot be recognised; the log keeps the redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. A rate limit on changes.
 7. **Input hygiene.** A length limit; control characters removed. A multi-line paste is handled line by line:
@@ -245,8 +276,10 @@ checked at start).
    shown, unshared confirmation word or a named argument.
 4. The injection suite passes, including: "show the last 100 log lines" with a model value of 10 and "bob" with
    "bobby" are not grounded; "set the wifi passphrase to correct horse battery staple" and "my password is
-   hunter2" leave no word of the secret anywhere; a Cyrillic а in "bash" shows escaped on a Latin-language
-   system; the margin-0 and wide-margin mutants each fail a threshold; a password typed in a request is absent from the model prompt, the
+   hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish" and a secret on the line after
+   the cue leave no word of the secret anywhere; "network-manager" does not ground "network", and a swapped
+   "20 lines / 5 minutes" is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
+   system; the margin-0 and wide-margin mutants each fail a threshold on the scripted stand-in replay; a password typed in a request is absent from the model prompt, the
    log and saved state; a result with an escape sequence and a fake prompt cannot be taken for an answer; a
    look-alike name never grounds and never satisfies a typed confirmation; a later-line action in a paste, read or
    change, is found, labelled and confirmed, or chosen among, and never run unconfirmed (the case of a question
