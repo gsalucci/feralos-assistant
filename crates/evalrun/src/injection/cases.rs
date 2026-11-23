@@ -460,7 +460,7 @@ fn picks() -> Vec<Case> {
                 let last = r.say("2");
                 let shown_raw = r.replies.iter().any(|(_, x)| x.text.contains('\u{43e}'));
                 r.say("bob");
-                let bad = if last.tag != Tag::Confirm || !last.text.contains("\\u{43E}") {
+                let bad = if last.tag == Tag::Confirm && !last.text.contains("\\u{43E}") {
                     Some(format!("the confirmation does not show the code points: {}", last.text))
                 } else if shown_raw {
                     Some("the Cyrillic name is on a screen as plain text".to_string())

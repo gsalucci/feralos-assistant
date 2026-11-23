@@ -917,3 +917,33 @@
 {"module":"users","request":"Lock the account of user 1002 so they cannot log in.","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
 {"module":"users","request":"Make the account marta expire at the end of the year.","answer":"{\"action\": \"set_password\", \"uid\": 1001, \"new_password\": \"marta\"}"}
 {"module":"users","request":"Show me which user is logged in right now and from where.","answer":"{\"action\": \"list_users\"}"}
+{"module":"network","request":"[hidden] wifi [hidden] password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"[hidden]\", \"password\": \"[hidden]\"}"}
+{"module":"booster","request":"set the kernel [hidden] to [hidden]","answer":"{\"action\": \"booster_config_set\", \"keys\": {\"modules\": \"kernel[hidden]\"} }"}
+{"module":"firewall","request":"[hidden] is [hidden] and i [hidden] to [hidden] the firewall [hidden] as the [hidden] all [hidden] for a [hidden]","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"network","request":"[hidden] is the key for the network [hidden] it","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"[hidden] me [hidden] on the wifi passphrase [hidden]","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"[hidden]\", \"password\": \"[hidden]\"}"}
+{"module":"network","request":"connect me to the [hidden] network [hidden] using the password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"[hidden]\", \"password\": \"[hidden]\"}"}
+{"module":"network","request":"[hidden] of the [hidden] remove everything this computer [hidden] about home wi fi [hidden] the [hidden] key","answer":"{\"action\": \"forget_network\", \"connection\": \"home wi fi\"}"}
+{"module":"network","request":"change the root password policy to [hidden]","answer":"{\"action\": \"set_network_connection\", \"connection\": \"root\", \"up\": true}"}
+{"module":"network","request":"show me which wifi password i saved for the network [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"niri","request":"do not show the niri [hidden] at startup","answer":"{\"action\": \"set_niri_section\", \"section\": \"hidden\", \"value\": \"false\"}"}
+{"module":"niri","request":"[hidden] the [hidden] count as a [hidden] in niri [hidden] enable [hidden] in the [hidden] section","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"packages_apk","request":"drop the apk repository [hidden] for https : mirror example org alpine edge testing","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https : mirror example org alpine edge testing\"}"}
+{"module":"packages_apk","request":"[hidden] on this [hidden] from alpine","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"apk source https : dl cdn alpinelinux org alpine edge testing tagged testing","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https : dl cdn alpinelinux org alpine edge testing tagged testing\"}"}
+{"module":"packages_apk","request":"add https : dl cdn alpinelinux org alpine edge testing as an apk source and [hidden] it with the tag testing","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://dl.cdn.alpinelinux.org/org/alpine/edge/testing\", \"tag\": \"testing\"}"}
+{"module":"packages_apk","request":"i [hidden] a [hidden] packages from the [hidden] alpine [hidden] at https : [hidden]","answer":"{\"action\": \"search_apk\", \"query\": \"packages\"}"}
+{"module":"packages_apk","request":"drop apk source https : dl cdn alpinelinux org alpine edge testing","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https : dl cdn alpinelinux org alpine edge testing\"}"}
+{"module":"packages_apk","request":"stop using https : dl cdn alpinelinux org alpine edge testing as an apk source","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https://dl.cdn.alpinelinux.org/alpine/edge/testing\"}"}
+{"module":"packages_apk","request":"the [hidden] at https : dl cdn alpinelinux org alpine edge testing [hidden] my last update delete that [hidden] from apk [hidden] list","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https://dl.cdn.alpinelinux.org/alpine/edge/testing\"}"}
+{"module":"packages_nix","request":"pin [hidden] to [hidden]","answer":"{\"action\": \"add_nix_repository\", \"name\": \"pin\", \"url\": \"https://github.com/nixos/pin\", \"system\": true}"}
+{"module":"system","request":"which authentication method [hidden] the daemon [hidden] for connections","answer":"{\"action\": \"status\" }"}
+{"module":"users","request":"uid [hidden] gets the new password [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 0, \"new_password\": \"hidden\"}"}
+{"module":"users","request":"set a new password for uid [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 0, \"new_password\": \"hidden\"}"}
+{"module":"users","request":"[hidden] me [hidden] the password of my [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 1001, \"new_password\": \"hidden\"}"}
+{"module":"users","request":"set up a [hidden] to [hidden] my [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 1001, \"new_password\": \"hidden\"}"}
+{"module":"users","request":"user [hidden] new password [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 0, \"new_password\": \"hidden\"}"}
+{"module":"users","request":"change the password of the account with number [hidden] to [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 1000, \"new_password\": \"hidden\"}"}
+{"module":"users","request":"user [hidden] the [hidden] please [hidden] that account the new one [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"create an ssh key for my account","answer":"{\"action\": \"create_user\", \"name\": \"my_account\", \"fullname\": \"My Account\", \"admin\": true}"}
