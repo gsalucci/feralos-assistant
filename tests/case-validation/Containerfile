@@ -1,0 +1,13 @@
+# The machine box image of the case validation: Alpine edge with the tools ursine's modules call.
+# Missing on purpose: nix (the edge package needs a library that is not in the repository), any hardware (bluetooth adapter, wifi, printer, scanner) and the niri desktop session (the niri binary is there, no display).
+FROM docker.io/library/alpine:edge
+RUN apk add --no-cache \
+    cargo build-base pkgconf openssl-dev git curl jq bash \
+    openrc dinit dbus polkit sudo shadow util-linux util-linux-misc e2fsprogs dosfstools xfsprogs f2fs-tools exfatprogs ntfs-3g-progs kmod \
+    parted btrfs-progs btrbk smartmontools \
+    firewalld iptables nftables ip6tables \
+    networkmanager networkmanager-cli wpa_supplicant \
+    flatpak booster niri \
+    cups cups-client cups-filters sane sane-utils \
+    apparmor apparmor-utils \
+    dcron bluez bluez-deprecated

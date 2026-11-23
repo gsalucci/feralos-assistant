@@ -14,4 +14,5 @@ pub mod report;
 pub mod router;
 pub mod run;
 pub mod table;
+pub mod validate;
 pub mod testset;

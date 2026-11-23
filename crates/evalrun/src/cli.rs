@@ -100,6 +100,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         Some("prompt") => prompt_command(&args[1..], out),
         Some("check") => check_command(&args[1..], out),
         Some("table") => table_command(&args[1..], out),
+        Some("validate") => crate::validate::command(&args[1..], out),
         Some("gates") => write(out, &crate::gatereport::command(&args[1..])?),
         _ => Err(USAGE.into()),
     }
