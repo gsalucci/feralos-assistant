@@ -136,11 +136,14 @@ another `data/paste-markers.json`, another build of the program or another `data
   is a candidate certain", item 4, with its `embed_top`; the floor `oos_floor` of "The 'choose' list"; the
   signal shares; the list `runs_unconfirmed`) are stored per model identity,
   and switching the model without a stored set for it means those values are measured again before use. Until
-  they are, the model starts on the starting values written in this file for every one of them, with no value reset,
+  they are, the model starts on the starting values written in this file for the three thresholds, with no value reset,
   left empty or refused at start: margin 1 shared word, `embed_top` 1, `oos_floor` 3.0 (those of Hammer, taken as
-  starting values and not as measured on the new model), and every change is confirmed whatever the reading says.
-  Named test: switch the model to an identity with no stored set; the three values read back as 1, 1 and 3.0, the
-  start does not fail, and no change is certain.
+  starting values and not as measured on the new model). The signal shares have no starting value: a share is a
+  measurement ("A signal that calls a candidate certain is admitted only after it is measured"), so a model with no
+  stored shares has no signal admitted, no reading calls a candidate certain, and every change is confirmed
+  whatever the reading says, until the shares are measured on that model. The list `runs_unconfirmed` starts empty.
+  Named test: switch the model to an identity with no stored set; the three thresholds read back as 1, 1 and 3.0,
+  the stored shares read back as absent, the list reads back empty, the start does not fail, and no change is certain.
 
 ## What "100%" means here
 
