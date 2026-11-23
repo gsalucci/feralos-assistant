@@ -30,12 +30,16 @@ fn stem(w: &str) -> String {
         return format!("{}y", &w[..w.len() - 3]);
     }
     if w.len() > 3 {
+        // `uses` and `ises` only on longer words, so `statuses` meets `status` (kept whole below)
+        // and `causes` meets `cause`, while `uses` still meets `use`.
         if ["sses", "xes", "ches", "shes", "zes"]
             .iter()
             .any(|e| w.ends_with(e))
+            || (w.len() > 5 && (w.ends_with("uses") || w.ends_with("ises")))
         {
             w = &w[..w.len() - 2];
-        } else if w.ends_with('s') && !w.ends_with("ss") {
+        } else if w.ends_with('s') && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is")
+        {
             w = &w[..w.len() - 1];
         }
     }
@@ -76,6 +80,10 @@ mod tests {
             ("files", "file"),
             ("policies", "policy"),
             ("entries", "entry"),
+            ("statuses", "status"),
+            ("causes", "cause"),
+            ("uses", "use"),
+            ("viruses", "virus"),
         ] {
             assert_eq!(terms(a), terms(b), "{a} vs {b}");
         }
