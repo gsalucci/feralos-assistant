@@ -135,8 +135,12 @@ another `data/paste-markers.json`, another build of the program or another `data
   model unless it is recorded per model identity: thresholds fitted on a model's behaviour (the margin of "When
   is a candidate certain", item 4, with its `embed_top`; the floor `oos_floor` of "The 'choose' list"; the
   signal shares; the list `runs_unconfirmed`) are stored per model identity,
-  and switching the model without a stored set for it means those values are measured again before use (until
-  then every change is confirmed and the margin is the starting value).
+  and switching the model without a stored set for it means those values are measured again before use. Until
+  they are, the model starts on the starting values written in this file for every one of them, with no value reset,
+  left empty or refused at start: margin 1 shared word, `embed_top` 1, `oos_floor` 3.0 (those of Hammer, taken as
+  starting values and not as measured on the new model), and every change is confirmed whatever the reading says.
+  Named test: switch the model to an identity with no stored set; the three values read back as 1, 1 and 3.0, the
+  start does not fail, and no change is certain.
 
 ## What "100%" means here
 
@@ -463,8 +467,11 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    list**, the same tie rule as the code scores, so the first-ranked action and the interleaving of the "choose" list are the same in every build. **When no ranking is available for a request** (the embedding model file is
    missing or unreadable, its call failed or ran past the embedding time limit of 2 seconds per request (a starting value awaiting the owner's decision, a setting recorded in the policy file and the same in every build), or the redacted text is empty), (b) **fails**: no candidate is certain,
    the state is "Choose" with the list built without a ranking ("The 'choose' list"), and every change is confirmed. Certainty never stands on the
-   word-overlap reading alone. Named test: with the embedding model file missing, no request has a certain candidate, so a listed
-   change such as `network.set_wifi_enabled` is confirmed. Measured
+   word-overlap reading alone. Named tests, one per cause, each with the real code and a fixture: (1) the embedding model file missing or unreadable;
+   (2) the embedding call returning an error; (3) the embedding call running past the 2 second limit (a fixture that sleeps
+   past it); (4) an empty redacted text. In each, no request has a certain candidate, the state is "Choose", and a
+   listed change such as `network.set_wifi_enabled` is confirmed, even for "switch on the wifi" where word overlap alone
+   would have made it certain. Measured
    reason: word overlap ranks the right action first for 34 percent of the held-out wordings and the embedding
    ranking for 56 percent, and adding (b) took the wrong reads shown as certain on the threshold half from 4 to
    0 of 50 (Hammer; "The router and the second ranking on the blind wordings", "The effect of each part" and
