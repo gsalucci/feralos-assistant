@@ -182,7 +182,7 @@ impl Catalog {
             return format!("[unknown action {}]", call.action);
         };
         let mut out = String::new();
-        for seg in &a.segments {
+        for seg in a.segments_for(&call.args) {
             match seg {
                 Segment::Text(t) => out.push_str(t),
                 Segment::Slot(name) => {
@@ -328,13 +328,14 @@ impl Catalog {
                 other => skeleton.push(other),
             }
         }
-        let idx = *self
+        let (idx, variant) = *self
             .skeletons
             .get(&skeleton)
             .ok_or_else(|| format!("no action has the skeleton {skeleton:?}"))?;
         let a = &self.actions[idx];
-        let slots: Vec<&String> = a
-            .segments
+        let slots: Vec<&String> = variant
+            .checked_sub(1)
+            .map_or(&a.segments, |n| &a.alt[n].1)
             .iter()
             .filter_map(|s| match s {
                 Segment::Slot(n) => Some(n),
@@ -427,6 +428,14 @@ impl Catalog {
                         })
                         .collect();
                     match names {
+                        // a number the user can be named by: the system's name goes beside the
+                        // sentence, as information read from the system
+                        Some(n) if !x.one_of.is_empty() => {
+                            let note = self.say("list_name_note", &[("names", &n.join(LIST_SEP))]);
+                            lines[0].push(' ');
+                            lines[0].push_str(&note);
+                            continue;
+                        }
                         Some(n) => self.say(
                             "list_found",
                             &[("arg", &x.name), ("names", &n.join(LIST_SEP))],

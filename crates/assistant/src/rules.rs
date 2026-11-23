@@ -5,9 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use crate::catalog::{
-    ActionInfo, Catalog, Class, Consequence, Kind, ReadbackSpec, Segment, UI_KEYS,
-};
+use crate::catalog::{Catalog, Class, Consequence, Kind, ReadbackSpec, Segment, UI_KEYS};
 
 pub type Rule = fn(&Catalog) -> Vec<String>;
 
@@ -94,8 +92,8 @@ pub fn name_holds_secret_cue(name: &str) -> bool {
         .any(|w| stem_hit(std::slice::from_ref(w)))
 }
 
-fn slot_names(a: &ActionInfo) -> Vec<&str> {
-    a.segments
+fn slot_names(segments: &[Segment]) -> Vec<&str> {
+    segments
         .iter()
         .filter_map(|s| match s {
             Segment::Slot(n) => Some(n.as_str()),
@@ -135,10 +133,15 @@ fn coverage(cat: &Catalog) -> Vec<String> {
 fn slots(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     for a in cat.actions() {
-        let slots = slot_names(a);
-        let set: BTreeSet<&str> = slots.iter().copied().collect();
-        if set.len() != slots.len() {
-            out.push(format!("{}: a slot is used twice", a.name));
+        // every sentence of the action (the main one and the ones chosen by an argument)
+        let mut set: BTreeSet<&str> = BTreeSet::new();
+        for segs in std::iter::once(&a.segments).chain(a.alt.iter().map(|(_, s)| s)) {
+            let slots = slot_names(segs);
+            let one: BTreeSet<&str> = slots.iter().copied().collect();
+            if one.len() != slots.len() {
+                out.push(format!("{}: a slot is used twice", a.name));
+            }
+            set.extend(one);
         }
         for x in a.args.iter().filter(|x| x.derived_from.is_none()) {
             if !set.contains(x.name.as_str()) {
@@ -185,6 +188,7 @@ fn hygiene(cat: &Catalog) -> Vec<String> {
         let mut texts: Vec<&str> = a
             .segments
             .iter()
+            .chain(a.alt.iter().flat_map(|(_, s)| s))
             .filter_map(|s| match s {
                 Segment::Text(t) => Some(t.as_str()),
                 Segment::Slot(_) => None,

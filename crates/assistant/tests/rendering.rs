@@ -299,10 +299,9 @@ fn rendered_sentences_parse_back_to_the_same_action_and_values() {
                     .collect();
                 assert_eq!(p.hidden, hidden, "{sentence}");
                 let unset: BTreeSet<String> = a
-                    .args
-                    .iter()
-                    .filter(|x| x.derived_from.is_none() && !call.args.contains_key(&x.name))
-                    .map(|x| x.name.clone())
+                    .shown_slots(&call.args)
+                    .into_iter()
+                    .filter(|n| !call.args.contains_key(n))
                     .collect();
                 assert_eq!(p.unset, unset, "{sentence}");
                 cases += 1;
@@ -335,8 +334,12 @@ fn a_value_that_holds_other_sentences_and_delimiters_cannot_change_the_parsed_ac
     );
     // every adversarial value in a text slot of every action that has one
     for a in c.actions() {
+        let shown = a.shown_slots(&example_call(a, false).args);
         let Some(x) = a.args.iter().find(|x| {
-            x.kind == assistant::catalog::Kind::Text && x.derived_from.is_none() && !x.secret
+            x.kind == assistant::catalog::Kind::Text
+                && x.derived_from.is_none()
+                && !x.secret
+                && shown.contains(&x.name)
         }) else {
             continue;
         };
@@ -762,13 +765,7 @@ fn a_sentence_with_unfilled_slots_parses_back_to_the_filled_values_and_the_unfil
                 .chain(p.hidden.iter().cloned())
                 .chain(p.unset.iter().cloned())
                 .collect();
-            let slots: BTreeSet<String> = a
-                .args
-                .iter()
-                .filter(|x| x.derived_from.is_none())
-                .map(|x| x.name.clone())
-                .collect();
-            assert_eq!(shown, slots, "{s}");
+            assert_eq!(shown, a.shown_slots(&call.args), "{s}");
             for name in &p.unset {
                 assert!(!call.args.contains_key(name), "{s}");
             }

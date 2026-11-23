@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use assistant::catalog::Call;
 use assistant::form::{Outcome, Prompt};
 use assistant::lists::{ListEntry, StaticLists};
-use assistant::render::RenderOptions;
+use assistant::render::{ConfirmInputs, RenderOptions};
 use serde_json::{json, Value};
 use support::*;
 use ursine_api::catalogue::{Effect, Gate, ACTIONS};
@@ -106,20 +106,77 @@ fn ursine_refuses_both_and_neither_and_the_project_says_so_before_it_asks() {
 fn the_confirmation_names_the_user_as_it_was_given() {
     let c = cat();
     let opts = RenderOptions::default();
-    for a in USER_ACTIONS {
-        let by_name = c.render(&Call::new(a).with("name", json!("bob")), &opts);
-        assert!(by_name.contains("bob"), "{a}: {by_name}");
-        assert!(by_name.contains("[uid]"), "{a} shows no number: {by_name}");
-        let by_number = c.render(&Call::new(a).with("uid", json!(1001)), &opts);
-        assert!(by_number.contains("1001"), "{a}: {by_number}");
-        assert!(
-            by_number.contains("[name]"),
-            "{a} shows no name: {by_number}"
+    // (action, other arguments, sentence with a name, sentence with a number)
+    let cases = [
+        (
+            "delete_user",
+            json!({"remove_files": false}),
+            "Delete the user ‹anna› ‹and keep their files›",
+            "Delete the user with the number ‹1001› ‹and keep their files›",
+        ),
+        (
+            "set_password",
+            json!({"new_password": "x"}),
+            "Set a new password for the user ‹anna›: [hidden]",
+            "Set a new password for the user with the number ‹1001›: [hidden]",
+        ),
+        (
+            "set_groups",
+            json!({"groups": ["wheel"]}),
+            "Replace the groups of the user ‹anna› by ‹wheel›",
+            "Replace the groups of the user with the number ‹1001› by ‹wheel›",
+        ),
+    ];
+    let mut entries = BTreeMap::new();
+    entries.insert(
+        "list_users.users".to_string(),
+        vec![ListEntry {
+            name: "anna".into(),
+            value: json!(1001),
+        }],
+    );
+    let listed = StaticLists(entries);
+    let unlisted = StaticLists::default();
+    for (a, rest, by_name, by_number) in cases {
+        let make = |k: &str, v: Value| {
+            let mut call = Call::new(a).with(k, v);
+            for (k, v) in rest.as_object().unwrap() {
+                call = call.with(k, v.clone());
+            }
+            call
+        };
+        let (named, numbered) = (make("name", json!("anna")), make("uid", json!(1001)));
+        assert_eq!(c.render(&named, &opts), by_name);
+        assert_eq!(c.render(&numbered, &opts), by_number);
+        for s in [by_name, by_number] {
+            assert!(!s.contains("[uid]") && !s.contains("[name]"), "{s}");
+            assert!(!s.contains(" or "), "{s}");
+        }
+        // both sentences read back to the call
+        let p = c.parse(by_name).unwrap();
+        assert_eq!(p.args.get("name"), Some(&json!("anna")), "{a}");
+        let p = c.parse(by_number).unwrap();
+        assert_eq!(p.args.get("uid"), Some(&json!(1001)), "{a}");
+        // the confirmation: the system's name is added beside a number, only when listed
+        let body = |call: &Call, lists: &StaticLists| {
+            c.confirmation_body(
+                call,
+                &ConfirmInputs {
+                    opts,
+                    lists,
+                    repeat: false,
+                },
+            )
+        };
+        let first = |t: String| t.lines().next().unwrap().to_string();
+        assert_eq!(
+            first(body(&numbered, &listed)),
+            format!("{by_number} (login name on this system: ‹anna›)")
         );
-        // the sentence reads back to the same call
-        let parsed = c.parse(&by_name).unwrap();
-        assert_eq!(parsed.args.get("name"), Some(&json!("bob")), "{a}");
-        assert!(parsed.unset.contains("uid"), "{a}");
+        assert_eq!(first(body(&numbered, &unlisted)), by_number);
+        assert!(body(&numbered, &unlisted).contains("not checked"), "{a}");
+        assert_eq!(first(body(&named, &listed)), by_name);
+        assert_eq!(first(body(&named, &unlisted)), by_name);
     }
 }
 

@@ -74,9 +74,21 @@ fn every_action_has_a_template_and_every_argument_a_slot() {
     let c = cat();
     for a in c.actions() {
         assert!(!a.sentence.trim().is_empty(), "{} has no sentence", a.name);
-        let slots: Vec<&str> = a
-            .segments
-            .iter()
+        // the slots of the main sentence and of the ones an argument chooses, one sentence at a time
+        for segs in std::iter::once(&a.segments).chain(a.alt.iter().map(|(_, s)| s)) {
+            let n: Vec<_> = segs
+                .iter()
+                .filter_map(|s| match s {
+                    assistant::catalog::Segment::Slot(n) => Some(n),
+                    _ => None,
+                })
+                .collect();
+            let u: BTreeSet<_> = n.iter().collect();
+            assert_eq!(n.len(), u.len(), "{}: a slot is used twice", a.name);
+        }
+        let slots: Vec<&str> = std::iter::once(&a.segments)
+            .chain(a.alt.iter().map(|(_, s)| s))
+            .flatten()
             .filter_map(|s| match s {
                 assistant::catalog::Segment::Slot(n) => Some(n.as_str()),
                 _ => None,
@@ -89,12 +101,6 @@ fn every_action_has_a_template_and_every_argument_a_slot() {
             .map(|x| x.name.as_str())
             .collect();
         let got: BTreeSet<&str> = slots.iter().copied().collect();
-        assert_eq!(
-            slots.len(),
-            got.len(),
-            "{}: a slot is used twice: {slots:?}",
-            a.name
-        );
         assert_eq!(got, want, "{}: slots and arguments differ", a.name);
     }
 }
@@ -148,6 +154,7 @@ fn template_text_holds_no_bracket_delimiter_or_stray_brace_and_no_argument_is_na
         let mut text = a
             .segments
             .iter()
+            .chain(a.alt.iter().flat_map(|(_, s)| s))
             .filter_map(|s| match s {
                 assistant::catalog::Segment::Text(t) => Some(t.clone()),
                 _ => None,

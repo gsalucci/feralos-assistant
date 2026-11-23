@@ -48,7 +48,7 @@ impl Vocabulary {
     pub fn of_catalog(cat: &Catalog) -> Vocabulary {
         let mut v = Vocabulary::default();
         for a in cat.actions() {
-            for seg in &a.segments {
+            for seg in a.segments.iter().chain(a.alt.iter().flat_map(|(_, s)| s)) {
                 if let crate::catalog::Segment::Text(t) = seg {
                     v.words.extend(words_of(t));
                 }

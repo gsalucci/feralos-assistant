@@ -65,6 +65,7 @@
     "not_set_line": "Not set: {arg}. {effect}",
     "list_unchecked": "The system could not list {arg}, so the value is not checked.",
     "list_found": "Listed by the system: {arg} is {names}.",
+    "list_name_note": "(login name on this system: {names})",
     "list_missing": "Not in the system list: {arg}.",
     "repeat_line": "You ran this same change just before; run it again?",
     "destructive_notice": "This change cannot be undone.",
@@ -2776,7 +2777,10 @@
       }
     },
     "delete_user": {
-      "sentence": "Delete the user with the login name {name} or the number {uid} {remove_files}",
+      "sentence": "Delete the user {name} {remove_files}",
+      "sentence_by": {
+        "uid": "Delete the user with the number {uid} {remove_files}"
+      },
       "consequence": {
         "by": "remove_files",
         "lines": {
@@ -2788,7 +2792,7 @@
       "confirm_word": "deleteuser",
       "args": {
         "uid": {
-          "ask": "Which user? Type the login name, or the number of the account.",
+          "ask": "Which user? Give the login name or the number.",
           "cues": [
             "user",
             "uid",
@@ -2831,12 +2835,15 @@
       }
     },
     "set_password": {
-      "sentence": "Set a new password for the user with the login name {name} or the number {uid}: {new_password}",
+      "sentence": "Set a new password for the user {name}: {new_password}",
+      "sentence_by": {
+        "uid": "Set a new password for the user with the number {uid}: {new_password}"
+      },
       "consequence": "The old password stops working.",
       "confirm_word": "setpassword",
       "args": {
         "uid": {
-          "ask": "Which user? Type the login name, or the number of the account.",
+          "ask": "Which user? Give the login name or the number.",
           "cues": [
             "user",
             "uid",
@@ -2874,11 +2881,14 @@
       "args": {}
     },
     "set_groups": {
-      "sentence": "Replace the groups of the user with the login name {name} or the number {uid} by {groups}",
+      "sentence": "Replace the groups of the user {name} by {groups}",
+      "sentence_by": {
+        "uid": "Replace the groups of the user with the number {uid} by {groups}"
+      },
       "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed; an empty list removes the user from all of them. You cannot remove your own wheel membership.",
       "args": {
         "uid": {
-          "ask": "Which user? Type the login name, or the number of the account.",
+          "ask": "Which user? Give the login name or the number.",
           "cues": [
             "user",
             "uid",

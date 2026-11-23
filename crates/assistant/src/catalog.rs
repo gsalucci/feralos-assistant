@@ -161,6 +161,9 @@ pub struct ActionInfo {
     pub read_only: bool,
     pub sentence: String,
     pub segments: Vec<Segment>,
+    /// Other sentences of the action, each used when its argument is in the call (`sentence_by`
+    /// of the language file): a user named by number reads differently from one named by name.
+    pub alt: Vec<(String, Vec<Segment>)>,
     pub args: Vec<ArgInfo>,
     /// `None` is "missing", which the rules reject for a changing action.
     pub consequence: Option<Consequence>,
@@ -179,7 +182,8 @@ pub struct Catalog {
     pub ui: BTreeMap<String, String>,
     pub(crate) actions: Vec<ActionInfo>,
     pub(crate) modules: Vec<String>,
-    pub(crate) skeletons: HashMap<String, usize>,
+    /// Skeleton to action and sentence (0 is `segments`, n is `alt[n - 1]`).
+    pub(crate) skeletons: HashMap<String, (usize, usize)>,
 }
 
 const TOOLS: &str = include_str!("../../../data/tools.json");
@@ -236,6 +240,8 @@ struct LangFile {
 struct LangAction {
     #[serde(default)]
     sentence: String,
+    #[serde(default)]
+    sentence_by: BTreeMap<String, String>,
     consequence: Option<Value>,
     confirm_word: Option<String>,
     #[serde(default)]
@@ -558,6 +564,14 @@ impl Catalog {
                 destructive: t.destructive || destructive_additions().contains(&t.action),
                 read_only: t.read_only,
                 segments: segments(&sentence),
+                alt: l
+                    .map(|l| {
+                        l.sentence_by
+                            .iter()
+                            .map(|(k, v)| (k.clone(), segments(v)))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 sentence,
                 args,
                 consequence: None,
@@ -591,12 +605,13 @@ impl Catalog {
             modules,
             skeletons: HashMap::new(),
         };
-        let index: HashMap<String, usize> = cat
-            .actions
-            .iter()
-            .enumerate()
-            .map(|(i, a)| (skeleton_of(&a.segments), i))
-            .collect();
+        let mut index: HashMap<String, (usize, usize)> = HashMap::new();
+        for (i, a) in cat.actions.iter().enumerate() {
+            index.insert(skeleton_of(&a.segments), (i, 0));
+            for (n, (_, segs)) in a.alt.iter().enumerate() {
+                index.insert(skeleton_of(segs), (i, n + 1));
+            }
+        }
         cat.skeletons = index;
         Ok(cat)
     }
@@ -686,6 +701,25 @@ impl Catalog {
 }
 
 impl ActionInfo {
+    /// The sentence of this call: the one chosen by an argument it holds, else the main one.
+    pub fn segments_for(&self, args: &Args) -> &[Segment] {
+        self.alt
+            .iter()
+            .find(|(arg, _)| args.contains_key(arg))
+            .map_or(&self.segments, |(_, s)| s)
+    }
+
+    /// The slots of that sentence.
+    pub fn shown_slots(&self, args: &Args) -> BTreeSet<String> {
+        self.segments_for(args)
+            .iter()
+            .filter_map(|s| match s {
+                Segment::Slot(n) => Some(n.clone()),
+                Segment::Text(_) => None,
+            })
+            .collect()
+    }
+
     pub fn arg(&self, name: &str) -> Option<&ArgInfo> {
         self.args.iter().find(|a| a.name == name)
     }
@@ -727,6 +761,7 @@ pub const UI_KEYS: &[&str] = &[
     "not_set_line",
     "list_unchecked",
     "list_found",
+    "list_name_note",
     "list_missing",
     "repeat_line",
     "destructive_notice",

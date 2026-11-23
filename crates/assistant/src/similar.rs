@@ -16,7 +16,11 @@ fn words(s: &str) -> impl Iterator<Item = String> + '_ {
 /// Template words and cue words, lowercased, minus the stopwords.
 pub fn action_words(cat: &Catalog, action: &ActionInfo) -> BTreeSet<String> {
     let mut all: BTreeSet<String> = BTreeSet::new();
-    for s in &action.segments {
+    for s in action
+        .segments
+        .iter()
+        .chain(action.alt.iter().flat_map(|(_, s)| s))
+    {
         if let Segment::Text(t) = s {
             all.extend(words(t));
         }
