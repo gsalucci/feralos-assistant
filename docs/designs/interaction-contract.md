@@ -452,7 +452,10 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    actions of that ranking; `embed_top` is 1, so the model's action must be the ranking's first. The embedding
    model reads the same redacted text as the language model ("Prompt injection", item 5), never the original
    lines.**The embedding reading, frozen.** The text of an action is its rendered sentence template (slot names left as
-   written in the template), one space, the first sentence of its description; the text of the request is the
+   written in the template), the two characters `. ` (period, space) and the **head of its description**: the description
+   in `data/tools.json` cut before its first occurrence of the two characters `. ` (period, space), wherever it stands, inside
+   brackets or after `e.g.` included, or the whole description when it has none (so that of the CUPS printer options action is
+   `Set CUPS printer options (`key=value`, e.g`), the rule of the recorded rankings; the text of the request is the
    redacted request alone, with no prefix or instruction added to either. Each text is embedded by the model file
    as it ships (its own pooling and length normalisation, truncation at the model's maximum length) and the
    similarity of a request and an action is the cosine of the two vectors, computed in 32-bit floating point. The ranking
@@ -495,9 +498,12 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    figure 4, the pick, and an ungrounded required argument then costs its "Fill in" answer under every margin alike.
    So the right half's turn total under a margin minus its turn total under the wide margin (which rejects
    nothing) must equal that margin's rejected-right count. The margin check isolates the margin: it runs with
-   the embedding reading off (`embed_top` 0, no ranking), no system lists and `decline` set to `out_of_scope`,
-   since the embedding reading is a second gate on certainty and would change the counts computed from the code
-   scores alone. Named test: a request the test builds from the words of the real templates, so that the right
+   the embedding reading held neutral by a test-only ranking (the stand-in's answer is ranked first for every request, so
+   condition (b) never rejects; `embed_top` stays at its shipped value and the start check of "Settings" is not bypassed), the shipped system
+   lists in place, and `decline` set to `out_of_scope`; the requests are those whose right and wrong actions
+   have only arguments the request grounds with those lists (or none), as the half-selection above already requires, so
+   grounding never moves a request to "Fill in" differently under different margins. The embedding reading is a second
+   gate on certainty and would change the counts computed from the code scores alone, which is why it is held neutral. Named test: a request the test builds from the words of the real templates, so that the right
    action of one module, in no similar pair and with arguments the request grounds (or none), scores exactly two
    below the module's top score; the test asserts the scores and the gap, and a request whose gap is not two
    fails it. With the stand-in answering that right action the state is, under margin 1, "choose" with the
