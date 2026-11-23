@@ -1,6 +1,6 @@
 Daemon findings, third pass: ten open questions settled on an installed FeralOS machine (ursine v0.48.0 run in process through ursinectl-0.48.0, as root).
 Date 2026-11-23. The machine was installed afresh that day on the build server xps9700 (the earlier box on medion had lost its files), then its disk was saved as the clean copy and used from there.
-Part A (sections 1 to 10) ran in one script on the first boot of the clean copy. Part B (A1 to A7) ran after the guest was put back to the clean copy, to repeat questions 1 and 2 from clean states and to check things part A raised. Part C (B1, B2) and part D (D1, D2) ran on the same boot as part B.
+Part A (sections 1 to 10) ran in one script on the first boot of the clean copy. Part B (A1 to A7) ran after the guest was put back to the clean copy, to repeat questions 1 and 2 from clean states and to check things part A raised. Part C (B1, B2), part D (D1, D2) and part E (E1) ran on the same boot as part B.
 Every command is shown with what it printed (output cut at 1500 characters unless stated) and its exit code. The commands for guest state (dinitctl, apk, btrbk, ls, cat, grep) are the guest's own tools.
 Notes: in part B the line "/bin/sh: can't open '/root/validate/fixture.sh'" is harmless (the clean copy has no fixture folder; part A had run the fixture first). In section 2 and A2 the @edge repository lines were added to /etc/apk/repositories as the temporary fix of the earlier pass (daemon-findings.txt section 5), because the stock install cannot change packages. In section 8 the first two calls were refused because the daemon's pattern check rejects a backslash; A6 repeats them with a pattern it accepts.
 
@@ -8,7 +8,7 @@ Answers
  1. enable on a stopped, not enabled service also STARTS it (dinitctl enable: link made, service started, "start due to dependent(s)"); enable on a service that already has its link but is stopped does nothing and leaves it stopped; disable removes the link but does NOT stop a running service. disable of a name that does not exist answers success with the service list (dinitctl itself fails: "failed to find service description", exit 1); enable and start of that name fail.
  2. upgrade_apk_package on an installed package with a newer version available does NOT upgrade it (all nine networkmanager packages stay at 1.52.2-r0) and it removed nine unrelated packages (clevis, jose, libpwquality, ...) as apk's own orphan clean-up (a plain `apk add --simulate` shows the same Purging lines); on a package that is not installed (tree) it installs it.
  3. Yes: one create_snapshot call also deletes older snapshots according to the shipped retention (btrbk prints `---` for the deleted one); the oldest snapshot of the day (the one from the install) is kept, and each new one replaces the previous one of the same day.
- 4. No password is locked: the shadow field holds the hash of the literal password "!" (passwd -S says P, usable), and su with the password "!" succeeds (with admin=true the account is also in wheel). Not the locked account the source comment promises.
+ 4. No password is locked: the shadow field holds the hash of the literal password "!" (passwd -S says P, usable), and su with the password "!" succeeds (with admin=true the account is also in wheel). Not the locked account the source comment promises. And set_password does not help: the password typed for set_password is then rejected by su (part E), because chpasswd is called without -e.
  5. Yes: a second call with one other option removes the option set by the first call (the first block is left empty); options written below the first `subvolume` line (the shipped file has them there) are never removed or replaced, so on the shipped file the call does not change the effective policy (btrbk keeps showing 7d 4w 3m).
  6. scan_bluetooth with no adapter answers success with an empty adapter and no devices, after 8.0 seconds (get_bluetooth answers the same in 0.0 seconds).
  7. Yes: the fourth restore deletes the oldest backup copy; three remain (.ursine-backup, .1, .2) and the copy holding gen1 is gone.
@@ -1107,6 +1107,56 @@ $ sh -c ursinectl-0.48.0 --json --yes flatpak list_flatpak system=true | jq -c '
 
 $ ursinectl-0.48.0 --json --yes flatpak flatpak_remove_regex pattern=Mesa system=true dry_run=true
 {"dry_run":true,"would_change":["org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default","org.freedesktop.Platform.GL.default"]}
+[exit 0]
+
+== end
+
+######## PART E (same boot as part B)
+== E1. set_password: can the user log in with the password that was set
+
+$ ursinectl-0.48.0 --json --yes users create_user name=zed fullname=Zed Test admin=false
+{"created":"zed"}
+[exit 0]
+
+$ ursinectl-0.48.0 --json --yes users set_password uid=1001 new_password=-
+{"password_set":1001}
+[exit 0]
+
+$ sh -c grep '^zed:' /etc/shadow | cut -d: -f2 | cut -c1-20
+$6$RsoFmQGDLMrD9JWe$
+[exit 0]
+
+$ sh -c grep '^zed:' /etc/shadow | cut -d: -f2 | wc -c
+107
+[exit 0]
+
+$ su skea999 -s /bin/sh -c su zed -s /bin/sh -c "id"
+Password: 
+su: incorrect password
+[exit 1]
+-- the text of the hash the daemon computed would be accepted instead; shown here with the same salt as the shadow field
+salt: RsoFmQGDLMrD9JWe
+
+$ sh -c openssl passwd -6 -salt RsoFmQGDLMrD9JWe 'S3cret-pw-1' | cut -c1-30
+$6$RsoFmQGDLMrD9JWe$cjyErSRqP6
+[exit 0]
+
+$ sh -c grep '^zed:' /etc/shadow | cut -d: -f2 | cut -c1-30
+$6$RsoFmQGDLMrD9JWe$SRtWjK0J5s
+[exit 0]
+-- the same login check with chpasswd used by hand: plain input is hashed, -e input is stored as given
+
+$ sh -c grep '^zed:' /etc/shadow | cut -d: -f2 | cut -c1-30
+$6$lP2kWpfigOUAYwg8$01Qa4FxgpB
+[exit 0]
+
+$ su skea999 -s /bin/sh -c su zed -s /bin/sh -c "id"
+Password: 
+uid=1001(zed) gid=1002(zed) groups=1002(zed)
+[exit 0]
+
+$ sh -c ursinectl-0.48.0 --json --yes users delete_user uid=1001 remove_files=true
+{"deleted":1001}
 [exit 0]
 
 == end
