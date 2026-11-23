@@ -2,7 +2,7 @@
 # Speed and memory of strategy `routed` with the recommended server line (prompt states on disk,
 # --cache-ram 0, context 1024, --load-mode none), one model, one memory limit, on THIS machine.
 #   bench/routed-timing.sh <model file> <out dir> [--memory <limit>] [--reps N] [--port N]
-# Container fa-routed-<model>[-<limit>]-<port>, image feralos-assistant-bench:edge, processors 0-3, four
+# Container fa-routed-<model>[-<limit>]-<port>-<process id of this script>, image feralos-assistant-bench:edge, processors 0-3, four
 # threads, one server answering at a time. Models are read from the shared models folder, else
 # from models/ of this worktree. Before every timing run it waits (at most 20 minutes) for a
 # one-minute load under 3; a run that went ahead anyway is marked `busy`. Appends one line per
@@ -34,9 +34,11 @@ if [ -f "$SHARED/$model" ]; then dir=$(realpath "$SHARED"); else dir=$ROOT/model
 [ -f "$dir/$model" ] || die "no model $model"
 evalrun=$ROOT/target/release/evalrun
 [ -x "$evalrun" ] || die "build evalrun first"
-tag=$(basename "$model" .gguf | tr -c 'A-Za-z0-9\n' - | tr 'A-Z' 'a-z')${limit:+-$limit}-$port
-name="fa-routed-$tag"
-slots="$out/slots-$tag"
+tag=$(basename "$model" .gguf | tr -c "A-Za-z0-9\n" - | tr "[:upper:]" "[:lower:]")${limit:+-$limit}-$port
+# The process id makes the name and the state folder unique to this invocation: the cleanup below
+# removes only what this invocation made, never the container of another run of the same model.
+name="fa-routed-$tag-$$"
+slots="$out/slots-$tag-$$"
 mkdir -p "$slots"
 cases="$out/cases-68.jsonl"
 if [ ! -f "$cases" ]; then
@@ -51,17 +53,13 @@ cleanup() {
   docker run --rm -v "$slots:/s" "$IMAGE" sh -c 'rm -rf /s/* /s/.[!.]*' >/dev/null 2>&1 || true
   rmdir "$slots" 2>/dev/null || true
 }
-# A live container of this name belongs to another run: refuse before the cleanup trap can remove it.
-[ -z "$(docker ps -q -f "name=^$name\$")" ] || die "container $name is running (same model, memory limit and port): use another --port"
-docker rm -f "$name" >/dev/null 2>&1 || true
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 load1() { cut -d' ' -f1 /proc/loadavg; }
 # Wait up to 20 minutes for a quiet machine (one-minute load under 3); print quiet or busy.
 wait_quiet() {
-  local i
-  for i in $(seq 1 240); do
+  for _ in $(seq 1 240); do
     awk -v l="$(load1)" 'BEGIN { exit !(l < 3) }' && { echo quiet; return; }
     sleep 5 # polling for a quiet machine; the figure being waited on is the load itself
   done

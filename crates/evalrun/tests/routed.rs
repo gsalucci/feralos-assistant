@@ -328,9 +328,25 @@ fn the_command_line_records_the_settings() {
 }
 
 fn run_args(extra: &[&str]) -> Result<(), String> {
-    let mut args: Vec<String> = ["run", "--endpoint", "http://127.0.0.1:1", "--model", "m", "--cases", "/nonexistent", "--constrain", "off", "--data-dir", "data", "--timeout", "2", "--out", "/nonexistent/o.jsonl"]
-        .map(String::from)
-        .to_vec();
+    let mut args: Vec<String> = [
+        "run",
+        "--endpoint",
+        "http://127.0.0.1:1",
+        "--model",
+        "m",
+        "--cases",
+        "/nonexistent",
+        "--constrain",
+        "off",
+        "--data-dir",
+        "data",
+        "--timeout",
+        "2",
+        "--out",
+        "/nonexistent/o.jsonl",
+    ]
+    .map(String::from)
+    .to_vec();
     args.extend(extra.iter().map(|s| s.to_string()));
     evalrun::cli::run_cli(&args, &mut Vec::new())
 }
@@ -340,7 +356,10 @@ fn run_args(extra: &[&str]) -> Result<(), String> {
 fn routed_refuses_flags_it_never_runs() {
     for gates in ["margin=1", "none=2", "fallback", "span,fallback"] {
         let err = run_args(&["--strategy", "routed", "--gates", gates]).unwrap_err();
-        assert!(err.contains("span, null and optional only"), "{gates}: {err}");
+        assert!(
+            err.contains("span, null and optional only"),
+            "{gates}: {err}"
+        );
     }
     let err = run_args(&["--strategy", "two_step", "--router-text", "full"]).unwrap_err();
     assert!(err.contains("--router-text needs"), "{err}");
@@ -352,19 +371,43 @@ fn routed_refuses_flags_it_never_runs() {
         assert!(err.contains("--step-one needs"), "{mode}: {err}");
     }
     // Accepted: the flag is read by the router.
-    for extra in [&["--strategy", "routed", "--router-text", "names"][..], &["--strategy", "two_step_gated", "--step-one", "router", "--router-text", "full"]] {
+    for extra in [
+        &["--strategy", "routed", "--router-text", "names"][..],
+        &[
+            "--strategy",
+            "two_step_gated",
+            "--step-one",
+            "router",
+            "--router-text",
+            "full",
+        ],
+    ] {
         let err = run_args(extra).unwrap_err();
-        assert!(!err.contains("needs --strategy") && !err.contains("only"), "{err}");
+        assert!(
+            !err.contains("needs --strategy") && !err.contains("only"),
+            "{err}"
+        );
     }
 }
 
-/// Review round 2, F003: the benchmark container name carries the port, and a live container of
-/// that name is refused before the cleanup trap exists (the trap would remove it).
+/// The benchmark container name and state folder carry the port and the process id of the
+/// invocation, and the only `docker rm -f` is the cleanup of that name: two invocations for the same
+/// model can never remove each other's container.
 #[test]
-fn benchmark_container_name_has_the_port_and_a_live_one_is_not_removed() {
+fn benchmark_container_name_is_unique_per_invocation_and_removed_only_by_its_owner() {
     let script = std::fs::read_to_string(root().join("bench/routed-timing.sh")).unwrap();
-    assert!(script.contains("-$port\nname=\"fa-routed-$tag\""), "port in the name");
-    let guard = script.find("is running").expect("live-container guard");
-    let trap = script.find("trap cleanup EXIT").expect("trap");
-    assert!(guard < trap, "guard before the trap");
+    assert!(script.contains("-$port\n"), "port in the tag");
+    assert!(
+        script.contains("name=\"fa-routed-$tag-$$\""),
+        "process id in the name"
+    );
+    assert!(
+        script.contains("slots=\"$out/slots-$tag-$$\""),
+        "process id in the state folder"
+    );
+    assert_eq!(script.matches("docker rm -f").count(), 1, "one removal");
+    assert!(
+        script.contains("docker rm -f \"$name\""),
+        "removal of its own name"
+    );
 }
