@@ -41,3 +41,4 @@
 {"module":"network","request":"disable the wifi radio please","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
 {"module":"network","request":"disable the wifi radio.","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
 {"module":"network","request":"disable the wifi radio now","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"packages_apk","request":"remove the Alpine package","answer":"{\"action\": \"remove_apk\", \"package\": \"alpine\"}"}

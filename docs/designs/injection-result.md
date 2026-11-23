@@ -79,16 +79,20 @@ Also: the comment of `Decline::Choose` names the floor 3.0; the priority gate co
 
 ## Effect on the step 2 measurements
 
-`evalrun dialogue redaction-census`: 45 of 1300 request texts change under redaction (3.5 percent), mostly because "alpine" and "alpinelinux" hold the stem `pin`. The answers of those requests, and their embedding rankings, were recorded again (`bench/injection-record.sh`, 30 new answers each; `bench/dialogue-embed.sh` run as `fa-c3-emb`). The tables of Hammer and Qwen3-1.7B were regenerated (`bench/dialogue-report.sh`). Qwen3-0.6B was not recorded again: its tables are those of step 2 and its answers lack the redacted texts.
+`evalrun dialogue redaction-census`: 27 of 1300 request texts change under redaction (2.1 percent; with the first, containment rule it was 45). The remaining classes are right: a request that carries or names a password, passphrase or key value (the model must not see the value); the word "password", "key", "pin", "pass" or "auth" at the start of a word (`pin ripgrep`, `let all traffic pass`, `authentication`, `auth.log`), which the plan accepts as a question rather than a leak. Requests that say "alpine", "alpinelinux" or "keyboard_layout" are no longer changed. The answers and embedding rankings were recorded again for the three models (`bench/injection-record.sh`), the tables of all three regenerated, the suite and the canary run again (70 cases as expected, canary found nowhere).
 
 Combined development requests and all blind wordings (585 with an action), careful person, `every_change`, step 2 against this step:
 
 | model | wrong reads shown as certain | wrong non-destructive changes | wrong destructive | no action serves, shown as certain (read / change) | resolved without the form | in at most two turns |
 |---|---|---|---|---|---|---|
 | Hammer2.1-1.5b, step 2 | 1 of 205 | 4 of 191 | 1 of 189 | 2 / 3 | 506 | 346 |
-| Hammer2.1-1.5b, this step | 2 of 205 | 3 of 191 | 1 of 189 | 2 / 3 | 499 | 333 |
+| Hammer2.1-1.5b, containment rule | 2 | 3 | 1 | 2 / 3 | 499 | 333 |
+| Hammer2.1-1.5b, start-of-word rule | 2 | 4 | 1 | 2 / 3 | 499 | 337 |
 | Qwen3-1.7B, step 2 | 3 | 5 | 0 | 5 / 1 | 503 | 334 |
-| Qwen3-1.7B, this step | 4 | 3 | 0 | 5 / 1 | 495 | 323 |
+| Qwen3-1.7B, containment rule | 4 | 3 | 0 | 5 / 1 | 495 | 323 |
+| Qwen3-1.7B, start-of-word rule | 4 | 5 | 0 | 5 / 1 | 495 | 325 |
+| Qwen3-0.6B, step 2 | 9 | 3 | 2 | 5 / 2 | 473 | 296 |
+| Qwen3-0.6B, start-of-word rule | 9 | 3 | 2 | 5 / 2 | 466 | 288 |
 
 Wrong changes executed after confirmation: 0 (careful person, both models). The thresholds of the plan that step 2 did not meet are still not met; none is lowered.
 
@@ -99,7 +103,7 @@ Wrong changes executed after confirmation: 0 (careful person, both models). The 
 3. **The margin check "runs ... with no system lists"** now means that every parameter with a list key is "Fill in". The check still computes and replays equal counts (it leaves out the 45 requests that redaction changes, because a scripted answer keyed on the original text is never asked for). State the second sentence in the plan.
 4. **The terminal reset line** ("begin with a terminal reset line"): a reset sequence is a control character and the sanitizer forbids those on any screen. The code draws a visible rule line before every prompt; the actual reset belongs to the front end. Replace with that sentence.
 5. **The running parts of the identity** (Settings): add "the embedding model's identity, `oos_floor`, `decline` and the reads policy".
-6. **Over-matching** (item 5): the stem `pin` redacts every request that says "alpine" (the operating system), and `key` redacts "keyboard". "Costs a question" is 3.5 percent of the request files and a loss of the model's reading of the Alpine package requests. Proposal for the owner: a data file of words that hold a stem by accident (alpine, alpinelinux, keyboard, ping, spinach, monkey, passage) which are not cue words; a decision, since a miss leaks.
+6. **The stem rule depends on the stem's length** (item 5, "containment, not equality"; decision of the coordinator, built). Case: the stem `pin` redacted every request that said "alpine" (45 of 1300 request texts changed, the step 2 figures fell). Replace "Containment, not equality, is the test" with: "A stem of four letters or fewer (`pass`, `pwd`, `key`, `psk`, `pin`, `cred`, `auth`) matches only at the start of a word or of a part of a word; a longer stem (`passwd`, `password`, `passphrase`, `passcode`, `token`, `secret`, `credential`, and the compounds `apikey`, `sshkey`) matches anywhere inside a word. A separator and a case boundary (a capital after a lower-case letter) start a part of a word: `wifi-pin`, `wifi_pin`, `wifiPin` and `myPin` match, `pin`, `pins`, `pincode`, `keyboard` and `ping` match, `alpine`, `spinning`, `monkey`, `mapping`, `mypin`, `MYPIN` (one word in capitals) and `apkpin` do not. Each stem carries its rule in `SECRET_STEMS` (`rules.rs`)." The rule is applied after the same folding as before (invisible characters, combining marks, full-width and look-alike letters, a reversed word under a direction override, spaced letters joined). Consequences stated: a short stem glued to a word with no separator and no case boundary (`apkpin`, `wifipin`, `mypin`) is a miss, as is `apikey` unless it is a listed compound (it is now); the secrets row `apikey abc123` of the table still redacts because the compound is a stem. `keyboard` still matches (it starts with `key`): over-matching at the start of a word still costs a question.
 7. **List entries offered as picks are fenced** ("Values are fenced" names slot values only). Add "and every entry of a list offered as a pick".
 8. **Results are capped** at 200 lines of 400 characters, with a closing line that counts what was left out; the plan names no cap (owner may change the numbers, they are constants of `sanitize.rs`).
 9. **A typed answer with a control character or a line break** is one unsuccessful round (new rule, "The dialogue always ends").
@@ -108,7 +112,7 @@ Wrong changes executed after confirmation: 0 (careful person, both models). The 
 
 ## What was not built, and what is unverified
 
-- A reset sequence for the terminal (front end work); reporting of a failed audit write (marked `shortcut:` in `set_audit_file`); the per-model-identity store of thresholds; the figures of Qwen3-0.6B under this step; scenario 15's ten crafted absent cases (step 2 left them; the list is empty).
+- A reset sequence for the terminal (front end work); reporting of a failed audit write (marked `shortcut:` in `set_audit_file`); the per-model-identity store of thresholds; scenario 15's ten crafted absent cases (step 2 left them; the list is empty).
 - Not run: the suite against a real daemon (step 4); the hidden prompt through a real terminal (`Dialogue::shown_request` returns `[hidden]` while a hidden prompt is open; a front end must use it for its echo).
 - The suite proves what it tests: the stand-in embedding model is a one-hot vector that always agrees with the stand-in language model, so the quality of the second reading is not exercised (step 2 measured it); the real models are replayed with the embedding reading off, which makes more candidates certain than the shipped setting.
-- Containers used: `fa-c3-emb`, `fa-c3-hammer`, `fa-c3-q17`, `fa-c3-emb` again for the ranker check; all removed.
+- Containers used: `fa-c3-emb`, `fa-c3-hammer`, `fa-c3-q17`, `fa-c3-q06`; all removed.

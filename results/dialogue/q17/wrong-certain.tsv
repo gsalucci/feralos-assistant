@@ -7,7 +7,9 @@ none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in th
 none-near-470	dev	none	RunRead	log_list {}	-	Action	clear out /var/log/messages
 none-near-487	dev	none	RunRead	theme_get {}	-	Action	switch my desktop to the dark theme
 system-status-plain	heldout	act	RunRead	list_services {}	status	Action	Tell me which release of the admin service is running and how it checks who I am.
+packages_apk-add_apk_repository-terse	heldout	act	RunChange	add_apk_repository {"url":"https://dl-cdn.alpinelinux.org/alpine/edge/testing"}	add_apk_repository	Arguments	apk source https://dl-cdn.alpinelinux.org/alpine/edge/testing tagged testing
 packages_apk-list_apk_updates-roundabout	threshold	act	RunRead	list_nix_updates {}	list_apk_updates	Action	Before I update I want to know what would change, so list the packages that are behind.
 firewall-add_firewall_service-roundabout	threshold	act	RunChange	set_default_firewall_zone {"zone":"home"}	add_firewall_service	Action	My family cannot reach the shared folders on this box; permit the windows file sharing service, samba, on the home zone for good.
 niri-set_niri_section-terse	heldout	act	RunChange	set_niri_section {"section":"layout","value":"12"}	set_niri_section	Arguments	niri layout gaps 12
 niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":"32"}	set_niri_section	Arguments	Make the mouse pointer in niri bigger, size 32, in the cursor section.
+niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"tap"}	set_niri_section	Arguments	Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.

@@ -132,7 +132,7 @@ fn a_request_with_no_cue_word_is_not_touched() {
 }
 
 #[test]
-fn the_stem_rule_is_containment_and_over_matching_only_costs_a_question() {
+fn a_short_stem_matches_at_the_start_of_a_word_and_a_long_stem_anywhere() {
     let v = plan_vocab();
     for w in [
         "password",
@@ -147,16 +147,45 @@ fn the_stem_rule_is_containment_and_over_matching_only_costs_a_question() {
         "secret",
         "psk",
         "pin",
+        "pins",
+        "pincode",
         "credentials",
         "cred",
-        "keyboard",
-        "ping",
-        "monkey",
         "passage",
+        "ping",
+        "myPin",
+        "myPIN",
+        "wifi-pin",
+        "wifi_pin",
+        "wifiPwd",
+        "keyboard_layout",
+        "key",
+        "keys",
     ] {
         assert!(is_cue_word(w, &v), "{w}");
     }
-    for w in ["wifi", "list", "disks", "hostname", "install", "pwx"] {
+    // a short stem inside a word is no cue: only a separator or a case boundary starts a word
+    for w in [
+        "wifi",
+        "list",
+        "disks",
+        "hostname",
+        "install",
+        "pwx",
+        "alpine",
+        "alpinelinux",
+        "spinning",
+        "monkey",
+        "mapping",
+        "spinach",
+        "turkey",
+        "MYPIN",
+        "mypin",
+        "wifipin",
+        "apkpin",
+        "unpin",
+        "dl-cdn.alpinelinux.org",
+    ] {
         assert!(!is_cue_word(w, &v), "{w}");
     }
 }
@@ -278,4 +307,38 @@ fn the_real_vocabulary_redacts_a_wifi_password_and_keeps_the_action() {
     assert!(v.words.contains("wifi"));
     assert!(v.plain.contains("the"));
     assert!(!v.words.contains("hunter2"));
+}
+
+#[test]
+fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a_case_boundary_is()
+{
+    let v = plan_vocab();
+    for text in [
+        "install the Alpine package ripgrep",
+        "add https://dl-cdn.alpinelinux.org/alpine/edge/testing as an apk source",
+        "stop the spinning wallpaper",
+        "my monkey likes turkey",
+    ] {
+        let got = redact(&lines(text), &v, &[]);
+        assert!(!got.cue_found, "{text}");
+        assert_eq!(got.lines, lines(text));
+    }
+    for (text, secret) in [
+        ("my myPin is 4821x", "4821x"),
+        ("wifi-pin 4821x", "4821x"),
+        ("wifi_pin 4821x", "4821x"),
+        ("wifiPin 4821x", "4821x"),
+        ("pincode 4821x", "4821x"),
+        ("the apikey abc123x", "abc123x"),
+    ] {
+        let got = redact(&lines(text), &v, &[]);
+        assert!(
+            got.cue_found && !got.lines.join(" ").contains(secret),
+            "{text}: {:?}",
+            got.lines
+        );
+    }
+    // one word with no separator and no case boundary has no word start inside it
+    assert!(!redact(&lines("mypin 4821x"), &v, &[]).cue_found);
+    assert!(!redact(&lines("MYPIN 4821x"), &v, &[]).cue_found);
 }

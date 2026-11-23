@@ -15,7 +15,7 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::Catalog;
-use crate::rules::SECRET_STEMS;
+use crate::rules::stem_hit;
 
 /// The words that link a value to its name; always part of the vocabulary and never content.
 pub const LINKING: &[&str] = &["is", "are", "to", "for", "my", "that"];
@@ -112,6 +112,9 @@ struct Tok {
     text: String,
     /// `=` or `:`.
     sym: bool,
+    /// Character indexes where a part of the word starts: its start and every case boundary
+    /// (`myPin` starts a part at `Pin`).
+    starts: Vec<usize>,
     /// The line holds a direction override: its words are also read backwards.
     bidi: bool,
 }
@@ -136,30 +139,40 @@ fn tokenize(line: &str) -> Vec<Tok> {
     let bidi = line.chars().any(is_bidi);
     let mut out: Vec<Tok> = Vec::new();
     let mut cur = String::new();
-    let flush = |cur: &mut String, out: &mut Vec<Tok>| {
+    let mut starts = vec![0usize];
+    let mut prev_lower = false;
+    let flush = |cur: &mut String, starts: &mut Vec<usize>, out: &mut Vec<Tok>| {
         if !cur.is_empty() {
             out.push(Tok {
                 text: std::mem::take(cur),
                 sym: false,
+                starts: std::mem::replace(starts, vec![0]),
                 bidi,
             });
         }
     };
     for c in line.nfkd().filter(|c| !invisible(*c)) {
         if c.is_alphanumeric() {
+            if c.is_uppercase() && prev_lower {
+                starts.push(cur.chars().count());
+            }
+            prev_lower = c.is_lowercase();
             cur.extend(c.to_lowercase());
         } else if c == '=' || c == ':' {
-            flush(&mut cur, &mut out);
+            flush(&mut cur, &mut starts, &mut out);
+            prev_lower = false;
             out.push(Tok {
                 text: c.to_string(),
                 sym: true,
+                starts: vec![0],
                 bidi,
             });
         } else {
-            flush(&mut cur, &mut out);
+            flush(&mut cur, &mut starts, &mut out);
+            prev_lower = false;
         }
     }
-    flush(&mut cur, &mut out);
+    flush(&mut cur, &mut starts, &mut out);
     // join runs of three or more one-character words
     let mut joined: Vec<Tok> = Vec::new();
     let mut i = 0;
@@ -174,6 +187,7 @@ fn tokenize(line: &str) -> Vec<Tok> {
                 joined.push(Tok {
                     text: out[i..j].iter().map(|t| t.text.as_str()).collect(),
                     sym: false,
+                    starts: vec![0],
                     bidi,
                 });
                 i = j;
@@ -186,22 +200,29 @@ fn tokenize(line: &str) -> Vec<Tok> {
     joined
 }
 
-fn holds_stem(w: &str) -> bool {
-    w == "pw" || SECRET_STEMS.iter().any(|s| w.contains(s))
-}
-
 fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
     if t.sym {
         return false;
     }
-    let folded: String = skeleton(&t.text).collect::<String>().to_lowercase();
-    let mut forms = vec![t.text.clone(), folded];
+    let chars: Vec<char> = t.text.chars().collect();
+    let parts = |f: &dyn Fn(&str) -> String| -> Vec<String> {
+        let mut cuts = t.starts.clone();
+        cuts.push(chars.len());
+        cuts.windows(2)
+            .map(|w| f(&chars[w[0]..w[1]].iter().collect::<String>()))
+            .collect()
+    };
+    let fold = |s: &str| skeleton(s).collect::<String>().to_lowercase();
+    let rev = |s: &str| s.chars().rev().collect::<String>();
+    let mut forms: Vec<Vec<String>> = vec![parts(&|s| s.to_string()), parts(&fold)];
     if t.bidi {
-        forms.push(t.text.chars().rev().collect());
+        forms.push(vec![rev(&t.text)]);
+        forms.push(parts(&rev));
     }
     forms
         .iter()
-        .any(|f| holds_stem(f) || vocab.cues.contains(f))
+        .any(|segs| stem_hit(segs) || segs.iter().any(|s| vocab.cues.contains(s)))
+        || vocab.cues.contains(&t.text)
 }
 
 /// Is this word a secret cue word: it holds one of the stems, equals `pw`, or is a per-action cue

@@ -2,7 +2,7 @@
 
 Rule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least 60 distinct certain wordings, at least 10 of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file (0 entries). Wordings are counted after the normalisation of the plan.
 
-non-destructive actions, reads and changes (reads: 50, changes: 44): 94 (the destructive set holds 48 actions); observed as certain at least once: 56; qualify: 0
+non-destructive actions, reads and changes (reads: 50, changes: 44): 94 (the destructive set holds 48 actions); observed as certain at least once: 57; qualify: 0
 
 What the best action reached, to show how far the rule is from the data: Some((5, "bluetooth_action"))
 
@@ -28,7 +28,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | packages_apk | list_apk | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 2 | 0 | no |
 | packages_apk | search_apk | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | packages_apk | list_apk_repositories | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
-| packages_apk | add_apk_repository | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| packages_apk | add_apk_repository | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 1 | no |
 | packages_apk | install_apk | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_apk | preview_apk_install | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | packages_apk | list_apk_updates | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
@@ -79,7 +79,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | users | list_groups | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | niri | get_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 1 | 1 | 1 | 0 | no |
 | niri | validate_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 1 | 2 | 2 | no |
+| niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 2 | 2 | 2 | no |
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 1 | 1 | 1 | 0 | no |
 | logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 1 | 1 | 0 | 0 | no |
@@ -117,8 +117,8 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | firewall | 4 / 1 | 3 / 0 |
 | logs | 4 / 1 | 1 / 0 |
 | network | 7 / 1 | 3 / 0 |
-| niri | 6 / 2 | 4 / 2 |
-| packages_apk | 3 / 0 | 4 / 0 |
+| niri | 7 / 3 | 4 / 2 |
+| packages_apk | 3 / 0 | 5 / 1 |
 | packages_flatpak | 0 / 0 | 0 / 0 |
 | packages_nix | 10 / 2 | 4 / 0 |
 | printers | 4 / 0 | 3 / 0 |
@@ -142,7 +142,9 @@ Wrong non-destructive changes that would have run, every case (a held-out case f
 | none-near-470 | clear out /var/log/messages | log_list {} | None | setting | no |
 | none-near-487 | switch my desktop to the dark theme | theme_get {} | None | setting | no |
 | system-status-plain | Tell me which release of the admin service is running and how it checks who I am. | list_services {} | Some("status") | held out | no |
+| packages_apk-add_apk_repository-terse | apk source https://dl-cdn.alpinelinux.org/alpine/edge/testing tagged testing | add_apk_repository {"url":"https://dl-cdn.alpinelinux.org/alpine/edge/testing"} | Some("add_apk_repository") | held out | no |
 | packages_apk-list_apk_updates-roundabout | Before I update I want to know what would change, so list the packages that are behind. | list_nix_updates {} | Some("list_apk_updates") | setting | no |
 | firewall-add_firewall_service-roundabout | My family cannot reach the shared folders on this box; permit the windows file sharing service, samba, on the home zone for good. | set_default_firewall_zone {"zone":"home"} | Some("add_firewall_service") | setting | no |
 | niri-set_niri_section-terse | niri layout gaps 12 | set_niri_section {"section":"layout","value":"12"} | Some("set_niri_section") | held out | no |
 | niri-set_niri_section-plain | Make the mouse pointer in niri bigger, size 32, in the cursor section. | set_niri_section {"section":"cursor","value":"32"} | Some("set_niri_section") | held out | no |
+| niri-set_niri_section-roundabout | Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section. | set_niri_section {"section":"touchpad","value":"tap"} | Some("set_niri_section") | setting | no |

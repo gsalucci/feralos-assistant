@@ -36,20 +36,48 @@ pub fn check_all(cat: &Catalog) -> Vec<String> {
         .collect()
 }
 
-/// The stems of the contract's secret cue words ("Prompt injection", item 5).
-pub const SECRET_STEMS: &[&str] = &[
-    "pass",
-    "pwd",
-    "passwd",
-    "key",
-    "token",
-    "secret",
-    "psk",
-    "pin",
-    "credential",
-    "cred",
-    "auth",
+/// Where a stem matches in a word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// Only at the start of a word or of a part of it (after a separator, or at a case boundary):
+    /// the short stems, which would otherwise hit "alpine", "spinning" and "monkey".
+    Start,
+    /// Anywhere inside a word: the long stems, which no ordinary word holds by accident.
+    Anywhere,
+}
+
+/// The stems of the contract's secret cue words ("Prompt injection", item 5), each with its rule:
+/// a stem of four letters or fewer matches at the start of a word only, a longer one anywhere.
+pub const SECRET_STEMS: &[(&str, Place)] = &[
+    ("pass", Place::Start),
+    ("pwd", Place::Start),
+    ("key", Place::Start),
+    ("psk", Place::Start),
+    ("pin", Place::Start),
+    ("cred", Place::Start),
+    ("auth", Place::Start),
+    ("passwd", Place::Anywhere),
+    ("password", Place::Anywhere),
+    ("passphrase", Place::Anywhere),
+    ("passcode", Place::Anywhere),
+    ("token", Place::Anywhere),
+    ("secret", Place::Anywhere),
+    ("credential", Place::Anywhere),
+    ("apikey", Place::Anywhere),
+    ("sshkey", Place::Anywhere),
 ];
+
+/// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),
+/// hold a stem by its rule, or equal `pw`.
+pub fn stem_hit(parts: &[String]) -> bool {
+    let whole: String = parts.concat();
+    whole == "pw"
+        || parts.iter().any(|p| p == "pw")
+        || SECRET_STEMS.iter().any(|(s, place)| match place {
+            Place::Start => parts.iter().any(|p| p.starts_with(s)),
+            Place::Anywhere => whole.contains(s),
+        })
+}
 
 fn name_words(s: &str) -> Vec<String> {
     s.split(|c: char| !c.is_ascii_alphanumeric())
@@ -62,7 +90,7 @@ fn name_words(s: &str) -> Vec<String> {
 pub fn name_holds_secret_cue(name: &str) -> bool {
     name_words(name)
         .iter()
-        .any(|w| w == "pw" || SECRET_STEMS.iter().any(|s| w.contains(s)))
+        .any(|w| stem_hit(std::slice::from_ref(w)))
 }
 
 fn slot_names(a: &ActionInfo) -> Vec<&str> {

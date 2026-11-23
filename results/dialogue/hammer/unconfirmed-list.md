@@ -79,7 +79,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | users | list_groups | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | niri | get_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | niri | validate_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 0 | 3 | 1 | 1 | no |
+| niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 4 | 1 | 4 | 1 | 1 | no |
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
@@ -117,7 +117,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | firewall | 3 / 0 | 3 / 0 |
 | logs | 3 / 0 | 1 / 0 |
 | network | 7 / 1 | 3 / 0 |
-| niri | 7 / 3 | 3 / 1 |
+| niri | 8 / 4 | 3 / 1 |
 | packages_apk | 3 / 0 | 4 / 0 |
 | packages_flatpak | 0 / 0 | 0 / 0 |
 | packages_nix | 11 / 1 | 7 / 0 |
@@ -141,4 +141,5 @@ Wrong non-destructive changes that would have run, every case (a held-out case f
 | niri-ask-setnirisection-415 | change the niri output settings | set_niri_section {"section":"output","value":{"ask":"output settings"}} | None | setting | no |
 | none-otheros-449 | list the boots in the journal with journalctl --list-boots | list_services {} | None | setting | no |
 | niri-set_niri_section-plain | Make the mouse pointer in niri bigger, size 32, in the cursor section. | set_niri_section {"section":"cursor","value":{"size":32}} | Some("set_niri_section") | held out | no |
+| niri-set_niri_section-roundabout | Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section. | set_niri_section {"section":"touchpad","value":"tap"} | Some("set_niri_section") | setting | no |
 | apparmor-apparmor_profile_set-plain | Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo { }. | apparmor_load {"path":"/etc/apparmor.d/usr.bin.foo"} | Some("apparmor_profile_set") | held out | no |

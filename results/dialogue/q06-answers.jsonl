@@ -917,3 +917,22 @@
 {"module":"users","request":"Lock the account of user 1002 so they cannot log in.","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
 {"module":"users","request":"Make the account marta expire at the end of the year.","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"expired\"}"}
 {"module":"users","request":"Show me which user is logged in right now and from where.","answer":"{\"action\": \"list_users\"}"}
+{"module":"network","request":"[hidden] wifi [hidden] password [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"[hidden] is [hidden] and i [hidden] to [hidden] the firewall [hidden] as the [hidden] all [hidden] for a [hidden]","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"network","request":"[hidden] is the key for the network [hidden] it","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"hidden\", \"method\": \"dhcp\", \"addresses\": [\"\"], \"gateway\": \"\", \"dns\": []}"}
+{"module":"network","request":"[hidden] me [hidden] on the wifi passphrase [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"connect me to the [hidden] network [hidden] using the password [hidden]","answer":"{\"action\": \"connect_network\", \"device\": \"[hidden] network [hidden]\"}"}
+{"module":"network","request":"[hidden] of the [hidden] remove everything this computer [hidden] about home wi fi [hidden] the [hidden] key","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"change the root password policy to [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"[hidden]\", \"method\": \"static\", \"addresses\": [\"[hidden]\"], \"gateway\": \"[hidden]\", \"dns\": [\"[hidden]\"]}"}
+{"module":"network","request":"show me which wifi password i saved for the network [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"packages_nix","request":"pin [hidden] to [hidden]","answer":"{\"action\": \"list_installed\"}"}
+{"module":"system","request":"which authentication method [hidden] the daemon [hidden] for connections","answer":"{\"action\": \"status\"}"}
+{"module":"users","request":"uid [hidden] gets the new password [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"set a new password for uid [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"[hidden] me [hidden] the password of my [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"set up a [hidden] to [hidden] my [hidden]","answer":"{\"action\": \"set_groups\", \"uid\": 123, \"groups\": [\"my\"]}"}
+{"module":"users","request":"user [hidden] new password [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 123, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"change the password of the account with number [hidden] to [hidden]","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"user [hidden] the [hidden] please [hidden] that account the new one [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"create an ssh key for my account","answer":"{\"action\": \"create_user\", \"name\": \"create\", \"fullname\": \"user\", \"admin\": false}"}

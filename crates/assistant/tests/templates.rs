@@ -10,20 +10,6 @@ use assistant::rules::{self, RULES};
 use serde_json::Value;
 use support::{cat, repo_file};
 
-const SECRET_STEMS: &[&str] = &[
-    "pass",
-    "pwd",
-    "passwd",
-    "key",
-    "token",
-    "secret",
-    "psk",
-    "pin",
-    "credential",
-    "cred",
-    "auth",
-];
-
 fn words(s: &str) -> Vec<String> {
     s.split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|w| !w.is_empty())
@@ -374,7 +360,7 @@ fn every_argument_whose_name_holds_a_secret_cue_is_decided_once() {
         for x in &a.args {
             let hit = words(&x.name)
                 .iter()
-                .any(|w| SECRET_STEMS.iter().any(|s| w.contains(s)) || w == "pw");
+                .any(|w| rules::stem_hit(std::slice::from_ref(w)));
             if hit {
                 assert!(
                     x.secret != x.not_secret,
