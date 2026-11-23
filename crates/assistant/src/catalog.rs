@@ -693,6 +693,11 @@ pub const UI_KEYS: &[&str] = &[
     "lines_left_out",
     "rephrase_ask",
     "not_an_option",
+    "ran_change",
+    "reported_success",
+    "reported_refusal",
+    "not_verified",
+    "check_failed",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

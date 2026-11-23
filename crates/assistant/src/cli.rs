@@ -210,6 +210,14 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
             "--proposals" => proposals = Some(val("--proposals")?),
             "--lists" => lists_path = Some(val("--lists")?),
             "--script" => script_path = Some(val("--script")?),
+            "--unconfirmed" => params.unconfirmed_all = val("--unconfirmed")? == "all",
+            "--confirm" => {
+                params.confirm = match val("--confirm")?.as_str() {
+                    "every" => crate::dialogue::ConfirmPolicy::EveryChange,
+                    "destructive" => crate::dialogue::ConfirmPolicy::DestructiveOnly,
+                    o => return Err(format!("--confirm: every or destructive, not {o}")),
+                }
+            }
             "--threshold" => {
                 params.router_threshold = val("--threshold")?
                     .parse()

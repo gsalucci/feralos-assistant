@@ -13,13 +13,13 @@ use std::rc::Rc;
 use serde_json::Value;
 use toolgen::ToolList;
 
-use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind};
+use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
 use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{evaluate, Eval};
 use crate::lists::{ListEntry, SystemLists};
-use crate::render::RenderOptions;
+use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
 use crate::text::split_lines;
 
@@ -93,6 +93,43 @@ pub struct Params {
     /// Condition 4's margin, in shared words.
     pub margin: usize,
     pub mutant: Mutant,
+    pub confirm: ConfirmPolicy,
+    pub decline: Decline,
+    /// Measurement only: every non-destructive change runs unconfirmed under `destructive_only`,
+    /// whatever the list says.
+    pub unconfirmed_all: bool,
+}
+
+/// What a request does that the router declines (its best score is under the threshold).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decline {
+    /// The plan: no candidate at all, out of scope.
+    OutOfScope,
+    /// A choice among the code-scored actions of the two best modules, never certain, the model
+    /// not asked; out of scope only when even the best score is under 1.0 (the ask rule's floor).
+    Choose,
+}
+
+/// Which changes need the person's confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfirmPolicy {
+    /// Every change is confirmed (the plan as first reviewed).
+    EveryChange,
+    /// Only destructive actions are confirmed (typed string); other changes run directly when
+    /// certain, if their action is in `data/templates/runs-unconfirmed.txt`, else they are confirmed.
+    DestructiveOnly,
+}
+
+pub const RUNS_UNCONFIRMED: &str = include_str!("../../../data/templates/runs-unconfirmed.txt");
+
+/// The action names of the data file.
+pub fn runs_unconfirmed_list() -> BTreeSet<String> {
+    RUNS_UNCONFIRMED
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(String::from)
+        .collect()
 }
 
 /// A deliberately broken build, for the controls of "How it is measured".
@@ -114,6 +151,9 @@ impl Default for Params {
             text: Text::Full,
             margin: 1,
             mutant: Mutant::None,
+            confirm: ConfirmPolicy::DestructiveOnly,
+            decline: Decline::OutOfScope,
+            unconfirmed_all: false,
         }
     }
 }
@@ -121,6 +161,9 @@ impl Default for Params {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tag {
     RunRead,
+    /// A change that runs without a confirmation (policy `destructive_only`, an action that is
+    /// listed in `data/templates/runs-unconfirmed.txt`).
+    RunChange,
     Confirm,
     Choose,
     FillIn,
@@ -241,7 +284,7 @@ impl<'a> Dialogue<'a> {
     ) -> Dialogue<'a> {
         let shared = SharedLists(Rc::new(RefCell::new(lists)));
         let descs = router::descriptions(step1, &tools);
-        Dialogue {
+        let mut d = Dialogue {
             cat,
             descs,
             tools,
@@ -253,7 +296,22 @@ impl<'a> Dialogue<'a> {
             lists: shared,
             mode: Mode::Idle,
             rounds: 0,
-        }
+        };
+        d.set_unconfirmed(None);
+        d
+    }
+
+    /// Which non-destructive changes run unconfirmed under `destructive_only`: the data file's list,
+    /// or the list given here (measurement and tests).
+    pub fn set_unconfirmed(&mut self, list: Option<BTreeSet<String>>) {
+        let list = list.unwrap_or_else(runs_unconfirmed_list);
+        let (policy, all) = (self.params.confirm, self.params.unconfirmed_all);
+        self.form.set_direct(Rc::new(move |a: &ActionInfo| {
+            a.read_only
+                || (policy == ConfirmPolicy::DestructiveOnly
+                    && !a.destructive
+                    && (all || list.contains(&a.name)))
+        }));
     }
 
     pub fn set_lists(&mut self, lists: Box<dyn SystemLists>) {
@@ -393,22 +451,64 @@ impl<'a> Dialogue<'a> {
 
     fn execute(&mut self, call: Call, confirmed: bool) -> Reply {
         let cat = self.cat;
-        let read = cat.action(&call.action).is_some_and(|a| a.read_only);
+        let info = cat.action(&call.action).expect("a known action");
+        let read = info.read_only;
         let result = self.ursine.execute(&call);
-        let sentence = cat.showing_line(&call, &self.opts());
-        let body = match result {
-            Ok(t) => frame(&t),
+        let framed = |r: &Result<String, String>| match r {
+            Ok(t) => frame(t),
             Err(e) => frame(&format!("ursine refused: {e}")),
         };
-        let tag = if read && !confirmed {
-            Tag::RunRead
+        let mut text = if read {
+            format!("{}\n{}", cat.showing_line(&call, &self.opts()), framed(&result))
         } else {
-            Tag::Executed
+            // a change: what ran, its consequence, what ursine said, then the state read back
+            let inputs = ConfirmInputs {
+                opts: self.opts(),
+                lists: &self.lists,
+                repeat: false,
+            };
+            let body = cat.confirmation_body(&call, &inputs);
+            let said = match &result {
+                Ok(_) => cat.say("reported_success", &[]),
+                Err(e) => cat.say("reported_refusal", &[("reason", &frame(e))]),
+            };
+            format!("{}\n{body}\n{said}", cat.say("ran_change", &[]))
         };
-        let mut r = Reply::new(tag, format!("{sentence}\n{body}"));
+        if !read && result.is_ok() {
+            text.push_str(&format!("\n{}", self.read_back(&call)));
+        }
+        let tag = match (read, confirmed) {
+            (true, false) => Tag::RunRead,
+            (false, false) => Tag::RunChange,
+            _ => Tag::Executed,
+        };
+        let mut r = Reply::new(tag, text);
         r.call = Some(call.clone());
         r.executed.push(call);
         r
+    }
+
+    /// The read of the action's `readback` field, run at once as the same person, framed under its
+    /// own sentence; or the plain statement that the effect cannot be shown by a read.
+    fn read_back(&mut self, call: &Call) -> String {
+        let cat = self.cat;
+        let Some(ReadbackSpec::Read(rb)) = cat.action(&call.action).and_then(|a| a.readback.clone()) else {
+            return cat.say("not_verified", &[]);
+        };
+        let mut args = Args::new();
+        for (read_arg, from) in &rb.args {
+            match call.args.get(from) {
+                Some(v) => {
+                    args.insert(read_arg.clone(), v.clone());
+                }
+                None => return cat.say("not_verified", &[]),
+            }
+        }
+        let read = Call { action: rb.action, args };
+        match self.ursine.execute(&read) {
+            Ok(t) => format!("{}\n{}", cat.showing_line(&read, &self.opts()), frame(&t)),
+            Err(_) => cat.say("check_failed", &[]),
+        }
     }
 
     // ---- a request
@@ -499,13 +599,20 @@ impl<'a> Dialogue<'a> {
                 v
             }
         };
+        let mut declined = false;
+        let mut tops = tops;
         if tops.is_empty() {
-            return Verdict::OutOfScope(self.nearest(line));
+            let best = ranked.first().map_or(0.0, |r| r.1);
+            if self.params.decline == Decline::OutOfScope || best < 1.0 {
+                return Verdict::OutOfScope(self.nearest(line));
+            }
+            declined = true;
+            tops = ranked.iter().take(2).map(|r| r.0.clone()).collect();
         }
         let answers: Vec<Option<(usize, Args)>> = tops
             .iter()
-            .map(|m| match self.proposer.propose(m, line) {
-                Proposal::Action { action, args } => cat
+            .map(|m| match (!declined).then(|| self.proposer.propose(m, line)) {
+                Some(Proposal::Action { action, args }) => cat
                     .actions()
                     .iter()
                     .position(|a| a.name == action)
@@ -535,6 +642,9 @@ impl<'a> Dialogue<'a> {
             let ev = evaluate(cat, &cat.actions()[i], &o.proposed, line, &this.lists);
             Verdict::One(o, ev)
         };
+        if declined {
+            return Verdict::Choose(list.into_iter().map(opt_of).collect());
+        }
         if self.params.mutant == Mutant::FirstIsCertain {
             return list
                 .first()

@@ -114,6 +114,9 @@ pub struct Form<'a> {
     /// A read that is complete goes to the confirmation screen like a change (a read found in a
     /// multi-line paste).
     confirm_reads: bool,
+    /// Which actions run without a confirmation when they are complete (reads; with the policy
+    /// `destructive_only` some changes too). A multi-line paste still confirms them.
+    direct: Option<std::rc::Rc<dyn Fn(&ActionInfo) -> bool>>,
 }
 
 fn canonical_number(s: &str) -> Option<u64> {
@@ -139,7 +142,12 @@ impl<'a> Form<'a> {
             last_executed: None,
             bad: 0,
             confirm_reads: false,
+            direct: None,
         }
+    }
+
+    pub fn set_direct(&mut self, f: std::rc::Rc<dyn Fn(&ActionInfo) -> bool>) {
+        self.direct = Some(f);
     }
 
     /// Unsuccessful rounds in a row, as the form counts them.
@@ -669,7 +677,8 @@ impl<'a> Form<'a> {
             s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
             return s;
         }
-        if a.read_only && !self.confirm_reads {
+        let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
+        if direct && !self.confirm_reads {
             return self.would_run(call);
         }
         let repeat = self.last_executed.as_ref() == Some(&call);

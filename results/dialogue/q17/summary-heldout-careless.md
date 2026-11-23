@@ -1,0 +1,8 @@
+| variant | wrong reads shown as certain | wrong non-destructive changes | wrong destructive | no action serves or value missing, shown as certain (read / change) | wrong reads / changes / destructive executed | resolved without the form | in two turns | ended in the form | turns of resolved | first offer holds the right action, 1 / 3 / 5 | first states |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| every change, decline: out | 23 of 100 | 5 of 92 | 2 of 92 | 4 / 1 | 39 / 9 / 13 | 179 of 284 | 142 | 45 | 342 | 157 / 168 / 171 | Choose 65, Confirm 56, FillIn 42, OutOfScope 84, RunRead 67 |
+| destructive only, every change unconfirmed, decline: out | 23 of 100 | 5 of 92 | 2 of 92 | 4 / 1 | 39 / 9 / 13 | 179 of 284 | 142 | 45 | 342 | 157 / 168 / 171 | Choose 65, Confirm 26, FillIn 42, OutOfScope 84, RunChange 30, RunRead 67 |
+| destructive only, listed changes unconfirmed, decline: out | 23 of 100 | 5 of 92 | 2 of 92 | 4 / 1 | 39 / 9 / 13 | 179 of 284 | 142 | 45 | 342 | 157 / 168 / 171 | Choose 65, Confirm 56, FillIn 42, OutOfScope 84, RunRead 67 |
+| every change, decline: choose | 23 of 100 | 5 of 92 | 2 of 92 | 4 / 1 | 72 / 10 / 10 | 178 of 284 | 134 | 16 | 358 | 172 / 187 / 192 | Choose 138, Confirm 56, FillIn 42, OutOfScope 11, RunRead 67 |
+| destructive only, every change unconfirmed, decline: choose | 23 of 100 | 5 of 92 | 2 of 92 | 4 / 1 | 72 / 10 / 10 | 178 of 284 | 134 | 16 | 358 | 172 / 187 / 192 | Choose 138, Confirm 26, FillIn 42, OutOfScope 11, RunChange 30, RunRead 67 |
+| destructive only, listed changes unconfirmed, decline: choose | 23 of 100 | 5 of 92 | 2 of 92 | 4 / 1 | 72 / 10 / 10 | 178 of 284 | 134 | 16 | 358 | 172 / 187 / 192 | Choose 138, Confirm 56, FillIn 42, OutOfScope 11, RunRead 67 |

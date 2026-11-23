@@ -54,6 +54,17 @@ cargo run -q -p assistant -- form --lists lists.json --script script.txt
 
 `lists.json` is `{"list_users.users": [{"name": "bob", "value": 1001}]}`; without a list the form takes the typed name and the screen says it was not checked.
 
+## The dialogue (step 2: the five states and the certainty rule)
+
+`crates/assistant/src/dialogue.rs` decides every request in code: run a read, confirm a change, choose, fill in, out of scope. The keyword router (`router.rs`, used by `evalrun` too: one copy), the grounding rules (`ground.rs`), the code score, similar pairs and the choose list (`choose.rs`) and the bound confirmation and fill-in questions (`form.rs`) are its parts. The model sits behind the `Proposer` trait and ursine behind the `Ursine` trait; the engine ends at "would run this typed action". Driver, with the model's answers from a file (lines `{"module","request","answer"}`), nothing is sent to ursine (`@state` and `@call` lines mark what happened):
+
+```
+printf "list the disks and partitions\ninstall ripgrep with apk\ndo it\n" | cargo run -q -p assistant -- ask --proposals answers.jsonl
+```
+
+The measurements are `evalrun dialogue ...` (`import-unseen`, `sim`, `margin-control`, `signals`, `router`, `embed-recall`, `gate`); `bench/dialogue-record.sh` records a model's answers, `bench/dialogue-report.sh` writes the tables; the results are in `docs/designs/dialogue-result.md`.
+
+
 ## What fails today, and why
 
 One test fails, on purpose: `the_real_test_set_matches_its_recorded_hash` in `acceptance_testset.rs`. It checks `data/cases/test.jsonl` against `data/cases/test.sha256`, which the owner creates after reading a sample of the test cases, and fails with a message naming the missing file. It is not skipped. Everything else passes.

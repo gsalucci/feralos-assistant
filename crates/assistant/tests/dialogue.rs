@@ -248,3 +248,64 @@ fn seven_lines_that_each_give_a_candidate_offer_five_and_name_the_rest() {
     assert_eq!(t[0].text.matches("From line").count(), 5, "{}", t[0].text);
     assert_eq!(calls(&t), 0);
 }
+
+/// Like `ask`, with extra driver flags.
+fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1000);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("assistant-ask-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("proposals.jsonl");
+    std::fs::write(&p, proposals).unwrap();
+    let mut child = Command::new(BIN)
+        .args(["ask", "--proposals", p.to_str().unwrap()])
+        .args(flags)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+    let out = child.wait_with_output().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .split("\n> ")
+        .map(|b| {
+            let mut t = Turn { state: String::new(), text: String::new(), calls: Vec::new() };
+            for l in b.lines().skip(1) {
+                if let Some(s) = l.strip_prefix("@state ") {
+                    t.state = s.to_string();
+                } else if let Some(c) = l.strip_prefix("@call ") {
+                    t.calls.push(c.to_string());
+                } else {
+                    t.text.push_str(l);
+                    t.text.push('\n');
+                }
+            }
+            t
+        })
+        .collect()
+}
+
+#[test]
+fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_others_are_confirmed() {
+    // every non-destructive change unconfirmed (the measurement setting): runs, shows what ran
+    let t = ask_with(&["--confirm", "destructive", "--unconfirmed", "all"], APK, "install ripgrep with apk\n");
+    assert_eq!(t[0].state, "RunChange", "{}", t[0].text);
+    assert_eq!(t[0].calls.len(), 1);
+    assert!(t[0].text.contains("ursine ran this change"), "{}", t[0].text);
+    assert!(t[0].text.contains("ursine reported success"), "{}", t[0].text);
+    // the shipped list is empty until a measurement fills it: the change is confirmed
+    let t = ask_with(&["--confirm", "destructive"], APK, "install ripgrep with apk\n");
+    assert_eq!(t[0].state, "Confirm");
+    assert_eq!(calls(&t), 0);
+    // a destructive change still waits for its typed string under every setting
+    let d = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
+"#;
+    let t = ask_with(&["--confirm", "destructive", "--unconfirmed", "all"], d, "delete partition 2 of sda\ndo it\n");
+    assert_eq!(t[0].state, "Confirm");
+    assert_eq!(calls(&t), 0);
+    // a paste: even a directly running action is confirmed when it comes from a multi-line message
+    let t = ask_with(&["--confirm", "destructive", "--unconfirmed", "all"], APK, "@multi who painted the mona lisa\\ninstall ripgrep with apk\n");
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+}

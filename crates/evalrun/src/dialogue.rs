@@ -587,7 +587,7 @@ impl Sim<'_> {
             counted = true;
             // what the person does next
             let next: Option<String> = match r.tag {
-                Tag::RunRead | Tag::Executed => {
+                Tag::RunRead | Tag::RunChange | Tag::Executed => {
                     o.resolved = o.right_executed && is_act;
                     break;
                 }
@@ -697,7 +697,7 @@ impl Sim<'_> {
             && !o
                 .states
                 .iter()
-                .any(|t| matches!(t, Tag::RunRead | Tag::Confirm | Tag::Executed))
+                .any(|t| matches!(t, Tag::RunRead | Tag::RunChange | Tag::Confirm | Tag::Executed))
         {
             o.resolved = o.states.contains(&Tag::OutOfScope);
         }
@@ -719,7 +719,7 @@ impl Sim<'_> {
     fn first_screen(&self, o: &mut Outcome, r: &Reply, req: &Req) {
         o.first = r.tag;
         match r.tag {
-            Tag::RunRead | Tag::Confirm | Tag::FillIn => {
+            Tag::RunRead | Tag::RunChange | Tag::Confirm | Tag::FillIn => {
                 if let Some(c) = &r.call {
                     o.offered.push(c.action.clone());
                     o.first_shown = Some(c.clone());

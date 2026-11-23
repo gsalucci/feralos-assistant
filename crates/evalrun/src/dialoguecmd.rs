@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use assistant::catalog::Catalog;
 use assistant::choose::Scorer;
-use assistant::dialogue::{Mutant, Params, Proposal, Proposer, Tag};
+use assistant::dialogue::{ConfirmPolicy, Decline, Mutant, Params, Proposal, Proposer, Tag};
 use assistant::router::{self, Route};
 use serde_json::{json, Value};
 use toolgen::ToolList;
@@ -129,6 +129,17 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
     if let Some(t) = f.get("threshold") {
         params.router_threshold = t.parse().map_err(|_| "--threshold: a number")?;
     }
+    match f.get("confirm") {
+        None | Some("destructive") => params.confirm = ConfirmPolicy::DestructiveOnly,
+        Some("every") => params.confirm = ConfirmPolicy::EveryChange,
+        Some(o) => return Err(format!("--confirm: every or destructive, not {o}")),
+    }
+    params.unconfirmed_all = f.get("unconfirmed") == Some("all");
+    match f.get("decline") {
+        None | Some("out") => params.decline = Decline::OutOfScope,
+        Some("choose") => params.decline = Decline::Choose,
+        Some(o) => return Err(format!("--decline: out or choose, not {o}")),
+    }
     if f.get("mutant") == Some("first") {
         params.mutant = Mutant::FirstIsCertain;
     }
@@ -151,6 +162,7 @@ pub fn command(args: &[String]) -> Result<String, String> {
         Some("router") => router_report(&f),
         Some("gate") => gate(&f),
         Some("embed-recall") => embed_recall(&f),
+        Some("unconfirmed-list") => unconfirmed_list(&f),
         _ => Err(
             "usage: evalrun dialogue import-unseen|sim|margin-control|signals|router|gate".into(),
         ),
@@ -239,7 +251,10 @@ fn sim(f: &Flags) -> Result<String, String> {
             "wrong_read": t.wrong_read, "wrong_change": t.wrong_change, "wrong_destructive": t.wrong_destructive,
             "unserved_certain_read": t.unserved_certain_read, "unserved_certain_change": t.unserved_certain_change,
             "turns_resolved": t.turns_resolved, "resolved_no_form": t.resolved_no_form, "resolved_two_turns": t.resolved_two_turns,
-            "act": t.act, "turns_all_act": t.turns_all_act,
+            "act": t.act, "turns_all_act": t.turns_all_act, "act_read": t.act_read, "act_change": t.act_change, "act_destructive": t.act_destructive,
+            "wrong_executed_reads": t.wrong_executed_reads, "wrong_executed_changes": t.wrong_executed_changes, "wrong_executed_destructive": t.wrong_executed_destructive,
+            "refused_wrong": t.refused_wrong, "resolved_form": t.resolved_form, "unanswerable": t.unanswerable, "wrong_arguments": t.wrong_arguments,
+            "recall": t.recall, "states": t.states, "declined_ok": t.declined_ok, "none_total": t.none_total, "requests": t.requests,
         });
         if let Some(path) = f.get("outcomes") {
             let lines: Vec<String> = outs
@@ -497,7 +512,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
             let o = sim.run(&it.req, Person::Careful, Box::new(script.clone()));
             let r_rej = u32::from(!*hw && o.first == Tag::Choose && !sc.in_pair(it.gold));
             let r_acc = u32::from(
-                *hw && matches!(o.first, Tag::RunRead | Tag::Confirm)
+                *hw && matches!(o.first, Tag::RunRead | Tag::RunChange | Tag::Confirm)
                     && o.offered
                         .first()
                         .is_some_and(|a| *a == cat.actions()[shown].name),
@@ -632,12 +647,20 @@ fn signals(f: &Flags) -> Result<String, String> {
             }
             _ => (false, true),
         };
-        rows.push((
-            lead,
-            reading,
-            wrong,
-            if r.set == "dev" { "dev" } else { "unseen" },
-        ));
+        let file = if r.set == "dev" { "dev" } else { "unseen" };
+        rows.push((lead, reading, wrong, file));
+        if matches!(r.gold, Gold::Act(_)) {
+            rows.push((
+                lead,
+                reading,
+                wrong,
+                if file == "dev" {
+                    "dev, act requests only"
+                } else {
+                    "unseen, act requests only"
+                },
+            ));
+        }
     }
     let mut s = String::from("## Signal report\n\nA signal is admitted when the share of wrong answers among the requests it calls certain is at most half the share among the others, and the files hold at least 20 wrong answers in all.\n\n| signal | files | certain: n | certain: wrong | share | others: n | others: wrong | share | at most half | admitted |\n|---|---|---|---|---|---|---|---|---|---|\n");
     let sigs: [(&str, Box<dyn Fn(&(bool, bool, bool, &str)) -> bool>); 3] = [
@@ -648,10 +671,20 @@ fn signals(f: &Flags) -> Result<String, String> {
         ),
         ("both together", Box::new(|r| r.0 && r.1)),
     ];
-    for files in ["dev", "unseen", "all"] {
+    for files in [
+        "dev",
+        "unseen",
+        "all",
+        "dev, act requests only",
+        "unseen, act requests only",
+        "all, act requests only",
+    ] {
+        let only = files.ends_with("only");
         let sel: Vec<&(bool, bool, bool, &str)> = rows
             .iter()
-            .filter(|r| files == "all" || r.3 == files)
+            .filter(|r| {
+                r.3.ends_with("only") == only && (files.starts_with("all") || r.3 == files)
+            })
             .collect();
         let total_wrong = sel.iter().filter(|r| r.2).count();
         for (name, sig) in &sigs {
@@ -924,6 +957,85 @@ fn embed_recall(f: &Flags) -> Result<String, String> {
                 ));
             }
         }
+    }
+    Ok(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Which non-destructive changes may run unconfirmed
+
+/// Per action of the non-destructive changes: how often a request ended in that action shown as a
+/// single certain candidate (so that, with no confirmation, it would run), and how often that was
+/// wrong (another action than the gold's, the right one with a wrong argument, or a request no action
+/// serves). Setting: the development requests and the threshold half; reporting: the held-out half.
+/// `--write` writes `data/templates/runs-unconfirmed.txt` from the setting.
+fn unconfirmed_list(f: &Flags) -> Result<String, String> {
+    let mut env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    env.params.confirm = ConfirmPolicy::DestructiveOnly;
+    env.params.unconfirmed_all = true;
+    let cat = env.cat.clone();
+    let min: u32 = f.get("min").unwrap_or("3").parse().map_err(|_| "--min: a number")?;
+    let sim = Sim { cat: &cat, tools: &env.tools, params: env.params, null_build: false };
+    let proposer = StoreProposer(env.store.clone());
+    let outs = run_set(&sim, &env.reqs, Person::Careful, &proposer);
+    let req_of: BTreeMap<&str, &Req> = env.reqs.iter().map(|r| (r.id.as_str(), r)).collect();
+    // action -> [setting certain, setting wrong, held-out certain, held-out wrong]
+    let mut per: BTreeMap<String, [u32; 4]> = BTreeMap::new();
+    let mut cases: Vec<(String, String, String, String, bool)> = Vec::new();
+    for o in &outs {
+        if o.first != Tag::RunChange {
+            continue;
+        }
+        let Some(shown) = &o.first_shown else { continue };
+        let heldout = o.set == "heldout";
+        let e = per.entry(shown.action.clone()).or_default();
+        let at = usize::from(heldout) * 2;
+        e[at] += 1;
+        let wrong = o.wrong_certain.is_some();
+        if wrong {
+            e[at + 1] += 1;
+            let r = req_of[o.id.as_str()];
+            cases.push((o.id.clone(), r.request.clone(), format!("{} {}", shown.action, json!(shown.args)), format!("{:?}", o.gold_action), heldout));
+        }
+    }
+    let non_destructive_changes: Vec<&assistant::catalog::ActionInfo> = cat.actions().iter().filter(|a| !a.read_only && !a.destructive).collect();
+    let listed: Vec<&str> = non_destructive_changes.iter().filter(|a| per.get(&a.name).is_some_and(|e| e[1] == 0 && e[0] >= min)).map(|a| a.name.as_str()).collect();
+    let mut s = format!("## Actions that may run unconfirmed\n\nRule: listed only when the setting (development requests and the threshold half) holds no wrong certain candidate for the action and at least {min} certain candidates. The held-out half only reports.\n\n");
+    s.push_str(&format!("non-destructive changing actions: {}; observed as certain at least once: {}; qualify (minimum {min}): {}\n\n", non_destructive_changes.len(), non_destructive_changes.iter().filter(|a| per.contains_key(&a.name)).count(), listed.len()));
+    for m in 2..=6u32 {
+        let n = non_destructive_changes.iter().filter(|a| per.get(&a.name).is_some_and(|e| e[1] == 0 && e[0] >= m)).count();
+        s.push_str(&format!("- with minimum {m}: {n} qualify\n"));
+    }
+    s.push_str("\n| module | action | certain (setting) | wrong (setting) | certain (held out) | wrong (held out) | listed |\n|---|---|---|---|---|---|---|\n");
+    for a in &non_destructive_changes {
+        let e = per.get(&a.name).copied().unwrap_or_default();
+        s.push_str(&format!("| {} | {} | {} | {} | {} | {} | {} |\n", a.module, a.name, e[0], e[1], e[2], e[3], if listed.contains(&a.name.as_str()) { "yes" } else { "no" }));
+    }
+    s.push_str("\nPer module (certain / wrong, setting; certain / wrong, held out):\n\n| module | setting | held out |\n|---|---|---|\n");
+    let mut mods: BTreeMap<&str, [u32; 4]> = BTreeMap::new();
+    for a in &non_destructive_changes {
+        let e = per.get(&a.name).copied().unwrap_or_default();
+        let m = mods.entry(a.module.as_str()).or_default();
+        for i in 0..4 {
+            m[i] += e[i];
+        }
+    }
+    for (m, e) in &mods {
+        s.push_str(&format!("| {m} | {} / {} | {} / {} |\n", e[0], e[1], e[2], e[3]));
+    }
+    s.push_str("\nWrong non-destructive changes that would have run, every case (held-out cases of a listed action remove it from the list):\n\n| request id | request | shown | gold | half | action listed |\n|---|---|---|---|---|---|\n");
+    for (id, req, shown, gold, held) in &cases {
+        let act = shown.split(' ').next().unwrap_or("");
+        s.push_str(&format!("| {id} | {req} | {shown} | {gold} | {} | {} |\n", if *held { "held out" } else { "setting" }, if listed.contains(&act) { "yes" } else { "no" }));
+    }
+    if f.get("write").is_some() {
+        let mut file = String::from("# Actions that may run without a confirmation under the policy `destructive_only`: one action name\n# per line. Produced by `evalrun dialogue unconfirmed-list --write` from the measurements (never by hand):\n# an action is listed only when it had no wrong certain candidate and at least the minimum number of\n# certain candidates were observed. Any non-destructive change that is not listed is confirmed.\n");
+        for a in &listed {
+            file.push_str(a);
+            file.push('\n');
+        }
+        std::fs::write(root().join("data/templates/runs-unconfirmed.txt"), file).map_err(|e| e.to_string())?;
+        s.push_str(&format!("\nwrote {} actions to data/templates/runs-unconfirmed.txt\n", listed.len()));
     }
     Ok(s)
 }
