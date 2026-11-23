@@ -361,8 +361,7 @@ impl<'a> Dialogue<'a> {
     ) -> Result<Dialogue<'a>, String> {
         if params.embed_top == 0 {
             return Err(
-                "embed_top must be at least 1: the embedding reading cannot be switched off"
-                    .into(),
+                "embed_top must be at least 1: the embedding reading cannot be switched off".into(),
             );
         }
         let shared = SharedLists(Rc::new(RefCell::new(lists)));
@@ -557,7 +556,11 @@ impl<'a> Dialogue<'a> {
         self.audit_error = None;
         let mut r = self.message_inner(raw, now);
         if let Some(why) = self.audit_error.take() {
-            r.text = format!("{}\n{}", r.text, self.cat.say("audit_unsaved", &[("reason", &why)]));
+            r.text = format!(
+                "{}\n{}",
+                r.text,
+                self.cat.say("audit_unsaved", &[("reason", &why)])
+            );
             r.audit_error = Some(why);
         }
         r
@@ -1183,7 +1186,7 @@ impl<'a> Dialogue<'a> {
             action: o.action.clone(),
             args: ev.sent,
         };
-        let screen = self.form.begin(call, ev.fill, multi, now);
+        let screen = self.form.begin(call, ev.fill, ev.which, multi, now);
         self.form.set_bad(self.rounds);
         let mut r = self.after_form(screen, multi, false);
         if let Some(n) = line_no.or(o.line_no).filter(|_| multi) {

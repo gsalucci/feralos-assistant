@@ -463,9 +463,8 @@ fn margin_control(f: &Flags) -> Result<String, String> {
     // a request that holds a secret cue word reaches the model redacted, so a scripted answer keyed
     // on its original text would never be asked for: those requests are left out of this control
     let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
-    let redacted_away = |text: &str| {
-        assistant::secret::has_cue(&assistant::text::raw_lines(text), &vocab)
-    };
+    let redacted_away =
+        |text: &str| assistant::secret::has_cue(&assistant::text::raw_lines(text), &vocab);
     for r in &env.reqs {
         let Gold::Act(alts) = &r.gold else { continue };
         if redacted_away(&r.request) {

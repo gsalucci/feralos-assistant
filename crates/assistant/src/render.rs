@@ -414,7 +414,18 @@ impl Catalog {
                 continue;
             };
             lines.push(match inputs.lists.entries(key) {
-                None => self.say("list_unchecked", &[("arg", &x.name)]),
+                None => {
+                    let mut l = self.say("list_unchecked", &[("arg", &x.name)]);
+                    // a number given for a user was taken as a number, never as a login name
+                    if !x.one_of.is_empty() && matches!(x.kind, Kind::Number { .. }) {
+                        l.push('\n');
+                        l.push_str(&self.say(
+                            "number_taken_unchecked",
+                            &[("value", &fence(&v.to_string(), NonAscii::Always))],
+                        ));
+                    }
+                    l
+                }
                 Some(entries) => {
                     let wanted: Vec<&Value> = match v {
                         Value::Array(items) => items.iter().collect(),

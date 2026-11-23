@@ -105,7 +105,11 @@ fn a_failed_write_of_the_audit_file_is_reported_to_the_person_and_to_the_caller(
     assert!(r.audit_error.is_some(), "{r:?}");
     let note = Catalog::builtin().unwrap().say("audit_unsaved", &[]);
     assert!(!note.starts_with("[missing"));
-    assert!(r.text.contains(note.split('{').next().unwrap().trim()), "{}", r.text);
+    assert!(
+        r.text.contains(note.split('{').next().unwrap().trim()),
+        "{}",
+        r.text
+    );
     // the entry is kept in memory all the same
     assert!(!d.audit().is_empty());
     // a writable file reports nothing

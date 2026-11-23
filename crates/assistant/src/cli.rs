@@ -262,7 +262,9 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
     )?;
     // the embedding reading cannot be switched off: no ranking file, no start
     let Some(p) = rankings else {
-        return Err("--rankings FILE is required: the embedding reading cannot be switched off".into());
+        return Err(
+            "--rankings FILE is required: the embedding reading cannot be switched off".into(),
+        );
     };
     d.set_ranker(Box::new(crate::dialogue::RecordedRanker::open(
         std::path::Path::new(&p),

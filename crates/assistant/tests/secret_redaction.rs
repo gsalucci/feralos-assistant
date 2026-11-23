@@ -464,12 +464,18 @@ fn every_opener_of_the_plan_opens_the_value_position() {
         "is", "are", "was", "were", "be", "as", "to", "equals", "becomes", "=", ":",
     ] {
         // the opener itself stays only when it is a vocabulary word; the value never does
-        let got = red_text(&v, &format!("set the wifi password {opener} network update"));
+        let got = red_text(
+            &v,
+            &format!("set the wifi password {opener} network update"),
+        );
         assert!(
             got.starts_with("set the wifi password") && got.ends_with("[hidden]"),
             "{opener}: {got}"
         );
-        assert!(!got.contains("network") && !got.contains("update"), "{opener}: {got}");
+        assert!(
+            !got.contains("network") && !got.contains("update"),
+            "{opener}: {got}"
+        );
     }
     // the plan's two named tests
     for r in [
@@ -477,7 +483,10 @@ fn every_opener_of_the_plan_opens_the_value_position() {
         "set the wifi password be network update",
     ] {
         let got = red_text(&v, r);
-        assert!(!got.contains("network") && !got.contains("update"), "{r}: {got}");
+        assert!(
+            !got.contains("network") && !got.contains("update"),
+            "{r}: {got}"
+        );
     }
     // directly after the first opener, more openers open once
     assert_eq!(

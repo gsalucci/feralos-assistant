@@ -21,6 +21,9 @@ pub struct Eval {
     /// The arguments to ask about, in the action's order: required ones that are missing or not
     /// grounded, and optional ones of a changing action whose emitted value is not grounded.
     pub fill: Vec<String>,
+    /// A user said as digits that the system lists as an account number and as a login name:
+    /// neither is sent, the person is asked which is meant (the digits).
+    pub which: Option<String>,
 }
 
 enum G {
@@ -391,6 +394,13 @@ pub fn evaluate(
         if !a.one_of.is_empty() {
             match (said_in(&a.one_of), &grounded[i]) {
                 (1, Some((val, _))) => {
+                    if let Some(d) = digits_both_ways(action, a, val, lists) {
+                        out.which = Some(d);
+                        if !out.fill.contains(&a.one_of[0]) {
+                            out.fill.push(a.one_of[0].clone());
+                        }
+                        continue;
+                    }
                     out.sent.insert(a.name.clone(), val.clone());
                 }
                 (1, None) => {}
@@ -409,6 +419,31 @@ pub fn evaluate(
         }
     }
     out
+}
+
+/// The digits of a user value that the system user list also holds as a login name: the number of
+/// an account (a number member) or a login name made of digits (a text member), either of them.
+pub fn digits_both_ways(
+    action: &ActionInfo,
+    arg: &ArgInfo,
+    val: &Value,
+    lists: &dyn SystemLists,
+) -> Option<String> {
+    let digits = match val {
+        Value::Number(n) => n.as_u64()?.to_string(),
+        Value::String(s) if !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()) => s.clone(),
+        _ => return None,
+    };
+    let key = action
+        .args
+        .iter()
+        .filter(|y| arg.one_of.contains(&y.name))
+        .find_map(|y| y.list.as_deref())?;
+    lists
+        .entries(key)?
+        .iter()
+        .any(|e| e.name == digits)
+        .then_some(digits)
 }
 
 /// Two names that look alike but are not equal by code point.

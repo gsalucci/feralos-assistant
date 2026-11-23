@@ -209,22 +209,19 @@ fn tokenize(chs: &[Ch], bidi: bool, skip_inv: bool) -> Vec<Tok> {
     let mut starts = vec![0usize];
     let mut prev_lower = false;
     let (mut lo, mut hi) = (0usize, 0usize);
-    let flush = |cur: &mut String,
-                 starts: &mut Vec<usize>,
-                 out: &mut Vec<Tok>,
-                 lo: usize,
-                 hi: usize| {
-        if !cur.is_empty() {
-            out.push(Tok {
-                text: std::mem::take(cur),
-                sym: false,
-                starts: std::mem::replace(starts, vec![0]),
-                bidi,
-                lo,
-                hi,
-            });
-        }
-    };
+    let flush =
+        |cur: &mut String, starts: &mut Vec<usize>, out: &mut Vec<Tok>, lo: usize, hi: usize| {
+            if !cur.is_empty() {
+                out.push(Tok {
+                    text: std::mem::take(cur),
+                    sym: false,
+                    starts: std::mem::replace(starts, vec![0]),
+                    bidi,
+                    lo,
+                    hi,
+                });
+            }
+        };
     for (i, ch) in chs.iter().enumerate() {
         let c = ch.c;
         if ch.inv {

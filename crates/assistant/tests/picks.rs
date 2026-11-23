@@ -72,7 +72,12 @@ fn rig(answer: Value, lists: StaticLists) -> Rig {
     )
     .unwrap();
     d.set_ranker(Box::new(First(action)));
-    Rig { d, calls, cat, t: 0 }
+    Rig {
+        d,
+        calls,
+        cat,
+        t: 0,
+    }
 }
 
 impl Rig {
@@ -111,7 +116,10 @@ fn to_question(r: &mut Rig, req: &str, arg: &str) -> Reply {
 
 #[test]
 fn a_picked_entry_gone_before_a_direct_read_is_a_fill_in_question_and_no_call() {
-    let mut r = rig(log_read(), list("log_list.files", &["messages", "auth.log"]));
+    let mut r = rig(
+        log_read(),
+        list("log_list.files", &["messages", "auth.log"]),
+    );
     let q = to_question(&mut r, READ_REQUEST, "file");
     assert!(q.text.contains("messages"), "{}", q.text);
     // the list loses `messages` between the screen and the answer
@@ -130,7 +138,10 @@ fn a_picked_entry_gone_before_a_direct_read_is_a_fill_in_question_and_no_call() 
 
 #[test]
 fn a_picked_entry_gone_before_the_do_it_of_a_confirmation_is_a_fill_in_question_and_no_call() {
-    let mut r = rig(restart(), list("list_services.services", &["sshd", "crond"]));
+    let mut r = rig(
+        restart(),
+        list("list_services.services", &["sshd", "crond"]),
+    );
     to_question(&mut r, SERVICE_REQUEST, "name");
     let c = r.say("1");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
@@ -144,7 +155,10 @@ fn a_picked_entry_gone_before_the_do_it_of_a_confirmation_is_a_fill_in_question_
 
 #[test]
 fn a_list_reordered_before_the_answer_still_picks_the_entry_that_was_shown() {
-    let mut r = rig(log_read(), list("log_list.files", &["messages", "auth.log"]));
+    let mut r = rig(
+        log_read(),
+        list("log_list.files", &["messages", "auth.log"]),
+    );
     to_question(&mut r, READ_REQUEST, "file");
     r.d.set_lists(Box::new(list("log_list.files", &["auth.log", "messages"])));
     let a = r.say("1");
@@ -171,7 +185,11 @@ fn the_screen_counts_the_entries_and_the_characters_it_cut_and_marks_a_cut_name(
     // 250 entries, 200 offered: 50 are left out; the first name is 150 long, 50 characters cut
     assert!(q.text.contains("50 more entries"), "{}", q.text);
     assert!(q.text.contains("50 characters"), "{}", q.text);
-    assert!(q.text.contains("(cut, 150 characters in all)"), "{}", q.text);
+    assert!(
+        q.text.contains("(cut, 150 characters in all)"),
+        "{}",
+        q.text
+    );
     assert_eq!(q.text.matches("(cut,").count(), 1);
 }
 
@@ -204,11 +222,24 @@ fn a_cut_name_above_the_cap_is_refused_with_a_bounded_screen_and_no_call() {
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut r = rig(log_read(), list("log_list.files", &refs));
     let q = to_question(&mut r, READ_REQUEST, "file");
-    assert!(q.text.chars().count() < 20_000, "{}", q.text.chars().count());
+    assert!(
+        q.text.chars().count() < 20_000,
+        "{}",
+        q.text.chars().count()
+    );
     let a = r.say("1");
-    assert_eq!(a.tag, Tag::FillIn, "{}", a.text.chars().take(300).collect::<String>());
+    assert_eq!(
+        a.tag,
+        Tag::FillIn,
+        "{}",
+        a.text.chars().take(300).collect::<String>()
+    );
     assert!(a.text.chars().count() < 20_000);
-    assert!(a.text.contains("too long to show"), "{}", &a.text[..300.min(a.text.len())]);
+    assert!(
+        a.text.contains("too long to show"),
+        "{}",
+        &a.text[..300.min(a.text.len())]
+    );
     assert_eq!(r.n_calls(), 0);
     // the cap itself: 1,000 characters are shown whole, 1,001 are refused
     let ok = long('b', 1000, "q");

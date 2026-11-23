@@ -32,7 +32,14 @@ fn ask(name: &str, proposals: &[&str], script: &[&str], extra: &[&str]) -> Strin
         .current_dir(&d)
         .args(["ask"])
         .args(extra)
-        .args(["--proposals", "p.jsonl", "--rankings", "r.jsonl", "--script", "s.txt"])
+        .args([
+            "--proposals",
+            "p.jsonl",
+            "--rankings",
+            "r.jsonl",
+            "--script",
+            "s.txt",
+        ])
         .output()
         .unwrap();
     std::fs::remove_dir_all(&d).unwrap();

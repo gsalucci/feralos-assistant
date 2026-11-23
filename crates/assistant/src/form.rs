@@ -77,6 +77,8 @@ enum Part {
     SettingsKey,
     SettingsValue(String),
     Lines(Vec<String>),
+    /// A user said as digits that are an account number and a login name: which is meant.
+    Which(String),
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +134,8 @@ pub struct Form<'a> {
     /// A name the person picked was shown cut (or is longer than the screen shows): the action
     /// never runs directly, it goes to the confirmation, which shows the name whole.
     cut_pick: bool,
+    /// Digits the next question for a user asks about (see `Part::Which`).
+    pending_which: Option<String>,
     /// Set while one answer is read: the name it picked was cut.
     read_cut: std::cell::Cell<bool>,
 }
@@ -171,6 +175,7 @@ impl<'a> Form<'a> {
             shown: Default::default(),
             cut_stats: Default::default(),
             cut_pick: false,
+            pending_which: None,
             read_cut: Default::default(),
         }
     }
@@ -207,10 +212,12 @@ impl<'a> Form<'a> {
         &mut self,
         call: Call,
         asked: Vec<String>,
+        which: Option<String>,
         confirm_reads: bool,
         now: u64,
     ) -> Screen {
         self.confirm_reads = confirm_reads;
+        self.pending_which = which;
         self.cut_pick = false;
         let fill = Fill {
             action: call.action,
@@ -320,6 +327,7 @@ impl<'a> Form<'a> {
         match (&fill.part, &arg.kind) {
             // typed answers only: a number here is the account's number, not a place in a list
             (Part::Whole, _) if !arg.one_of.is_empty() => Vec::new(),
+            (Part::Which(d), _) => self.which_options(fill, arg, d),
             (Part::CursorMode, _) => ["end", "before", "from"]
                 .iter()
                 .map(|m| FieldOption {
@@ -362,9 +370,7 @@ impl<'a> Form<'a> {
                             );
                             if n > MAX_NAME_CHARS {
                                 chars_cut += n - MAX_NAME_CHARS;
-                                label.push_str(
-                                    &self.cat.say("name_cut", &[("n", &n.to_string())]),
-                                );
+                                label.push_str(&self.cat.say("name_cut", &[("n", &n.to_string())]));
                             }
                             FieldOption {
                                 label,
@@ -380,6 +386,63 @@ impl<'a> Form<'a> {
         }
     }
 
+    /// The two readings of digits that are an account number and a login name, each with what the
+    /// system says of it. The value of an option is the one-member object that it stands for.
+    fn which_options(&self, fill: &Fill, arg: &ArgInfo, digits: &str) -> Vec<FieldOption> {
+        let a = self.cat.action(&fill.action).expect("action");
+        let entries = Self::list_key_of(a, arg)
+            .and_then(|k| self.lists.entries(&k))
+            .unwrap_or_default();
+        let number: u64 = digits.parse().unwrap_or(0);
+        let (nm, tm) = (self.member_of(a, arg, true), self.member_of(a, arg, false));
+        let by_number = entries.iter().find(|e| e.value == json!(number));
+        let by_name = entries.iter().find(|e| e.name == digits);
+        let num = fence(digits, NonAscii::Always);
+        vec![
+            FieldOption {
+                label: match by_number {
+                    Some(e) => self.cat.say(
+                        "which_number_option",
+                        &[
+                            ("number", &num),
+                            ("login", &fence(&e.name, NonAscii::Always)),
+                        ],
+                    ),
+                    None => self.cat.say("which_number_unlisted", &[("number", &num)]),
+                },
+                value: by_number.map(|_| json!({ nm: number })),
+            },
+            FieldOption {
+                label: self.cat.say(
+                    "which_name_option",
+                    &[
+                        ("value", &num),
+                        (
+                            "number",
+                            &fence(
+                                &by_name.map_or(String::new(), |e| e.value.to_string()),
+                                NonAscii::Always,
+                            ),
+                        ),
+                    ],
+                ),
+                value: Some(json!({ tm: digits })),
+            },
+        ]
+    }
+
+    /// The number member or the text member of the group `arg` belongs to.
+    fn member_of(&self, a: &ActionInfo, arg: &ArgInfo, number: bool) -> String {
+        a.args
+            .iter()
+            .find(|x| {
+                arg.one_of.contains(&x.name) && matches!(x.kind, Kind::Number { .. }) == number
+            })
+            .expect("a group has a number and a text member")
+            .name
+            .clone()
+    }
+
     fn field_screen(&self, fill: &Fill, note: Option<String>) -> Screen {
         let a = self.cat.action(&fill.action).expect("action of a fill");
         let arg = a.arg(&fill.asked[fill.idx]).expect("asked argument");
@@ -388,6 +451,9 @@ impl<'a> Form<'a> {
         lines.push(match &fill.part {
             Part::CursorOffset(_) => self.cat.say("cursor_offset_ask", &[]),
             Part::SettingsValue(k) => self.cat.say("setting_value_ask", &[("key", k)]),
+            Part::Which(d) => self
+                .cat
+                .say("which_user_ask", &[("value", &fence(d, NonAscii::Always))]),
             _ => arg.ask.clone(),
         });
         if arg.secret {
@@ -398,7 +464,10 @@ impl<'a> Form<'a> {
         }
         let (entries_cut, chars_cut) = self.cut_stats.take();
         if entries_cut > 0 && !options.is_empty() {
-            lines.push(self.cat.say("entries_cut", &[("n", &entries_cut.to_string())]));
+            lines.push(
+                self.cat
+                    .say("entries_cut", &[("n", &entries_cut.to_string())]),
+            );
         }
         if chars_cut > 0 && !options.is_empty() {
             lines.push(self.cat.say("chars_cut", &[("n", &chars_cut.to_string())]));
@@ -424,6 +493,7 @@ impl<'a> Form<'a> {
             Part::SettingsKey => Some("key".to_string()),
             Part::SettingsValue(_) => Some("value".to_string()),
             Part::Lines(_) => Some("lines".to_string()),
+            Part::Which(_) => Some("which".to_string()),
         };
         Screen {
             text: lines.join("\n"),
@@ -582,6 +652,9 @@ impl<'a> Form<'a> {
         }
         let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
         fill.part = match &arg.kind {
+            _ if !arg.one_of.is_empty() && self.pending_which.is_some() => {
+                Part::Which(self.pending_which.take().expect("checked"))
+            }
             Kind::Cursor => Part::CursorMode,
             Kind::Settings { .. } => Part::SettingsKey,
             _ => Part::Whole,
@@ -689,6 +762,16 @@ impl<'a> Form<'a> {
                     return Err(reject("reason_empty"));
                 }
                 return Ok(Read::Value(json!({ key.as_str(): input })));
+            }
+            Part::Which(_) => {
+                let options = self.options(fill, arg);
+                let o = pick_option(&options, trimmed, |_| "\u{0}".to_string())
+                    .ok_or_else(|| reject("reason_choice"))?;
+                let Some(Value::Object(m)) = &o.value else {
+                    return Err(reject("reason_not_listed"));
+                };
+                let (k, v) = m.iter().next().expect("one member");
+                return Ok(Read::Named(k.clone(), v.clone()));
             }
             Part::Lines(lines) => {
                 if input == "." {
@@ -799,6 +882,14 @@ impl<'a> Form<'a> {
                 .expect("a group has a number and a text member")
         };
         let entries = self.entries_now(arg);
+        if canonical_number(t).is_some()
+            && entries
+                .as_ref()
+                .is_some_and(|es| es.iter().any(|e| e.name == t))
+        {
+            // digits that are an account number and also a login name: ask which, take neither
+            return Ok(Read::Next(Part::Which(t.to_string())));
+        }
         if canonical_number(t).is_some() {
             let x = member(true);
             let Kind::Number { min, max } = x.kind else {
