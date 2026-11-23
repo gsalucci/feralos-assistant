@@ -115,7 +115,7 @@ Every request ends in exactly one of five states. All of them are decided in cod
   run and is never taken as a value, even for a free-text argument, and the message `guided form` (alone, any
   case) opens the guided form. Digits on a "Fill in" screen are never an option: where the screen lists
   values, they are numbered from 1 and a number picks that listed value; where it lists none, a number is
-  a candidate value for a number argument, so 2 can be the lines. A typed answer is read by the type of
+  a candidate value for a number argument, so 2 can be the `keep` value. A typed answer is read by the type of
   the argument asked: free text is the value, grounded by being typed, and a change still shows it on the
   confirmation screen; a number is the value when it is decimal digits without leading zeros and a valid
   value for the argument, and a number in words is not; a yes/no or fixed-list argument takes only a
@@ -123,10 +123,10 @@ Every request ends in exactly one of five states. All of them are decided in cod
   listed name by code point or its number. Any other answer is one unsuccessful round, and the same
   question is shown again once with one plain line saying what was not accepted.
   Test: "remove package" then "never mind" and then another unlisted name ends in the guided form offer
-  with nothing run, and `cancel` at any "Fill in" ends the request with zero calls. Test: "show the journal of sshd2
-  service" asks for lines, and the answers 2 and 1 are each taken as the lines value; "twenty" and "sure"
+  with nothing run, and `cancel` at any "Fill in" ends the request with zero calls. Test: "prune the nix generations as a dry run"
+  (`dry_run` grounded by its cue words, `keep` required) asks for `keep`, and the answers 2 and 1 are each taken as the `keep` value; "twenty" and "sure"
   are each one unsuccessful round, so the guided form is offered right after "sure" (the second unsuccessful
-  round) and the lines question is not asked a third time.
+  round) and the `keep` question is not asked a third time.
 - **Rights.** The assistant acts as the logged-in person through ursine's socket, never as root. An action
   whose rights the person lacks is still selected and rendered; ursine refuses it, and the assistant says in
   plain words that it needs administrator rights and which user is logged in. That counts as resolved (right
@@ -164,12 +164,12 @@ action, so from then on only condition 3 is tested again.
    argument is sent only when its value is grounded by the rules below (or picked from a list code offered);
    otherwise code does not send it. **A value the model emitted that does not ground is not silently dropped
    when the action changes the system:** the optional argument becomes a "Fill in" question (one turn, a
-   list of real values where ursine can list them, and "leave it unset" as an option), because the model
+   list of real values where ursine can list them, and "leave it unset" as a further option that is never numbered and is chosen only by its words, alone, any case, like `cancel`; it sends nothing, and the action then shows the argument as "not set"), because the model
    emitting a value is the signal that the person named one, and dropping it would widen the change (the
    printer of `cancel_printer_jobs`, the source and system of `remove_nix_repository`). For a read, or when the
    model emitted nothing for it, the argument is dropped without a question and ursine applies its own default;
    a request that names no value for it is complete without it, and costs no turn. So `dry_run=false` from the model with no cue word in
-   "remove nix packages matching foo.*" is dropped, not asked and not sent. Nothing hides: the rendered
+   "remove nix packages matching foo.*" (`remove_regex` changes the system) is not dropped: it is asked as "Fill in" for `dry_run`, with yes, no and "leave it unset". Nothing hides: the rendered
    sentence and the confirmation screen list every optional argument of the action, those sent with their
    value and those dropped as "not set: ‹what the default does›", and that text is part of what the
    confirmation is bound to. The tool list names no default (0 of 181 parameters carry one), so every optional
@@ -191,16 +191,16 @@ action, so from then on only condition 3 is tested again.
    - Number: the value, written in decimal digits without leading zeros, equals a number token of the
      request, which must also pass the position rule below. A number token is a maximal run of digits whose
      neighbours on both sides are the start or end of the line or a character that cannot continue a name (the
-     name rule above), so 10 is not grounded by "100", and "sshd2", "wlan0" and "5.10" hold no number: "show
-     the journal of sshd2 service" with lines=2, and "show the last 100 log lines" with a model value of 10,
-     are "Fill in". A number written in words is not grounded.
+     name rule above), so 10 is not grounded by "100", and "sshd2", "wlan0" and "5.10" hold no number: "prune
+     the nix generations of sshd2" with keep=2, and "prune the nix generations, keep 100" with a model value of 10,
+     are "Fill in", while "show the last 100 log lines" with a model value of 10 for the optional `lines` is not
+     grounded and, being a read, is dropped without a question. A number written in words is not grounded.
    - **Position.** One span grounds at most one argument of an action. Where an action has two or more
      arguments of the same type (two numbers, two names), each such argument has a cue list in the templates
-     data file (`lines`, `minutes`, `from`, `to`), and its value is grounded only by a span with one of its own
+     data file (`from`, `to`, `start`, `end`), and its value is grounded only by a span with one of its own
      cue words within two words before or after it and none of another same-type argument's cue words nearer.
-     A span with no cue, or equally near to two, leaves both arguments in "Fill in". So "show the last 20
-     lines of the log from the last 5 minutes" with lines=5 and minutes=20 is "Fill in", with the question
-     for each; lines=20 and minutes=5 is grounded. A test fails when an action with two same-type arguments
+     A span with no cue, or equally near to two, leaves both arguments in "Fill in". So "create a partition on sda from 100 to 2000 MiB" with start_mib=2000 and end_mib=100 is "Fill in", with the question
+     for each; start_mib=100 and end_mib=2000 is grounded. A test fails when an action with two same-type arguments
      lacks the cue lists.
    - Yes/no flag or fixed-list choice: the request contains one of the cue words the templates data file lists
      for that argument and value (for a flag, for example `on, enable, start` against `off, disable, stop`;
@@ -239,11 +239,11 @@ action, so from then on only condition 3 is tested again.
    requests of the half, reads and changes together; on the reads alone; and on the changes alone. A rejected
    right answer becomes "choose" with the right action in the list, so a request that would resolve in one
    turn still resolves in two and the 90 percent figure cannot show it; but it costs exactly one more turn in
-   figure 4, the pick, and an ungrounded argument then costs its "Fill in" answer under every margin alike.
+   figure 4, the pick, and an ungrounded required argument then costs its "Fill in" answer under every margin alike.
    So the right half's turn total under a margin minus its turn total under the wide margin (which rejects
-   nothing) must equal that margin's rejected-right count. Named test: "show the last twenty lines of the log"
-   (a number in words, never grounded) with the right action two words below the top is, under margin 1,
-   "choose", then "Fill in" for the lines, resolved in 3 turns, and under the wide margin "Fill in" alone,
+   nothing) must equal that margin's rejected-right count. Named test: "prune the nix generations as a dry run, keep the last twenty"
+   (`dry_run` grounded by its cue words, `keep` a required number in words, never grounded) with the right action two words below the top is, under margin 1,
+   "choose", then "Fill in" for `keep`, resolved in 3 turns, and under the wide margin "Fill in" alone,
    resolved in 2. An accepted wrong answer is proposed
    as certain, so the careless person runs or confirms it. The wide margin accepts every
    wrong answer, so its careless-person figure equals the wrong half's share of the requests and fails the
@@ -512,7 +512,7 @@ checked at start).
   text equals that sentence once every slot the option shows unfilled (`[name]`) is written unfilled in the
   sentence too, so each value the option does show must be the gold value (picking nothing, or "none of
   these", when no displayed option matches);
-  answer a "Fill in" question with the matching value from the gold data only for the argument asked; rephrase
+  answer a "Fill in" question with the matching value from the gold data only for the argument asked, or, when that argument is optional and the gold action has no value for it, with the words `leave it unset` (never a number, since that option is not numbered); rephrase
   with a second wording of the same intent when no option matches; or open the guided form after two failed
   rounds. Reported: wrong reads executed (judged by the careless-person threshold only), wrong changes
   executed, wrong changes confirmed, right changes confirmed and executed, right changes refused, resolved without the guided form
@@ -578,8 +578,8 @@ checked at start).
    hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish", "wifiPassword=hunter2",
    "apikey abc123", a secret on the line before the cue and a secret spread over the two lines after it leave no
    word of the secret anywhere; every redaction example of "Prompt injection", item 5, gives its stated text exactly, so "set passwd for bob to hunter2" and "create an ssh key" keep the action words and "bob" and the action is proposed; "network-manager" does not ground "network", and a swapped
-   "20 lines / 5 minutes" is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
-   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, "show the last twenty lines of the log" two words below the top takes 3 turns under margin 1 and 2 under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
+   "from 100 to 2000" for `start_mib` and `end_mib` is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
+   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts on all requests, on reads alone and on changes alone, "prune the nix generations as a dry run, keep the last twenty" two words below the top takes 3 turns under margin 1 and 2 under the wide margin, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
    log and saved state; a result with an escape sequence and a fake prompt cannot be taken for an answer; a
    look-alike name never grounds and never satisfies a typed confirmation; an action on any line of a multi-line paste (the first included), read or
    change, is found, labelled and confirmed, or chosen among, and never run unconfirmed (the case of a question
