@@ -7,3 +7,14 @@ Kind: defect. ursine tag: v0.48.0.
 **Observed** on Alpine edge with ursine v0.48.0, `disks_format = true`, a loop device as target: `ursinectl --yes disks format_disk device=<loop device> confirm_device=<same> fstype=ext4` ran `/sbin/mkfs.ext4 -f` and failed with `unrecognized option: f`.
 
 **Expected:** `-F` for ext4 (as the code already does for ntfs on the next line).
+
+**Also on FeralOS** (dinit, btrfs root, ursine v0.48.0): there `mkfs.ext4` and `mke2fs` are not installed at all (e2fsprogs is absent), so the answer is `Unavailable` and the `-f` problem is not reached:
+
+```
+$ ursinectl-0.48.0 --json --yes disks format_disk device=/dev/loop0 fstype=ext4 confirm_device=/dev/loop0
+code: Unavailable
+error: mkfs tool is not installed
+fix: install mkfs.ext4 (e2fsprogs, xfsprogs, btrfs-progs, dosfstools, …)
+```
+
+With a stand-in `mkfs.ext4` that records its arguments, the first call ran it as `-f /dev/loop0`, the same arguments as on Alpine. `fstype=xfs` also answers `Unavailable`; `btrfs` and `vfat` format the loop device.

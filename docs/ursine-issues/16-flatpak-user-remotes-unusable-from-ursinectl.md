@@ -21,3 +21,5 @@ error: as_user is only valid for user-scoped packages_nix, theming, crontab or F
 `install_flatpak ... system=false` with the same `--as-user` works.
 
 **Expected:** the remote and pattern actions added to `flatpak_allows_as_user`.
+
+**Also on FeralOS** (dinit, ursine v0.48.0): the same two refusals for `add_flatpak_remote name=flathub-beta system=false`, and the same actions work when sent over the daemon socket as the desktop user: `add_flatpak_remote` answered the remote list with the new `flathub-beta` entry, and `remove_flatpak_remote` removed it again.

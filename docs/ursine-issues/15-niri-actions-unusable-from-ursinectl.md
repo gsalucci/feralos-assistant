@@ -7,3 +7,5 @@ Kind: defect. ursine tag: v0.48.0.
 **Observed** on Alpine edge with ursine v0.48.0, with and without `--as-user`.
 
 **Expected:** niri counted among the user-scoped modules for `as_user`, so the root command line can edit a named user's niri configuration, as it can for theming and crontab.
+
+**Also on FeralOS** (dinit, niri 25.11, ursine v0.48.0), as root: `get_niri_config` answers (for root's own, absent file); `set_niri_section` and `validate_niri_config` answer `code: Forbidden`, `error: not allowed for this principal`; with `--as-user skea999` (the desktop user) and with `--as-user root` both answer `code: Invalid`, `error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions`. Through the daemon socket as the desktop user the actions are accepted: `validate_niri_config` answers `{"valid":true,"errors":[]}`, and on a configuration without bare `true`, `false` or `null` values the writes for `layout.gaps`, `animations`, `hotkey-overlay` and `input.touchpad` `tap` were written to the user's file and accepted by `niri validate`. What then still fails is a different problem (brief 19, brief 20).

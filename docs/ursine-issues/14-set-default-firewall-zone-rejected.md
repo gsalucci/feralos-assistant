@@ -7,3 +7,14 @@ The handler runs `firewall-cmd --set-default-zone=<zone> --permanent` ([`src/urs
 **Observed** on Alpine edge with firewalld 2.5.2 and ursine v0.48.0: the call fails with `Can't use stand-alone options with other options`.
 
 **Expected:** `--set-default-zone=<zone>` alone.
+
+**Also on FeralOS** (dinit) with firewalld 2.4.1 and ursine v0.48.0, the same failure:
+
+```
+$ ursinectl-0.48.0 --json --yes firewall set_default_firewall_zone zone=work
+code: Internal
+error: command failed: usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
+Can't use stand-alone options with other options.
+```
+
+The call `firewall-cmd` received was `firewall-cmd --set-default-zone=work --permanent`. Run by hand, `firewall-cmd --set-default-zone=work --permanent` fails the same way (exit 2), and `firewall-cmd --set-default-zone=work` alone prints `success` and `--get-default-zone` then answers `work`. So the failure is the same in firewalld 2.4.1 and 2.5.2.
