@@ -45,9 +45,11 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   machine holds only data and the built program, so the identity has two groups. The **running parts**, which the
   assistant computes itself at start from what ships: the model identity (the hash of the model's weights file together with its quantization
   and the runtime settings that change its output, so two 4-bit builds of one model differ); the router tables
-  and thresholds; the templates file of the language in use, which holds the cue words, stopwords, similar
-  pairs and consequence lines; the hash of the built program (which carries the grounding and certainty code); and ursine's
-  `data/tools.json`. The **admission parts**, which only the evaluation tool holds and which the assistant never
+and thresholds, with `data/router-groups.txt`; the templates file of the language in use together with
+`data/templates/structure.json` (the cue words, stopwords, similar pairs, consequence lines and the validity
+decision of every parameter); `data/paste-markers.json`; the hash of the embedding model's weights file and its quantization, together with the
+values of `embed_top`, `oos_floor` and `decline` in force; the hash of the built program (which carries the grounding and certainty code); and ursine's
+`data/tools.json`. The **admission parts**, which only the evaluation tool holds and which the assistant never
   computes: the request files and the source files. They are recorded for the list command's reproducibility
   test and its provenance; a change to them is a new measurement, made by running the list command again. A **wrong certain candidate** is a certain single candidate that is not the gold request
   exactly: a different action, or the right action with any argument value that differs from the gold value
@@ -111,8 +113,9 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   unconfirmed, a third listed change C run, and "wrong run 1" answered, A is removed, B and C stay, and "wrong run 2" still names B; a truncated exclusion file, one that is not valid JSON, and an unwritable state directory
   each give an empty list in force; a failed append keeps the action removed until the process ends; an entry recorded for another list identity is ignored. At start the assistant computes the running parts and compares each with the part recorded in the
   list; a list that differs in any running part, or that lacks one, is read as empty: every change is confirmed.
-  Named test: a list recorded for one cue word, another language pack, other weights, another build of the
-  program or another `data/tools.json` is read as empty on a machine that holds none of the request or source
+Named test: a list recorded for one cue word, another language pack, other weights, another embedding model file,
+another `embed_top`, `oos_floor` or `decline`, another `data/templates/structure.json`, another `data/router-groups.txt`,
+another `data/paste-markers.json`, another build of the program or another `data/tools.json` is read as empty on a machine that holds none of the request or source
   files.
 - **Rate limit** (starting values, changed only by the owner): at most 3 unconfirmed changes and at most 5
   changes of any kind in a rolling 60 seconds per socket user. A change over the limit is not run and not
@@ -122,9 +125,10 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   (the tests drive it).
 - **Decline and embedding settings**: `decline` has two values, `choose` (default: a request the router declines
   goes to "Choose" when its best module score is at least `oos_floor`, 3.0, see "The 'choose' list") and
-  `out_of_scope` (the plan as first reviewed: a declined request is out of scope); `embed_top` (1) is the number
-  of first actions of the embedding ranking the model's action may be among to be certain, 0 meaning the
-  embedding reading is not used ("When is a candidate certain", item 4). The values of `oos_floor` and
+  `out_of_scope` (the plan as first reviewed: a declined request is out of scope);`embed_top` (1, at least 1) is the number
+  of first actions of the embedding ranking the model's action may be among to be certain. A value of 0, or a
+  value that is not a whole number, is refused at start with an error; the embedding reading cannot be switched off by a setting, and
+  its absence is the case of "When is a candidate certain", item 4: nothing is certain and every change is confirmed. The values of `oos_floor` and
   `embed_top` were set on the threshold half of the unseen wordings by the order of priorities.
 - **Model**: a setting, not a rule. The default is Hammer 2.1 1.5B (4-bit); the alternative the owner wants to
   switch to quickly is Qwen3-1.7B (4-bit). No rule, threshold or data file of this contract may be specific to one
@@ -409,8 +413,10 @@ action, so from then on only condition 3 is tested again.
      actions has exactly one recorded validity decision in `data/templates/structure.json` (the key `valid`),
      and a value is grounded only when it passes its parameter's decision: a **system list** (the value is a
      name the system lists, equal by code point as in "Look-alike characters", and it is in the person's words;
-     a value that is not listed is not grounded, the state is "Fill in" and the question offers the real listed
-     values); a **shape** (the value has the form the parameter has: device path, port with its protocol,
+a value that is not listed is not grounded, the state is "Fill in" and the question offers the real listed
+     values; **when the system's list cannot be read** (the call to ursine fails, times out or returns an answer that is not a list) no
+     value of that parameter is grounded, the typed value included, nothing runs, and the screen says that the list could not be read and offers
+     to try again or to cancel, never a value taken from the person's words alone); a **shape** (the value has the form the parameter has: device path, port with its protocol,
      address, address with its prefix, application identifier, profile path, cron line, job number, hexadecimal
      text, package name, user name, word, uniform resource locator, and the others `crates/assistant/src/shape.rs`
      lists); **free text** (grounded by its span alone: descriptions, query text, expressions, contents);
@@ -420,8 +426,9 @@ action, so from then on only condition 3 is tested again.
      system list. A test fails when a parameter lacks a decision, or a decision does not fit it (a list without a
      list key, a shape the code does not have, free text or a shape on a number or a fixed list, typed on a
      text), and a second test requires that "mount my external drive" with `device` = "my external drive" (a
-     span of the request, not a device path) is not grounded and goes to "Fill in" with the real devices
-     offered. In the simulation the lists come from a fixture (`data/fixtures/feralos-lists.json`: the lists
+     span of the request, not a device path)is not grounded and goes to "Fill in" with the real devices
+     offered, and a third requires that the same request with the device list failing, timing out or malformed gives no call that changes
+     anything and the line that the list could not be read, with a fixture that fails for each system list. In the simulation the lists come from a fixture (`data/fixtures/feralos-lists.json`: the lists
      recorded by the validation runs plus every listed value that a development or blind request names), so
      the simulation measures the rejection of values the model invents, not of a mistyped real one. Measured
      reason: with the validity checks (and the embedding reading), single candidates shown as certain for
@@ -444,8 +451,17 @@ action, so from then on only condition 3 is tested again.
    sentence of its description, whatever the module, and the model's action must be among the first `embed_top`
    actions of that ranking; `embed_top` is 1, so the model's action must be the ranking's first. The embedding
    model reads the same redacted text as the language model ("Prompt injection", item 5), never the original
-   lines. When no ranking is available for a request (the embedding model is not installed, or its call failed), (b)
-   is not tested, and the figures of this document were measured with the ranking present only. Measured
+   lines.**The embedding reading, frozen.** The text of an action is its rendered sentence template (slot names left as
+   written in the template), one space, the first sentence of its description; the text of the request is the
+   redacted request alone, with no prefix or instruction added to either. Each text is embedded by the model file
+   as it ships (its own pooling and length normalisation, truncation at the model's maximum length) and the
+   similarity of a request and an action is the cosine of the two vectors, computed in 32-bit floating point. The ranking
+   orders actions by similarity from highest; **equal similarities are ordered by the action's position in the tool
+   list**, the same tie rule as the code scores, so the first-ranked action and the interleaving of the "choose" list are the same in every build. **When no ranking is available for a request** (the embedding model file is
+   missing or unreadable, its call failed or ran past its time limit, or the redacted text is empty), (b) **fails**: no candidate is certain,
+   the state is "Choose" with the list built without a ranking ("The 'choose' list"), and every change is confirmed. Certainty never stands on the
+   word-overlap reading alone. Named test: with the embedding model file missing, no request has a certain candidate, so a listed
+   change such as `network.set_wifi_enabled` is confirmed. Measured
    reason: word overlap ranks the right action first for 34 percent of the held-out wordings and the embedding
    ranking for 56 percent, and adding (b) took the wrong reads shown as certain on the threshold half from 4 to
    0 of 50 (Hammer; "The router and the second ranking on the blind wordings", "The effect of each part" and
@@ -910,7 +926,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   action name with a wrong value in the role of a second argument, one is ineligible with a perfect measurement,
   and one was never certain, and requires all ten to be absent; a further test gives a listed action the held-out wordings "wifi on" (right, certain) and "wifi on slowly" (certain, wrong value grounded), which reduce to one form so the thinning drops the second, and requires the check to report one wrong and fail the action, and the list command to leave it off the list when the same pair is in the development or threshold half; a further test builds an action with 50 development wordings and 10 threshold-half wordings, all right, and checks that the report prints the held-out bound (about 26% for 10) and no 5% figure; it reads no held-out wording (a test makes the
   held-out file unreadable to it). A change in any running part of the measurement identity empties the list at start (a
-  test edits one cue word, loads another language pack, swaps the weights file, changes `data/tools.json`); the assistant cannot compute the admission
+  test edits one cue word, loads another language pack, swaps the weights file, swaps the embedding model file, changes `embed_top`, `oos_floor` or `decline`, edits `data/templates/structure.json`, `data/router-groups.txt` or `data/paste-markers.json`, changes `data/tools.json`); the assistant cannot compute the admission
   parts, so a changed request file or source file is tested on the list command instead: it writes output whose recorded identity differs from the one before.
 - **Priority gate.** Every change to the certainty rule, a threshold, the router tables, the policy default or the model comes with
   a before and after careless-person run on the same request files; it is refused when the count of wrong
@@ -924,8 +940,10 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   A change of the policy default to `destructive_only`, or a change of the certainty rule, that lets a model-wrong candidate of a listed action run unconfirmed raises the second count, with the list held fixed, and is refused. The report lists both counts
   and the turn totals.
 - **Unseen wording.** The router's accuracy and the certainty thresholds are measured on request wordings
-  written without sight of the router's word tables and synonym file: at least two wordings for each of the
-  142 actions, written by a person or a model never given those files, frozen, and split so that each action
+written without sight of the router's word tables and synonym file: at least two wordings for each of the
+  142 actions **and at least 20 requests that no action serves** (a different product's command, a thing the assistant does not do, a request for an
+  action the tool list lacks, such as "switch off the monitor"), which are split the same way, 10 in each half, and are counted by the same wording rule; the limit of 0 unconfirmed changes shown as certain for
+  requests no action serves is reported only when the held-out half holds at least 10 of them, and otherwise the release check fails as unverified; written by a person or a model never given those files, frozen, and split so that each action
   has one wording in a threshold half and one in a held-out half; an action that is a candidate for the list needs at least 20, 10 in each half ("Settings", data volume). Thresholds are set on the threshold half; the
   router's accuracy and the figures of "What 100% means here" are reported on the held-out half. The 137 of
   140 measured on wording the tables were tuned on is reported as the tuned figure and never decides a
@@ -1006,7 +1024,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
    `data/runs-unconfirmed.json` twice; the ten absent cases of "How it is measured" (one wrong certain candidate,
    59 distinct wordings, 60 near-duplicates, 60 case-punctuation-politeness variants, 60 filler-word variants, 60 three-word padded tails, a wording holding one wrong value request, a wrong value in the right action, an ineligible action, never
    certain) are not in it; a change of any running part of the measurement identity empties the list at start (every change
-   confirmed), and a change of an admission part changes the identity the list command records; the list file holds none of the ten ineligible actions; the check on the held-out half finds 0
+   confirmed), and a change of an admission part changes the identity the list command records;the list file holds no action named in `data/runs-unconfirmed-ineligible.json` (empty by the owner decision of 2026-11-23, so any of the eight non-destructive candidates may be listed once measured; a test writes one action into that file and the list command drops it from the list it writes); the check on the held-out half finds 0
    wrong certain candidates for every listed action.
 16. One wrong unconfirmed change reported back ("wrong run") for a listed action removes it from the list in
    force at once: the exclusion file holds it, the next request for it is confirmed with no restart, the audit log holds the case, and a new list lists it again only after the case
@@ -1024,7 +1042,12 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
 policy and model settings, the empty list `runs_unconfirmed` (every change confirmed until the first measurement) and the guided form (no model
 needed). 2. The five states and the certainty rule, with the simulation and its null-build control, run under both policy values, then the list command. 3. Output
 sanitizer, injection suite and the secret path. 4. The same on the installed FeralOS machine through the
-socket as the desktop user. Each ends with its scenarios passing, reviewed before the next.
+socket as the desktop user.Each ends with its scenarios passing, reviewed before the next, with one exception that is named: a scenario that
+step 2 measures as not reached by this engine (scenario 2's 90 percent in two turns, the careless limits of scenario 1) is
+recorded in `docs/designs/dialogue-result.md` with its measured figure and **carried**; it is closed by the training of "What 100% means here" (out of scope here),
+and its carrying does not stop step 3 or step 4, which do not depend on those figures (the sanitizer, the injection suite, the secret path and the socket
+run are judged by their own scenarios). Under `destructive_only` a carried careless limit means every change not on the list stays confirmed, as the table of that document shows. The owner may refuse a carry
+in writing, which stops the order at that step.
 
 ## Out of scope here
 
