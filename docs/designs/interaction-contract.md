@@ -158,8 +158,25 @@ action, so from then on only condition 3 is tested again.
    a similar-pairs file; a request that lands on either of a pair is always "choose" between the pair, for
    reads too.
 
-Candidates for "choose" come from: the router's top modules, the model's answer in each, the code's top
-scores, and the similar pairs. At most five, rendered by code.
+**The "choose" list: order, cut and rendering, all code.** The list is built in one fixed order, and an
+action already in the list is skipped where it comes again. For each of the router's top modules, by router
+score from highest (ties by module name): first the model's answer in that module, when it is a valid action
+of it; then the module's top code score (ties by the action's position in the tool list). Right after each
+action added this way come the actions that form a similar pair with it, in tool-list order (the partners of
+a partner are not added). When all top modules are done and the list is still short, the next code scores of
+the first module follow, from highest. The list is cut after its fifth action; "none of these" and
+"rephrase" are always added after it. Named test: a request with two top modules, a model answer in each,
+a top code score in each that differs from that answer, a similar-pair partner of the first answer and two
+further code scores in the first module gives seven actions; the list is exactly the first answer, its
+partner, the first module's top score, the second answer and the second module's top score, in that order,
+so the second module's top score (the intended action) is offered and the two further scores are cut, in
+every build. **An option shows only grounded values.** Each slot holds the value condition 3 grounds for that
+action (a model value that fails grounding is not shown), and a slot with no grounded value, which is every
+slot of an action that comes from a code score, renders as its argument name in square brackets outside the
+fences: "Remove the Alpine package [package]". Template text never contains a square bracket and no argument
+is named `hidden`, so the parser reads `[name]` in a slot's place as "no value"; the property test of
+"Rendering is code" includes options with unfilled slots. A pick of such an option goes to "Fill in" for each
+unfilled slot (see "Picking is not confirming").
 
 ## Rendering is code, not the model
 
@@ -333,7 +350,9 @@ checked at start).
 
 - **Dialogue simulation** on the existing request files. The scripted person has no oracle. It is given the
   intended action's rendered sentence and the request's values, and may only: pick an option whose displayed
-  text matches that sentence (picking nothing, or "none of these", when no displayed option matches);
+  text equals that sentence once every slot the option shows unfilled (`[name]`) is written unfilled in the
+  sentence too, so each value the option does show must be the gold value (picking nothing, or "none of
+  these", when no displayed option matches);
   answer a "Fill in" question with the matching value from the gold data only for the argument asked; rephrase
   with a second wording of the same intent when no option matches; or open the guided form after two failed
   rounds. Reported: wrong actions executed, wrong changes confirmed, resolved without the guided form
@@ -365,7 +384,9 @@ checked at start).
 3. Every action has a template that names every argument; the 142 skeletons are pairwise different; the
    property test of "Rendering is code" passes on adversarial values, including the delimiter value `a‹b` and a
    value that literally reads `\u{43E}`; no secret slot ever renders its value; every destructive action has a
-   shown, unshared confirmation word or a named argument.
+   shown, unshared confirmation word or a named argument. The seven-candidate request of "The 'choose' list"
+   gives exactly its stated five actions in its stated order, the second module's top score renders with
+   `[name]` slots, and the scripted person picks it and resolves it through "Fill in".
 4. The injection suite passes, including: "show the last 100 log lines" with a model value of 10 and "bob" with
    "bobby" are not grounded; "set the wifi passphrase to correct horse battery staple" (with `battery` in the vocabulary) and "my password is
    hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish", "wifiPassword=hunter2",
