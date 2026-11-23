@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use rust_stemmers::{Algorithm, Stemmer};
 use toolgen::ToolList;
 
 use crate::grade::module_names;
@@ -21,73 +22,23 @@ const STOP: [&str; 24] = [
     "how", "please", "show", "can", "you", "this", "that", "with", "all",
 ];
 
-/// One word to its stem, so that a plural, a singular and an `ing` or `ed` form meet: the plural
-/// ending goes first (`es` only after `ss`, `x`, `ch`, `sh`, `z`; else `s`, but not `ss`), then `ing`
-/// or `ed`, then a final `e` (`themes` and `theme` both give `them`).
-fn stem(w: &str) -> String {
-    let mut w = w;
-    if w.len() > 4 && w.ends_with("ies") {
-        return format!("{}y", &w[..w.len() - 3]);
-    }
-    if w.len() > 3 {
-        // `uses` and `ises` only on longer words, so `statuses` meets `status` (kept whole below)
-        // and `causes` meets `cause`, while `uses` still meets `use`.
-        if ["sses", "xes", "ches", "shes", "zes"]
-            .iter()
-            .any(|e| w.ends_with(e))
-            || (w.len() > 5 && (w.ends_with("uses") || w.ends_with("ises")))
-        {
-            w = &w[..w.len() - 2];
-        } else if w.ends_with('s') && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is")
-        {
-            w = &w[..w.len() - 1];
-        }
-    }
-    for e in ["ing", "ed"] {
-        if w.len() > e.len() + 2 && w.ends_with(e) {
-            w = &w[..w.len() - e.len()];
-            break;
-        }
-    }
-    if w.len() > 3 && w.ends_with('e') {
-        w = &w[..w.len() - 1];
-    }
-    w.to_string()
-}
-
-/// Lowercase words of a text; underscores and punctuation split, words are stemmed.
+/// Lowercase words of a text; underscores and punctuation split, words are stemmed with the Snowball
+/// English stemmer, so a plural, a singular and an `ing` or `ed` form meet.
 pub fn terms(text: &str) -> Vec<String> {
+    let stemmer = Stemmer::create(Algorithm::English);
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !STOP.contains(w))
-        .map(stem)
+        .map(|w| {
+            let stem = stemmer.stem(w);
+            // Snowball drops the plural `s` of `alias` and `lens` (`alia`, `len`) but not of
+            // `aliases` and `lenses` (`alias`, `lens`), so a stem that still ends in `s` loses it too.
+            match stem.strip_suffix('s') {
+                Some(rest) if rest.len() > 2 => rest.to_string(),
+                _ => stem.into_owned(),
+            }
+        })
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::terms;
-
-    #[test]
-    fn plural_and_singular_stem_alike() {
-        for (a, b) in [
-            ("themes", "theme"),
-            ("packages", "package"),
-            ("services", "service"),
-            ("boxes", "box"),
-            ("processes", "process"),
-            ("settings", "setting"),
-            ("files", "file"),
-            ("policies", "policy"),
-            ("entries", "entry"),
-            ("statuses", "status"),
-            ("causes", "cause"),
-            ("uses", "use"),
-            ("viruses", "virus"),
-        ] {
-            assert_eq!(terms(a), terms(b), "{a} vs {b}");
-        }
-    }
 }
 
 /// `(module, description line)` of step one's prompt: the lines `name: description` whose name is a
@@ -172,4 +123,56 @@ pub fn rank(
         .collect();
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
     scored
+}
+
+#[cfg(test)]
+mod tests {
+    use super::terms;
+
+    /// A plural and its singular must give the same terms, because the router matches terms by
+    /// equality: the hand stemmer this replaced split these (`themes` gave `them`, `theme` stayed).
+    #[test]
+    fn plural_and_singular_stem_alike() {
+        for (a, b) in [
+            ("themes", "theme"),
+            ("packages", "package"),
+            ("services", "service"),
+            ("boxes", "box"),
+            ("processes", "process"),
+            ("settings", "setting"),
+            ("files", "file"),
+            ("policies", "policy"),
+            ("entries", "entry"),
+            ("aliases", "alias"),
+            ("cookies", "cookie"),
+            ("lenses", "lens"),
+            ("statuses", "status"),
+            ("causes", "cause"),
+            ("uses", "use"),
+            ("viruses", "virus"),
+            ("printers", "printer"),
+            ("passwords", "password"),
+            ("batteries", "battery"),
+            ("addresses", "address"),
+            ("networks", "network"),
+        ] {
+            assert_eq!(terms(a), terms(b), "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn inflected_forms_meet() {
+        for (a, b) in [
+            ("installing", "install"),
+            ("installed", "install"),
+            ("mounted", "mount"),
+        ] {
+            assert_eq!(terms(a), terms(b), "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn stop_words_and_punctuation_are_dropped() {
+        assert_eq!(terms("Show me the Wi-Fi_status!"), terms("wi fi status"));
+    }
 }
