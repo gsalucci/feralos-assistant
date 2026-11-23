@@ -47,7 +47,7 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   and the runtime settings that change its output, so two 4-bit builds of one model differ); the router tables
 and thresholds, with `data/router-groups.txt`; the templates file of the language in use together with
 `data/templates/structure.json` (the cue words, stopwords, similar pairs, consequence lines and the validity
-decision of every parameter); `data/paste-markers.json`; the hash of the embedding model's weights file and its quantization, together with the
+decision of every parameter); `data/paste-markers.json`; the hash of the embedding model's weights file and its quantization together with the runtime settings that change its ranking (context length, pooling and normalisation flags, backend), together with the
 values of `embed_top`, `oos_floor` and `decline` in force; the hash of the built program (which carries the grounding and certainty code); and ursine's
 `data/tools.json`. The **admission parts**, which only the evaluation tool holds and which the assistant never
   computes: the request files and the source files. They are recorded for the list command's reproducibility
@@ -414,7 +414,7 @@ action, so from then on only condition 3 is tested again.
      and a value is grounded only when it passes its parameter's decision: a **system list** (the value is a
      name the system lists, equal by code point as in "Look-alike characters", and it is in the person's words;
 a value that is not listed is not grounded, the state is "Fill in" and the question offers the real listed
-     values; **when the system's list cannot be read** (the call to ursine fails, times out or returns an answer that is not a list) no
+     values; **when the system's list cannot be read** (the call to ursine fails, runs past the system list time limit of 2 seconds (a starting value awaiting the owner's decision, a setting recorded in the policy file and the same in every build, never chosen by the builder) or returns an answer that is not a list) no
      value of that parameter is grounded, the typed value included, nothing runs, and the screen says that the list could not be read and offers
      to try again or to cancel, never a value taken from the person's words alone); a **shape** (the value has the form the parameter has: device path, port with its protocol,
      address, address with its prefix, application identifier, profile path, cron line, job number, hexadecimal
@@ -448,7 +448,7 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    score at least the top score minus the margin and be in no similar pair. (b) *The embedding reading*: a
    small embedding model (starting model: granite-embedding-30m-english, 8-bit) ranks all 142 actions, best
    first, by the similarity of the request to each action's rendered sentence template together with the first
-   sentence of its description, whatever the module, and the model's action must be among the first `embed_top`
+   head of its description (the text up to its first period-space, which "The embedding reading, frozen" below fixes and which replaces any "first sentence" wording), whatever the module, and the model's action must be among the first `embed_top`
    actions of that ranking; `embed_top` is 1, so the model's action must be the ranking's first. The embedding
    model reads the same redacted text as the language model ("Prompt injection", item 5), never the original
    lines.**The embedding reading, frozen.** The text of an action is its rendered sentence template (slot names left as
@@ -461,7 +461,7 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    similarity of a request and an action is the cosine of the two vectors, computed in 32-bit floating point. The ranking
    orders actions by similarity from highest; **equal similarities are ordered by the action's position in the tool
    list**, the same tie rule as the code scores, so the first-ranked action and the interleaving of the "choose" list are the same in every build. **When no ranking is available for a request** (the embedding model file is
-   missing or unreadable, its call failed or ran past its time limit, or the redacted text is empty), (b) **fails**: no candidate is certain,
+   missing or unreadable, its call failed or ran past the embedding time limit of 2 seconds per request (a starting value awaiting the owner's decision, a setting recorded in the policy file and the same in every build), or the redacted text is empty), (b) **fails**: no candidate is certain,
    the state is "Choose" with the list built without a ranking ("The 'choose' list"), and every change is confirmed. Certainty never stands on the
    word-overlap reading alone. Named test: with the embedding model file missing, no request has a certain candidate, so a listed
    change such as `network.set_wifi_enabled` is confirmed. Measured
@@ -1051,8 +1051,8 @@ sanitizer, injection suite and the secret path. 4. The same on the installed Fer
 socket as the desktop user.Each ends with its scenarios passing, reviewed before the next, with one exception that is named: a scenario that
 step 2 measures as not reached by this engine (scenario 2's 90 percent in two turns, the careless limits of scenario 1) is
 recorded in `docs/designs/dialogue-result.md` with its measured figure and **carried**; it is closed by the training of "What 100% means here" (out of scope here),
-and its carrying does not stop step 3 or step 4, which do not depend on those figures (the sanitizer, the injection suite, the secret path and the socket
-run are judged by their own scenarios). Under `destructive_only` a carried careless limit means every change not on the list stays confirmed, as the table of that document shows. The owner may refuse a carry
+and its carrying does not stop step 3 or step 4 for a limit whose breach costs convenience (the sanitizer, the injection suite, the secret path and the socket
+run are judged by their own scenarios). **Two limits are never carried on the author's word:** the limit of 0 wrong certain destructive candidates and the limit on wrong reads shown as certain; while the engine in force does not meet either, the order stops at step 2 until the owner decides in writing to accept the figure or to change the engine, and nobody else lowers a limit or a target. Under `destructive_only` a carried careless limit means every change not on the list stays confirmed, as the table of that document shows. The owner may also refuse any other carry
 in writing, which stops the order at that step.
 
 ## Out of scope here
