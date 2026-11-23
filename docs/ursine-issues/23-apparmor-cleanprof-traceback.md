@@ -23,4 +23,13 @@ error: command failed: Traceback (most recent call last):
 
 (The end of the traceback was cut in the saved output.)
 
-**Expected:** the action runs `aa-cleanprof` in a way that never asks, or answers with a typed error that says the tool needs a terminal, not `Internal` with a traceback.
+`aa-cleanprof` has a silent flag, `-s`, and the daemon never passes it: the only argument is the profile name ([`src/ursine-core/src/modules/apparmor.rs:263`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/apparmor.rs#L263)). Run by hand with the flag and no input, the tool finishes:
+
+```
+$ aa-cleanprof -s /usr/bin/tmux </dev/null | head -3
+
+Deleted 0 rules.
+Writing updated profile for /usr/bin/tmux.
+```
+
+**Expected:** the action runs `aa-cleanprof -s`, so it never asks, or answers with a typed error that says the tool needs a terminal, not `Internal` with a traceback.
