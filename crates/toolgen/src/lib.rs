@@ -2,7 +2,7 @@
 //!
 //! Contract: see `docs/designs/stage-0-1-baseline.md`, part 1. Names and shapes are read with
 //! `syn` only where the types cannot say them (doc comments, field order, which module serves a
-//! variant, the `is_destructive` list); every example call is then put through
+//! variant); every example call is then put through
 //! `ursine_api::Action`, so a wrong name or shape is an error here, never a silent guess.
 
 mod read;
@@ -13,6 +13,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use ursine_api::catalogue::{Effect, Gate, ACTIONS};
 use ursine_api::{Action, ModuleId};
 
 use read::Defs;
@@ -48,13 +49,19 @@ pub struct Tool {
     /// The doc comment of the variant (see [`DESCRIPTIONS`] for the ones that are replaced).
     pub description: String,
     pub params: Vec<Param>,
-    /// Name of the first required parameter in `params` order; absent without one.
+    /// Name of the first required parameter in `params` order, a group of `exactly_one` counting
+    /// as required through its first member; absent without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identifying: Option<String>,
-    /// True when ursinectl's `is_destructive` is true for some argument combination.
+    /// True when ursine marks the action destructive for some arguments (`Gate` is not `Never` in
+    /// `ursine_api::catalogue`). The owner's additions are not here: `data/destructive-additions.json`.
     pub destructive: bool,
-    /// True when the action changes nothing on the system.
+    /// True when ursine classifies the action as reading only (`Effect::ReadOnly`).
     pub read_only: bool,
+    /// Parameters of which a call names exactly one (`uid` or `name`): ursine rejects both and
+    /// neither. Empty for most actions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exactly_one: Vec<String>,
 }
 
 /// The whole tool list, in the order `data/tools.json` stores it.
@@ -63,12 +70,17 @@ pub type ToolList = Vec<Tool>;
 /// Variants of `ursine_api::Action` that the daemon does not serve, left out of the tool list.
 /// Each has the source line that proves it. `generate` fails when an entry here is served or when
 /// an unserved variant is not listed here.
-pub const EXCLUDED: &[(&str, &str)] = &[(
-    "list_scanners",
-    "declared in action.rs and listed by ursinectl, but no arm of the scanners handler names it: \
-     it falls into `_ => Err(ApiError::invalid(\"action is not valid for module scanners\"))`, \
-     vendor/ursine/src/ursine-core/src/modules/scanners/mod.rs:54",
-)];
+pub const EXCLUDED: &[(&str, &str)] = &[];
+
+/// Actions whose call names exactly one of several parameters. ursine's catalogue marks every
+/// member optional and its handler (`resolve_uid`) rejects both and neither, so neither the types
+/// nor the catalogue say it. The doc comment of the first member does (`not both`), and `generate`
+/// fails when it stops saying so.
+const EXACTLY_ONE: &[(&str, &[&str])] = &[
+    ("delete_user", &["uid", "name"]),
+    ("set_password", &["uid", "name"]),
+    ("set_groups", &["uid", "name"]),
+];
 
 /// Descriptions that replace the doc comment: the comment is missing, belongs to another variant,
 /// or speaks about the user interface. Each text only restates what the handler or the rest of
@@ -112,64 +124,6 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Actions that change nothing on the machine and nothing in the daemon's stored configuration.
-/// ursine has no such flag; decided by reading each handler in `ursine-core/src/modules`.
-/// Left out on purpose: `scan_bluetooth` (switches adapter discovery on), `init`, the regex and
-/// `restore_snapshot` actions (they apply unless `dry_run` is set). `list_apk_updates`
-/// runs `apk update` first, which rewrites the package index cache.
-const READ_ONLY: &[&str] = &[
-    "status",
-    "job_output",
-    "get_config",
-    "list",
-    "refresh",
-    "list_installed",
-    "search",
-    "list_nix_repositories",
-    "list_nix_updates",
-    "generations",
-    "diff_closures",
-    "list_apk",
-    "search_apk",
-    "list_apk_repositories",
-    "preview_apk_install",
-    "list_flatpak",
-    "list_flatpak_remotes",
-    "list_flatpak_updates",
-    "search_flatpak",
-    "get_flatpak_info",
-    "list_printers",
-    "printer_jobs",
-    "get_scanner_config",
-    "get_network",
-    "get_bluetooth",
-    "list_disks",
-    "list_services",
-    "get_firewall",
-    "list_snapshots",
-    "stats",
-    "get_btrbk_config",
-    "list_users",
-    "list_groups",
-    "get_niri_config",
-    "validate_niri_config",
-    "theme_detect",
-    "theme_get",
-    "log_list",
-    "log_read",
-    "log_search",
-    "crontab_get",
-    "booster_config_get",
-    "apparmor_status",
-    "apparmor_check",
-    "apparmor_unconfined",
-    "apparmor_profile_get",
-    "apparmor_features_abi",
-    "apparmor_decode",
-    "apparmor_easyprof",
-    "apparmor_easyprof_list",
-];
-
 /// Read `data/tools.json` (a JSON array of [`Tool`]).
 pub fn load_tools(path: &Path) -> Result<ToolList, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -177,8 +131,7 @@ pub fn load_tools(path: &Path) -> Result<ToolList, String> {
 }
 
 /// Read the ursine checkout at `ursine_root` (`vendor/ursine`) and build the tool list: variants
-/// and fields from `ursine-api/src/action.rs`, modules from the dispatch, destructive flags read
-/// as data from `ursinectl/src/cli.rs`.
+/// and fields from `ursine-api/src/action.rs`, modules from the dispatch, the marks from ursine's catalogue.
 pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
     let src = ursine_root.join("src");
     let defs = Defs::load(&src.join("ursine-api/src"))?;
@@ -206,12 +159,6 @@ pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
         .map(|v| v.ident.to_string())
         .collect();
     let served = read::served(&src.join("ursine-core/src"), &modules, &idents)?;
-    let destructive = read::destructive(&src.join("ursinectl/src/cli.rs"))?;
-    if let Some(unknown) = destructive.iter().find(|n| !idents.contains(*n)) {
-        return Err(format!(
-            "is_destructive names {unknown}, which is not an Action variant"
-        ));
-    }
 
     let mut by_module: Vec<(usize, Tool)> = Vec::new();
     let mut excluded = BTreeSet::new();
@@ -233,6 +180,10 @@ pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
                 "{action} is in EXCLUDED but module {module} serves it"
             ));
         }
+        let spec = ACTIONS
+            .iter()
+            .find(|s| s.name == action)
+            .ok_or_else(|| format!("{action} has no row in ursine's catalogue"))?;
         let fields = defs.fields(&v.fields)?;
         let syn_fields = match &v.fields {
             syn::Fields::Named(n) => n.named.iter().collect(),
@@ -256,8 +207,9 @@ pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
             description: read::doc(&v.attrs),
             params,
             identifying: None,
-            destructive: destructive.contains(&ident),
-            read_only: false,
+            destructive: spec.gate != Gate::Never,
+            read_only: spec.effect == Effect::ReadOnly,
+            exactly_one: Vec::new(),
         };
         by_module.push((rank(&modules, module)?, tool));
     }
@@ -273,15 +225,38 @@ pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
         measure(t)?;
     }
     apply_overrides(&mut tools)?;
-    for name in READ_ONLY {
+    for t in &tools {
+        if t.destructive && t.read_only {
+            return Err(format!("{} is both read only and destructive", t.action));
+        }
+    }
+    for (action, group) in EXACTLY_ONE {
         let t = tools
             .iter_mut()
-            .find(|t| t.action == *name)
-            .ok_or_else(|| format!("READ_ONLY names {name}, which is not in the tool list"))?;
-        if t.destructive {
-            return Err(format!("{name} is both read only and destructive"));
+            .find(|t| t.action == *action)
+            .ok_or_else(|| format!("EXACTLY_ONE names {action}, which is not in the tool list"))?;
+        for name in *group {
+            match t.params.iter().find(|p| p.name == *name) {
+                Some(p) if !p.required => {}
+                _ => return Err(format!("{action}.{name} is not an optional parameter")),
+            }
         }
-        t.read_only = true;
+        if !t
+            .params
+            .iter()
+            .any(|p| p.name == group[0] && p.doc.contains("not both"))
+        {
+            return Err(format!(
+                "{action}.{}: the doc comment no longer says \"not both\"",
+                group[0]
+            ));
+        }
+        t.exactly_one = group.iter().map(|s| s.to_string()).collect();
+        t.identifying = t
+            .params
+            .iter()
+            .find(|p| p.required || p.name == group[0])
+            .map(|p| p.name.clone());
     }
     Ok(tools)
 }

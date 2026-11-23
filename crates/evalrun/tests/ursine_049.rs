@@ -4,8 +4,10 @@
 use serde_json::{json, Map, Value};
 
 fn tools() -> toolgen::ToolList {
-    toolgen::load_tools(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/tools.json"))
-        .unwrap()
+    toolgen::load_tools(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/tools.json"),
+    )
+    .unwrap()
 }
 
 fn call(v: Value) -> Map<String, Value> {
@@ -22,7 +24,12 @@ fn a_user_action_is_valid_with_uid_or_name_and_invalid_with_both_or_neither() {
     ] {
         let make = |who: Value| {
             let mut c = call(json!({"action": action}));
-            for (k, v) in extra.as_object().unwrap().iter().chain(who.as_object().unwrap()) {
+            for (k, v) in extra
+                .as_object()
+                .unwrap()
+                .iter()
+                .chain(who.as_object().unwrap())
+            {
                 c.insert(k.clone(), v.clone());
             }
             c
@@ -30,10 +37,19 @@ fn a_user_action_is_valid_with_uid_or_name_and_invalid_with_both_or_neither() {
         let ok = |c: &Map<String, Value>| evalrun::grade::understand("users", c, &tools).is_some();
         assert!(ok(&make(json!({"uid": 1001}))), "{action} uid");
         assert!(ok(&make(json!({"name": "bob"}))), "{action} name");
-        assert!(!ok(&make(json!({"uid": 1001, "name": "bob"}))), "{action} both");
+        assert!(
+            !ok(&make(json!({"uid": 1001, "name": "bob"}))),
+            "{action} both"
+        );
         assert!(!ok(&make(json!({}))), "{action} neither");
         // null is absent
-        assert!(ok(&make(json!({"uid": null, "name": "bob"}))), "{action} null uid");
-        assert!(!ok(&make(json!({"uid": null, "name": null}))), "{action} two nulls");
+        assert!(
+            ok(&make(json!({"uid": null, "name": "bob"}))),
+            "{action} null uid"
+        );
+        assert!(
+            !ok(&make(json!({"uid": null, "name": null}))),
+            "{action} two nulls"
+        );
     }
 }

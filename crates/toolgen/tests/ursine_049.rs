@@ -65,10 +65,12 @@ fn the_user_actions_take_uid_or_name_and_are_not_required_to_have_either_alone()
         assert_eq!(t.exactly_one, ["uid", "name"], "{a}");
     }
     // the other actions have no such group
-    assert!(tools
-        .iter()
-        .filter(|t| !t.exactly_one.is_empty())
-        .all(|t| ["delete_user", "set_password", "set_groups"].contains(&t.action.as_str())));
+    assert!(tools.iter().filter(|t| !t.exactly_one.is_empty()).all(|t| [
+        "delete_user",
+        "set_password",
+        "set_groups"
+    ]
+    .contains(&t.action.as_str())));
     // the answer schema offers both properties and requires neither
     let schema: Value = serde_json::from_str(
         &std::fs::read_to_string(workspace().join("data/schemas/users.json")).unwrap(),

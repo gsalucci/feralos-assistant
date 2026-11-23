@@ -1,5 +1,5 @@
 //! Reading the ursine sources with `syn`: only what the types themselves cannot tell (doc
-//! comments, field order, which module serves a variant, the `is_destructive` list). Whether a
+//! comments, field order, which module serves a variant). Whether a
 //! name or a shape is valid is decided by `ursine_api` in `lib.rs`, never here.
 
 use std::collections::{BTreeSet, HashMap};
@@ -416,55 +416,6 @@ pub(crate) fn served(
         }
     }
     Ok(map)
-}
-
-// -- ursinectl's destructive list -------------------------------------------------------------
-
-#[derive(Default)]
-struct Destructive {
-    names: Vec<String>,
-}
-
-impl<'ast> Visit<'ast> for Destructive {
-    fn visit_macro(&mut self, m: &'ast syn::Macro) {
-        if m.path.is_ident("matches") {
-            let parsed = syn::parse::Parser::parse2(
-                |input: syn::parse::ParseStream<'_>| {
-                    input.parse::<Expr>()?;
-                    input.parse::<syn::Token![,]>()?;
-                    Pat::parse_multi_with_leading_vert(input)
-                },
-                m.tokens.clone(),
-            );
-            if let Ok(pat) = parsed {
-                pat_names(&pat, &mut self.names);
-            }
-        }
-    }
-
-    // `if let Action::X { .. } = action { .. }`: destructive for some argument values.
-    fn visit_expr_let(&mut self, l: &'ast syn::ExprLet) {
-        pat_names(&l.pat, &mut self.names);
-    }
-}
-
-/// The variants `ursinectl`'s `is_destructive` can answer true for.
-pub(crate) fn destructive(cli: &Path) -> Result<BTreeSet<String>, String> {
-    let file = parse(cli)?;
-    let f = file
-        .items
-        .iter()
-        .find_map(|i| match i {
-            Item::Fn(f) if f.sig.ident == "is_destructive" => Some(f),
-            _ => None,
-        })
-        .ok_or("no is_destructive in ursinectl")?;
-    let mut d = Destructive::default();
-    d.visit_item_fn(f);
-    if d.names.is_empty() {
-        return Err("is_destructive names no variant".into());
-    }
-    Ok(d.names.into_iter().collect())
 }
 
 // -- structs made by a macro ------------------------------------------------------------------

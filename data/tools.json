@@ -803,7 +803,7 @@
   {
     "module": "packages_apk",
     "action": "list_apk_updates",
-    "description": "Installed APK packages with a newer version in the repositories.",
+    "description": "Installed APK packages with a newer version in the repositories. Not read-only: the handler runs `apk update` first, which rewrites the package index. That is required for an accurate answer.",
     "params": [],
     "destructive": false,
     "read_only": false
@@ -1626,6 +1626,14 @@
   },
   {
     "module": "scanners",
+    "action": "list_scanners",
+    "description": "List SANE scanner devices.",
+    "params": [],
+    "destructive": false,
+    "read_only": true
+  },
+  {
+    "module": "scanners",
     "action": "get_scanner_config",
     "description": "Read `/etc/sane.d/airscan.conf` plus detected devices.",
     "params": [],
@@ -2203,7 +2211,7 @@
     "description": "Scan for nearby devices, then return the updated list.",
     "params": [],
     "destructive": false,
-    "read_only": false
+    "read_only": true
   },
   {
     "module": "bluetooth",
@@ -2812,30 +2820,58 @@
     "params": [
       {
         "name": "uid",
-        "type": "u32",
-        "required": true,
-        "doc": "",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "Numeric id; pass this or `name`, not both.",
         "example": 1,
         "schema": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       {
         "name": "remove_files",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
           "type": "boolean"
         }
+      },
+      {
+        "name": "name",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "Login name; resolves the uid in one call.",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       }
     ],
     "identifying": "uid",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "exactly_one": [
+      "uid",
+      "name"
+    ]
   },
   {
     "module": "users",
@@ -2844,14 +2880,21 @@
     "params": [
       {
         "name": "uid",
-        "type": "u32",
-        "required": true,
-        "doc": "",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "Numeric id; pass this or `name`, not both.",
         "example": 1,
         "schema": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       {
@@ -2863,11 +2906,32 @@
         "schema": {
           "type": "string"
         }
+      },
+      {
+        "name": "name",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "Login name; resolves the uid in one call.",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       }
     ],
     "identifying": "uid",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "exactly_one": [
+      "uid",
+      "name"
+    ]
   },
   {
     "module": "users",
@@ -2884,14 +2948,21 @@
     "params": [
       {
         "name": "uid",
-        "type": "u32",
-        "required": true,
-        "doc": "",
+        "type": "Option<u32>",
+        "required": false,
+        "doc": "Numeric id; pass this or `name`, not both.",
         "example": 1,
         "schema": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       {
@@ -2906,11 +2977,32 @@
             "type": "string"
           }
         }
+      },
+      {
+        "name": "name",
+        "type": "Option<String>",
+        "required": false,
+        "doc": "Login name; resolves the uid in one call.",
+        "example": "example",
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       }
     ],
     "identifying": "uid",
     "destructive": false,
-    "read_only": false
+    "read_only": false,
+    "exactly_one": [
+      "uid",
+      "name"
+    ]
   },
   {
     "module": "niri",
@@ -3700,6 +3792,19 @@
               "type": "null"
             }
           ]
+        }
+      },
+      {
+        "name": "template_vars",
+        "type": "Vec<String>",
+        "required": false,
+        "doc": "`@{NAME}=VALUE` declarations passed as `--template-var`.",
+        "example": [],
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     ],

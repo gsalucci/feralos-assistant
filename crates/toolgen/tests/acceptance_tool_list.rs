@@ -28,19 +28,6 @@ fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
-fn snake(camel: &str) -> String {
-    let mut out = String::new();
-    let mut prev_lower = false;
-    for c in camel.chars() {
-        if c.is_ascii_uppercase() && prev_lower {
-            out.push('_');
-        }
-        prev_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
-        out.push(c.to_ascii_lowercase());
-    }
-    out
-}
-
 /// The module tree of `ursinectl` (its USAGE text): module wire name to action names.
 fn tree() -> BTreeMap<String, BTreeSet<String>> {
     let cli = read(&ursine().join("src/ursinectl/src/cli.rs"));
@@ -96,35 +83,6 @@ fn core_action_names() -> BTreeSet<String> {
                 .to_string()
         })
         .collect()
-}
-
-/// Variants named in `is_destructive`'s `matches!`, plus the mode-dependent one.
-fn destructive_variants() -> BTreeSet<String> {
-    let cli = read(&ursine().join("src/ursinectl/src/cli.rs"));
-    let body = cli
-        .split("pub fn is_destructive")
-        .nth(1)
-        .expect("is_destructive");
-    let list = body
-        .split("matches!(\n        action,\n")
-        .nth(1)
-        .expect("matches! list")
-        .split("\n    )\n}")
-        .next()
-        .expect("end of matches!");
-    let mut names: BTreeSet<String> = list
-        .split('|')
-        .map(|alt| {
-            let ident: String = alt
-                .trim()
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric())
-                .collect();
-            snake(&ident)
-        })
-        .collect();
-    names.insert("apparmor_set_mode".to_string());
-    names
 }
 
 struct Generated {
@@ -237,10 +195,9 @@ fn oracle_is_complete_and_agrees_with_ursine() {
     }
 }
 
-/// Variants the daemon does not serve, left out of the tool list (decision of the owner):
-/// the scanners handler answers `list_scanners` with "action is not valid for module scanners"
-/// (`ursine-core/src/modules/scanners/mod.rs:54`).
-const EXCLUDED: [&str; 1] = ["list_scanners"];
+/// Variants the daemon does not serve, left out of the tool list. None since 0.49.0, which serves
+/// `list_scanners` (`ursine-core/src/modules/scanners/mod.rs:22`).
+const EXCLUDED: [&str; 0] = [];
 
 /// Test 1: `toolgen` writes every variant except the named exclusions, each with the module of
 /// the oracle, and names the same exclusions itself.
@@ -364,26 +321,6 @@ fn flags_match_the_hand_written_lists() {
     }
 }
 
-/// Test 3b: the destructive flag follows the whole `is_destructive` list, read independently.
-#[test]
-fn destructive_flag_equals_the_ursinectl_list() {
-    let want = destructive_variants();
-    let got: BTreeSet<String> = generated()
-        .tools
-        .iter()
-        .filter(|t| t.destructive)
-        .map(|t| t.action.clone())
-        .collect();
-    assert_eq!(got, want);
-    for t in &generated().tools {
-        assert!(
-            !(t.read_only && t.destructive),
-            "{} is both read only and destructive",
-            t.action
-        );
-    }
-}
-
 /// Test 3c: the module of each entry equals the module in `ursinectl`'s command tree.
 #[test]
 fn modules_equal_the_ursinectl_tree() {
@@ -414,7 +351,9 @@ fn identifying_is_the_first_required_parameter() {
             cut.as_object_mut().expect("object").remove(&p.name);
             let needed = serde_json::from_value::<Action>(cut).is_err();
             assert_eq!(p.required, needed, "{}.{}: required flag", t.action, p.name);
-            if needed && first_required.is_none() {
+            // a group of `exactly_one` is required through its first member
+            let counts = needed || t.exactly_one.first() == Some(&p.name);
+            if counts && first_required.is_none() {
                 first_required = Some(&p.name);
             }
         }

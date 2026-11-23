@@ -43,7 +43,11 @@ fn the_read_only_set_equals_ursines() {
     let served: BTreeSet<&str> = c.actions().iter().map(|a| a.name.as_str()).collect();
     let theirs: BTreeSet<&str> = theirs.intersection(&served).copied().collect();
     assert_eq!(ours, theirs);
-    assert_eq!(served.len(), ACTIONS.len(), "every ursine action is in the tool list");
+    assert_eq!(
+        served.len(),
+        ACTIONS.len(),
+        "every ursine action is in the tool list"
+    );
 }
 
 #[test]
@@ -87,7 +91,9 @@ fn ursine_refuses_both_and_neither_and_the_project_says_so_before_it_asks() {
         assert!(base(json!({"uid": 1001})).to_action().is_ok(), "{a} uid");
         assert!(base(json!({"name": "bob"})).to_action().is_ok(), "{a} name");
         assert!(
-            base(json!({"uid": 1001, "name": "bob"})).to_action().is_err(),
+            base(json!({"uid": 1001, "name": "bob"}))
+                .to_action()
+                .is_err(),
             "{a} both"
         );
         assert!(base(json!({})).to_action().is_err(), "{a} neither");
@@ -104,7 +110,10 @@ fn the_confirmation_names_the_user_as_it_was_given() {
         assert!(by_name.contains("[uid]"), "{a} shows no number: {by_name}");
         let by_number = c.render(&Call::new(a).with("uid", json!(1001)), &opts);
         assert!(by_number.contains("1001"), "{a}: {by_number}");
-        assert!(by_number.contains("[name]"), "{a} shows no name: {by_number}");
+        assert!(
+            by_number.contains("[name]"),
+            "{a} shows no name: {by_number}"
+        );
         // the sentence reads back to the same call
         let parsed = c.parse(&by_name).unwrap();
         assert_eq!(parsed.args.get("name"), Some(&json!("bob")), "{a}");
@@ -134,10 +143,7 @@ fn field(s: &assistant::form::Screen) -> (String, bool) {
 #[test]
 fn the_guided_form_asks_for_one_of_the_two_and_sends_what_was_typed() {
     let c = cat();
-    for (typed, key, value) in [
-        ("bob", "name", json!("bob")),
-        ("1001", "uid", json!(1001)),
-    ] {
+    for (typed, key, value) in [("bob", "name", json!("bob")), ("1001", "uid", json!(1001))] {
         let mut form = new_form(&c, users_list());
         let mut s = form.start();
         s = feed(&mut form, "users", 0);

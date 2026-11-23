@@ -252,6 +252,12 @@
               "type": "null"
             }
           ]
+        },
+        "template_vars": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -289,6 +295,7 @@
             "binary",
             "template",
             "policy_groups",
+            "template_vars",
             "what"
           ]
         }

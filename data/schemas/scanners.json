@@ -4,6 +4,18 @@
       "type": "object",
       "properties": {
         "action": {
+          "const": "list_scanners"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
           "const": "get_scanner_config"
         }
       },

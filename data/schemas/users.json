@@ -43,18 +43,33 @@
           "const": "delete_user"
         },
         "uid": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "remove_files": {
           "type": "boolean"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "action",
-        "uid",
-        "remove_files"
+        "action"
       ],
       "additionalProperties": false
     },
@@ -65,17 +80,33 @@
           "const": "set_password"
         },
         "uid": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "new_password": {
           "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "action",
-        "uid",
         "new_password"
       ],
       "additionalProperties": false
@@ -99,20 +130,36 @@
           "const": "set_groups"
         },
         "uid": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "groups": {
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "action",
-        "uid",
         "groups"
       ],
       "additionalProperties": false

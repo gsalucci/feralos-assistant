@@ -469,17 +469,20 @@ pub fn all_variants() -> Vec<Action> {
             admin: false,
         },
         Action::DeleteUser {
-            uid: 0,
+            uid: Some(0),
             remove_files: false,
+            name: None,
         },
         Action::SetPassword {
-            uid: 0,
+            uid: Some(0),
             new_password: String::new(),
+            name: None,
         },
         Action::ListGroups,
         Action::SetGroups {
-            uid: 0,
+            uid: Some(0),
             groups: Vec::new(),
+            name: None,
         },
         Action::GetNiriConfig,
         Action::ValidateNiriConfig { proposed: None },
@@ -549,6 +552,7 @@ pub fn all_variants() -> Vec<Action> {
             binary: String::new(),
             template: None,
             policy_groups: None,
+            template_vars: Vec::new(),
         },
         Action::ApparmorEasyprofList {
             what: String::new(),
