@@ -1,0 +1,1347 @@
+{
+  "version": 1,
+  "actions": {
+    "status": {
+      "args": {}
+    },
+    "job_output": {
+      "args": {
+        "job_id": {},
+        "offset": {
+          "min": 0
+        }
+      }
+    },
+    "init": {
+      "args": {},
+      "readback": {
+        "action": "get_config",
+        "args": {}
+      }
+    },
+    "get_config": {
+      "args": {}
+    },
+    "set_module_switch": {
+      "args": {
+        "module": {},
+        "value": {}
+      },
+      "readback": {
+        "action": "get_config",
+        "args": {}
+      }
+    },
+    "set_update_auto": {
+      "args": {
+        "manager": {
+          "choices": [
+            "apk",
+            "flatpak",
+            "nix"
+          ]
+        },
+        "enabled": {}
+      },
+      "readback": {
+        "action": "get_config",
+        "args": {}
+      }
+    },
+    "list": {
+      "args": {}
+    },
+    "refresh": {
+      "args": {}
+    },
+    "list_installed": {
+      "args": {}
+    },
+    "search": {
+      "args": {
+        "query": {},
+        "repo": {}
+      }
+    },
+    "list_nix_repositories": {
+      "args": {
+        "system": {}
+      }
+    },
+    "add_nix_repository": {
+      "args": {
+        "name": {},
+        "url": {},
+        "system": {}
+      },
+      "readback": {
+        "action": "list_nix_repositories",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "remove_nix_repository": {
+      "args": {
+        "name": {
+          "list": "list_nix_repositories.names"
+        },
+        "system": {},
+        "source": {
+          "choices": [
+            "registry",
+            "channel"
+          ]
+        }
+      },
+      "confirm_target": "name",
+      "readback": {
+        "action": "list_nix_repositories",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "install": {
+      "args": {
+        "package": {}
+      },
+      "readback": {
+        "action": "list_installed",
+        "args": {}
+      }
+    },
+    "remove": {
+      "args": {
+        "package": {
+          "list": "list_installed.packages"
+        }
+      },
+      "confirm_target": "package",
+      "readback": {
+        "action": "list_installed",
+        "args": {}
+      }
+    },
+    "remove_all": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "list_installed",
+        "args": {}
+      }
+    },
+    "remove_regex": {
+      "args": {
+        "pattern": {},
+        "dry_run": {}
+      },
+      "confirm_target": "pattern",
+      "readback": {
+        "action": "list_installed",
+        "args": {}
+      }
+    },
+    "upgrade": {
+      "args": {
+        "package": {
+          "list": "list_installed.packages"
+        },
+        "all": {}
+      },
+      "readback": {
+        "action": "list_installed",
+        "args": {}
+      }
+    },
+    "upgrade_regex": {
+      "args": {
+        "pattern": {},
+        "dry_run": {}
+      },
+      "confirm_target": "pattern",
+      "readback": {
+        "action": "list_installed",
+        "args": {}
+      }
+    },
+    "list_nix_updates": {
+      "args": {}
+    },
+    "generations": {
+      "args": {}
+    },
+    "rollback": {
+      "args": {
+        "generation": {
+          "min": 1
+        }
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "generations",
+        "args": {}
+      }
+    },
+    "wipe_history": {
+      "args": {
+        "older_than": {},
+        "dry_run": {}
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "generations",
+        "args": {}
+      }
+    },
+    "diff_closures": {
+      "args": {
+        "generation": {
+          "min": 1
+        }
+      }
+    },
+    "store_gc": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": "none"
+    },
+    "prune_generations": {
+      "args": {
+        "keep": {
+          "min": 1,
+          "max": 1000
+        },
+        "dry_run": {},
+        "expected_current": {
+          "min": 0
+        },
+        "expected_delete": {
+          "min": 0
+        }
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "generations",
+        "args": {}
+      }
+    },
+    "list_apk": {
+      "args": {}
+    },
+    "search_apk": {
+      "args": {
+        "query": {}
+      }
+    },
+    "list_apk_repositories": {
+      "args": {}
+    },
+    "add_apk_repository": {
+      "args": {
+        "url": {},
+        "tag": {}
+      },
+      "readback": {
+        "action": "list_apk_repositories",
+        "args": {}
+      }
+    },
+    "remove_apk_repository": {
+      "args": {
+        "url": {
+          "list": "list_apk_repositories.urls"
+        }
+      },
+      "confirm_target": "url",
+      "readback": {
+        "action": "list_apk_repositories",
+        "args": {}
+      }
+    },
+    "install_apk": {
+      "args": {
+        "package": {}
+      },
+      "readback": {
+        "action": "list_apk",
+        "args": {}
+      }
+    },
+    "preview_apk_install": {
+      "args": {
+        "package": {}
+      }
+    },
+    "remove_apk": {
+      "args": {
+        "package": {
+          "list": "list_apk.packages"
+        }
+      },
+      "confirm_target": "package",
+      "readback": {
+        "action": "list_apk",
+        "args": {}
+      }
+    },
+    "upgrade_apk": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "list_apk",
+        "args": {}
+      }
+    },
+    "list_apk_updates": {
+      "args": {},
+      "readback": "none"
+    },
+    "upgrade_apk_package": {
+      "args": {
+        "package": {
+          "list": "list_apk.packages"
+        }
+      },
+      "confirm_target": "package",
+      "readback": {
+        "action": "list_apk",
+        "args": {}
+      }
+    },
+    "apk_remove_regex": {
+      "args": {
+        "pattern": {},
+        "dry_run": {}
+      },
+      "confirm_target": "pattern",
+      "readback": {
+        "action": "list_apk",
+        "args": {}
+      }
+    },
+    "apk_upgrade_regex": {
+      "args": {
+        "pattern": {},
+        "dry_run": {}
+      },
+      "confirm_target": "pattern",
+      "readback": {
+        "action": "list_apk",
+        "args": {}
+      }
+    },
+    "list_flatpak": {
+      "args": {
+        "system": {}
+      }
+    },
+    "list_flatpak_remotes": {
+      "args": {
+        "system": {}
+      }
+    },
+    "list_flatpak_updates": {
+      "args": {
+        "system": {}
+      }
+    },
+    "add_flatpak_remote": {
+      "args": {
+        "name": {},
+        "url": {},
+        "system": {}
+      },
+      "readback": {
+        "action": "list_flatpak_remotes",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "remove_flatpak_remote": {
+      "args": {
+        "name": {
+          "list": "list_flatpak_remotes.names"
+        },
+        "system": {}
+      },
+      "confirm_target": "name",
+      "readback": {
+        "action": "list_flatpak_remotes",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "search_flatpak": {
+      "args": {
+        "query": {},
+        "system": {}
+      }
+    },
+    "install_flatpak": {
+      "args": {
+        "app_id": {},
+        "system": {},
+        "remote": {
+          "list": "list_flatpak_remotes.names"
+        }
+      },
+      "readback": {
+        "action": "list_flatpak",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "get_flatpak_info": {
+      "args": {
+        "app_id": {},
+        "remote": {
+          "list": "list_flatpak_remotes.names"
+        },
+        "system": {}
+      }
+    },
+    "remove_flatpak": {
+      "args": {
+        "app_id": {
+          "list": "list_flatpak.apps"
+        },
+        "system": {}
+      },
+      "confirm_target": "app_id",
+      "readback": {
+        "action": "list_flatpak",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "flatpak_remove_regex": {
+      "args": {
+        "pattern": {},
+        "dry_run": {},
+        "system": {}
+      },
+      "confirm_target": "pattern",
+      "readback": {
+        "action": "list_flatpak",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "flatpak_upgrade_regex": {
+      "args": {
+        "pattern": {},
+        "dry_run": {},
+        "system": {}
+      },
+      "confirm_target": "pattern",
+      "readback": {
+        "action": "list_flatpak_updates",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "update_flatpak": {
+      "args": {
+        "system": {}
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "list_flatpak_updates",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "update_flatpak_app": {
+      "args": {
+        "app_id": {
+          "list": "list_flatpak.apps"
+        },
+        "system": {}
+      },
+      "confirm_target": "app_id",
+      "readback": {
+        "action": "list_flatpak_updates",
+        "args": {
+          "system": "system"
+        }
+      }
+    },
+    "remove_flatpak_orphans": {
+      "args": {
+        "system": {}
+      },
+      "confirm_target": "confirm_word",
+      "readback": "none"
+    },
+    "list_printers": {
+      "args": {}
+    },
+    "printer_jobs": {
+      "args": {
+        "printer": {
+          "list": "list_printers.printers"
+        }
+      }
+    },
+    "add_printer": {
+      "args": {
+        "name": {},
+        "uri": {},
+        "description": {
+          "allow_empty": true
+        },
+        "location": {
+          "allow_empty": true
+        }
+      },
+      "readback": {
+        "action": "list_printers",
+        "args": {}
+      }
+    },
+    "add_printer_manual": {
+      "args": {
+        "name": {},
+        "uri": {},
+        "driver": {
+          "allow_empty": true
+        },
+        "ppd": {
+          "allow_empty": true
+        },
+        "description": {
+          "allow_empty": true
+        },
+        "location": {
+          "allow_empty": true
+        },
+        "options": {
+          "allow_empty": true
+        }
+      },
+      "readback": {
+        "action": "list_printers",
+        "args": {}
+      }
+    },
+    "remove_printer": {
+      "args": {
+        "name": {
+          "list": "list_printers.printers"
+        }
+      },
+      "confirm_target": "name",
+      "readback": {
+        "action": "list_printers",
+        "args": {}
+      }
+    },
+    "set_default_printer": {
+      "args": {
+        "name": {
+          "list": "list_printers.printers"
+        }
+      },
+      "readback": {
+        "action": "list_printers",
+        "args": {}
+      }
+    },
+    "set_printer_options": {
+      "args": {
+        "name": {
+          "list": "list_printers.printers"
+        },
+        "options": {}
+      },
+      "readback": {
+        "action": "list_printers",
+        "args": {}
+      }
+    },
+    "pause_printer": {
+      "args": {
+        "name": {
+          "list": "list_printers.printers"
+        },
+        "pause": {}
+      },
+      "readback": {
+        "action": "list_printers",
+        "args": {}
+      }
+    },
+    "cancel_printer_jobs": {
+      "args": {
+        "printer": {
+          "list": "list_printers.printers"
+        }
+      },
+      "confirm_target": "printer",
+      "readback": {
+        "action": "printer_jobs",
+        "args": {
+          "printer": "printer"
+        }
+      }
+    },
+    "get_scanner_config": {
+      "args": {}
+    },
+    "set_scanner_device": {
+      "args": {
+        "name": {},
+        "address": {},
+        "protocol": {
+          "choices": [
+            "WSD",
+            "eSCL"
+          ]
+        }
+      },
+      "readback": {
+        "action": "get_scanner_config",
+        "args": {}
+      }
+    },
+    "remove_scanner_device": {
+      "args": {
+        "name": {
+          "list": "get_scanner_config.devices"
+        }
+      },
+      "confirm_target": "name",
+      "readback": {
+        "action": "get_scanner_config",
+        "args": {}
+      }
+    },
+    "set_scanner_discovery": {
+      "args": {
+        "enabled": {}
+      },
+      "readback": {
+        "action": "get_scanner_config",
+        "args": {}
+      }
+    },
+    "get_firewall": {
+      "args": {}
+    },
+    "set_default_firewall_zone": {
+      "args": {
+        "zone": {
+          "list": "get_firewall.zones"
+        }
+      },
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "add_firewall_service": {
+      "args": {
+        "zone": {
+          "list": "get_firewall.zones"
+        },
+        "service": {
+          "list": "get_firewall.services"
+        }
+      },
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "remove_firewall_service": {
+      "args": {
+        "zone": {
+          "list": "get_firewall.zones"
+        },
+        "service": {
+          "list": "get_firewall.services"
+        }
+      },
+      "confirm_target": "service",
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "add_firewall_port": {
+      "args": {
+        "zone": {
+          "list": "get_firewall.zones"
+        },
+        "port": {}
+      },
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "remove_firewall_port": {
+      "args": {
+        "zone": {
+          "list": "get_firewall.zones"
+        },
+        "port": {}
+      },
+      "confirm_target": "port",
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "set_firewall_enabled": {
+      "args": {
+        "enabled": {}
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "create_firewall_service": {
+      "args": {
+        "service": {},
+        "ports": {}
+      },
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "delete_firewall_service": {
+      "args": {
+        "service": {
+          "list": "get_firewall.services"
+        }
+      },
+      "confirm_target": "service",
+      "readback": {
+        "action": "get_firewall",
+        "args": {}
+      }
+    },
+    "reload_firewall": {
+      "args": {},
+      "readback": "none"
+    },
+    "list_services": {
+      "args": {}
+    },
+    "service_action": {
+      "args": {
+        "name": {
+          "list": "list_services.services"
+        },
+        "op": {}
+      },
+      "readback": {
+        "action": "list_services",
+        "args": {}
+      }
+    },
+    "format_disk": {
+      "args": {
+        "device": {
+          "list": "list_disks.devices"
+        },
+        "fstype": {
+          "choices": [
+            "ext4",
+            "xfs",
+            "btrfs",
+            "vfat",
+            "exfat",
+            "f2fs",
+            "ntfs"
+          ]
+        },
+        "confirm_device": {
+          "derived_from": "device"
+        }
+      },
+      "confirm_target": "device",
+      "readback": {
+        "action": "list_disks",
+        "args": {}
+      }
+    },
+    "partition_create": {
+      "args": {
+        "device": {
+          "list": "list_disks.devices"
+        },
+        "start_mib": {
+          "min": 1
+        },
+        "end_mib": {
+          "min": 1
+        },
+        "confirm_device": {
+          "derived_from": "device"
+        }
+      },
+      "confirm_target": "device",
+      "readback": {
+        "action": "list_disks",
+        "args": {}
+      }
+    },
+    "partition_delete": {
+      "args": {
+        "device": {
+          "list": "list_disks.devices"
+        },
+        "number": {
+          "min": 1
+        },
+        "confirm_device": {
+          "derived_from": "device"
+        }
+      },
+      "confirm_target": "device",
+      "readback": {
+        "action": "list_disks",
+        "args": {}
+      }
+    },
+    "list_disks": {
+      "args": {}
+    },
+    "mount_disk": {
+      "args": {
+        "device": {
+          "list": "list_disks.devices"
+        }
+      },
+      "readback": {
+        "action": "list_disks",
+        "args": {}
+      }
+    },
+    "unmount_disk": {
+      "args": {
+        "device": {
+          "list": "list_disks.devices"
+        }
+      },
+      "confirm_target": "device",
+      "readback": {
+        "action": "list_disks",
+        "args": {}
+      }
+    },
+    "get_bluetooth": {
+      "args": {}
+    },
+    "set_bluetooth_power": {
+      "args": {
+        "on": {}
+      },
+      "readback": {
+        "action": "get_bluetooth",
+        "args": {}
+      }
+    },
+    "scan_bluetooth": {
+      "args": {},
+      "readback": {
+        "action": "get_bluetooth",
+        "args": {}
+      }
+    },
+    "bluetooth_action": {
+      "args": {
+        "address": {
+          "list": "get_bluetooth.devices"
+        },
+        "op": {}
+      },
+      "readback": {
+        "action": "get_bluetooth",
+        "args": {}
+      }
+    },
+    "get_network": {
+      "args": {}
+    },
+    "set_wifi_enabled": {
+      "args": {
+        "enabled": {}
+      },
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "connect_wifi": {
+      "args": {
+        "ssid": {},
+        "password": {
+          "secret": true,
+          "allow_empty": true
+        }
+      },
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "connect_network": {
+      "args": {
+        "device": {
+          "list": "get_network.devices"
+        }
+      },
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "disconnect_network": {
+      "args": {
+        "device": {
+          "list": "get_network.devices"
+        }
+      },
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "forget_network": {
+      "args": {
+        "connection": {
+          "list": "get_network.connections"
+        }
+      },
+      "confirm_target": "connection",
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "set_network_connection": {
+      "args": {
+        "connection": {
+          "list": "get_network.connections"
+        },
+        "up": {}
+      },
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "set_network_ipv4": {
+      "args": {
+        "connection": {
+          "list": "get_network.connections"
+        },
+        "method": {
+          "choices": [
+            "dhcp",
+            "static"
+          ]
+        },
+        "addresses": {},
+        "gateway": {},
+        "dns": {}
+      },
+      "confirm_target": "connection",
+      "readback": {
+        "action": "get_network",
+        "args": {}
+      }
+    },
+    "list_snapshots": {
+      "args": {}
+    },
+    "stats": {
+      "args": {}
+    },
+    "create_snapshot": {
+      "args": {
+        "section": {}
+      },
+      "readback": {
+        "action": "list_snapshots",
+        "args": {}
+      }
+    },
+    "restore_snapshot": {
+      "args": {
+        "snapshot": {
+          "list": "list_snapshots.snapshots"
+        },
+        "target": {},
+        "dry_run": {}
+      },
+      "confirm_target": "target",
+      "readback": "none"
+    },
+    "get_btrbk_config": {
+      "args": {}
+    },
+    "init_btrbk_config": {
+      "args": {},
+      "readback": {
+        "action": "get_btrbk_config",
+        "args": {}
+      }
+    },
+    "set_btrbk_config": {
+      "args": {
+        "settings": {}
+      },
+      "readback": {
+        "action": "get_btrbk_config",
+        "args": {}
+      }
+    },
+    "delete_snapshot": {
+      "args": {
+        "snapshot": {
+          "list": "list_snapshots.snapshots"
+        }
+      },
+      "confirm_target": "snapshot",
+      "readback": {
+        "action": "list_snapshots",
+        "args": {}
+      }
+    },
+    "delete_snapshots": {
+      "args": {
+        "sources": {
+          "list": "list_snapshots.sources"
+        }
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "list_snapshots",
+        "args": {}
+      }
+    },
+    "list_users": {
+      "args": {}
+    },
+    "create_user": {
+      "args": {
+        "name": {},
+        "fullname": {
+          "allow_empty": true
+        },
+        "admin": {}
+      },
+      "readback": {
+        "action": "list_users",
+        "args": {}
+      }
+    },
+    "delete_user": {
+      "args": {
+        "uid": {
+          "list": "list_users.users",
+          "min": 1000
+        },
+        "remove_files": {}
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "list_users",
+        "args": {}
+      }
+    },
+    "set_password": {
+      "args": {
+        "uid": {
+          "list": "list_users.users",
+          "min": 1000
+        },
+        "new_password": {
+          "secret": true
+        }
+      },
+      "confirm_target": "confirm_word",
+      "readback": "none"
+    },
+    "list_groups": {
+      "args": {}
+    },
+    "set_groups": {
+      "args": {
+        "uid": {
+          "list": "list_users.users",
+          "min": 1000
+        },
+        "groups": {
+          "list": "list_groups.groups"
+        }
+      },
+      "readback": {
+        "action": "list_groups",
+        "args": {}
+      }
+    },
+    "get_niri_config": {
+      "args": {}
+    },
+    "validate_niri_config": {
+      "args": {
+        "proposed": {
+          "multiline": true
+        }
+      }
+    },
+    "set_niri_section": {
+      "args": {
+        "section": {},
+        "value": {}
+      },
+      "readback": {
+        "action": "get_niri_config",
+        "args": {}
+      }
+    },
+    "theme_detect": {
+      "args": {}
+    },
+    "theme_get": {
+      "args": {}
+    },
+    "theme_apply": {
+      "args": {
+        "show_minimize": {}
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "theme_get",
+        "args": {}
+      }
+    },
+    "log_list": {
+      "args": {}
+    },
+    "log_read": {
+      "args": {
+        "file": {
+          "list": "log_list.files"
+        },
+        "lines": {
+          "min": 1,
+          "max": 10000
+        },
+        "cursor": {}
+      }
+    },
+    "log_search": {
+      "args": {
+        "file": {
+          "list": "log_list.files"
+        },
+        "query": {},
+        "limit": {
+          "min": 1
+        }
+      }
+    },
+    "crontab_get": {
+      "args": {}
+    },
+    "crontab_set": {
+      "args": {
+        "content": {
+          "allow_empty": true,
+          "multiline": true
+        }
+      },
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "crontab_get",
+        "args": {}
+      }
+    },
+    "booster_config_get": {
+      "args": {}
+    },
+    "booster_config_set": {
+      "args": {
+        "keys": {
+          "not_secret": true
+        }
+      },
+      "readback": {
+        "action": "booster_config_get",
+        "args": {}
+      }
+    },
+    "booster_regenerate": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": "none"
+    },
+    "apparmor_status": {
+      "args": {}
+    },
+    "apparmor_set_mode": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        },
+        "mode": {
+          "choices": [
+            "enforce",
+            "complain",
+            "disable",
+            "enable"
+          ]
+        }
+      },
+      "confirm_target": "path",
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_load": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        }
+      },
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_check": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        }
+      }
+    },
+    "apparmor_remove": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        }
+      },
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_reload_all": {
+      "args": {},
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_unconfined": {
+      "args": {}
+    },
+    "apparmor_remove_unknown": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_profile_get": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        }
+      }
+    },
+    "apparmor_profile_set": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        },
+        "content": {
+          "multiline": true
+        }
+      },
+      "readback": {
+        "action": "apparmor_profile_get",
+        "args": {
+          "path": "path"
+        }
+      }
+    },
+    "apparmor_notifications_enable": {
+      "args": {},
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_cleanprof": {
+      "args": {
+        "name": {
+          "list": "apparmor_status.profiles"
+        }
+      },
+      "confirm_target": "name",
+      "readback": {
+        "action": "apparmor_status",
+        "args": {}
+      }
+    },
+    "apparmor_autodep": {
+      "args": {
+        "path": {
+          "list": "apparmor_status.profiles"
+        }
+      },
+      "readback": {
+        "action": "apparmor_profile_get",
+        "args": {
+          "path": "path"
+        }
+      }
+    },
+    "apparmor_features_abi": {
+      "args": {}
+    },
+    "apparmor_decode": {
+      "args": {
+        "hex": {}
+      }
+    },
+    "apparmor_easyprof": {
+      "args": {
+        "binary": {},
+        "template": {},
+        "policy_groups": {}
+      }
+    },
+    "apparmor_easyprof_list": {
+      "args": {
+        "what": {
+          "choices": [
+            "templates",
+            "policy_groups"
+          ]
+        }
+      }
+    }
+  }
+}

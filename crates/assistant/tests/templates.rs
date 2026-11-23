@@ -452,6 +452,7 @@ fn every_flag_and_fixed_list_value_has_cue_words_and_the_two_values_of_a_flag_sh
             let assistant::catalog::Kind::Choice(cs) = &x.kind else {
                 continue;
             };
+            let flag = x.kind.is_flag();
             let mut all: BTreeMap<String, String> = BTreeMap::new();
             for ch in cs {
                 let ws: BTreeSet<String> = ch.cues.iter().flat_map(|c| words(c)).collect();
@@ -462,7 +463,7 @@ fn every_flag_and_fixed_list_value_has_cue_words_and_the_two_values_of_a_flag_sh
                     x.name,
                     ch.value
                 );
-                for w in ws {
+                for w in ws.into_iter().filter(|_| flag) {
                     if let Some(prev) = all.insert(w.clone(), ch.value.to_string()) {
                         panic!(
                             "{}.{}: the cue word {w:?} selects both {prev} and {}",

@@ -1,14 +1,510 @@
 //! The data rules of the contract, each a function of the catalog that returns what it finds wrong.
+//! `assistant check` runs them all; the tests run each one and also break the data on purpose.
 
-use crate::catalog::Catalog;
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value;
+
+use crate::catalog::{
+    ActionInfo, Catalog, Class, Consequence, Kind, ReadbackSpec, Segment, UI_KEYS,
+};
 
 pub type Rule = fn(&Catalog) -> Vec<String>;
 
-pub const RULES: &[(&str, Rule)] = &[];
+pub const RULES: &[(&str, Rule)] = &[
+    ("coverage", coverage),
+    ("slots", slots),
+    ("skeletons", skeletons),
+    ("hygiene", hygiene),
+    ("destructive", destructive),
+    ("consequences", consequences),
+    ("readbacks", readbacks),
+    ("secrets", secrets),
+    ("default_effects", default_effects),
+    ("cues", cues),
+    ("positions", positions),
+    ("lists", lists),
+    ("ui", ui),
+    ("modules", modules),
+];
 
 pub fn check_all(cat: &Catalog) -> Vec<String> {
     RULES
         .iter()
         .flat_map(|(name, f)| f(cat).into_iter().map(move |m| format!("{name}: {m}")))
         .collect()
+}
+
+/// The stems of the contract's secret cue words ("Prompt injection", item 5).
+pub const SECRET_STEMS: &[&str] = &[
+    "pass",
+    "pwd",
+    "passwd",
+    "key",
+    "token",
+    "secret",
+    "psk",
+    "pin",
+    "credential",
+    "cred",
+    "auth",
+];
+
+fn name_words(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// An argument whose name holds a secret cue word.
+pub fn name_holds_secret_cue(name: &str) -> bool {
+    name_words(name)
+        .iter()
+        .any(|w| w == "pw" || SECRET_STEMS.iter().any(|s| w.contains(s)))
+}
+
+fn slot_names(a: &ActionInfo) -> Vec<&str> {
+    a.segments
+        .iter()
+        .filter_map(|s| match s {
+            Segment::Slot(n) => Some(n.as_str()),
+            Segment::Text(_) => None,
+        })
+        .collect()
+}
+
+fn coverage(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        if a.sentence.trim().is_empty() {
+            out.push(format!("{} has no sentence", a.name));
+        }
+        for x in &a.args {
+            match &x.derived_from {
+                Some(from) if a.arg(from).is_none() => out.push(format!(
+                    "{}.{} copies {from}, which does not exist",
+                    a.name, x.name
+                )),
+                Some(_) => {}
+                None if x.ask.trim().is_empty() => {
+                    out.push(format!("{}.{} has no question", a.name, x.name))
+                }
+                None => {}
+            }
+            if let Kind::Number { min, max } | Kind::NumberList { min, max } = &x.kind {
+                if min > max {
+                    out.push(format!("{}.{}: minimum above maximum", a.name, x.name));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn slots(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        let slots = slot_names(a);
+        let set: BTreeSet<&str> = slots.iter().copied().collect();
+        if set.len() != slots.len() {
+            out.push(format!("{}: a slot is used twice", a.name));
+        }
+        for x in a.args.iter().filter(|x| x.derived_from.is_none()) {
+            if !set.contains(x.name.as_str()) {
+                out.push(format!(
+                    "{}: the template has no slot for {}",
+                    a.name, x.name
+                ));
+            }
+        }
+        for s in &set {
+            if !a
+                .args
+                .iter()
+                .any(|x| x.name == *s && x.derived_from.is_none())
+            {
+                out.push(format!("{}: the slot {{{s}}} has no argument", a.name));
+            }
+        }
+    }
+    out
+}
+
+fn skeletons(cat: &Catalog) -> Vec<String> {
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        let sk = cat.skeleton(&a.name);
+        if let Some(other) = seen.insert(sk.clone(), &a.name) {
+            out.push(format!("{other} and {} share the skeleton {sk:?}", a.name));
+        }
+    }
+    out
+}
+
+fn bad_text(t: &str) -> Option<char> {
+    ['[', ']', '\u{2039}', '\u{203A}', '{', '}', '\n', '\r']
+        .into_iter()
+        .find(|c| t.contains(*c))
+}
+
+fn hygiene(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        let mut texts: Vec<&str> = a
+            .segments
+            .iter()
+            .filter_map(|s| match s {
+                Segment::Text(t) => Some(t.as_str()),
+                Segment::Slot(_) => None,
+            })
+            .collect();
+        match &a.consequence {
+            Some(Consequence::Line(l)) => texts.push(l),
+            Some(Consequence::ByValue { lines, .. }) => {
+                texts.extend(lines.iter().filter_map(|(_, l)| l.as_deref()))
+            }
+            _ => {}
+        }
+        texts.extend(a.args.iter().filter_map(|x| x.default_effect.as_deref()));
+        for t in texts {
+            if let Some(c) = bad_text(t) {
+                out.push(format!("{}: {t:?} holds {c:?}", a.name));
+            }
+        }
+        if a.args.iter().any(|x| x.name == "hidden") {
+            out.push(format!("{}: an argument is named hidden", a.name));
+        }
+    }
+    out
+}
+
+fn destructive(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
+    for a in cat.actions() {
+        if !a.destructive {
+            if a.confirm_target.is_some() || a.confirm_word.is_some() {
+                out.push(format!(
+                    "{} is not destructive and names a confirmation",
+                    a.name
+                ));
+            }
+            continue;
+        }
+        match a.confirm_target.as_deref() {
+            None => out.push(format!("{} has no confirm_target", a.name)),
+            Some("confirm_word") => {}
+            Some(t) => match a.arg(t) {
+                None => out.push(format!("{}: confirm_target {t} is no argument", a.name)),
+                Some(x)
+                    if !matches!(x.kind, Kind::Text | Kind::Number { .. } | Kind::Choice(_))
+                        || x.secret =>
+                {
+                    out.push(format!("{}: {t} cannot be typed again", a.name));
+                }
+                Some(_) => {}
+            },
+        }
+        match a.confirm_word.as_deref() {
+            None => out.push(format!("{} has no confirm_word", a.name)),
+            Some(w) if w.is_empty() || !w.chars().all(|c| c.is_ascii_lowercase()) => {
+                out.push(format!(
+                    "{}: confirm_word {w:?} is not one plain word",
+                    a.name
+                ));
+            }
+            Some(w) => {
+                if let Some(other) = seen.insert(w, &a.name) {
+                    out.push(format!("{other} and {} share the confirm_word {w}", a.name));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn consequences(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions().iter().filter(|a| !a.read_only) {
+        match &a.consequence {
+            None => out.push(format!(
+                "{} has neither a consequence line nor none",
+                a.name
+            )),
+            Some(Consequence::None) => {}
+            Some(Consequence::Line(l)) if l.trim().is_empty() => {
+                out.push(format!("{}: empty consequence", a.name))
+            }
+            Some(Consequence::Line(_)) => {}
+            Some(Consequence::ByValue { arg, lines }) => match a.arg(arg) {
+                Some(x) => {
+                    if let Kind::Choice(cs) = &x.kind {
+                        for c in cs {
+                            if !lines.iter().any(|(v, _)| *v == c.value) {
+                                out.push(format!("{}: no line for {arg}={}", a.name, c.value));
+                            }
+                        }
+                        if !x.required && !lines.iter().any(|(v, _)| v.is_null()) {
+                            out.push(format!("{}: no line for {arg} not set", a.name));
+                        }
+                        for (v, _) in lines {
+                            if !v.is_null() && !cs.iter().any(|c| c.value == *v) {
+                                out.push(format!(
+                                    "{}: a line for {v}, which {arg} cannot be",
+                                    a.name
+                                ));
+                            }
+                        }
+                    } else {
+                        out.push(format!("{}: {arg} is no flag or fixed list", a.name));
+                    }
+                }
+                None => out.push(format!(
+                    "{}: consequence names {arg}, which is no argument",
+                    a.name
+                )),
+            },
+        }
+    }
+    for a in cat.actions().iter().filter(|a| a.read_only) {
+        if a.consequence.is_some() {
+            out.push(format!("{} is a read and has a consequence", a.name));
+        }
+    }
+    out
+}
+
+fn readbacks(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions().iter().filter(|a| !a.read_only) {
+        match &a.readback {
+            None => out.push(format!("{} has neither a readback nor none", a.name)),
+            Some(ReadbackSpec::None) => {}
+            Some(ReadbackSpec::Read(rb)) => {
+                let Some(r) = cat.action(&rb.action) else {
+                    out.push(format!("{}: readback {} does not exist", a.name, rb.action));
+                    continue;
+                };
+                if !r.read_only {
+                    out.push(format!("{}: readback {} is not read-only", a.name, r.name));
+                }
+                if r.module != a.module {
+                    out.push(format!(
+                        "{}: readback {} is of module {}",
+                        a.name, r.name, r.module
+                    ));
+                }
+                for (read_arg, from) in &rb.args {
+                    if r.arg(read_arg).is_none() {
+                        out.push(format!("{}: {} has no argument {read_arg}", a.name, r.name));
+                    }
+                    match a.arg(from) {
+                        None => out.push(format!(
+                            "{}: readback takes {from}, which the action lacks",
+                            a.name
+                        )),
+                        Some(x) if x.secret => {
+                            out.push(format!("{}: readback takes the secret {from}", a.name))
+                        }
+                        Some(_) => {}
+                    }
+                }
+                for x in r.args.iter().filter(|x| x.required) {
+                    if !rb.args.contains_key(&x.name) {
+                        out.push(format!(
+                            "{}: required {} of {} is not taken from the action",
+                            a.name, x.name, r.name
+                        ));
+                    }
+                }
+                if r.args
+                    .iter()
+                    .any(|x| x.secret && rb.args.contains_key(&x.name))
+                {
+                    out.push(format!("{}: the readback takes a secret argument", a.name));
+                }
+            }
+        }
+    }
+    for a in cat.actions().iter().filter(|a| a.read_only) {
+        if a.readback.is_some() {
+            out.push(format!("{} is a read and has a readback", a.name));
+        }
+    }
+    out
+}
+
+fn secrets(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        for x in &a.args {
+            if x.secret && x.not_secret {
+                out.push(format!(
+                    "{}.{} is both secret and not_secret",
+                    a.name, x.name
+                ));
+            }
+            if name_holds_secret_cue(&x.name) && !(x.secret || x.not_secret) {
+                out.push(format!(
+                    "{}.{} holds a secret cue word and is neither secret nor not_secret",
+                    a.name, x.name
+                ));
+            }
+            if x.secret && x.cues.is_empty() {
+                out.push(format!(
+                    "{}.{} is secret and lists none of the usual spellings of its name",
+                    a.name, x.name
+                ));
+            }
+            if x.secret && x.list.is_some() {
+                out.push(format!("{}.{}: a secret has no list", a.name, x.name));
+            }
+        }
+    }
+    out
+}
+
+const PLACEHOLDERS: &[&str] = &[
+    "", "todo", "tbd", "default", "none", "n/a", "-", "unknown", "nothing",
+];
+
+fn default_effects(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions().iter().filter(|a| !a.read_only) {
+        for x in a
+            .args
+            .iter()
+            .filter(|x| !x.required && x.derived_from.is_none())
+        {
+            match x.default_effect.as_deref() {
+                None => out.push(format!(
+                    "{}.{} is optional and has no default_effect",
+                    a.name, x.name
+                )),
+                Some(d)
+                    if d.split_whitespace().count() < 3
+                        || PLACEHOLDERS.contains(&d.trim().to_lowercase().as_str()) =>
+                {
+                    out.push(format!(
+                        "{}.{}: default_effect {d:?} says nothing",
+                        a.name, x.name
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    out
+}
+
+fn cues(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        for x in &a.args {
+            let Kind::Choice(cs) = &x.kind else { continue };
+            let mut seen: BTreeMap<&str, &Value> = BTreeMap::new();
+            for c in cs {
+                if c.cues.is_empty() {
+                    out.push(format!(
+                        "{}.{}: the value {} has no cue word",
+                        a.name, x.name, c.value
+                    ));
+                }
+                if x.kind.is_flag() {
+                    for w in &c.cues {
+                        if let Some(prev) = seen.insert(w, &c.value) {
+                            out.push(format!(
+                                "{}.{}: the cue word {w:?} selects both {prev} and {}",
+                                a.name, x.name, c.value
+                            ));
+                        }
+                    }
+                }
+            }
+            let labels: BTreeSet<&str> = cs.iter().map(|c| c.label.as_str()).collect();
+            if labels.len() != cs.len() {
+                out.push(format!("{}.{}: two values share a label", a.name, x.name));
+            }
+        }
+    }
+    out
+}
+
+fn positions(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        let grounded: Vec<_> = a
+            .args
+            .iter()
+            .filter(|x| x.derived_from.is_none() && !x.secret)
+            .collect();
+        for class in [Class::Text, Class::Number] {
+            let same: Vec<_> = grounded
+                .iter()
+                .filter(|x| x.kind.class() == class)
+                .collect();
+            if same.len() >= 2 {
+                for x in same {
+                    if x.cues.is_empty() {
+                        out.push(format!(
+                            "{}.{} shares its type with another argument and has no cue words",
+                            a.name, x.name
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn lists(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        for x in &a.args {
+            let Some(key) = &x.list else { continue };
+            let read = key.split('.').next().unwrap_or("");
+            match cat.action(read) {
+                None => out.push(format!("{}.{}: list {key} names no action", a.name, x.name)),
+                Some(r) if !r.read_only || r.module != a.module => {
+                    out.push(format!(
+                        "{}.{}: {read} is no read of module {}",
+                        a.name, x.name, a.module
+                    ));
+                }
+                Some(_) => {}
+            }
+            if !key.contains('.') {
+                out.push(format!("{}.{}: list {key} has no `.what`", a.name, x.name));
+            }
+        }
+    }
+    out
+}
+
+fn ui(cat: &Catalog) -> Vec<String> {
+    UI_KEYS
+        .iter()
+        .filter(|k| cat.ui.get(**k).is_none_or(|v| v.trim().is_empty()))
+        .map(|k| format!("the language file has no text for {k}"))
+        .collect()
+}
+
+fn modules(cat: &Catalog) -> Vec<String> {
+    let mut out: Vec<String> = cat
+        .modules()
+        .iter()
+        .filter(|m| {
+            cat.module_labels
+                .get(*m)
+                .is_none_or(|l| l.trim().is_empty())
+        })
+        .map(|m| format!("no label for module {m}"))
+        .collect();
+    if cat.stopwords.len() < 10 {
+        out.push("the stopword list is missing or too short".into());
+    }
+    out
 }

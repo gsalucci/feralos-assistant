@@ -2,10 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use unicode_script::Script;
 
-use crate::catalog::{Args, Call, Catalog};
+use crate::catalog::{ArgInfo, Args, Call, Catalog, Consequence, Kind, Segment};
+use crate::escape::{escape, escape_with, fence, unescape, NonAscii, CLOSE, OPEN};
 use crate::lists::SystemLists;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,51 +35,348 @@ pub struct Parsed {
     pub unset: BTreeSet<String>,
 }
 
+const LIST_SEP: &str = ", ";
+
+/// How the characters of this argument's values are shown.
+pub(crate) fn mode_for(arg: &ArgInfo, opts: &RenderOptions) -> NonAscii {
+    if arg.list.is_some() {
+        NonAscii::Always
+    } else {
+        NonAscii::OutsideScript(opts.usual_script)
+    }
+}
+
+fn item(s: &str, mode: NonAscii, extra: &[char]) -> String {
+    escape_with(s, mode, extra)
+}
+
+/// The escaped text of one value, without its fence; `Err` when the value is not of the kind.
+fn value_text(arg: &ArgInfo, v: &Value, mode: NonAscii) -> Result<String, String> {
+    let bad = || format!("{v} is not a valid value of {}", arg.name);
+    Ok(match &arg.kind {
+        Kind::Text => escape(v.as_str().ok_or_else(bad)?, mode),
+        Kind::TextList => {
+            let items = v.as_array().ok_or_else(bad)?;
+            let mut out = Vec::new();
+            for x in items {
+                out.push(item(x.as_str().ok_or_else(bad)?, mode, &[',']));
+            }
+            out.join(LIST_SEP)
+        }
+        Kind::Number { .. } => v.as_u64().ok_or_else(bad)?.to_string(),
+        Kind::NumberList { .. } => {
+            let items = v.as_array().ok_or_else(bad)?;
+            let mut out = Vec::new();
+            for x in items {
+                out.push(x.as_u64().ok_or_else(bad)?.to_string());
+            }
+            out.join(LIST_SEP)
+        }
+        Kind::Choice(cs) => escape(
+            &cs.iter().find(|c| c.value == *v).ok_or_else(bad)?.label,
+            NonAscii::Never,
+        ),
+        Kind::Settings { .. } => {
+            let o = v.as_object().ok_or_else(bad)?;
+            let mut entries: Vec<(&String, &Value)> = o.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            let mut out = Vec::new();
+            for (k, x) in entries {
+                out.push(format!(
+                    "{}={}",
+                    item(k, mode, &[',', '=']),
+                    item(x.as_str().ok_or_else(bad)?, mode, &[','])
+                ));
+            }
+            out.join(LIST_SEP)
+        }
+        Kind::Json => escape(&serde_json::to_string(v).map_err(|_| bad())?, mode),
+        Kind::Cursor => {
+            let mode_name = v.get("mode").and_then(Value::as_str).ok_or_else(bad)?;
+            match mode_name {
+                "end" => "end".to_string(),
+                "before" | "from" => format!(
+                    "{mode_name} {}",
+                    v.get("offset").and_then(Value::as_u64).ok_or_else(bad)?
+                ),
+                _ => return Err(bad()),
+            }
+        }
+    })
+}
+
+fn split_list(s: &str) -> Vec<&str> {
+    if s.is_empty() {
+        Vec::new()
+    } else {
+        s.split(LIST_SEP).collect()
+    }
+}
+
+fn canonical_number(s: &str) -> Result<u64, String> {
+    let n: u64 = s.parse().map_err(|_| format!("{s:?} is no number"))?;
+    if n.to_string() != s {
+        return Err(format!("{s:?} is not written canonically"));
+    }
+    Ok(n)
+}
+
+/// The value of one fenced text, by the kind of the argument.
+fn parse_value(arg: &ArgInfo, raw: &str) -> Result<Value, String> {
+    Ok(match &arg.kind {
+        Kind::Text => json!(unescape(raw)?),
+        Kind::TextList => {
+            let mut out = Vec::new();
+            for x in split_list(raw) {
+                out.push(json!(unescape(x)?));
+            }
+            Value::Array(out)
+        }
+        Kind::Number { .. } => json!(canonical_number(raw)?),
+        Kind::NumberList { .. } => {
+            let mut out = Vec::new();
+            for x in split_list(raw) {
+                out.push(json!(canonical_number(x)?));
+            }
+            Value::Array(out)
+        }
+        Kind::Choice(cs) => {
+            let label = unescape(raw)?;
+            cs.iter()
+                .find(|c| c.label == label)
+                .ok_or_else(|| format!("{label:?} is no value of {}", arg.name))?
+                .value
+                .clone()
+        }
+        Kind::Settings { .. } => {
+            let mut m = serde_json::Map::new();
+            for x in split_list(raw) {
+                let (k, v) = x.split_once('=').ok_or("a setting without =")?;
+                m.insert(unescape(k)?, json!(unescape(v)?));
+            }
+            Value::Object(m)
+        }
+        Kind::Json => serde_json::from_str(&unescape(raw)?).map_err(|e| e.to_string())?,
+        Kind::Cursor => {
+            let text = unescape(raw)?;
+            match text.split_once(' ') {
+                None if text == "end" => json!({"mode": "end"}),
+                Some((m @ ("before" | "from"), n)) => {
+                    json!({"mode": m, "offset": canonical_number(n)?})
+                }
+                _ => return Err(format!("{text:?} is no position")),
+            }
+        }
+    })
+}
+
 impl Catalog {
+    fn info(&self, call: &Call) -> Option<&crate::catalog::ActionInfo> {
+        self.action(&call.action)
+    }
+
     /// The sentence of the action with its values fenced, secrets as `[hidden]`, slots without a
     /// value as `[name]`.
-    pub fn render(&self, _call: &Call, _opts: &RenderOptions) -> String {
-        todo!()
+    pub fn render(&self, call: &Call, opts: &RenderOptions) -> String {
+        let Some(a) = self.info(call) else {
+            return format!("[unknown action {}]", call.action);
+        };
+        let mut out = String::new();
+        for seg in &a.segments {
+            match seg {
+                Segment::Text(t) => out.push_str(t),
+                Segment::Slot(name) => {
+                    let arg = a.arg(name);
+                    match (arg, call.args.get(name)) {
+                        (Some(arg), Some(_)) if arg.secret => out.push_str("[hidden]"),
+                        (Some(arg), Some(v)) => match value_text(arg, v, mode_for(arg, opts)) {
+                            Ok(t) => {
+                                out.push(OPEN);
+                                out.push_str(&t);
+                                out.push(CLOSE);
+                            }
+                            // shown as it is, so that nothing wrong is hidden behind a blank
+                            Err(_) => {
+                                out.push_str(&fence(&format!("invalid: {v}"), NonAscii::Always))
+                            }
+                        },
+                        _ => out.push_str(&format!("[{name}]")),
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The one authored consequence line that applies to these values, if any.
-    pub fn consequence_line(&self, _call: &Call) -> Option<String> {
-        todo!()
+    pub fn consequence_line(&self, call: &Call) -> Option<String> {
+        let a = self.info(call)?;
+        match a.consequence.as_ref()? {
+            Consequence::None => None,
+            Consequence::Line(l) => Some(l.clone()),
+            Consequence::ByValue { arg, lines } => {
+                let v = call.args.get(arg).cloned().unwrap_or(Value::Null);
+                lines
+                    .iter()
+                    .find(|(k, _)| *k == v)
+                    .and_then(|(_, l)| l.clone())
+            }
+        }
     }
 
     /// `Showing: ` and the sentence.
-    pub fn showing_line(&self, _call: &Call, _opts: &RenderOptions) -> String {
-        todo!()
+    pub fn showing_line(&self, call: &Call, opts: &RenderOptions) -> String {
+        format!("{} {}", self.say("showing", &[]), self.render(call, opts))
     }
 
     /// The call with its secret and derived arguments removed: what a sentence can show.
-    pub fn visible(&self, _call: &Call) -> Call {
-        todo!()
+    pub fn visible(&self, call: &Call) -> Call {
+        let mut out = Call::new(&call.action);
+        if let Some(a) = self.info(call) {
+            for (k, v) in &call.args {
+                if a.arg(k)
+                    .is_some_and(|x| !x.secret && x.derived_from.is_none())
+                {
+                    out.args.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        out
     }
 
     /// Fill the arguments that copy another one (`confirm_device`).
-    pub fn complete(&self, _call: &Call) -> Call {
-        todo!()
+    pub fn complete(&self, call: &Call) -> Call {
+        let mut out = call.clone();
+        if let Some(a) = self.info(call) {
+            for x in &a.args {
+                if let Some(from) = &x.derived_from {
+                    if let Some(v) = call.args.get(from) {
+                        out.args.insert(x.name.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// One line for the audit log: the sentence, masked. Never holds a secret value.
-    pub fn audit_line(&self, _call: &Call, _opts: &RenderOptions) -> String {
-        todo!()
+    pub fn audit_line(&self, call: &Call, opts: &RenderOptions) -> String {
+        self.render(call, opts)
     }
 
     /// The typed action as JSON for display, secret values replaced by `[hidden]`.
-    pub fn masked_json(&self, _call: &Call) -> Value {
-        todo!()
+    pub fn masked_json(&self, call: &Call) -> Value {
+        let mut o = serde_json::Map::new();
+        o.insert("action".into(), json!(call.action));
+        let a = self.info(call);
+        for (k, v) in &call.args {
+            let secret = a.and_then(|a| a.arg(k)).is_some_and(|x| x.secret);
+            o.insert(
+                k.clone(),
+                if secret { json!("[hidden]") } else { v.clone() },
+            );
+        }
+        Value::Object(o)
     }
 
     /// Cut a rendered sentence at the delimiters and look its skeleton up.
-    pub fn parse(&self, _sentence: &str) -> Result<Parsed, String> {
-        todo!()
+    pub fn parse(&self, sentence: &str) -> Result<Parsed, String> {
+        enum Tok {
+            Value(String),
+            Hidden,
+            Unset(String),
+        }
+        let mut skeleton = String::new();
+        let mut toks = Vec::new();
+        let mut chars = sentence.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                OPEN => {
+                    let mut inner = String::new();
+                    loop {
+                        match chars.next() {
+                            Some(CLOSE) => break,
+                            Some(OPEN) | None => return Err("a fence that does not close".into()),
+                            Some(x) => inner.push(x),
+                        }
+                    }
+                    toks.push(Tok::Value(inner));
+                    skeleton.push_str("{}");
+                }
+                CLOSE => return Err("a closing delimiter outside a fence".into()),
+                '[' => {
+                    let mut name = String::new();
+                    loop {
+                        match chars.next() {
+                            Some(']') => break,
+                            Some(x) if x.is_ascii_lowercase() || x.is_ascii_digit() || x == '_' => {
+                                name.push(x)
+                            }
+                            _ => return Err("a bracket that is no slot marker".into()),
+                        }
+                    }
+                    if name.is_empty() {
+                        return Err("an empty slot marker".into());
+                    }
+                    toks.push(if name == "hidden" {
+                        Tok::Hidden
+                    } else {
+                        Tok::Unset(name)
+                    });
+                    skeleton.push_str("{}");
+                }
+                other => skeleton.push(other),
+            }
+        }
+        let idx = *self
+            .skeletons
+            .get(&skeleton)
+            .ok_or_else(|| format!("no action has the skeleton {skeleton:?}"))?;
+        let a = &self.actions[idx];
+        let slots: Vec<&String> = a
+            .segments
+            .iter()
+            .filter_map(|s| match s {
+                Segment::Slot(n) => Some(n),
+                Segment::Text(_) => None,
+            })
+            .collect();
+        if slots.len() != toks.len() {
+            return Err("the number of slots differs".into());
+        }
+        let mut parsed = Parsed {
+            action: a.name.clone(),
+            args: Args::new(),
+            hidden: BTreeSet::new(),
+            unset: BTreeSet::new(),
+        };
+        for (name, tok) in slots.into_iter().zip(toks) {
+            let arg = a.arg(name).ok_or("a slot without an argument")?;
+            match tok {
+                Tok::Value(raw) => {
+                    if arg.secret {
+                        return Err(format!("{name} is secret and cannot show a value"));
+                    }
+                    parsed.args.insert(name.clone(), parse_value(arg, &raw)?);
+                }
+                Tok::Hidden if arg.secret => {
+                    parsed.hidden.insert(name.clone());
+                }
+                Tok::Hidden => return Err(format!("{name} is not secret")),
+                Tok::Unset(n) if n == *name => {
+                    parsed.unset.insert(n);
+                }
+                Tok::Unset(n) => return Err(format!("[{n}] stands where {name} belongs")),
+            }
+        }
+        Ok(parsed)
     }
 
-    /// The skeleton of every action: its sentence with each slot replaced by `{}`.
-    pub fn skeleton(&self, _action: &str) -> String {
-        todo!()
+    /// The skeleton of an action: its sentence with each slot replaced by `{}`.
+    pub fn skeleton(&self, action: &str) -> String {
+        self.action(action)
+            .map(|a| crate::catalog::skeleton_of(&a.segments))
+            .unwrap_or_default()
     }
 }
 
@@ -93,12 +391,86 @@ pub struct ConfirmInputs<'a> {
 impl Catalog {
     /// Everything a confirmation is bound to: sentence, consequence, dropped arguments, list
     /// notes, repeat line, and for a destructive action the notice and what to type.
-    pub fn confirmation_body(&self, _call: &Call, _inputs: &ConfirmInputs<'_>) -> String {
-        todo!()
+    pub fn confirmation_body(&self, call: &Call, inputs: &ConfirmInputs<'_>) -> String {
+        let Some(a) = self.info(call) else {
+            return String::new();
+        };
+        let mut lines = vec![self.render(call, &inputs.opts)];
+        lines.extend(self.consequence_line(call));
+        for x in a
+            .args
+            .iter()
+            .filter(|x| !x.required && x.derived_from.is_none() && !call.args.contains_key(&x.name))
+        {
+            if let Some(effect) = &x.default_effect {
+                lines.push(self.say("not_set_line", &[("arg", &x.name), ("effect", effect)]));
+            }
+        }
+        for x in &a.args {
+            let (Some(key), Some(v)) = (&x.list, call.args.get(&x.name)) else {
+                continue;
+            };
+            lines.push(match inputs.lists.entries(key) {
+                None => self.say("list_unchecked", &[("arg", &x.name)]),
+                Some(entries) => {
+                    let wanted: Vec<&Value> = match v {
+                        Value::Array(items) => items.iter().collect(),
+                        one => vec![one],
+                    };
+                    let names: Option<Vec<String>> = wanted
+                        .iter()
+                        .map(|w| {
+                            entries
+                                .iter()
+                                .find(|e| e.value == **w)
+                                .map(|e| fence(&e.name, NonAscii::Always))
+                        })
+                        .collect();
+                    match names {
+                        Some(n) => self.say(
+                            "list_found",
+                            &[("arg", &x.name), ("names", &n.join(LIST_SEP))],
+                        ),
+                        None => self.say("list_missing", &[("arg", &x.name)]),
+                    }
+                }
+            });
+        }
+        if inputs.repeat {
+            lines.push(self.say("repeat_line", &[]));
+        }
+        if a.destructive {
+            lines.push(self.say("destructive_notice", &[]));
+            if let Some(t) = self.expected_typed(call) {
+                lines.push(self.say(
+                    "type_to_confirm",
+                    &[("value", &fence(&t, NonAscii::Always))],
+                ));
+            }
+        }
+        lines.join("\n")
     }
 
     /// What must be typed to confirm a destructive action, by code point.
-    pub fn expected_typed(&self, _call: &Call) -> Option<String> {
-        todo!()
+    pub fn expected_typed(&self, call: &Call) -> Option<String> {
+        let a = self.info(call)?;
+        if !a.destructive {
+            return None;
+        }
+        let word = a.confirm_word.clone();
+        let target = a.confirm_target.as_deref()?;
+        if target == "confirm_word" {
+            return word;
+        }
+        let arg = a.arg(target)?;
+        let Some(v) = call.args.get(target) else {
+            return word;
+        };
+        match (&arg.kind, v) {
+            (Kind::Text, Value::String(s)) if !s.is_empty() => Some(s.clone()),
+            (Kind::Number { .. }, v) => v.as_u64().map(|n| n.to_string()),
+            (Kind::Choice(cs), v) => cs.iter().find(|c| c.value == *v).map(|c| c.label.clone()),
+            _ => word,
+        }
     }
 }

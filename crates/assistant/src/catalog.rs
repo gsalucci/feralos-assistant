@@ -2,9 +2,10 @@
 //! (what does not depend on a language) and `data/templates/<language>.json` (every word a person
 //! reads). Loaded into one [`Catalog`]. Loading never judges the content; `rules` does.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use serde_json::Value;
+use serde::Deserialize;
+use serde_json::{json, Value};
 
 /// Argument values by name: only the arguments that are sent.
 pub type Args = BTreeMap<String, Value>;
@@ -21,6 +22,7 @@ pub struct Call {
 pub struct Choice {
     pub value: Value,
     pub label: String,
+    /// The listed cue words and the words of the label, minus the stopwords.
     pub cues: Vec<String>,
 }
 
@@ -58,7 +60,17 @@ pub enum Class {
 
 impl Kind {
     pub fn class(&self) -> Class {
-        todo!()
+        match self {
+            Kind::Text | Kind::TextList => Class::Text,
+            Kind::Number { .. } | Kind::NumberList { .. } => Class::Number,
+            Kind::Choice(_) => Class::Choice,
+            Kind::Settings { .. } | Kind::Json | Kind::Cursor => Class::Other,
+        }
+    }
+
+    /// A choice whose values are `true` and `false`.
+    pub fn is_flag(&self) -> bool {
+        matches!(self, Kind::Choice(cs) if cs.iter().all(|c| c.value.is_boolean()))
     }
 }
 
@@ -79,6 +91,8 @@ pub struct ArgInfo {
     /// The argument whose value this one copies (`confirm_device` copies `device`); it has no slot.
     pub derived_from: Option<String>,
     pub allow_empty: bool,
+    /// The text has several lines; the guided form ends them with a line that holds one dot.
+    pub multiline: bool,
     /// The question the guided form asks.
     pub ask: String,
     /// A value that deserializes, from the tool list.
@@ -140,24 +154,415 @@ pub struct Catalog {
     pub language: String,
     pub stopwords: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
+    /// Every sentence and word of the screens that is not an action's own.
+    pub ui: BTreeMap<String, String>,
     pub(crate) actions: Vec<ActionInfo>,
     pub(crate) modules: Vec<String>,
+    pub(crate) skeletons: HashMap<String, usize>,
+}
+
+const TOOLS: &str = include_str!("../../../data/tools.json");
+const STRUCTURE: &str = include_str!("../../../data/templates/structure.json");
+const ENGLISH: &str = include_str!("../../../data/templates/en.json");
+
+#[derive(Deserialize)]
+struct StructureFile {
+    actions: BTreeMap<String, StructAction>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StructAction {
+    #[serde(default)]
+    args: BTreeMap<String, StructArg>,
+    confirm_target: Option<String>,
+    readback: Option<Value>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct StructArg {
+    list: Option<String>,
+    #[serde(default)]
+    secret: bool,
+    #[serde(default)]
+    not_secret: bool,
+    choices: Option<Vec<String>>,
+    min: Option<u64>,
+    max: Option<u64>,
+    derived_from: Option<String>,
+    #[serde(default)]
+    allow_empty: bool,
+    #[serde(default)]
+    multiline: bool,
+}
+
+#[derive(Deserialize)]
+struct LangFile {
+    language: String,
+    #[serde(default)]
+    stopwords: Vec<String>,
+    #[serde(default)]
+    modules: BTreeMap<String, String>,
+    #[serde(default)]
+    ui: BTreeMap<String, String>,
+    #[serde(default)]
+    actions: BTreeMap<String, LangAction>,
+}
+
+#[derive(Deserialize, Default)]
+struct LangAction {
+    #[serde(default)]
+    sentence: String,
+    consequence: Option<Value>,
+    confirm_word: Option<String>,
+    #[serde(default)]
+    args: BTreeMap<String, LangArg>,
+}
+
+#[derive(Deserialize, Default)]
+struct LangArg {
+    #[serde(default)]
+    ask: String,
+    #[serde(default)]
+    cues: Vec<String>,
+    default_effect: Option<String>,
+    #[serde(default)]
+    values: BTreeMap<String, LangValue>,
+}
+
+#[derive(Deserialize, Default)]
+struct LangValue {
+    label: Option<String>,
+    #[serde(default)]
+    cues: Vec<String>,
+}
+
+/// The key under which a choice value is written in the data files: strings as they are,
+/// everything else (`true`, `false`) as its JSON text.
+pub fn value_key(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn words(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+fn segments(sentence: &str) -> Vec<Segment> {
+    let mut out = Vec::new();
+    let mut text = String::new();
+    let mut rest = sentence;
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else {
+            break;
+        };
+        let name = &rest[open + 1..open + close];
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            text.push_str(&rest[..open + close + 1]);
+            rest = &rest[open + close + 1..];
+            continue;
+        }
+        text.push_str(&rest[..open]);
+        if !text.is_empty() {
+            out.push(Segment::Text(std::mem::take(&mut text)));
+        }
+        out.push(Segment::Slot(name.to_string()));
+        rest = &rest[open + close + 1..];
+    }
+    text.push_str(rest);
+    if !text.is_empty() {
+        out.push(Segment::Text(text));
+    }
+    out
+}
+
+fn consequence(spec: &Value, args: &[ArgInfo]) -> Result<Consequence, String> {
+    match spec {
+        Value::String(s) if s == "none" => Ok(Consequence::None),
+        Value::String(s) => Ok(Consequence::Line(s.clone())),
+        Value::Object(o) => {
+            let arg = o
+                .get("by")
+                .and_then(Value::as_str)
+                .ok_or("consequence: no `by`")?
+                .to_string();
+            let lines = o
+                .get("lines")
+                .and_then(Value::as_object)
+                .ok_or("consequence: no `lines`")?;
+            let info = args.iter().find(|a| a.name == arg);
+            let mut out = Vec::new();
+            for (k, v) in lines {
+                let text = v
+                    .as_str()
+                    .ok_or_else(|| format!("consequence line {k} is not text"))?;
+                let line = if text == "none" {
+                    None
+                } else {
+                    Some(text.to_string())
+                };
+                let key = if k == "unset" {
+                    Value::Null
+                } else if let Some(Kind::Choice(cs)) = info.map(|a| &a.kind) {
+                    cs.iter()
+                        .find(|c| value_key(&c.value) == *k)
+                        .map_or_else(|| Value::String(k.clone()), |c| c.value.clone())
+                } else {
+                    Value::String(k.clone())
+                };
+                out.push((key, line));
+            }
+            Ok(Consequence::ByValue { arg, lines: out })
+        }
+        _ => Err("consequence is neither text nor an object".into()),
+    }
+}
+
+fn readback(spec: &Value) -> Result<ReadbackSpec, String> {
+    match spec {
+        Value::String(s) if s == "none" => Ok(ReadbackSpec::None),
+        Value::Object(o) => {
+            let action = o
+                .get("action")
+                .and_then(Value::as_str)
+                .ok_or("readback: no `action`")?
+                .to_string();
+            let mut args = BTreeMap::new();
+            if let Some(m) = o.get("args").and_then(Value::as_object) {
+                for (k, v) in m {
+                    args.insert(
+                        k.clone(),
+                        v.as_str()
+                            .ok_or("readback: argument names are text")?
+                            .to_string(),
+                    );
+                }
+            }
+            Ok(ReadbackSpec::Read(Readback { action, args }))
+        }
+        _ => Err("readback is neither `none` nor an object".into()),
+    }
+}
+
+fn kind_of(
+    p: &toolgen::Param,
+    s: &StructArg,
+    lang: &LangArg,
+    labels: &BTreeMap<String, String>,
+    stop: &BTreeSet<String>,
+) -> Result<Kind, String> {
+    let choice_values: Option<Vec<Value>> = if let Some(c) = &s.choices {
+        Some(c.iter().map(|x| json!(x)).collect())
+    } else {
+        match p.ty.as_str() {
+            "ModuleId" | "TriState" | "NixRepoSource" | "ServiceOp" | "BluetoothOp" => Some(
+                p.schema
+                    .get("enum")
+                    .and_then(Value::as_array)
+                    .ok_or("enum type without enum schema")?
+                    .clone(),
+            ),
+            "bool" | "Option<bool>" => Some(vec![json!(true), json!(false)]),
+            _ => None,
+        }
+    };
+    if let Some(values) = choice_values {
+        let choices = values
+            .into_iter()
+            .map(|v| {
+                let key = value_key(&v);
+                let l = lang.values.get(&key);
+                let label = l.and_then(|l| l.label.clone()).unwrap_or_else(|| {
+                    if p.ty == "ModuleId" {
+                        labels.get(&key).cloned().unwrap_or_else(|| key.clone())
+                    } else if v.is_boolean() {
+                        if v == json!(true) {
+                            "yes".into()
+                        } else {
+                            "no".into()
+                        }
+                    } else {
+                        key.clone()
+                    }
+                });
+                let mut cues: Vec<String> = Vec::new();
+                // a flag is selected by its listed cue words only; a fixed-list value also by the words of its name
+                let name_words = if v.is_boolean() {
+                    Vec::new()
+                } else {
+                    words(&label)
+                };
+                for w in l
+                    .map(|l| l.cues.iter().flat_map(|c| words(c)).collect::<Vec<_>>())
+                    .unwrap_or_default()
+                    .into_iter()
+                    .chain(name_words)
+                {
+                    if !stop.contains(&w) && !cues.contains(&w) {
+                        cues.push(w);
+                    }
+                }
+                Choice {
+                    value: v,
+                    label,
+                    cues,
+                }
+            })
+            .collect();
+        return Ok(Kind::Choice(choices));
+    }
+    let (tmin, tmax) = match p.ty.as_str() {
+        "u64" => (0, u64::MAX),
+        _ => (0, u64::from(u32::MAX)),
+    };
+    let (min, max) = (s.min.unwrap_or(tmin), s.max.unwrap_or(tmax));
+    Ok(match p.ty.as_str() {
+        "String" | "Option<String>" => Kind::Text,
+        "Vec<String>" => Kind::TextList,
+        "u32" | "u64" | "Option<u32>" => Kind::Number { min, max },
+        "Option<Vec<u32>>" => Kind::NumberList { min, max },
+        "Box<BtrbkSettings>" | "Box<BoosterConfigPatch>" => Kind::Settings {
+            keys: p
+                .schema
+                .get("properties")
+                .and_then(Value::as_object)
+                .map(|o| o.keys().cloned().collect())
+                .ok_or("settings type without properties")?,
+        },
+        "serde_json::Value" => Kind::Json,
+        "LogCursor" => Kind::Cursor,
+        other => return Err(format!("no kind for the type {other}")),
+    })
 }
 
 impl Catalog {
     /// The data files compiled into the program.
     pub fn builtin() -> Result<Catalog, Vec<String>> {
-        todo!()
+        Catalog::from_json(TOOLS, STRUCTURE, ENGLISH)
     }
 
     /// From the text of the three files. An error means a file is not readable data; whether the
     /// data satisfies the contract is for `rules`.
-    pub fn from_json(
-        _tools: &str,
-        _structure: &str,
-        _language: &str,
-    ) -> Result<Catalog, Vec<String>> {
-        todo!()
+    pub fn from_json(tools: &str, structure: &str, language: &str) -> Result<Catalog, Vec<String>> {
+        let tools: Vec<toolgen::Tool> =
+            serde_json::from_str(tools).map_err(|e| vec![format!("tools.json: {e}")])?;
+        let structure: StructureFile =
+            serde_json::from_str(structure).map_err(|e| vec![format!("structure.json: {e}")])?;
+        let lang: LangFile =
+            serde_json::from_str(language).map_err(|e| vec![format!("language file: {e}")])?;
+        let mut errors = Vec::new();
+        for name in structure.actions.keys().chain(lang.actions.keys()) {
+            if !tools.iter().any(|t| &t.action == name) {
+                errors.push(format!("{name} is no action of the tool list"));
+            }
+        }
+        let stopwords: BTreeSet<String> = lang.stopwords.iter().map(|w| w.to_lowercase()).collect();
+        let mut actions = Vec::new();
+        let mut modules: Vec<String> = Vec::new();
+        for t in &tools {
+            if !modules.contains(&t.module) {
+                modules.push(t.module.clone());
+            }
+            let s = structure.actions.get(&t.action);
+            let l = lang.actions.get(&t.action);
+            let mut args = Vec::new();
+            for p in &t.params {
+                let sa = s.and_then(|s| s.args.get(&p.name));
+                let la = l.and_then(|l| l.args.get(&p.name));
+                let (default_s, default_l) = (StructArg::default(), LangArg::default());
+                let (sa, la) = (sa.unwrap_or(&default_s), la.unwrap_or(&default_l));
+                let kind = match kind_of(p, sa, la, &lang.modules, &stopwords) {
+                    Ok(k) => k,
+                    Err(e) => {
+                        errors.push(format!("{}.{}: {e}", t.action, p.name));
+                        Kind::Text
+                    }
+                };
+                args.push(ArgInfo {
+                    name: p.name.clone(),
+                    rust_type: p.ty.clone(),
+                    required: p.required,
+                    kind,
+                    secret: sa.secret,
+                    not_secret: sa.not_secret,
+                    cues: la
+                        .cues
+                        .iter()
+                        .flat_map(|c| words(c))
+                        .fold(Vec::new(), |mut v, w| {
+                            if !v.contains(&w) {
+                                v.push(w);
+                            }
+                            v
+                        }),
+                    default_effect: la.default_effect.clone(),
+                    list: sa.list.clone(),
+                    derived_from: sa.derived_from.clone(),
+                    allow_empty: sa.allow_empty,
+                    multiline: sa.multiline,
+                    ask: la.ask.clone(),
+                    example: p.example.clone(),
+                });
+            }
+            let sentence = l.map(|l| l.sentence.clone()).unwrap_or_default();
+            let mut info = ActionInfo {
+                module: t.module.clone(),
+                name: t.action.clone(),
+                description: t.description.clone(),
+                destructive: t.destructive,
+                read_only: t.read_only,
+                segments: segments(&sentence),
+                sentence,
+                args,
+                consequence: None,
+                readback: None,
+                confirm_target: s.and_then(|s| s.confirm_target.clone()),
+                confirm_word: l.and_then(|l| l.confirm_word.clone()),
+            };
+            if let Some(c) = l.and_then(|l| l.consequence.as_ref()) {
+                match consequence(c, &info.args) {
+                    Ok(c) => info.consequence = Some(c),
+                    Err(e) => errors.push(format!("{}: {e}", t.action)),
+                }
+            }
+            if let Some(r) = s.and_then(|s| s.readback.as_ref()) {
+                match readback(r) {
+                    Ok(r) => info.readback = Some(r),
+                    Err(e) => errors.push(format!("{}: {e}", t.action)),
+                }
+            }
+            actions.push(info);
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        let mut cat = Catalog {
+            language: lang.language,
+            stopwords,
+            module_labels: lang.modules,
+            ui: lang.ui,
+            actions,
+            modules,
+            skeletons: HashMap::new(),
+        };
+        let index: HashMap<String, usize> = cat
+            .actions
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (skeleton_of(&a.segments), i))
+            .collect();
+        cat.skeletons = index;
+        Ok(cat)
     }
 
     pub fn actions(&self) -> &[ActionInfo] {
@@ -172,6 +577,28 @@ impl Catalog {
     pub fn modules(&self) -> &[String] {
         &self.modules
     }
+
+    /// A sentence of the language file, its `{name}` places filled.
+    pub fn say(&self, key: &str, fill: &[(&str, &str)]) -> String {
+        let mut s = self
+            .ui
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| format!("[missing text: {key}]"));
+        for (k, v) in fill {
+            s = s.replace(&format!("{{{k}}}"), v);
+        }
+        s
+    }
+}
+
+pub(crate) fn skeleton_of(segs: &[Segment]) -> String {
+    segs.iter()
+        .map(|s| match s {
+            Segment::Text(t) => t.as_str(),
+            Segment::Slot(_) => "{}",
+        })
+        .collect()
 }
 
 impl ActionInfo {
@@ -195,6 +622,64 @@ impl Call {
 
     /// The typed action as ursine's own type, or why ursine's type refuses it.
     pub fn to_action(&self) -> Result<ursine_api::Action, String> {
-        todo!()
+        let mut o = serde_json::Map::new();
+        o.insert("action".into(), json!(self.action));
+        for (k, v) in &self.args {
+            o.insert(k.clone(), v.clone());
+        }
+        serde_json::from_value(Value::Object(o)).map_err(|e| e.to_string())
     }
 }
+
+/// Every key of the `ui` object of a language file that the code reads.
+pub const UI_KEYS: &[&str] = &[
+    "word_cancel",
+    "word_do_it",
+    "word_not_this",
+    "word_rephrase",
+    "word_guided_form",
+    "word_leave_unset",
+    "showing",
+    "not_set_line",
+    "list_unchecked",
+    "list_found",
+    "list_missing",
+    "repeat_line",
+    "destructive_notice",
+    "type_to_confirm",
+    "confirm_intro",
+    "confirm_options",
+    "confirm_options_typed",
+    "void_expired",
+    "void_changed",
+    "void_other",
+    "void_string",
+    "not_this",
+    "rephrase_msg",
+    "form_module_prompt",
+    "form_action_prompt",
+    "form_cancelled",
+    "form_not_understood",
+    "guided_form_here",
+    "not_accepted",
+    "reason_empty",
+    "reason_number",
+    "reason_range",
+    "reason_choice",
+    "reason_not_listed",
+    "reason_json",
+    "reason_module",
+    "reason_action",
+    "hint_optional",
+    "hint_cancel",
+    "hint_list",
+    "hint_lines",
+    "would_run",
+    "refused",
+    "cursor_end",
+    "cursor_before",
+    "cursor_from",
+    "cursor_offset_ask",
+    "setting_value_ask",
+    "hidden_input",
+];

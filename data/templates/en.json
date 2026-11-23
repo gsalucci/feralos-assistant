@@ -1,0 +1,3263 @@
+{
+  "language": "en",
+  "stopwords": [
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "can",
+    "do",
+    "for",
+    "from",
+    "i",
+    "in",
+    "is",
+    "it",
+    "me",
+    "my",
+    "of",
+    "on",
+    "or",
+    "please",
+    "that",
+    "the",
+    "this",
+    "to",
+    "with",
+    "you",
+    "your"
+  ],
+  "modules": {
+    "system": "The ursine daemon",
+    "config": "ursine configuration",
+    "capabilities": "Capabilities of this computer",
+    "packages_nix": "Nix packages",
+    "packages_apk": "Alpine packages",
+    "packages_flatpak": "Flatpak applications",
+    "printers": "Printers",
+    "scanners": "Scanners",
+    "firewall": "Firewall",
+    "services": "Services",
+    "disks": "Disks",
+    "bluetooth": "Bluetooth",
+    "network": "Network and Wi-Fi",
+    "snapshots": "Snapshots and backups",
+    "users": "Users",
+    "niri": "Desktop windows (niri)",
+    "theming": "Desktop theme",
+    "logs": "Log files",
+    "crontab": "Scheduled jobs",
+    "booster": "Boot image",
+    "apparmor": "AppArmor security profiles"
+  },
+  "ui": {
+    "word_cancel": "cancel",
+    "word_do_it": "do it",
+    "word_not_this": "not this",
+    "word_rephrase": "rephrase",
+    "word_guided_form": "guided form",
+    "word_leave_unset": "leave it unset",
+    "showing": "Showing:",
+    "not_set_line": "Not set: {arg}. {effect}",
+    "list_unchecked": "The system could not list {arg}, so the value is not checked.",
+    "list_found": "Listed by the system: {arg} is {names}.",
+    "list_missing": "Not in the system list: {arg}.",
+    "repeat_line": "You ran this same change just before; run it again?",
+    "destructive_notice": "This change cannot be undone.",
+    "type_to_confirm": "Type {value} to confirm",
+    "confirm_intro": "Please check this action.",
+    "confirm_options": "Answer: do it, not this, or rephrase.",
+    "confirm_options_typed": "Type the string above to confirm, or answer: not this, or rephrase.",
+    "void_expired": "That confirmation is too old and was dropped. Nothing was run. Start again.",
+    "void_changed": "The system changed since the screen was shown, so the confirmation was dropped. Nothing was run. Start again.",
+    "void_other": "The confirmation was dropped because you sent something else. Nothing was run. Start again.",
+    "void_string": "That is not the string asked for, so the confirmation was dropped. Nothing was run. Start again.",
+    "not_this": "Understood. Nothing was run.",
+    "rephrase_msg": "Understood. Nothing was run. Start again.",
+    "form_module_prompt": "Guided form. Choose a module by its number or its name. Say cancel to stop.",
+    "form_action_prompt": "{module}: choose an action by its number or its name. Say cancel to stop.",
+    "form_cancelled": "Cancelled. Nothing was run.",
+    "form_not_understood": "That was not accepted twice in a row. Nothing was run. The form starts again.",
+    "guided_form_here": "You are in the guided form already.",
+    "not_accepted": "Not accepted: {reason}.",
+    "reason_empty": "an empty answer",
+    "reason_number": "give a whole number in digits, without leading zeros",
+    "reason_range": "the number must be from {min} to {max}",
+    "reason_choice": "give the number of an item or its words as listed",
+    "reason_not_listed": "that is not in the list",
+    "reason_json": "that is not valid JSON, the data format",
+    "reason_module": "that is no module of the list",
+    "reason_action": "that is no action of the list",
+    "hint_optional": "To leave it out, say: {word}.",
+    "hint_cancel": "Say cancel to stop.",
+    "hint_list": "Give the numbers or names, separated by commas.",
+    "hint_lines": "Type the text line by line. End it with a line that holds only a dot.",
+    "would_run": "ursine would run this now:",
+    "refused": "ursine would refuse what was built: {reason}",
+    "cursor_end": "the end of the file",
+    "cursor_before": "the lines before a byte position",
+    "cursor_from": "the lines from a byte position",
+    "cursor_offset_ask": "At which byte of the file?",
+    "setting_value_ask": "The new value of {key}:",
+    "hidden_input": "(typed text is not shown)"
+  },
+  "actions": {
+    "status": {
+      "sentence": "The version of the ursine daemon, its protocol version and its authentication method",
+      "args": {}
+    },
+    "job_output": {
+      "sentence": "The progress log of the background job {job_id}, from byte {offset}",
+      "args": {
+        "job_id": {
+          "ask": "Which background job? Give its identifier.",
+          "cues": [
+            "job",
+            "id",
+            "identifier"
+          ]
+        },
+        "offset": {
+          "ask": "From which byte of the log? (0 is the start)",
+          "cues": [
+            "offset",
+            "byte",
+            "from"
+          ]
+        }
+      }
+    },
+    "init": {
+      "sentence": "Write a new ursine configuration file from a scan of this computer",
+      "consequence": "Nothing is overwritten: ursine refuses when a configuration file already exists.",
+      "args": {}
+    },
+    "get_config": {
+      "sentence": "The ursine module switches and update settings",
+      "args": {}
+    },
+    "set_module_switch": {
+      "sentence": "Set the ursine module {module} to {value}",
+      "consequence": {
+        "by": "value",
+        "lines": {
+          "auto": "ursine decides by itself whether the module can run.",
+          "true": "The module is switched on and stays on after ursine restarts.",
+          "false": "The module is switched off; its actions are refused until it is switched on again."
+        }
+      },
+      "args": {
+        "module": {
+          "ask": "Which ursine module?",
+          "values": {
+            "packages_nix": {
+              "cues": [
+                "nix"
+              ]
+            },
+            "packages_apk": {
+              "cues": [
+                "apk",
+                "alpine"
+              ]
+            },
+            "packages_flatpak": {
+              "cues": [
+                "flatpak",
+                "flathub"
+              ]
+            },
+            "network": {
+              "cues": [
+                "wifi",
+                "wi-fi",
+                "ethernet"
+              ]
+            },
+            "snapshots": {
+              "cues": [
+                "btrbk",
+                "backup"
+              ]
+            },
+            "services": {
+              "cues": [
+                "service",
+                "daemon"
+              ]
+            },
+            "logs": {
+              "cues": [
+                "log",
+                "journal"
+              ]
+            },
+            "printers": {
+              "cues": [
+                "printer",
+                "cups",
+                "printing"
+              ]
+            },
+            "scanners": {
+              "cues": [
+                "scanner",
+                "sane"
+              ]
+            },
+            "users": {
+              "cues": [
+                "user",
+                "account",
+                "accounts"
+              ]
+            },
+            "disks": {
+              "cues": [
+                "disk",
+                "drive",
+                "partition"
+              ]
+            },
+            "theming": {
+              "cues": [
+                "theme",
+                "colours",
+                "colors"
+              ]
+            },
+            "booster": {
+              "cues": [
+                "initramfs",
+                "boot"
+              ]
+            },
+            "firewall": {
+              "cues": [
+                "firewalld",
+                "iptables"
+              ]
+            },
+            "apparmor": {
+              "cues": [
+                "security"
+              ]
+            },
+            "crontab": {
+              "cues": [
+                "cron",
+                "schedule"
+              ]
+            },
+            "bluetooth": {
+              "cues": [
+                "bt"
+              ]
+            },
+            "niri": {
+              "cues": [
+                "compositor",
+                "desktop"
+              ]
+            },
+            "capabilities": {
+              "cues": [
+                "capability"
+              ]
+            },
+            "config": {
+              "cues": [
+                "configuration",
+                "settings"
+              ]
+            },
+            "system": {
+              "cues": [
+                "daemon",
+                "ursine"
+              ]
+            }
+          }
+        },
+        "value": {
+          "ask": "Set it to automatic, on or off?",
+          "values": {
+            "auto": {
+              "label": "automatic",
+              "cues": [
+                "auto",
+                "automatic",
+                "automatically",
+                "detect"
+              ]
+            },
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled",
+                "activate"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled",
+                "deactivate"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "set_update_auto": {
+      "sentence": "Turn the automatic check for {manager} updates {enabled}",
+      "consequence": {
+        "by": "enabled",
+        "lines": {
+          "true": "Updates of that package manager are checked for automatically.",
+          "false": "Updates of that package manager are no longer checked for automatically."
+        }
+      },
+      "args": {
+        "manager": {
+          "ask": "For which package manager: Alpine, Flatpak or Nix?",
+          "values": {
+            "apk": {
+              "label": "Alpine",
+              "cues": [
+                "apk",
+                "alpine"
+              ]
+            },
+            "flatpak": {
+              "label": "Flatpak",
+              "cues": [
+                "flatpak",
+                "flathub"
+              ]
+            },
+            "nix": {
+              "label": "Nix",
+              "cues": [
+                "nix",
+                "nixpkgs"
+              ]
+            }
+          }
+        },
+        "enabled": {
+          "ask": "Turn the automatic check on or off?",
+          "values": {
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "list": {
+      "sentence": "Every ursine capability with whether it is available, why not, and how to fix it",
+      "args": {}
+    },
+    "refresh": {
+      "sentence": "The capabilities of this computer after a fresh scan",
+      "args": {}
+    },
+    "list_installed": {
+      "sentence": "The packages installed in your Nix profile",
+      "args": {}
+    },
+    "search": {
+      "sentence": "The Nix packages that match {query} in the registry entry {repo}",
+      "args": {
+        "query": {
+          "ask": "What do you want to search for?",
+          "cues": [
+            "search",
+            "for",
+            "matching",
+            "find",
+            "match"
+          ]
+        },
+        "repo": {
+          "ask": "In which registry entry? (nixpkgs is the usual one)",
+          "cues": [
+            "registry",
+            "entry",
+            "repo",
+            "repository",
+            "flake",
+            "in"
+          ]
+        }
+      }
+    },
+    "list_nix_repositories": {
+      "sentence": "The Nix repositories of {system}",
+      "args": {
+        "system": {
+          "ask": "Whose repositories: the whole system or your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "add_nix_repository": {
+      "sentence": "Add or replace the Nix repository {name} at {url} for {system}",
+      "consequence": {
+        "by": "system",
+        "lines": {
+          "true": "The system's list is changed for every user.",
+          "false": "Only your own list is changed.",
+          "unset": "Only your own list is changed."
+        }
+      },
+      "args": {
+        "name": {
+          "ask": "What is the repository called?",
+          "cues": [
+            "named",
+            "called",
+            "name",
+            "add"
+          ]
+        },
+        "url": {
+          "ask": "At which address (flake reference or web address)?",
+          "cues": [
+            "url",
+            "address",
+            "at",
+            "from",
+            "pointing",
+            "link"
+          ]
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "default_effect": "Your own repository list is changed, not the system's.",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "remove_nix_repository": {
+      "sentence": "Remove the Nix {source} {name} for {system}",
+      "consequence": {
+        "by": "system",
+        "lines": {
+          "true": "The repository disappears for every user of the system.",
+          "false": "The repository disappears from your own list only.",
+          "unset": "The repository disappears from your own list only."
+        }
+      },
+      "confirm_word": "removenixrepo",
+      "args": {
+        "name": {
+          "ask": "Which repository?",
+          "cues": [
+            "named",
+            "called",
+            "name",
+            "remove"
+          ]
+        },
+        "system": {
+          "ask": "From the whole system or from your own list?",
+          "default_effect": "Your own list is changed, not the system's.",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        },
+        "source": {
+          "ask": "A registry entry or a channel?",
+          "default_effect": "A registry entry is removed, not a channel.",
+          "values": {
+            "registry": {
+              "label": "registry entry",
+              "cues": [
+                "registry",
+                "entry",
+                "flake"
+              ]
+            },
+            "channel": {
+              "label": "channel",
+              "cues": [
+                "channel"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "install": {
+      "sentence": "Install the Nix package {package} into your profile",
+      "consequence": "none",
+      "args": {
+        "package": {
+          "ask": "Which package do you want to install?"
+        }
+      }
+    },
+    "remove": {
+      "sentence": "Remove the Nix package {package} from your profile",
+      "consequence": "none",
+      "confirm_word": "removenixpackage",
+      "args": {
+        "package": {
+          "ask": "Which installed package?"
+        }
+      }
+    },
+    "remove_all": {
+      "sentence": "Remove every package from your Nix profile",
+      "consequence": "none",
+      "confirm_word": "removeallnix",
+      "args": {}
+    },
+    "remove_regex": {
+      "sentence": "Remove the Nix packages whose names match the pattern {pattern}, {dry_run}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is removed; the packages that would go are listed.",
+          "false": "Every package whose name matches is removed from your profile.",
+          "unset": "Every package whose name matches is removed from your profile."
+        }
+      },
+      "confirm_word": "removenixmatching",
+      "args": {
+        "pattern": {
+          "ask": "Which pattern must the package names match?"
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "default_effect": "The matching packages are removed for real, not only listed.",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "upgrade": {
+      "sentence": "Upgrade {all} in your Nix profile, package: {package}",
+      "consequence": {
+        "by": "all",
+        "lines": {
+          "true": "Every package of your profile is upgraded, which can take a while.",
+          "false": "Only the package named is upgraded."
+        }
+      },
+      "args": {
+        "package": {
+          "ask": "Which package do you want to upgrade?",
+          "default_effect": "No package is named, so ursine refuses unless every package is upgraded."
+        },
+        "all": {
+          "ask": "Upgrade every package, or only the one you name?",
+          "values": {
+            "true": {
+              "label": "every package",
+              "cues": [
+                "all",
+                "every",
+                "everything"
+              ]
+            },
+            "false": {
+              "label": "only the one named",
+              "cues": [
+                "only",
+                "single",
+                "just"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "upgrade_regex": {
+      "sentence": "Upgrade the Nix packages whose names match the pattern {pattern}, {dry_run}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is upgraded; the packages that would be upgraded are listed.",
+          "false": "Every package whose name matches is upgraded.",
+          "unset": "Every package whose name matches is upgraded."
+        }
+      },
+      "confirm_word": "upgradenixmatching",
+      "args": {
+        "pattern": {
+          "ask": "Which pattern must the package names match?"
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "default_effect": "The matching packages are upgraded for real, not only listed.",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "list_nix_updates": {
+      "sentence": "The Nix packages that have an update available",
+      "args": {}
+    },
+    "generations": {
+      "sentence": "The history of your Nix profile",
+      "args": {}
+    },
+    "rollback": {
+      "sentence": "Roll your Nix profile back to the generation {generation}",
+      "consequence": "The packages of your profile become those of that older generation.",
+      "confirm_word": "nixrollback",
+      "args": {
+        "generation": {
+          "ask": "Back to which generation number?",
+          "default_effect": "The profile goes back to the generation just before the current one."
+        }
+      }
+    },
+    "wipe_history": {
+      "sentence": "Delete the Nix profile generations older than {older_than}, {dry_run}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is deleted; the generations that would go are listed.",
+          "false": "The deleted generations cannot be rolled back to any more."
+        }
+      },
+      "confirm_word": "wipenixhistory",
+      "args": {
+        "older_than": {
+          "ask": "How old must a generation be? Digits and a unit, for example 30d for thirty days.",
+          "default_effect": "Every old generation is deleted, whatever its age."
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "diff_closures": {
+      "sentence": "The changes between the generations of your Nix profile, up to the generation {generation}",
+      "args": {
+        "generation": {
+          "ask": "Up to which generation number?"
+        }
+      }
+    },
+    "store_gc": {
+      "sentence": "Delete every unused file from the whole Nix store",
+      "consequence": "Only files that nothing uses any more are deleted; they must be downloaded or built again if they are needed later.",
+      "confirm_word": "collectgarbage",
+      "args": {}
+    },
+    "prune_generations": {
+      "sentence": "Prune your Nix profile history to the last {keep} generations, {dry_run}; preview check: current generation {expected_current}, generations to delete {expected_delete}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is deleted; the generations that would go are listed.",
+          "false": "The generations beyond the last ones kept are deleted and cannot be rolled back to."
+        }
+      },
+      "confirm_word": "prunenixhistory",
+      "args": {
+        "keep": {
+          "ask": "How many of the newest generations do you keep? (1 to 1000)",
+          "cues": [
+            "keep",
+            "last",
+            "newest",
+            "latest"
+          ]
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        },
+        "expected_current": {
+          "ask": "Which generation was current at the preview? (needed to apply)",
+          "cues": [
+            "current",
+            "active",
+            "expected"
+          ],
+          "default_effect": "None is given, so ursine refuses to apply the prune: preview it first."
+        },
+        "expected_delete": {
+          "ask": "Which generation numbers did the preview list for deletion, separated by commas?",
+          "cues": [
+            "delete",
+            "deleted",
+            "deletion",
+            "remove"
+          ],
+          "default_effect": "None are given, so ursine refuses to apply the prune: preview it first."
+        }
+      }
+    },
+    "list_apk": {
+      "sentence": "The installed Alpine packages",
+      "args": {}
+    },
+    "search_apk": {
+      "sentence": "The Alpine packages that match {query}",
+      "args": {
+        "query": {
+          "ask": "What do you want to search for?"
+        }
+      }
+    },
+    "list_apk_repositories": {
+      "sentence": "The configured Alpine package repositories",
+      "args": {}
+    },
+    "add_apk_repository": {
+      "sentence": "Add the Alpine package repository {url} with the tag {tag}",
+      "consequence": "Adds one line to the system's list of Alpine repositories; nothing is installed by it. If the address is already listed, only its tag is changed.",
+      "args": {
+        "url": {
+          "ask": "At which address is the repository?",
+          "cues": [
+            "url",
+            "address",
+            "repository",
+            "at",
+            "from"
+          ]
+        },
+        "tag": {
+          "ask": "Which tag? A tagged repository is ignored unless a package asks for it.",
+          "cues": [
+            "tag",
+            "tagged",
+            "masked"
+          ],
+          "default_effect": "The repository is added without a tag, so every package can come from it."
+        }
+      }
+    },
+    "remove_apk_repository": {
+      "sentence": "Remove the Alpine package repository {url}",
+      "consequence": "Packages can no longer be installed or updated from it.",
+      "confirm_word": "removealpinerepo",
+      "args": {
+        "url": {
+          "ask": "Which repository address?"
+        }
+      }
+    },
+    "install_apk": {
+      "sentence": "Install the Alpine package {package}",
+      "consequence": "Packages it needs are installed as well.",
+      "args": {
+        "package": {
+          "ask": "Which package do you want to install?"
+        }
+      }
+    },
+    "preview_apk_install": {
+      "sentence": "What installing the Alpine package {package} would add, with the dependencies and sizes",
+      "args": {
+        "package": {
+          "ask": "Which package?"
+        }
+      }
+    },
+    "remove_apk": {
+      "sentence": "Remove the Alpine package {package}",
+      "consequence": "none",
+      "confirm_word": "removealpinepackage",
+      "args": {
+        "package": {
+          "ask": "Which installed package?"
+        }
+      }
+    },
+    "upgrade_apk": {
+      "sentence": "Upgrade every installed Alpine package",
+      "consequence": "Every installed package that has a newer version is replaced; running programs may need a restart.",
+      "confirm_word": "upgradealpine",
+      "args": {}
+    },
+    "list_apk_updates": {
+      "sentence": "The installed Alpine packages that have a newer version, after refreshing the package index",
+      "consequence": "The list of available packages is refreshed from the repositories first.",
+      "args": {}
+    },
+    "upgrade_apk_package": {
+      "sentence": "Upgrade the Alpine package {package}",
+      "consequence": "none",
+      "confirm_word": "upgradealpinepackage",
+      "args": {
+        "package": {
+          "ask": "Which installed package?"
+        }
+      }
+    },
+    "apk_remove_regex": {
+      "sentence": "Remove the installed Alpine packages whose names match the pattern {pattern}, {dry_run}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is removed; the packages that would go are listed.",
+          "false": "Every installed package whose name matches is removed.",
+          "unset": "Every installed package whose name matches is removed."
+        }
+      },
+      "confirm_word": "removealpinematching",
+      "args": {
+        "pattern": {
+          "ask": "Which pattern must the package names match?"
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "default_effect": "The matching packages are removed for real, not only listed.",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "apk_upgrade_regex": {
+      "sentence": "Upgrade the installed Alpine packages whose names match the pattern {pattern}, {dry_run}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is upgraded; the packages that would be upgraded are listed.",
+          "false": "Every installed package whose name matches is upgraded.",
+          "unset": "Every installed package whose name matches is upgraded."
+        }
+      },
+      "confirm_word": "upgradealpinematching",
+      "args": {
+        "pattern": {
+          "ask": "Which pattern must the package names match?"
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "default_effect": "The matching packages are upgraded for real, not only listed.",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "list_flatpak": {
+      "sentence": "The Flatpak applications installed for {system}",
+      "args": {
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "list_flatpak_remotes": {
+      "sentence": "The Flatpak remotes of {system}",
+      "args": {
+        "system": {
+          "ask": "Whose remotes: the whole system or your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "list_flatpak_updates": {
+      "sentence": "The Flatpak updates available for {system}",
+      "args": {
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "add_flatpak_remote": {
+      "sentence": "Add the Flatpak remote {name} at {url} for {system}",
+      "consequence": {
+        "by": "system",
+        "lines": {
+          "true": "The remote is available to every user.",
+          "false": "The remote is available to you only."
+        }
+      },
+      "args": {
+        "name": {
+          "ask": "What is the remote called?",
+          "cues": [
+            "named",
+            "called",
+            "name",
+            "remote"
+          ]
+        },
+        "url": {
+          "ask": "At which address is the remote?",
+          "cues": [
+            "url",
+            "address",
+            "at",
+            "from",
+            "link"
+          ]
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "remove_flatpak_remote": {
+      "sentence": "Remove the Flatpak remote {name} for {system}",
+      "consequence": "Flatpak may refuse while applications still come from this remote.",
+      "confirm_word": "removeflatpakremote",
+      "args": {
+        "name": {
+          "ask": "Which remote?"
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "search_flatpak": {
+      "sentence": "The Flatpak applications that match {query} on your remotes, for {system}",
+      "args": {
+        "query": {
+          "ask": "What do you want to search for?"
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "install_flatpak": {
+      "sentence": "Install the Flatpak application {app_id} from the remote {remote} for {system}",
+      "consequence": {
+        "by": "system",
+        "lines": {
+          "true": "The application is installed for every user.",
+          "false": "The application is installed for you only."
+        }
+      },
+      "args": {
+        "app_id": {
+          "ask": "Which application? Give its identifier, for example org.mozilla.firefox.",
+          "cues": [
+            "application",
+            "app",
+            "id",
+            "install"
+          ]
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        },
+        "remote": {
+          "ask": "From which remote? (flathub is the usual one)",
+          "cues": [
+            "from",
+            "remote",
+            "repository"
+          ],
+          "default_effect": "The application comes from the remote named flathub."
+        }
+      }
+    },
+    "get_flatpak_info": {
+      "sentence": "The name, version and size of the Flatpak application {app_id} on the remote {remote}, for {system}",
+      "args": {
+        "app_id": {
+          "ask": "Which application? Give its identifier.",
+          "cues": [
+            "application",
+            "app",
+            "id"
+          ]
+        },
+        "remote": {
+          "ask": "On which remote?",
+          "cues": [
+            "on",
+            "from",
+            "remote"
+          ]
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "remove_flatpak": {
+      "sentence": "Remove the Flatpak application {app_id} for {system}",
+      "consequence": "none",
+      "confirm_word": "removeflatpak",
+      "args": {
+        "app_id": {
+          "ask": "Which installed application?"
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "flatpak_remove_regex": {
+      "sentence": "Remove the Flatpak applications whose names match the pattern {pattern}, {dry_run}, for {system}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is removed; the applications that would go are listed.",
+          "false": "Every installed application whose name matches is removed.",
+          "unset": "Every installed application whose name matches is removed."
+        }
+      },
+      "confirm_word": "removeflatpakmatching",
+      "args": {
+        "pattern": {
+          "ask": "Which pattern must the names match?"
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "default_effect": "The matching applications are removed for real, not only listed.",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "flatpak_upgrade_regex": {
+      "sentence": "Update the Flatpak applications whose names match the pattern {pattern}, {dry_run}, for {system}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is updated; the applications that would be updated are listed.",
+          "false": "Every installed application whose name matches is updated.",
+          "unset": "Every installed application whose name matches is updated."
+        }
+      },
+      "confirm_word": "upgradeflatpakmatching",
+      "args": {
+        "pattern": {
+          "ask": "Which pattern must the names match?"
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "default_effect": "The matching applications are updated for real, not only listed.",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "update_flatpak": {
+      "sentence": "Update every Flatpak application for {system}",
+      "consequence": "Every application that has an update is replaced by the newer version.",
+      "confirm_word": "updateflatpaks",
+      "args": {
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "update_flatpak_app": {
+      "sentence": "Update the Flatpak application {app_id} for {system}",
+      "consequence": "none",
+      "confirm_word": "updateflatpakapp",
+      "args": {
+        "app_id": {
+          "ask": "Which installed application?"
+        },
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "remove_flatpak_orphans": {
+      "sentence": "Remove the unused Flatpak runtimes for {system}",
+      "consequence": "Runtimes that no installed application needs are deleted; they are downloaded again if needed later.",
+      "confirm_word": "removeorphans",
+      "args": {
+        "system": {
+          "ask": "For the whole system or for your user only?",
+          "values": {
+            "true": {
+              "label": "the whole system",
+              "cues": [
+                "system",
+                "global",
+                "everyone"
+              ]
+            },
+            "false": {
+              "label": "your user only",
+              "cues": [
+                "user",
+                "own",
+                "personal"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "list_printers": {
+      "sentence": "The printers and the default printer",
+      "args": {}
+    },
+    "printer_jobs": {
+      "sentence": "The queued print jobs of the printer {printer}",
+      "args": {
+        "printer": {
+          "ask": "Which printer?",
+          "cues": [
+            "printer",
+            "named",
+            "called"
+          ]
+        }
+      }
+    },
+    "add_printer": {
+      "sentence": "Add the printer {name} at {uri}, described as {description}, located at {location}",
+      "consequence": "none",
+      "args": {
+        "name": {
+          "ask": "What is the printer called?",
+          "cues": [
+            "named",
+            "called",
+            "name"
+          ]
+        },
+        "uri": {
+          "ask": "At which address is the printer? For example ipp://printer.local/ipp/print",
+          "cues": [
+            "address",
+            "uri",
+            "url",
+            "at",
+            "connected"
+          ]
+        },
+        "description": {
+          "ask": "A short description of the printer (an empty line is allowed)",
+          "cues": [
+            "description",
+            "described",
+            "describe"
+          ]
+        },
+        "location": {
+          "ask": "Where is the printer? (an empty line is allowed)",
+          "cues": [
+            "location",
+            "located",
+            "where",
+            "room",
+            "office"
+          ]
+        }
+      }
+    },
+    "add_printer_manual": {
+      "sentence": "Add the printer {name} at {uri} with the driver {driver} and the printer description file {ppd}, described as {description}, located at {location}, with the options {options}",
+      "consequence": "none",
+      "args": {
+        "name": {
+          "ask": "What is the printer called?",
+          "cues": [
+            "named",
+            "called",
+            "name"
+          ]
+        },
+        "uri": {
+          "ask": "At which address is the printer? For example socket://192.168.1.20",
+          "cues": [
+            "address",
+            "uri",
+            "url",
+            "at",
+            "connected"
+          ]
+        },
+        "driver": {
+          "ask": "Which driver? (an empty line is allowed when you give a description file)",
+          "cues": [
+            "driver",
+            "model"
+          ]
+        },
+        "ppd": {
+          "ask": "Which printer description file? (an empty line is allowed when you give a driver)",
+          "cues": [
+            "ppd",
+            "description-file",
+            "file"
+          ]
+        },
+        "description": {
+          "ask": "A short description of the printer (an empty line is allowed)",
+          "cues": [
+            "description",
+            "described",
+            "describe"
+          ]
+        },
+        "location": {
+          "ask": "Where is the printer? (an empty line is allowed)",
+          "cues": [
+            "location",
+            "located",
+            "where",
+            "room",
+            "office"
+          ]
+        },
+        "options": {
+          "ask": "Options as key=value, separated by commas (an empty line is allowed)",
+          "cues": [
+            "option",
+            "options",
+            "settings"
+          ]
+        }
+      }
+    },
+    "remove_printer": {
+      "sentence": "Remove the printer {name}",
+      "consequence": "none",
+      "confirm_word": "removeprinter",
+      "args": {
+        "name": {
+          "ask": "Which printer?",
+          "cues": [
+            "printer",
+            "named",
+            "called"
+          ]
+        }
+      }
+    },
+    "set_default_printer": {
+      "sentence": "Make {name} the default printer",
+      "consequence": "none",
+      "args": {
+        "name": {
+          "ask": "Which printer?",
+          "cues": [
+            "printer",
+            "named",
+            "called"
+          ]
+        }
+      }
+    },
+    "set_printer_options": {
+      "sentence": "Set the options {options} on the printer {name}",
+      "consequence": "none",
+      "args": {
+        "name": {
+          "ask": "Which printer?",
+          "cues": [
+            "printer",
+            "on",
+            "for",
+            "named"
+          ]
+        },
+        "options": {
+          "ask": "Options as key=value, separated by commas, for example Duplex=DuplexNoTumble, media=A4",
+          "cues": [
+            "option",
+            "options",
+            "set",
+            "settings"
+          ]
+        }
+      }
+    },
+    "pause_printer": {
+      "sentence": "{pause} the printer {name}",
+      "consequence": {
+        "by": "pause",
+        "lines": {
+          "true": "Print jobs wait in the queue until the printer is resumed.",
+          "false": "Print jobs that are waiting are printed."
+        }
+      },
+      "args": {
+        "name": {
+          "ask": "Which printer?",
+          "cues": [
+            "printer",
+            "named",
+            "called"
+          ]
+        },
+        "pause": {
+          "ask": "Pause or resume the printer?",
+          "values": {
+            "true": {
+              "label": "Pause",
+              "cues": [
+                "pause",
+                "hold",
+                "suspend"
+              ]
+            },
+            "false": {
+              "label": "Resume",
+              "cues": [
+                "resume",
+                "continue",
+                "unpause"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "cancel_printer_jobs": {
+      "sentence": "Cancel the queued print jobs of the printer {printer}",
+      "consequence": "none",
+      "confirm_word": "canceljobs",
+      "args": {
+        "printer": {
+          "ask": "Which printer?",
+          "cues": [
+            "printer",
+            "named",
+            "called"
+          ],
+          "default_effect": "The queued jobs of every printer are cancelled."
+        }
+      }
+    },
+    "get_scanner_config": {
+      "sentence": "The scanner configuration and the scanners found",
+      "args": {}
+    },
+    "set_scanner_device": {
+      "sentence": "Add or update the scanner {name} at {address} using the protocol {protocol}",
+      "consequence": "none",
+      "args": {
+        "name": {
+          "ask": "What is the scanner called?",
+          "cues": [
+            "named",
+            "called",
+            "name"
+          ]
+        },
+        "address": {
+          "ask": "At which address is the scanner? For example http://192.168.1.30/eSCL",
+          "cues": [
+            "address",
+            "url",
+            "at",
+            "ip"
+          ]
+        },
+        "protocol": {
+          "ask": "Which protocol: WSD (Web Services for Devices) or eSCL (a network scanning protocol)?",
+          "values": {
+            "WSD": {
+              "label": "WSD",
+              "cues": [
+                "wsd",
+                "web",
+                "services"
+              ]
+            },
+            "eSCL": {
+              "label": "eSCL",
+              "cues": [
+                "escl",
+                "airscan",
+                "airprint"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "remove_scanner_device": {
+      "sentence": "Remove the scanner {name}",
+      "consequence": "none",
+      "confirm_word": "removescanner",
+      "args": {
+        "name": {
+          "ask": "Which scanner?"
+        }
+      }
+    },
+    "set_scanner_discovery": {
+      "sentence": "Turn the automatic search for network scanners {enabled}",
+      "consequence": {
+        "by": "enabled",
+        "lines": {
+          "true": "Scanners on the network are found automatically.",
+          "false": "Scanners on the network are no longer found automatically; added scanners stay."
+        }
+      },
+      "args": {
+        "enabled": {
+          "ask": "Turn the automatic search on or off?",
+          "values": {
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "get_firewall": {
+      "sentence": "The firewall zones, the default zone and the opened services and ports",
+      "args": {}
+    },
+    "set_default_firewall_zone": {
+      "sentence": "Make {zone} the default firewall zone",
+      "consequence": "Connections that have no zone of their own follow the rules of this zone.",
+      "args": {
+        "zone": {
+          "ask": "Which firewall zone?",
+          "cues": [
+            "zone",
+            "default"
+          ]
+        }
+      }
+    },
+    "add_firewall_service": {
+      "sentence": "Allow the service {service} through the firewall zone {zone}",
+      "consequence": "The change is permanent and the firewall is reloaded.",
+      "args": {
+        "zone": {
+          "ask": "Which firewall zone?",
+          "cues": [
+            "zone",
+            "in",
+            "for"
+          ]
+        },
+        "service": {
+          "ask": "Which service, for example ssh or http?",
+          "cues": [
+            "service",
+            "allow",
+            "open"
+          ]
+        }
+      }
+    },
+    "remove_firewall_service": {
+      "sentence": "Close the service {service} in the firewall zone {zone}",
+      "consequence": "The change is permanent and the firewall is reloaded.",
+      "confirm_word": "closeservice",
+      "args": {
+        "zone": {
+          "ask": "Which firewall zone?",
+          "cues": [
+            "zone",
+            "in",
+            "for"
+          ]
+        },
+        "service": {
+          "ask": "Which service?",
+          "cues": [
+            "service",
+            "close",
+            "block"
+          ]
+        }
+      }
+    },
+    "add_firewall_port": {
+      "sentence": "Allow the port {port} through the firewall zone {zone}",
+      "consequence": "The change is permanent and the firewall is reloaded.",
+      "args": {
+        "zone": {
+          "ask": "Which firewall zone?",
+          "cues": [
+            "zone",
+            "in",
+            "for"
+          ]
+        },
+        "port": {
+          "ask": "Which port and protocol, for example 8080/tcp?",
+          "cues": [
+            "port",
+            "allow",
+            "open"
+          ]
+        }
+      }
+    },
+    "remove_firewall_port": {
+      "sentence": "Close the port {port} in the firewall zone {zone}",
+      "consequence": "The change is permanent and the firewall is reloaded.",
+      "confirm_word": "closeport",
+      "args": {
+        "zone": {
+          "ask": "Which firewall zone?",
+          "cues": [
+            "zone",
+            "in",
+            "for"
+          ]
+        },
+        "port": {
+          "ask": "Which port and protocol, for example 8080/tcp?",
+          "cues": [
+            "port",
+            "close",
+            "block"
+          ]
+        }
+      }
+    },
+    "set_firewall_enabled": {
+      "sentence": "Turn the firewall filtering {enabled}",
+      "consequence": {
+        "by": "enabled",
+        "lines": {
+          "true": "Traffic that is not allowed is rejected again.",
+          "false": "All traffic passes the default zone: the computer is no longer protected by the firewall."
+        }
+      },
+      "confirm_word": "firewallswitch",
+      "args": {
+        "enabled": {
+          "ask": "Turn the filtering on or off?",
+          "values": {
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "create_firewall_service": {
+      "sentence": "Create the firewall service {service} with the ports {ports}",
+      "consequence": "The service is not open in any zone until you add it to one.",
+      "args": {
+        "service": {
+          "ask": "What is the new service called?",
+          "cues": [
+            "service",
+            "called",
+            "named",
+            "name"
+          ]
+        },
+        "ports": {
+          "ask": "Which ports, for example 8080/tcp, separated by commas?",
+          "cues": [
+            "port",
+            "ports"
+          ],
+          "default_effect": "The service is created without any port."
+        }
+      }
+    },
+    "delete_firewall_service": {
+      "sentence": "Delete the custom firewall service {service}",
+      "consequence": "none",
+      "confirm_word": "deleteservice",
+      "args": {
+        "service": {
+          "ask": "Which custom service?"
+        }
+      }
+    },
+    "reload_firewall": {
+      "sentence": "Reload the firewall",
+      "consequence": "Rules that were not saved permanently are dropped.",
+      "args": {}
+    },
+    "list_services": {
+      "sentence": "The services and whether each one starts at boot",
+      "args": {}
+    },
+    "service_action": {
+      "sentence": "{op} the service {name}",
+      "consequence": {
+        "by": "op",
+        "lines": {
+          "start": "The service runs until it is stopped or the computer restarts.",
+          "stop": "The service stops, and programs that use it may stop working.",
+          "restart": "Open connections of this service are dropped.",
+          "enable": "The service is set to start at every boot.",
+          "disable": "The service is set not to start at boot."
+        }
+      },
+      "args": {
+        "name": {
+          "ask": "Which service?",
+          "cues": [
+            "service",
+            "daemon"
+          ]
+        },
+        "op": {
+          "ask": "What should happen to the service?",
+          "values": {
+            "start": {
+              "label": "Start",
+              "cues": [
+                "start",
+                "launch",
+                "run"
+              ]
+            },
+            "stop": {
+              "label": "Stop",
+              "cues": [
+                "stop",
+                "kill",
+                "halt",
+                "shut"
+              ]
+            },
+            "restart": {
+              "label": "Restart",
+              "cues": [
+                "restart",
+                "reboot",
+                "reload",
+                "bounce"
+              ]
+            },
+            "enable": {
+              "label": "Enable at boot",
+              "cues": [
+                "enable",
+                "boot",
+                "autostart",
+                "startup"
+              ]
+            },
+            "disable": {
+              "label": "Disable at boot",
+              "cues": [
+                "disable",
+                "noboot"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "format_disk": {
+      "sentence": "Format {device} as {fstype}. Everything on it is lost.",
+      "consequence": "none",
+      "confirm_word": "formatdisk",
+      "args": {
+        "device": {
+          "ask": "Which device, for example /dev/sdb1?",
+          "cues": [
+            "device",
+            "disk",
+            "partition",
+            "drive"
+          ]
+        },
+        "fstype": {
+          "ask": "Which file system?",
+          "values": {
+            "ext4": {
+              "label": "ext4",
+              "cues": [
+                "ext4",
+                "ext"
+              ]
+            },
+            "xfs": {
+              "label": "xfs",
+              "cues": [
+                "xfs"
+              ]
+            },
+            "btrfs": {
+              "label": "btrfs",
+              "cues": [
+                "btrfs"
+              ]
+            },
+            "vfat": {
+              "label": "vfat",
+              "cues": [
+                "vfat",
+                "fat32",
+                "fat"
+              ]
+            },
+            "exfat": {
+              "label": "exfat",
+              "cues": [
+                "exfat"
+              ]
+            },
+            "f2fs": {
+              "label": "f2fs",
+              "cues": [
+                "f2fs"
+              ]
+            },
+            "ntfs": {
+              "label": "ntfs",
+              "cues": [
+                "ntfs"
+              ]
+            }
+          }
+        },
+        "confirm_device": {}
+      }
+    },
+    "partition_create": {
+      "sentence": "Create a partition on {device} from {start_mib} to {end_mib} mebibytes",
+      "consequence": "none",
+      "confirm_word": "createpartition",
+      "args": {
+        "device": {
+          "ask": "On which device, for example /dev/sdb?",
+          "cues": [
+            "device",
+            "disk",
+            "on"
+          ]
+        },
+        "start_mib": {
+          "ask": "Where does it start, in mebibytes from the start of the disk? (1 or more)",
+          "cues": [
+            "from",
+            "start",
+            "starting",
+            "begin",
+            "beginning"
+          ]
+        },
+        "end_mib": {
+          "ask": "Where does it end, in mebibytes from the start of the disk? (more than the start)",
+          "cues": [
+            "to",
+            "until",
+            "end",
+            "ending",
+            "through"
+          ]
+        },
+        "confirm_device": {}
+      }
+    },
+    "partition_delete": {
+      "sentence": "Delete partition number {number} of {device}. Its data is lost.",
+      "consequence": "none",
+      "confirm_word": "deletepartition",
+      "args": {
+        "device": {
+          "ask": "Which device, for example /dev/sdb?",
+          "cues": [
+            "device",
+            "disk",
+            "of",
+            "on"
+          ]
+        },
+        "number": {
+          "ask": "Which partition number? (1 or more)",
+          "cues": [
+            "number",
+            "partition",
+            "no"
+          ]
+        },
+        "confirm_device": {}
+      }
+    },
+    "list_disks": {
+      "sentence": "The disks and partitions",
+      "args": {}
+    },
+    "mount_disk": {
+      "sentence": "Mount {device}",
+      "consequence": "none",
+      "args": {
+        "device": {
+          "ask": "Which device or partition?"
+        }
+      }
+    },
+    "unmount_disk": {
+      "sentence": "Unmount {device}",
+      "consequence": "Files on it are not reachable until it is mounted again.",
+      "confirm_word": "unmountdisk",
+      "args": {
+        "device": {
+          "ask": "Which device or partition?"
+        }
+      }
+    },
+    "get_bluetooth": {
+      "sentence": "The Bluetooth adapter and the known devices",
+      "args": {}
+    },
+    "set_bluetooth_power": {
+      "sentence": "Turn the Bluetooth adapter {on}",
+      "consequence": {
+        "by": "on",
+        "lines": {
+          "true": "Bluetooth devices can connect again.",
+          "false": "Connected Bluetooth devices are disconnected."
+        }
+      },
+      "args": {
+        "on": {
+          "ask": "Turn the adapter on or off?",
+          "values": {
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "scan_bluetooth": {
+      "sentence": "Scan for nearby Bluetooth devices, then list the devices",
+      "consequence": "The adapter's search for nearby devices is switched on.",
+      "args": {}
+    },
+    "bluetooth_action": {
+      "sentence": "{op} the Bluetooth device {address}",
+      "consequence": {
+        "by": "op",
+        "lines": {
+          "pair": "The device is paired with this computer, which creates a saved link.",
+          "connect": "The device is connected until it leaves range or you disconnect it.",
+          "disconnect": "The device is disconnected; its pairing stays.",
+          "trust": "The device may connect on its own without asking.",
+          "untrust": "The device must ask again before it connects.",
+          "forget": "The pairing is deleted; the device has to be paired again."
+        }
+      },
+      "args": {
+        "address": {
+          "ask": "Which device? Give its address, for example AA:BB:CC:00:11:22.",
+          "cues": [
+            "device",
+            "address",
+            "headphones",
+            "speaker"
+          ]
+        },
+        "op": {
+          "ask": "What should be done with the device?",
+          "values": {
+            "pair": {
+              "label": "Pair",
+              "cues": [
+                "pair",
+                "pairing"
+              ]
+            },
+            "connect": {
+              "label": "Connect",
+              "cues": [
+                "connect"
+              ]
+            },
+            "disconnect": {
+              "label": "Disconnect",
+              "cues": [
+                "disconnect"
+              ]
+            },
+            "trust": {
+              "label": "Trust",
+              "cues": [
+                "trust"
+              ]
+            },
+            "untrust": {
+              "label": "Stop trusting",
+              "cues": [
+                "untrust",
+                "distrust"
+              ]
+            },
+            "forget": {
+              "label": "Forget",
+              "cues": [
+                "forget",
+                "unpair",
+                "delete"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "get_network": {
+      "sentence": "The network devices, the active connections and the visible Wi-Fi networks",
+      "args": {}
+    },
+    "set_wifi_enabled": {
+      "sentence": "Turn the Wi-Fi radio {enabled}",
+      "consequence": {
+        "by": "enabled",
+        "lines": {
+          "true": "Wi-Fi can find and join networks again.",
+          "false": "Wi-Fi connections drop and no network is found until it is turned on."
+        }
+      },
+      "args": {
+        "enabled": {
+          "ask": "Turn the Wi-Fi radio on or off?",
+          "values": {
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "connect_wifi": {
+      "sentence": "Connect to the Wi-Fi network {ssid} with the password {password}",
+      "consequence": "none",
+      "args": {
+        "ssid": {
+          "ask": "Which Wi-Fi network? Give its name.",
+          "cues": [
+            "network",
+            "wifi",
+            "wi-fi",
+            "ssid",
+            "named"
+          ]
+        },
+        "password": {
+          "ask": "The password of the network (it is not shown; an empty line is allowed for an open network)",
+          "cues": [
+            "password",
+            "passwd",
+            "pw",
+            "pwd",
+            "passphrase",
+            "passcode",
+            "pin",
+            "key"
+          ]
+        }
+      }
+    },
+    "connect_network": {
+      "sentence": "Connect the network device {device}",
+      "consequence": "none",
+      "args": {
+        "device": {
+          "ask": "Which network device?"
+        }
+      }
+    },
+    "disconnect_network": {
+      "sentence": "Disconnect the network device {device}",
+      "consequence": "Network traffic over this device stops.",
+      "args": {
+        "device": {
+          "ask": "Which network device?"
+        }
+      }
+    },
+    "forget_network": {
+      "sentence": "Delete the saved network connection {connection}",
+      "consequence": "The saved Wi-Fi password of this connection is deleted too.",
+      "confirm_word": "forgetnetwork",
+      "args": {
+        "connection": {
+          "ask": "Which saved connection?"
+        }
+      }
+    },
+    "set_network_connection": {
+      "sentence": "Turn the saved connection {connection} {up}",
+      "consequence": {
+        "by": "up",
+        "lines": {
+          "true": "The connection is activated.",
+          "false": "The connection is deactivated and its traffic stops."
+        }
+      },
+      "args": {
+        "connection": {
+          "ask": "Which saved connection?"
+        },
+        "up": {
+          "ask": "Turn the connection on or off?",
+          "values": {
+            "true": {
+              "label": "on",
+              "cues": [
+                "on",
+                "enable",
+                "enabled"
+              ]
+            },
+            "false": {
+              "label": "off",
+              "cues": [
+                "off",
+                "disable",
+                "disabled"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "set_network_ipv4": {
+      "sentence": "Set how the connection {connection} gets its internet addresses: {method}, addresses {addresses}, gateway {gateway}, name servers {dns}",
+      "consequence": {
+        "by": "method",
+        "lines": {
+          "dhcp": "Fixed addresses, gateway and name servers of this connection are cleared, and the connection is reconnected.",
+          "static": "The connection is reconnected with the fixed addresses; it may drop for a moment."
+        }
+      },
+      "confirm_word": "changeaddress",
+      "args": {
+        "connection": {
+          "ask": "Which saved connection?",
+          "cues": [
+            "connection",
+            "profile",
+            "on",
+            "of"
+          ]
+        },
+        "method": {
+          "ask": "Automatic addresses or fixed addresses?",
+          "values": {
+            "dhcp": {
+              "label": "automatic",
+              "cues": [
+                "dhcp",
+                "automatic",
+                "automatically",
+                "auto"
+              ]
+            },
+            "static": {
+              "label": "fixed",
+              "cues": [
+                "static",
+                "fixed",
+                "manual",
+                "manually"
+              ]
+            }
+          }
+        },
+        "addresses": {
+          "ask": "Fixed addresses with their prefix, separated by commas, for example 192.168.1.20/24",
+          "cues": [
+            "address",
+            "addresses",
+            "ip"
+          ],
+          "default_effect": "No fixed address is set; ursine refuses a fixed setup without addresses."
+        },
+        "gateway": {
+          "ask": "The gateway address, for example 192.168.1.1",
+          "cues": [
+            "gateway",
+            "router"
+          ],
+          "default_effect": "No gateway is set."
+        },
+        "dns": {
+          "ask": "The name servers, separated by commas, for example 1.1.1.1, 9.9.9.9",
+          "cues": [
+            "dns",
+            "nameserver",
+            "nameservers",
+            "name"
+          ],
+          "default_effect": "No name server is set."
+        }
+      }
+    },
+    "list_snapshots": {
+      "sentence": "The snapshots of the system",
+      "args": {}
+    },
+    "stats": {
+      "sentence": "The statistics of the snapshots that btrbk keeps",
+      "args": {}
+    },
+    "create_snapshot": {
+      "sentence": "Take a snapshot of the btrbk configuration section {section}",
+      "consequence": "A snapshot takes up disk space as the data changes.",
+      "args": {
+        "section": {
+          "ask": "Which section of the btrbk configuration?",
+          "default_effect": "Every section of the btrbk configuration is snapshotted."
+        }
+      }
+    },
+    "restore_snapshot": {
+      "sentence": "Restore the snapshot {snapshot} to {target}, {dry_run}",
+      "consequence": {
+        "by": "dry_run",
+        "lines": {
+          "true": "Nothing is changed; the commands that would run are shown.",
+          "false": "The current content of the target is moved aside to a backup copy and replaced by the snapshot."
+        }
+      },
+      "confirm_word": "rollback",
+      "args": {
+        "snapshot": {
+          "ask": "Which snapshot?",
+          "cues": [
+            "snapshot",
+            "restore",
+            "from"
+          ]
+        },
+        "target": {
+          "ask": "To which folder? For example /mnt/restored",
+          "cues": [
+            "to",
+            "onto",
+            "target",
+            "into",
+            "on"
+          ]
+        },
+        "dry_run": {
+          "ask": "Only preview what would happen, or do it for real?",
+          "values": {
+            "true": {
+              "label": "as a preview only",
+              "cues": [
+                "preview",
+                "dry",
+                "dry-run"
+              ]
+            },
+            "false": {
+              "label": "for real",
+              "cues": [
+                "real",
+                "apply",
+                "really"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "get_btrbk_config": {
+      "sentence": "The btrbk configuration, parsed",
+      "args": {}
+    },
+    "init_btrbk_config": {
+      "sentence": "Write a default btrbk configuration from the subvolumes found",
+      "consequence": "ursine refuses when a btrbk configuration file already exists.",
+      "args": {}
+    },
+    "set_btrbk_config": {
+      "sentence": "Change the btrbk settings {settings}",
+      "consequence": "The setting is written to the btrbk configuration file and applies to every later btrbk run.",
+      "args": {
+        "settings": {
+          "ask": "Which setting?",
+          "cues": [
+            "setting",
+            "settings",
+            "option",
+            "btrbk"
+          ]
+        }
+      }
+    },
+    "delete_snapshot": {
+      "sentence": "Delete the snapshot {snapshot}",
+      "consequence": "none",
+      "confirm_word": "deletesnapshot",
+      "args": {
+        "snapshot": {
+          "ask": "Which snapshot?"
+        }
+      }
+    },
+    "delete_snapshots": {
+      "sentence": "Delete all snapshots of the source subvolumes {sources}",
+      "consequence": "none",
+      "confirm_word": "deletesnapshots",
+      "args": {
+        "sources": {
+          "ask": "Which source subvolumes, separated by commas? Pick from the list."
+        }
+      }
+    },
+    "list_users": {
+      "sentence": "The human users of this computer",
+      "args": {}
+    },
+    "create_user": {
+      "sentence": "Create the user {name} with the full name {fullname} as {admin}",
+      "consequence": {
+        "by": "admin",
+        "lines": {
+          "true": "The user joins the administrators' group (wheel) and can administer the computer.",
+          "false": "The user is not added to any administrator group."
+        }
+      },
+      "args": {
+        "name": {
+          "ask": "What is the user name? Lowercase letters and digits.",
+          "cues": [
+            "named",
+            "called",
+            "name",
+            "user",
+            "username"
+          ]
+        },
+        "fullname": {
+          "ask": "The full name of the person (an empty line is allowed)",
+          "cues": [
+            "full",
+            "fullname",
+            "real",
+            "display"
+          ]
+        },
+        "admin": {
+          "ask": "An administrator or a normal user?",
+          "values": {
+            "true": {
+              "label": "an administrator",
+              "cues": [
+                "admin",
+                "administrator",
+                "wheel"
+              ]
+            },
+            "false": {
+              "label": "a normal user",
+              "cues": [
+                "normal",
+                "regular",
+                "standard"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "delete_user": {
+      "sentence": "Delete the user with the number {uid} {remove_files}",
+      "consequence": {
+        "by": "remove_files",
+        "lines": {
+          "true": "The home folder and the files of this user are deleted.",
+          "false": "The files of this user stay on the disk."
+        }
+      },
+      "confirm_word": "deleteuser",
+      "args": {
+        "uid": {
+          "ask": "Which user? Pick one from the list.",
+          "cues": [
+            "user",
+            "uid",
+            "account"
+          ]
+        },
+        "remove_files": {
+          "ask": "Delete the files of the user too, or keep them?",
+          "values": {
+            "true": {
+              "label": "and delete their files",
+              "cues": [
+                "files",
+                "delete",
+                "remove"
+              ]
+            },
+            "false": {
+              "label": "and keep their files",
+              "cues": [
+                "keep",
+                "leave",
+                "preserve"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "set_password": {
+      "sentence": "Set a new password for the user with the number {uid}: {new_password}",
+      "consequence": "The old password stops working.",
+      "confirm_word": "setpassword",
+      "args": {
+        "uid": {
+          "ask": "Which user? Pick one from the list.",
+          "cues": [
+            "user",
+            "uid",
+            "account"
+          ]
+        },
+        "new_password": {
+          "ask": "The new password (it is not shown)",
+          "cues": [
+            "password",
+            "passwd",
+            "pw",
+            "pwd",
+            "passphrase",
+            "passcode",
+            "pin",
+            "key"
+          ]
+        }
+      }
+    },
+    "list_groups": {
+      "sentence": "The system groups",
+      "args": {}
+    },
+    "set_groups": {
+      "sentence": "Replace the groups of the user with the number {uid} by {groups}",
+      "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed.",
+      "args": {
+        "uid": {
+          "ask": "Which user? Pick one from the list.",
+          "cues": [
+            "user",
+            "uid",
+            "account"
+          ]
+        },
+        "groups": {
+          "ask": "Which groups, separated by commas? Pick from the list.",
+          "cues": [
+            "group",
+            "groups"
+          ]
+        }
+      }
+    },
+    "get_niri_config": {
+      "sentence": "The niri configuration as a form",
+      "args": {}
+    },
+    "validate_niri_config": {
+      "sentence": "The result of checking the niri configuration {proposed} for errors, without saving it",
+      "args": {
+        "proposed": {
+          "ask": "The configuration text to check. End it with a line that holds only a dot. (Leave it unset to check the saved file.)"
+        }
+      }
+    },
+    "set_niri_section": {
+      "sentence": "Set the niri configuration section {section} to {value}",
+      "consequence": "The values are written to your niri configuration file.",
+      "args": {
+        "section": {
+          "ask": "Which section of the configuration?",
+          "cues": [
+            "section",
+            "part"
+          ]
+        },
+        "value": {
+          "ask": "The values of the section, written as one line of JSON, for example {\"focus-follows-mouse\": true}"
+        }
+      }
+    },
+    "theme_detect": {
+      "sentence": "The desktop theme source and which applications can follow it",
+      "args": {}
+    },
+    "theme_get": {
+      "sentence": "The current desktop theme",
+      "args": {}
+    },
+    "theme_apply": {
+      "sentence": "Apply the current desktop theme to every application; the minimize button is {show_minimize}",
+      "consequence": {
+        "by": "show_minimize",
+        "lines": {
+          "true": "Settings files of your applications are rewritten; window title bars get a minimize button.",
+          "false": "Settings files of your applications are rewritten; window title bars get no minimize button.",
+          "unset": "Settings files of your applications are rewritten; window title bars get a minimize button."
+        }
+      },
+      "confirm_word": "applytheme",
+      "args": {
+        "show_minimize": {
+          "ask": "Show the minimize button in window title bars, or hide it?",
+          "default_effect": "The minimize button is shown.",
+          "values": {
+            "true": {
+              "label": "shown",
+              "cues": [
+                "show",
+                "shown",
+                "keep"
+              ]
+            },
+            "false": {
+              "label": "hidden",
+              "cues": [
+                "hide",
+                "hidden",
+                "without"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "log_list": {
+      "sentence": "The log files under /var/log",
+      "args": {}
+    },
+    "log_read": {
+      "sentence": "Lines of the log file {file}: count {lines}, position {cursor}",
+      "args": {
+        "file": {
+          "ask": "Which log file? Pick one from the list.",
+          "cues": [
+            "file",
+            "log"
+          ]
+        },
+        "lines": {
+          "ask": "How many lines? (1 to 10000)",
+          "cues": [
+            "lines",
+            "last",
+            "count"
+          ]
+        },
+        "cursor": {
+          "ask": "From where in the file?"
+        }
+      }
+    },
+    "log_search": {
+      "sentence": "The lines of the log file {file} that contain {query}, at most {limit}",
+      "args": {
+        "file": {
+          "ask": "Which log file? Pick one from the list.",
+          "cues": [
+            "file",
+            "log",
+            "in"
+          ]
+        },
+        "query": {
+          "ask": "Which text do you search for?",
+          "cues": [
+            "contain",
+            "contains",
+            "search",
+            "for",
+            "matching"
+          ]
+        },
+        "limit": {
+          "ask": "At most how many lines? (1 or more)",
+          "cues": [
+            "limit",
+            "most",
+            "max",
+            "maximum"
+          ]
+        }
+      }
+    },
+    "crontab_get": {
+      "sentence": "Your crontab, the list of your scheduled jobs",
+      "args": {}
+    },
+    "crontab_set": {
+      "sentence": "Replace your crontab with this text: {content}",
+      "consequence": "Every job of your current crontab is replaced; an empty text clears it.",
+      "confirm_word": "replacecrontab",
+      "args": {
+        "content": {
+          "ask": "The new crontab, line by line. End it with a line that holds only a dot. A dot alone clears the crontab."
+        }
+      }
+    },
+    "booster_config_get": {
+      "sentence": "The boot image configuration, /etc/booster.yaml",
+      "args": {}
+    },
+    "booster_config_set": {
+      "sentence": "Change the boot image setting {keys}",
+      "consequence": "The configuration file is changed; the change takes effect the next time the boot image is rebuilt.",
+      "args": {
+        "keys": {
+          "ask": "Which setting?",
+          "cues": [
+            "setting",
+            "option",
+            "booster"
+          ]
+        }
+      }
+    },
+    "booster_regenerate": {
+      "sentence": "Rebuild the boot image",
+      "consequence": "A faulty boot image can stop the computer from starting.",
+      "confirm_word": "rebuildboot",
+      "args": {}
+    },
+    "apparmor_status": {
+      "sentence": "The AppArmor state, the profile files and the notification setting",
+      "args": {}
+    },
+    "apparmor_set_mode": {
+      "sentence": "Set the AppArmor profile {path} to the mode {mode}",
+      "consequence": {
+        "by": "mode",
+        "lines": {
+          "enforce": "Actions that the profile forbids are blocked.",
+          "complain": "Actions that the profile forbids are only logged.",
+          "disable": "The profile is no longer applied: the programs it confined run without it.",
+          "enable": "The profile is applied again."
+        }
+      },
+      "confirm_word": "changemode",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile"
+          ]
+        },
+        "mode": {
+          "ask": "Which mode?",
+          "values": {
+            "enforce": {
+              "label": "enforce",
+              "cues": [
+                "enforce",
+                "enforcing",
+                "block"
+              ]
+            },
+            "complain": {
+              "label": "complain",
+              "cues": [
+                "complain",
+                "complaining",
+                "log"
+              ]
+            },
+            "disable": {
+              "label": "disable",
+              "cues": [
+                "disable",
+                "off",
+                "unload"
+              ]
+            },
+            "enable": {
+              "label": "enable",
+              "cues": [
+                "enable",
+                "on",
+                "reenable"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "apparmor_load": {
+      "sentence": "Load or replace the AppArmor profile in the file {path}",
+      "consequence": "The profile of the file is applied to its programs now.",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile"
+          ]
+        }
+      }
+    },
+    "apparmor_check": {
+      "sentence": "The syntax check of the AppArmor profile file {path}, without loading it",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile"
+          ]
+        }
+      }
+    },
+    "apparmor_remove": {
+      "sentence": "Unload the AppArmor profiles defined in the file {path}",
+      "consequence": "The programs these profiles confined run without them until the profile is loaded again.",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile"
+          ]
+        }
+      }
+    },
+    "apparmor_reload_all": {
+      "sentence": "Reload every AppArmor profile under /etc/apparmor.d",
+      "consequence": "Every profile file is applied again; edited files take effect.",
+      "args": {}
+    },
+    "apparmor_unconfined": {
+      "sentence": "The processes that have no AppArmor profile",
+      "args": {}
+    },
+    "apparmor_remove_unknown": {
+      "sentence": "Unload the AppArmor profiles that have no profile file",
+      "consequence": "The programs these profiles confined run without them.",
+      "confirm_word": "unloadunknown",
+      "args": {}
+    },
+    "apparmor_profile_get": {
+      "sentence": "The content of the AppArmor profile file {path}",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile"
+          ]
+        }
+      }
+    },
+    "apparmor_profile_set": {
+      "sentence": "Write the AppArmor profile file {path} with the content {content}",
+      "consequence": "The profile file is replaced; the new text is checked for syntax before anything is written.",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile",
+            "write"
+          ]
+        },
+        "content": {
+          "ask": "The new content of the profile. End it with a line that holds only a dot.",
+          "cues": [
+            "content",
+            "contents",
+            "text",
+            "with"
+          ]
+        }
+      }
+    },
+    "apparmor_notifications_enable": {
+      "sentence": "Turn on the AppArmor denial notifications",
+      "consequence": "The notifications become active from your next login.",
+      "args": {}
+    },
+    "apparmor_cleanprof": {
+      "sentence": "Clean up the AppArmor profile {name}",
+      "consequence": "Comments in the profile file are deleted.",
+      "confirm_word": "cleanprofile",
+      "args": {
+        "name": {
+          "ask": "Which profile? Give its name or the program path."
+        }
+      }
+    },
+    "apparmor_autodep": {
+      "sentence": "Add the linked dependencies to the AppArmor profile file {path}",
+      "consequence": "none",
+      "args": {
+        "path": {
+          "ask": "Which profile file?",
+          "cues": [
+            "file",
+            "path",
+            "profile"
+          ]
+        }
+      }
+    },
+    "apparmor_features_abi": {
+      "sentence": "The kernel features that AppArmor policies can rely on",
+      "args": {}
+    },
+    "apparmor_decode": {
+      "sentence": "The text behind the encoded AppArmor log value {hex}",
+      "args": {
+        "hex": {
+          "ask": "The encoded value from the log, in hexadecimal digits"
+        }
+      }
+    },
+    "apparmor_easyprof": {
+      "sentence": "A new AppArmor profile for the program {binary}, from the template {template} and the policy groups {policy_groups}; nothing is written",
+      "args": {
+        "binary": {
+          "ask": "For which program? Give its path.",
+          "cues": [
+            "program",
+            "binary",
+            "for",
+            "executable"
+          ]
+        },
+        "template": {
+          "ask": "Which template?",
+          "cues": [
+            "template",
+            "using"
+          ]
+        },
+        "policy_groups": {
+          "ask": "Which policy groups, separated by commas?",
+          "cues": [
+            "group",
+            "groups",
+            "policy"
+          ]
+        }
+      }
+    },
+    "apparmor_easyprof_list": {
+      "sentence": "The available AppArmor {what}",
+      "args": {
+        "what": {
+          "ask": "Templates or policy groups?",
+          "values": {
+            "templates": {
+              "label": "templates",
+              "cues": [
+                "template",
+                "templates"
+              ]
+            },
+            "policy_groups": {
+              "label": "policy groups",
+              "cues": [
+                "policy",
+                "groups",
+                "group"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
