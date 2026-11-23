@@ -127,11 +127,21 @@ pub struct Form<'a> {
     /// The list entries of the field screen last built, by action and argument: a number is read
     /// against what was shown, not against the list as it is when the answer comes.
     shown: std::cell::RefCell<Option<(String, String, Vec<ListEntry>)>>,
+    /// What the field screen last drawn left out of its list: (entries, characters).
+    cut_stats: std::cell::Cell<(usize, usize)>,
+    /// A name the person picked was shown cut (or is longer than the screen shows): the action
+    /// never runs directly, it goes to the confirmation, which shows the name whole.
+    cut_pick: bool,
+    /// Set while one answer is read: the name it picked was cut.
+    read_cut: std::cell::Cell<bool>,
 }
 
 /// Most entries of a system list offered as options, and the characters of a name on the screen.
-const MAX_OPTIONS: usize = 200;
-const MAX_NAME_CHARS: usize = 100;
+pub const MAX_OPTIONS: usize = 200;
+pub const MAX_NAME_CHARS: usize = 100;
+/// The longest name a confirmation shows whole; a longer one is refused (starting value, awaiting
+/// the owner).
+pub const MAX_CONFIRM_NAME_CHARS: usize = 1000;
 
 fn canonical_number(s: &str) -> Option<u64> {
     let n: u64 = s.parse().ok()?;
@@ -159,6 +169,9 @@ impl<'a> Form<'a> {
             confirm_reads: false,
             direct: None,
             shown: Default::default(),
+            cut_stats: Default::default(),
+            cut_pick: false,
+            read_cut: Default::default(),
         }
     }
 
@@ -198,6 +211,7 @@ impl<'a> Form<'a> {
         now: u64,
     ) -> Screen {
         self.confirm_reads = confirm_reads;
+        self.cut_pick = false;
         let fill = Fill {
             action: call.action,
             asked,
@@ -214,6 +228,7 @@ impl<'a> Form<'a> {
 
     pub fn start(&mut self) -> Screen {
         self.confirm_reads = false;
+        self.cut_pick = false;
         self.state = State::Module;
         self.bad = 0;
         self.module_screen(None)
@@ -271,6 +286,7 @@ impl<'a> Form<'a> {
     }
 
     fn ended(&mut self, outcome: Outcome, key: &str) -> Screen {
+        self.cut_pick = false;
         self.state = State::Module;
         self.bad = 0;
         let mut s = self.module_screen(Some(self.cat.say(key, &[])));
@@ -283,6 +299,11 @@ impl<'a> Form<'a> {
         let mut es = self.lists.entries(arg.list.as_deref()?)?;
         es.truncate(MAX_OPTIONS);
         Some(es)
+    }
+
+    /// The list of an argument whole, as the system gives it now.
+    fn entries_all(&self, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
+        self.lists.entries(arg.list.as_deref()?)
     }
 
     /// The entries a typed answer is read against: the ones last shown for this argument.
@@ -324,19 +345,35 @@ impl<'a> Form<'a> {
                 Part::Whole,
                 Kind::Text | Kind::TextList | Kind::Number { .. } | Kind::NumberList { .. },
             ) => self
-                .entries_now(arg)
-                .map(|es| {
+                .entries_all(arg)
+                .map(|all| {
+                    let left_out = all.len().saturating_sub(MAX_OPTIONS);
+                    let es: Vec<ListEntry> = all.into_iter().take(MAX_OPTIONS).collect();
                     *self.shown.borrow_mut() =
                         Some((fill.action.clone(), arg.name.clone(), es.clone()));
-                    es.into_iter()
-                        .map(|e| FieldOption {
-                            label: fence(
+                    let mut chars_cut = 0;
+                    let options = es
+                        .into_iter()
+                        .map(|e| {
+                            let n = e.name.chars().count();
+                            let mut label = fence(
                                 &e.name.chars().take(MAX_NAME_CHARS).collect::<String>(),
                                 NonAscii::Always,
-                            ),
-                            value: Some(e.value),
+                            );
+                            if n > MAX_NAME_CHARS {
+                                chars_cut += n - MAX_NAME_CHARS;
+                                label.push_str(
+                                    &self.cat.say("name_cut", &[("n", &n.to_string())]),
+                                );
+                            }
+                            FieldOption {
+                                label,
+                                value: Some(e.value),
+                            }
                         })
-                        .collect()
+                        .collect();
+                    self.cut_stats.set((left_out, chars_cut));
+                    options
                 })
                 .unwrap_or_default(),
             _ => Vec::new(),
@@ -358,6 +395,13 @@ impl<'a> Form<'a> {
         }
         for (i, o) in options.iter().enumerate() {
             lines.push(format!("{}. {}", i + 1, o.label));
+        }
+        let (entries_cut, chars_cut) = self.cut_stats.take();
+        if entries_cut > 0 && !options.is_empty() {
+            lines.push(self.cat.say("entries_cut", &[("n", &entries_cut.to_string())]));
+        }
+        if chars_cut > 0 && !options.is_empty() {
+            lines.push(self.cat.say("chars_cut", &[("n", &chars_cut.to_string())]));
         }
         if matches!(arg.kind, Kind::TextList | Kind::NumberList { .. }) && !options.is_empty() {
             lines.push(self.cat.say("hint_list", &[]));
@@ -527,7 +571,11 @@ impl<'a> Form<'a> {
     }
 
     /// Ask the next field, or finish when none is left.
-    fn advance(&mut self, mut fill: Fill, now: u64) -> Screen {
+    fn advance(&mut self, fill: Fill, now: u64) -> Screen {
+        self.advance_noted(fill, now, None)
+    }
+
+    fn advance_noted(&mut self, mut fill: Fill, now: u64, note: Option<String>) -> Screen {
         let a = self.cat.action(&fill.action).expect("action");
         if fill.idx >= fill.asked.len() {
             return self.finish(&fill, now);
@@ -538,7 +586,7 @@ impl<'a> Form<'a> {
             Kind::Settings { .. } => Part::SettingsKey,
             _ => Part::Whole,
         };
-        let screen = self.field_screen(&fill, None);
+        let screen = self.field_screen(&fill, note);
         self.state = State::Fill(fill);
         screen
     }
@@ -547,7 +595,12 @@ impl<'a> Form<'a> {
         let cat = self.cat;
         let a = cat.action(&fill.action).expect("action");
         let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
-        match self.read(&fill, arg, input) {
+        self.read_cut.set(false);
+        let read = self.read(&fill, arg, input);
+        if read.is_ok() && self.read_cut.get() {
+            self.cut_pick = true;
+        }
+        match read {
             Err(r) => Err(r),
             Ok(Read::Again) => {
                 if let Part::Lines(lines) = &mut fill.part {
@@ -584,6 +637,20 @@ impl<'a> Form<'a> {
                 Ok(self.advance(fill, now))
             }
         }
+    }
+
+    /// A value picked from a list by its number or its name. A name longer than the cap of a
+    /// confirmation is refused; one the screen showed cut is noted: it never runs unseen.
+    fn pick(&self, es: &[ListEntry], t: &str) -> Result<Value, Reject> {
+        let e = resolve_listed(es, t)?;
+        let n = e.name.chars().count();
+        if n > MAX_CONFIRM_NAME_CHARS {
+            return Err(reject("reason_name_too_long"));
+        }
+        if n > MAX_NAME_CHARS {
+            self.read_cut.set(true);
+        }
+        Ok(e.value.clone())
     }
 
     fn read(&self, fill: &Fill, arg: &ArgInfo, input: &str) -> Result<Read, Reject> {
@@ -649,7 +716,7 @@ impl<'a> Form<'a> {
             }
             Kind::Text => {
                 if let Some(es) = self.entries(fill, arg) {
-                    return resolve_listed(&es, trimmed).map(Read::Value);
+                    return self.pick(&es, trimmed).map(Read::Value);
                 }
                 if input.trim().is_empty() && !(arg.allow_empty && input.is_empty()) {
                     return Err(reject("reason_empty"));
@@ -669,7 +736,7 @@ impl<'a> Form<'a> {
                 for item in input.split(',') {
                     let item = item.trim();
                     out.push(match &es {
-                        Some(es) => resolve_listed(es, item)?,
+                        Some(es) => self.pick(es, item)?,
                         None if item.is_empty() => return Err(reject("reason_empty")),
                         None => json!(item),
                     });
@@ -678,7 +745,7 @@ impl<'a> Form<'a> {
             }
             Kind::Number { min, max } => {
                 if let Some(es) = self.entries(fill, arg) {
-                    return resolve_listed(&es, trimmed).map(Read::Value);
+                    return self.pick(&es, trimmed).map(Read::Value);
                 }
                 read_number(trimmed, *min, *max).map(|n| Read::Value(json!(n)))
             }
@@ -747,7 +814,7 @@ impl<'a> Form<'a> {
             return Err(reject("reason_empty"));
         }
         if let Some(es) = entries {
-            resolve_listed(&es, t)?;
+            self.pick(&es, t)?;
         }
         Ok(Read::Named(member(false).name.clone(), json!(t)))
     }
@@ -764,11 +831,96 @@ impl<'a> Form<'a> {
             s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
             return s;
         }
+        // an entry the person picked that the system no longer lists is a question, not a run
+        if let Some(screen) = self.ask_again_if_gone(&call, now) {
+            return screen;
+        }
         let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
-        if direct && !self.confirm_reads {
+        if direct && !self.confirm_reads && !self.cut_pick {
             return self.would_run(call, false);
         }
         self.open_confirmation(call, now)
+    }
+
+    /// The list key of an argument: its own, or that of a member of its group.
+    fn list_key_of(a: &ActionInfo, x: &ArgInfo) -> Option<String> {
+        x.list.clone().or_else(|| {
+            a.args
+                .iter()
+                .filter(|y| x.one_of.contains(&y.name))
+                .find_map(|y| y.list.clone())
+        })
+    }
+
+    /// The first argument of the call whose value the system no longer lists, with the name it was
+    /// shown under. A list that cannot be read now checks nothing here (the confirmation says so).
+    fn gone_arg(&self, call: &Call) -> Option<(ArgInfo, String)> {
+        let a = self.cat.action(&call.action)?;
+        for x in &a.args {
+            let (Some(key), Some(v)) = (Self::list_key_of(a, x), call.args.get(&x.name)) else {
+                continue;
+            };
+            let Some(entries) = self.lists.entries(&key) else {
+                continue;
+            };
+            let wanted: Vec<&Value> = match v {
+                Value::Array(items) => items.iter().collect(),
+                one => vec![one],
+            };
+            let listed = |w: &Value| {
+                entries
+                    .iter()
+                    .any(|e| e.value == *w || w.as_str().is_some_and(|s| s == e.name))
+            };
+            if let Some(w) = wanted.into_iter().find(|w| !listed(w)) {
+                let shown = self.shown.borrow();
+                let name = shown
+                    .as_ref()
+                    .filter(|(act, n, _)| *act == call.action && *n == x.name)
+                    .and_then(|(_, _, es)| es.iter().find(|e| e.value == *w))
+                    .map(|e| e.name.chars().take(MAX_NAME_CHARS).collect::<String>())
+                    .unwrap_or_else(|| match w {
+                        Value::String(s) => s.chars().take(MAX_NAME_CHARS).collect(),
+                        other => other.to_string(),
+                    });
+                return Some((x.clone(), name));
+            }
+        }
+        None
+    }
+
+    /// When a picked entry is gone, the "Fill in" question for that argument with the list as it
+    /// is now, saying the earlier entry is gone; nothing runs.
+    fn ask_again_if_gone(&mut self, call: &Call, now: u64) -> Option<Screen> {
+        let (x, name) = self.gone_arg(call)?;
+        let a = self.cat.action(&call.action)?;
+        let group: Vec<String> = if x.one_of.is_empty() {
+            vec![x.name.clone()]
+        } else {
+            x.one_of.clone()
+        };
+        let mut args = call.args.clone();
+        for g in &group {
+            args.remove(g);
+        }
+        let asked = group
+            .first()
+            .filter(|_| !x.one_of.is_empty())
+            .cloned()
+            .unwrap_or_else(|| x.name.clone());
+        debug_assert!(a.arg(&asked).is_some());
+        let note = self
+            .cat
+            .say("entry_gone", &[("name", &fence(&name, NonAscii::Always))]);
+        let fill = Fill {
+            action: call.action.clone(),
+            asked: vec![asked],
+            idx: 0,
+            args,
+            part: Part::Whole,
+        };
+        self.cut_pick = false;
+        Some(self.advance_noted(fill, now, Some(note)))
     }
 
     /// Whether the last `WouldRun` outcome passed through the confirmation screen.
@@ -814,6 +966,7 @@ impl<'a> Form<'a> {
 
     fn would_run(&mut self, call: Call, confirmed: bool) -> Screen {
         self.confirmed = confirmed;
+        self.cut_pick = false;
         self.state = State::Module;
         self.bad = 0;
         let text = format!(
@@ -841,7 +994,15 @@ impl<'a> Form<'a> {
             lists: &*self.lists,
             repeat,
         };
-        match conf.answer(self.cat, input, &inputs, now) {
+        let open_call = conf.call.clone();
+        let verdict = conf.answer(self.cat, input, &inputs, now);
+        // the screen no longer reads as it did because a listed entry is gone: ask again
+        if matches!(verdict, Verdict::Void(Void::TextChanged)) {
+            if let Some(screen) = self.ask_again_if_gone(&open_call, now) {
+                return screen;
+            }
+        }
+        match verdict {
             Verdict::Run(call) => {
                 // a read in between is not "another change": only a change counts as the last one
                 if !self.cat.action(&call.action).is_some_and(|a| a.read_only) {
@@ -894,13 +1055,12 @@ fn pick_option<'o>(
 
 /// A value from a system list: its number, or a name equal to a listed name by code point. A name
 /// that only looks like a listed one, or that two listed names look like, is never taken.
-fn resolve_listed(entries: &[ListEntry], t: &str) -> Result<Value, Reject> {
+fn resolve_listed<'e>(entries: &'e [ListEntry], t: &str) -> Result<&'e ListEntry, Reject> {
     if let Some(n) = canonical_number(t) {
         return usize::try_from(n)
             .ok()
             .and_then(|n| n.checked_sub(1))
             .and_then(|i| entries.get(i))
-            .map(|e| e.value.clone())
             .ok_or_else(|| reject("reason_not_listed"));
     }
     let same_look = entries.iter().filter(|e| skel(&e.name) == skel(t)).count();
@@ -910,7 +1070,6 @@ fn resolve_listed(entries: &[ListEntry], t: &str) -> Result<Value, Reject> {
     entries
         .iter()
         .find(|e| e.name == t)
-        .map(|e| e.value.clone())
         .ok_or_else(|| reject("reason_not_listed"))
 }
 
