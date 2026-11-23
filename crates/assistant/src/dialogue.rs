@@ -116,7 +116,7 @@ pub enum ConfirmPolicy {
     /// Every change is confirmed (the plan as first reviewed).
     EveryChange,
     /// Only destructive actions are confirmed (typed string); other changes run directly when
-    /// certain, if their action is in `data/templates/runs-unconfirmed.txt`, else they are confirmed.
+    /// certain, if their action is in `data/runs-unconfirmed.json`, else they are confirmed.
     DestructiveOnly,
 }
 
@@ -165,7 +165,7 @@ impl Default for Params {
 pub enum Tag {
     RunRead,
     /// A change that runs without a confirmation (policy `destructive_only`, an action that is
-    /// listed in `data/templates/runs-unconfirmed.txt`).
+    /// listed in `data/runs-unconfirmed.json`).
     RunChange,
     Confirm,
     Choose,
