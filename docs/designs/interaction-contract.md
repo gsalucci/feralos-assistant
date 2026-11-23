@@ -748,7 +748,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
 - **The list command is reproducible.** The command that produces `data/runs-unconfirmed.json` ("Settings") run
   twice on the same recorded measurements, model identity, router tables and thresholds gives byte-identical
   output, and the output lists exactly the actions that meet the rule of "Settings" (zero wrong certain candidates
-  as that section defines them, at least 60 distinct certain wordings, at least 10 on the unseen threshold half, not
+  as that section defines them, at least 60 counted wordings, at least 10 on the unseen threshold half, not
   ineligible) and no others; a test feeds it measurements in which one action has one wrong certain candidate, one
   has 59 distinct wordings, one has 60 near-duplicate wordings that differ only in their values, one has 60 requests that differ only in case, punctuation, spacing or a politeness word, one has 60 filler-word variants of one request ("turn wifi on now", "turn wifi on today"), one has a wording whose requests differ only in a value and one of them is wrong, one has a right
   action name with a wrong value in the role of a second argument, one is ineligible with a perfect measurement,
