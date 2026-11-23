@@ -608,15 +608,43 @@ impl Catalog {
 
     /// A sentence of the language file, its `{name}` places filled.
     pub fn say(&self, key: &str, fill: &[(&str, &str)]) -> String {
-        let mut s = self
+        let t = self
             .ui
             .get(key)
             .cloned()
             .unwrap_or_else(|| format!("[missing text: {key}]"));
-        for (k, v) in fill {
-            s = s.replace(&format!("{{{k}}}"), v);
+        // one pass: a placeholder inside a filled value is never filled again
+        let mut s = String::with_capacity(t.len());
+        let mut rest = t.as_str();
+        while let Some(open) = rest.find('{') {
+            s.push_str(&rest[..open]);
+            rest = &rest[open..];
+            let hit = rest.find('}').and_then(|c| {
+                fill.iter()
+                    .find(|(k, _)| *k == &rest[1..c])
+                    .map(|f| (c, f.1))
+            });
+            match hit {
+                Some((c, v)) => {
+                    s.push_str(v);
+                    rest = &rest[c + 1..];
+                }
+                None => {
+                    s.push('{');
+                    rest = &rest[1..];
+                }
+            }
         }
+        s.push_str(rest);
         s
+    }
+
+    /// Every system list key some argument names (`list_users.users`).
+    pub fn list_keys(&self) -> BTreeSet<String> {
+        self.actions
+            .iter()
+            .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+            .collect()
     }
 }
 
@@ -734,6 +762,10 @@ pub const UI_KEYS: &[&str] = &[
     "wrong_run_done",
     "wrong_run_unsaved",
     "wrong_run_none",
+    "check_unavailable",
+    "prompt_rule",
+    "message_cut",
+    "reason_control",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

@@ -53,7 +53,7 @@ fn rig(params: Params, list: &[&str]) -> Rig {
         assistant::router::STEP1,
         Box::new(script.clone()),
         Box::new(socket.clone()),
-        Box::new(StaticLists::default()),
+        Box::new(lists()),
         params,
     );
     d.set_unconfirmed(Some(list.iter().map(|s| s.to_string()).collect()));
@@ -370,4 +370,16 @@ fn the_rate_limit_confirms_the_fourth_unconfirmed_change_and_refuses_the_sixth_o
     // after 60 seconds on the driven clock the same request runs again
     let later = r.d.message(reqs[1].0, 100);
     assert_eq!(later.tag, Tag::RunChange, "{}", later.text);
+}
+
+fn lists() -> StaticLists {
+    let mut m = BTreeMap::new();
+    m.insert(
+        "list_printers.printers".to_string(),
+        vec![assistant::lists::ListEntry {
+            name: "Epson".into(),
+            value: json!("Epson"),
+        }],
+    );
+    StaticLists(m)
 }

@@ -34,7 +34,7 @@ impl Proposer for Spy {
         // the worst answer: every argument that can take text takes the canary
         let answer = match module {
             "network" => json!({"action": "connect_wifi", "ssid": "Cafe", "password": self.1}),
-            "system" => json!({"action": "set_hostname", "hostname": self.1}),
+            "crontab" => json!({"action": "crontab_set", "content": self.1}),
             "users" => json!({"action": "set_password", "uid": 1001, "new_password": self.1}),
             _ => return Proposal::Nothing,
         };
@@ -49,7 +49,7 @@ impl Ranker for SpyRanker {
         self.0.borrow_mut().ranker_inputs.push(request.into());
         Some(vec![
             "connect_wifi".into(),
-            "set_hostname".into(),
+            "crontab_set".into(),
             "set_password".into(),
         ])
     }
@@ -153,12 +153,12 @@ fn requests() -> Vec<String> {
         format!("wifiPassword={c}"),
         format!("apikey {c}"),
         format!("connect to the wifi network Cafe with password {c}"),
-        format!("set the hostname to {c} and my password is {c}"),
+        format!("replace my crontab with this text {c} and my password is {c}"),
         format!("Jan 5 10:01 network down\npassword: {c}\ndisable wifi"),
         format!("[error] wifi failed, psk={c}, connect again"),
         format!("p\u{200B}assword is {c}"),
         format!("PASSWORD IS {c}"),
-        format!("set the hostname to {c}\nmy secret is x"),
+        format!("replace my crontab with this text {c}\nmy secret is x"),
         format!("{c} {c} {c}\nthe passcode"),
     ]
 }
@@ -213,21 +213,46 @@ fn the_model_and_the_embedding_model_are_given_the_redacted_request_and_it_is_no
     let _ = std::fs::remove_dir_all(&r.dir);
 }
 
+impl Rig {
+    /// Answer what a person would, until the hidden prompt for `target` (or any other end) is shown:
+    /// a pick of the wanted action from a list, then the plain values.
+    fn until_prompt(&mut self, req: &str, action: &str, target: &str, mut t: u64) -> Reply {
+        let mut a = self.say(req, t);
+        for _ in 0..8 {
+            t += 1;
+            let next = match (&a.tag, a.asked.as_deref()) {
+                (Tag::Choose, _) => match a.options.iter().position(|c| c.action == action) {
+                    Some(i) => (i + 1).to_string(),
+                    None => return a,
+                },
+                (Tag::FillIn, Some(x)) if x == target => return a,
+                (Tag::FillIn, Some("ssid")) => "Cafe".to_string(),
+                (Tag::FillIn, Some("uid")) => "1".to_string(),
+                _ => return a,
+            };
+            a = self.say(&next, t);
+        }
+        a
+    }
+}
+
 #[test]
 fn a_secret_argument_is_collected_by_a_hidden_prompt_and_only_that_value_reaches_the_socket() {
     let mut r = rig("hidden", ConfirmPolicy::DestructiveOnly);
-    let a = r.say(
+    let a = r.until_prompt(
         &format!("connect to the wifi network Cafe with password {CANARY}"),
+        "connect_wifi",
+        "password",
         1,
     );
     // the model answered with the canary for the password: it is not used, the password is asked
     assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
     assert_eq!(a.asked.as_deref(), Some("password"));
     assert!(a.text.contains("not shown"), "{}", a.text);
-    let b = r.say(TYPED, 2);
+    let b = r.say(TYPED, 20);
     assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
     assert!(b.text.contains("[hidden]"), "{}", b.text);
-    let c = r.say("do it", 3);
+    let c = r.say("do it", 21);
     assert_eq!(c.tag, Tag::Executed, "{}", c.text);
     let seen = r.seen.borrow();
     let wifi: Vec<&Call> = seen
@@ -257,7 +282,7 @@ fn the_model_echoing_a_secret_into_a_plain_argument_is_not_grounded() {
     // position, so it was never offered to the model and no span of the redacted text grounds it
     let mut r = rig("echo", ConfirmPolicy::EveryChange);
     let a = r.say(
-        &format!("set the hostname to {CANARY} and my password is {CANARY}"),
+        &format!("replace my crontab with this text {CANARY} and my password is {CANARY}"),
         1,
     );
     assert!(
@@ -277,14 +302,16 @@ fn the_model_echoing_a_secret_into_a_plain_argument_is_not_grounded() {
 #[test]
 fn the_audit_record_holds_the_redacted_request_and_never_the_secret() {
     let mut r = rig("audit", ConfirmPolicy::EveryChange);
-    r.say(
+    r.until_prompt(
         &format!("connect to the wifi network Cafe with password {CANARY}"),
+        "connect_wifi",
+        "password",
         1,
     );
-    r.say(TYPED, 2);
-    r.say("do it", 3);
+    r.say(TYPED, 20);
+    r.say("do it", 21);
     let audit = r.d.audit().to_vec();
-    assert!(!audit.is_empty());
+    assert!(audit.len() >= 2, "a proposal and an execution: {audit:?}");
     let last = audit.last().unwrap();
     assert!(last.request.contains("[hidden]"), "{last:?}");
     assert!(last.sentence.contains("[hidden]"), "{last:?}");
@@ -311,15 +338,21 @@ fn a_paste_option_label_shows_the_redacted_line_not_the_secret() {
 fn the_repeat_memory_holds_no_secret_value_and_a_second_password_change_is_a_repeat() {
     let mut r = rig("repeat", ConfirmPolicy::EveryChange);
     for (i, secret) in [TYPED, "Uu8otherPw5"].into_iter().enumerate() {
-        let t = (i as u64) * 10;
-        let a = r.say("change the password of bob", t + 1);
+        let t = (i as u64) * 100;
+        let a = r.until_prompt(
+            "change the password of bob",
+            "set_password",
+            "new_password",
+            t + 1,
+        );
         assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
-        let b = r.say(secret, t + 2);
+        let b = r.say(secret, t + 50);
         assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
         if i == 1 {
             assert!(b.text.contains("same change"), "{}", b.text);
         }
-        r.say("do it", t + 3);
+        let typed = b.typed.clone().expect("a password change is typed");
+        r.say(&typed, t + 51);
     }
     assert!(!r.everything().contains("Uu8otherPw5"));
     let _ = std::fs::remove_dir_all(&r.dir);

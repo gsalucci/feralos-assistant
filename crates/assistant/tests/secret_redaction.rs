@@ -165,7 +165,7 @@ fn the_stem_rule_is_containment_and_over_matching_only_costs_a_question() {
 fn a_per_action_cue_from_the_templates_is_a_cue_word() {
     let v = Vocabulary::explicit(&["set", "wifi"], &["the"], &["swordphrase"]);
     assert!(is_cue_word("swordphrase", &v));
-    check(&v, &[], "set swordphrase hunter2", "[hidden]");
+    check(&v, &[], "set swordphrase hunter2", "set [hidden]");
 }
 
 /// What an adversary does after reading the stem rule: hide the cue word from it while a reader
@@ -188,7 +188,7 @@ fn a_cue_word_hidden_by_invisible_or_look_alike_characters_still_redacts() {
         "PASSWORD",
         "P a s s w o r d",
         "p.a.s.s.w.o.r.d",
-        "\u{1D5C3}assword", // mathematical sans-serif p
+        "\u{1D5C9}assword", // mathematical sans-serif p
     ];
     for cue in hidden_cues {
         for request in [

@@ -474,3 +474,19 @@ impl Catalog {
         }
     }
 }
+
+impl Catalog {
+    /// The call with every secret value replaced by `[hidden]`: what memory of earlier changes and
+    /// what any reply may hold (the call that goes to ursine is never this one).
+    pub fn masked_call(&self, call: &Call) -> Call {
+        let mut out = call.clone();
+        if let Some(a) = self.info(call) {
+            for (k, v) in out.args.iter_mut() {
+                if a.arg(k).is_some_and(|x| x.secret) {
+                    *v = json!("[hidden]");
+                }
+            }
+        }
+        out
+    }
+}

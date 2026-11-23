@@ -291,7 +291,7 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         let shown = if hidden {
             "[hidden]".to_string()
         } else {
-            message.replace('\n', " / ")
+            d.shown_request(&message)
         };
         println!("> {shown}");
         now += 1;

@@ -117,7 +117,7 @@
     "not_an_option": "That is not one of the options.",
     "ran_change": "ursine ran this change:",
     "reported_success": "ursine reported success.",
-    "reported_refusal": "ursine refused: {reason}",
+    "reported_refusal": "ursine refused:\n{reason}",
     "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
     "check_failed": "ursine reported success; the check afterwards failed, so it is not verified.",
   "limit_unconfirmed": "Unconfirmed changes are limited to 3 a minute.",
@@ -127,7 +127,11 @@
   "wrong_run_which": "Several changes ran without a confirmation: {list}. Say wrong run and its number.",
   "wrong_run_done": "Understood. {action} will be confirmed from now on.",
   "wrong_run_unsaved": "The removal could not be saved; it holds until this program ends.",
-  "wrong_run_none": "No change that ran without a confirmation can be removed."
+  "wrong_run_none": "No change that ran without a confirmation can be removed.",
+  "check_unavailable": "A check of this request is not available right now, so nothing is treated as certain.",
+  "prompt_rule": "--------------------------------",
+  "message_cut": "Only the first {n} characters of that message were read.",
+  "reason_control": "that holds a control character or a line break"
   },
   "actions": {
     "status": {

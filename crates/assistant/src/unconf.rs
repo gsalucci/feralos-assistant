@@ -58,6 +58,8 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
             include_str!("render.rs"),
             include_str!("router.rs"),
             include_str!("rules.rs"),
+            include_str!("sanitize.rs"),
+            include_str!("secret.rs"),
             include_str!("shape.rs"),
             include_str!("similar.rs"),
             include_str!("text.rs"),

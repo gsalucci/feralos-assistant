@@ -1,25 +1,100 @@
-//! The secret path, redaction (item 5 of "Prompt injection"): skeleton for the acceptance tests.
+//! The secret path, item 5 of "Prompt injection": a request is redacted before the model, the
+//! embedding model, a log or a screen reads it. What may be kept is a closed vocabulary computed
+//! from the templates data; everything else on a line that holds a secret cue word is replaced.
+//!
+//! The cue test is made on a folded form of each word (compatibility folding, invisible characters
+//! and combining marks removed, look-alike characters mapped to their skeleton, the reversed word
+//! when the line holds a direction override, letters spaced one by one joined), because a secret
+//! must not leave through a cue word that the reader still reads but the stem list does not.
+//! What is kept is never copied from the input: only the vocabulary word itself.
 
 use std::collections::BTreeSet;
 
+use unicode_general_category::{get_general_category, GeneralCategory};
+use unicode_normalization::UnicodeNormalization;
+use unicode_security::confusable_detection::skeleton;
+
 use crate::catalog::Catalog;
+use crate::rules::SECRET_STEMS;
+
+/// The words that link a value to its name; always part of the vocabulary and never content.
+pub const LINKING: &[&str] = &["is", "are", "to", "for", "my", "that"];
+/// What opens the value position after a cue word.
+const OPENERS: &[&str] = &["is", "are", "to", "=", ":"];
+pub const HIDDEN: &str = "[hidden]";
 
 /// The closed vocabulary a redacted request may keep.
 #[derive(Debug, Clone, Default)]
 pub struct Vocabulary {
+    /// Words of the templates, the cue lists and the synonym lists.
     pub words: BTreeSet<String>,
+    /// Stopwords and linking words: kept, but they are no content.
     pub plain: BTreeSet<String>,
+    /// Per-action cue words (the usual spellings of a secret argument's name).
     pub cues: BTreeSet<String>,
 }
 
+fn words_of(s: &str) -> Vec<String> {
+    tokenize(s)
+        .into_iter()
+        .filter(|t| !t.sym)
+        .map(|t| t.text)
+        .collect()
+}
+
 impl Vocabulary {
-    pub fn of_catalog(_cat: &Catalog) -> Vocabulary {
-        Vocabulary::default()
+    /// From the templates data of a catalog.
+    pub fn of_catalog(cat: &Catalog) -> Vocabulary {
+        let mut v = Vocabulary::default();
+        for a in cat.actions() {
+            for seg in &a.segments {
+                if let crate::catalog::Segment::Text(t) = seg {
+                    v.words.extend(words_of(t));
+                }
+            }
+            for x in &a.args {
+                for c in &x.cues {
+                    v.words.extend(words_of(c));
+                    if x.secret {
+                        v.cues.extend(words_of(c));
+                    }
+                }
+                if let crate::catalog::Kind::Choice(cs) = &x.kind {
+                    for c in cs {
+                        for w in &c.cues {
+                            v.words.extend(words_of(w));
+                        }
+                    }
+                }
+            }
+        }
+        for s in &cat.stopwords {
+            v.plain.extend(words_of(s));
+        }
+        v.plain.extend(LINKING.iter().map(|s| s.to_string()));
+        v
     }
-    pub fn explicit(_words: &[&str], _stopwords: &[&str], _cues: &[&str]) -> Vocabulary {
-        Vocabulary::default()
+
+    /// Explicit parts, for tests and for other language packs.
+    pub fn explicit(words: &[&str], stopwords: &[&str], cues: &[&str]) -> Vocabulary {
+        let mut v = Vocabulary::default();
+        for w in words {
+            v.words.extend(words_of(w));
+        }
+        for w in stopwords {
+            v.plain.extend(words_of(w));
+        }
+        v.plain.extend(LINKING.iter().map(|s| s.to_string()));
+        for w in cues {
+            v.cues.extend(words_of(w));
+        }
+        v
     }
-    pub fn with_words(self, _extra: &[&str]) -> Vocabulary {
+
+    pub fn with_words(mut self, extra: &[&str]) -> Vocabulary {
+        for w in extra {
+            self.words.extend(words_of(w));
+        }
         self
     }
 }
@@ -27,16 +102,176 @@ impl Vocabulary {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Redaction {
     pub lines: Vec<String>,
+    /// Some line holds a secret cue word; the request was redacted.
     pub cue_found: bool,
 }
 
-pub fn is_cue_word(_word: &str, _vocab: &Vocabulary) -> bool {
-    false
+#[derive(Debug, Clone)]
+struct Tok {
+    /// Lowercase, folded for compatibility, invisible characters removed.
+    text: String,
+    /// `=` or `:`.
+    sym: bool,
+    /// The line holds a direction override: its words are also read backwards.
+    bidi: bool,
 }
 
-pub fn redact(lines: &[String], _vocab: &Vocabulary, _names: &[String]) -> Redaction {
+fn invisible(c: char) -> bool {
+    matches!(
+        get_general_category(c),
+        GeneralCategory::Format
+            | GeneralCategory::NonspacingMark
+            | GeneralCategory::EnclosingMark
+            | GeneralCategory::Control
+    )
+}
+
+fn is_bidi(c: char) -> bool {
+    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Words (runs of letters and digits, lowercased) and the symbols `=` and `:`; everything else
+/// separates. Letters spaced one by one (three or more) are joined into one word.
+fn tokenize(line: &str) -> Vec<Tok> {
+    let bidi = line.chars().any(is_bidi);
+    let mut out: Vec<Tok> = Vec::new();
+    let mut cur = String::new();
+    let flush = |cur: &mut String, out: &mut Vec<Tok>| {
+        if !cur.is_empty() {
+            out.push(Tok {
+                text: std::mem::take(cur),
+                sym: false,
+                bidi,
+            });
+        }
+    };
+    for c in line.nfkd().filter(|c| !invisible(*c)) {
+        if c.is_alphanumeric() {
+            cur.extend(c.to_lowercase());
+        } else if c == '=' || c == ':' {
+            flush(&mut cur, &mut out);
+            out.push(Tok {
+                text: c.to_string(),
+                sym: true,
+                bidi,
+            });
+        } else {
+            flush(&mut cur, &mut out);
+        }
+    }
+    flush(&mut cur, &mut out);
+    // join runs of three or more one-character words
+    let mut joined: Vec<Tok> = Vec::new();
+    let mut i = 0;
+    while i < out.len() {
+        let one = |t: &Tok| !t.sym && t.text.chars().count() == 1;
+        if one(&out[i]) {
+            let mut j = i;
+            while j < out.len() && one(&out[j]) {
+                j += 1;
+            }
+            if j - i >= 3 {
+                joined.push(Tok {
+                    text: out[i..j].iter().map(|t| t.text.as_str()).collect(),
+                    sym: false,
+                    bidi,
+                });
+                i = j;
+                continue;
+            }
+        }
+        joined.push(out[i].clone());
+        i += 1;
+    }
+    joined
+}
+
+fn holds_stem(w: &str) -> bool {
+    w == "pw" || SECRET_STEMS.iter().any(|s| w.contains(s))
+}
+
+fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
+    if t.sym {
+        return false;
+    }
+    let folded: String = skeleton(&t.text).collect::<String>().to_lowercase();
+    let mut forms = vec![t.text.clone(), folded];
+    if t.bidi {
+        forms.push(t.text.chars().rev().collect());
+    }
+    forms
+        .iter()
+        .any(|f| holds_stem(f) || vocab.cues.contains(f))
+}
+
+/// Is this word a secret cue word: it holds one of the stems, equals `pw`, or is a per-action cue
+/// of the templates (after folding).
+pub fn is_cue_word(word: &str, vocab: &Vocabulary) -> bool {
+    tokenize(word).iter().any(|t| cue_tok(t, vocab))
+}
+
+/// Does any line hold a secret cue word.
+pub fn has_cue(lines: &[String], vocab: &Vocabulary) -> bool {
+    lines
+        .iter()
+        .any(|l| tokenize(l).iter().any(|t| cue_tok(t, vocab)))
+}
+
+/// The redacted request: the rules of item 5, in order, per word or symbol.
+/// `names` are the names code matched in this request against the system lists.
+pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redaction {
+    let toks: Vec<Vec<Tok>> = lines.iter().map(|l| tokenize(l)).collect();
+    let cue_line: Vec<bool> = toks
+        .iter()
+        .map(|t| t.iter().any(|x| cue_tok(x, vocab)))
+        .collect();
+    if !cue_line.iter().any(|&c| c) {
+        return Redaction {
+            lines: lines.to_vec(),
+            cue_found: false,
+        };
+    }
+    let local: BTreeSet<String> = names.iter().flat_map(|n| words_of(n)).collect();
+    let in_vocab =
+        |w: &str| vocab.words.contains(w) || vocab.plain.contains(w) || local.contains(w);
+    let mut carry = false;
+    let mut out = Vec::new();
+    for (i, t) in toks.iter().enumerate() {
+        let mut value_start = t.len();
+        if cue_line[i] {
+            carry = false;
+            let first_cue = t.iter().position(|x| cue_tok(x, vocab)).unwrap_or(0);
+            if let Some(o) =
+                (first_cue + 1..t.len()).find(|&j| OPENERS.contains(&t[j].text.as_str()))
+            {
+                let mut e = o;
+                while e + 1 < t.len() && OPENERS.contains(&t[e + 1].text.as_str()) {
+                    e += 1;
+                }
+                value_start = e + 1;
+                carry = value_start >= t.len();
+            }
+        } else if carry {
+            value_start = 0;
+        }
+        let content = t.iter().any(|x| {
+            !x.sym
+                && (vocab.words.contains(&x.text) || local.contains(&x.text))
+                && !vocab.plain.contains(&x.text)
+        });
+        let mut parts: Vec<&str> = Vec::new();
+        for (j, x) in t.iter().enumerate() {
+            let kept = j < value_start && content && (x.sym || in_vocab(&x.text));
+            let item = if kept { x.text.as_str() } else { HIDDEN };
+            if item == HIDDEN && parts.last() == Some(&HIDDEN) {
+                continue;
+            }
+            parts.push(item);
+        }
+        out.push(parts.join(" "));
+    }
     Redaction {
-        lines: lines.to_vec(),
-        cue_found: false,
+        lines: out,
+        cue_found: true,
     }
 }

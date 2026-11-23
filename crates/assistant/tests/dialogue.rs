@@ -125,7 +125,7 @@ fn a_number_in_words_or_not_in_the_request_is_not_grounded() {
     let p = r#"{"module":"logs","request":"show the last 100 log lines of syslog","answer":{"action":"log_read","file":"syslog","lines":10,"cursor":{"mode":"end"}}}
 "#;
     // a read: the model's 10 is not a number of the request and is dropped without a question
-    let t = ask(p, None, "show the last 100 log lines of syslog\n");
+    let t = ask(p, Some(LISTS), "show the last 100 log lines of syslog\n");
     assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
     assert!(!t[0].calls[0].contains("\"lines\""), "{:?}", t[0].calls);
 }
@@ -137,7 +137,7 @@ fn swapped_positions_are_fill_in_and_the_right_order_is_grounded() {
 "#;
     let t = ask(
         p,
-        None,
+        Some(LISTS),
         "create a partition on sda from 100 to 2000 MiB\ncancel\ncreate a partition on sda from 100 to 2000 MiB.\n",
     );
     assert_eq!(t[0].state, "FillIn");
@@ -152,7 +152,7 @@ fn a_pick_whose_argument_is_not_grounded_ends_in_fill_in_and_runs_nothing() {
     // the request, so the pick goes to "Fill in", for a change too
     let p = r#"{"module":"packages_apk","request":"remove the alpine package","answer":{"action":"remove_apk","package":"sshd"}}
 "#;
-    let t = ask(p, None, "remove the alpine package\n1\n");
+    let t = ask(p, Some(LISTS), "remove the alpine package\n1\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     assert!(t[0].text.contains("[package]"), "{}", t[0].text);
     assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
@@ -201,10 +201,10 @@ fn a_read_on_line_two_of_a_paste_is_confirmed_and_names_its_line() {
 fn a_destructive_change_accepts_only_its_typed_string() {
     let p = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
 "#;
-    let t = ask(p, None, "delete partition 2 of sda\ndo it\n");
+    let t = ask(p, Some(LISTS), "delete partition 2 of sda\ndo it\n");
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
     assert_eq!(calls(&t), 0);
-    let t = ask(p, None, "delete partition 2 of sda\nsda\n");
+    let t = ask(p, Some(LISTS), "delete partition 2 of sda\nsda\n");
     assert_eq!(calls(&t), 1, "{}", t[1].text);
 }
 
@@ -214,7 +214,7 @@ fn install_ripgrep_is_a_choice_among_the_three_package_modules_in_module_order()
 {"module":"packages_flatpak","request":"install ripgrep","answer":{"action":"install_flatpak","app_id":"ripgrep","system":true}}
 {"module":"packages_nix","request":"install ripgrep","answer":{"action":"install","package":"ripgrep"}}
 "#;
-    let t = ask(p, None, "install ripgrep\n");
+    let t = ask(p, Some(LISTS), "install ripgrep\n");
     assert_eq!(t[0].state, "Choose");
     let lines: Vec<&str> = t[0].text.lines().filter(|l| l.contains(". ")).collect();
     assert_eq!(lines.len(), 5, "{}", t[0].text);
@@ -236,7 +236,7 @@ fn seven_lines_that_each_give_a_candidate_offer_five_and_name_the_rest() {
 "#;
     let t = ask(
         p,
-        None,
+        Some(LISTS),
         "@multi list the disks and partitions\\nlist the log files\\nlist the network devices\\nlist the printers\\nlist the snapshots\\nlist the bluetooth devices\\nlist the firewall zones\n",
     );
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
@@ -257,8 +257,16 @@ fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("proposals.jsonl");
     std::fs::write(&p, proposals).unwrap();
+    let lp = dir.join("lists.json");
+    std::fs::write(&lp, LISTS).unwrap();
     let mut child = Command::new(BIN)
-        .args(["ask", "--proposals", p.to_str().unwrap()])
+        .args([
+            "ask",
+            "--proposals",
+            p.to_str().unwrap(),
+            "--lists",
+            lp.to_str().unwrap(),
+        ])
         .args(flags)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -397,3 +405,12 @@ fn a_value_that_is_in_the_request_but_not_on_the_systems_list_is_not_certain() {
     assert_ne!(t[0].state, "Confirm", "{}", t[0].text);
     assert_eq!(calls(&t), 0);
 }
+
+/// What the daemon lists on the machine of these tests: the checks of a value against a list can
+/// only be made when the list is there ("when a check cannot be made, the candidate is not certain").
+const LISTS: &str = r#"{
+ "list_disks.devices": [{"name": "sda", "value": "sda"}],
+ "log_list.files": [{"name": "syslog", "value": "syslog"}],
+ "list_users.users": [{"name": "bob", "value": 1001}],
+ "list_groups.groups": [{"name": "wheel", "value": "wheel"}]
+}"#;

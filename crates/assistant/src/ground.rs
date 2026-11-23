@@ -44,6 +44,10 @@ fn listed<'a>(
 
 fn ground_text(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) -> G {
     let entries = arg.list.as_deref().and_then(|k| lists.entries(k));
+    // a list the system cannot give is a check that cannot be made: nothing is grounded
+    if arg.list.is_some() && entries.is_none() {
+        return G::No;
+    }
     if let Some(es) = &entries {
         // a name of the system list: equal to a listed one by code point, and said by the person
         let Some(e) = listed(es, v) else {
@@ -78,6 +82,9 @@ fn ground_number(
     lists: &dyn SystemLists,
 ) -> G {
     let entries = arg.list.as_deref().and_then(|k| lists.entries(k));
+    if arg.list.is_some() && entries.is_none() {
+        return G::No;
+    }
     if let Some(es) = &entries {
         let Some(e) = listed(es, v) else {
             return G::No;

@@ -8,8 +8,26 @@ pub const MAX_CHARS: usize = 4000;
 /// break, vertical tab, form feed, U+0085, U+2028, U+2029), control characters removed from each
 /// line (a tab becomes a space), the line trimmed; only non-empty lines are kept.
 pub fn split_lines(raw: &str) -> Vec<String> {
+    let cut: String = raw.chars().take(MAX_CHARS).collect();
+    split_breaks(&cut)
+        .into_iter()
+        .map(|l| {
+            let s: String = l
+                .chars()
+                .map(|c| if c == '\t' { ' ' } else { c })
+                .filter(|c| !c.is_control())
+                .collect();
+            s.trim().to_string()
+        })
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// The text cut at every kind of line break (line feed, carriage return, carriage return plus line
+/// feed as one break, vertical tab, form feed, U+0085, U+2028, U+2029), empty lines kept.
+pub fn split_breaks(text: &str) -> Vec<String> {
     let mut lines = vec![String::new()];
-    let mut it = raw.chars().take(MAX_CHARS).peekable();
+    let mut it = text.chars().peekable();
     while let Some(c) = it.next() {
         match c {
             '\r' => {
@@ -25,17 +43,6 @@ pub fn split_lines(raw: &str) -> Vec<String> {
         }
     }
     lines
-        .into_iter()
-        .map(|l| {
-            let s: String = l
-                .chars()
-                .map(|c| if c == '\t' { ' ' } else { c })
-                .filter(|c| !c.is_control())
-                .collect();
-            s.trim().to_string()
-        })
-        .filter(|l| !l.is_empty())
-        .collect()
 }
 
 /// Lowercase one character to one character (so that indexes stay the same).

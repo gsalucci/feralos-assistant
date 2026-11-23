@@ -551,6 +551,13 @@ impl<'a> Form<'a> {
 
     fn read(&self, fill: &Fill, arg: &ArgInfo, input: &str) -> Result<Read, Reject> {
         let cat = self.cat;
+        // one answer is one line of printable text: nothing from a paste reaches a value as a control
+        if input
+            .chars()
+            .any(|c| c.is_control() || c == '\u{2028}' || c == '\u{2029}')
+        {
+            return Err(reject("reason_control"));
+        }
         let trimmed = input.trim();
         match &fill.part {
             Part::CursorMode => {
@@ -699,7 +706,7 @@ impl<'a> Form<'a> {
     pub fn open_confirmation(&mut self, call: Call, now: u64) -> Screen {
         let cat = self.cat;
         let a = cat.action(&call.action).expect("action");
-        let repeat = self.last_executed.as_ref() == Some(&call);
+        let repeat = self.last_executed.as_ref() == Some(&self.cat.masked_call(&call));
         let inputs = ConfirmInputs {
             opts: self.opts,
             lists: &*self.lists,
@@ -739,7 +746,7 @@ impl<'a> Form<'a> {
             "{}\n{}\n{}",
             self.cat.say("would_run", &[]),
             self.cat.audit_line(&call, &self.opts),
-            self.cat.masked_json(&call)
+            crate::sanitize::inline(&self.cat.masked_json(&call).to_string())
         );
         Screen {
             text,
@@ -754,7 +761,7 @@ impl<'a> Form<'a> {
         let State::Confirm(conf) = std::mem::replace(&mut self.state, State::Module) else {
             unreachable!()
         };
-        let repeat = self.last_executed.as_ref() == Some(&conf.call);
+        let repeat = self.last_executed.as_ref() == Some(&self.cat.masked_call(&conf.call));
         let inputs = ConfirmInputs {
             opts: self.opts,
             lists: &*self.lists,
@@ -764,7 +771,7 @@ impl<'a> Form<'a> {
             Verdict::Run(call) => {
                 // a read in between is not "another change": only a change counts as the last one
                 if !self.cat.action(&call.action).is_some_and(|a| a.read_only) {
-                    self.last_executed = Some(call.clone());
+                    self.last_executed = Some(self.cat.masked_call(&call));
                 }
                 self.would_run(call, true)
             }
@@ -837,6 +844,20 @@ impl Form<'_> {
     /// Record a change that ran without passing through this form's confirmation (a directly running
     /// one), so the next identical request carries the repeat line.
     pub fn note_executed(&mut self, call: &Call) {
-        self.last_executed = Some(call.clone());
+        self.last_executed = Some(self.cat.masked_call(call));
+    }
+}
+
+impl Form<'_> {
+    /// Is the field now asked a secret one: the answer is typed hidden and must never be echoed.
+    pub fn asking_secret(&self) -> bool {
+        match &self.state {
+            State::Fill(f) => self
+                .cat
+                .action(&f.action)
+                .and_then(|a| a.arg(&f.asked[f.idx]))
+                .is_some_and(|x| x.secret),
+            _ => false,
+        }
     }
 }

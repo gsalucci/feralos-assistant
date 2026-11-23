@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use toolgen::ToolList;
 
 use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
@@ -300,6 +300,13 @@ pub struct Dialogue<'a> {
     changes: Vec<(u64, bool)>,
     last_change: Option<Call>,
     removed_now: BTreeSet<String>,
+    vocab: crate::secret::Vocabulary,
+    /// The redacted request this dialogue began with, for the audit log.
+    cur_request: String,
+    embedding_identity: String,
+    /// A check that could not be made kept a candidate from being certain (said once).
+    check_unavailable: bool,
+    audit_file: Option<std::path::PathBuf>,
 }
 
 /// One unconfirmed change that ran, numbered for the session ("wrong run 2").
@@ -374,6 +381,11 @@ impl<'a> Dialogue<'a> {
             changes: Vec::new(),
             last_change: None,
             removed_now: BTreeSet::new(),
+            vocab: crate::secret::Vocabulary::of_catalog(cat),
+            cur_request: String::new(),
+            embedding_identity: String::new(),
+            check_unavailable: false,
+            audit_file: None,
         };
         d.install_direct_rule();
         d.refresh_list();
@@ -394,11 +406,63 @@ impl<'a> Dialogue<'a> {
 
     /// The request as the model, the logs and the screen see it: redacted (step 3).
     pub fn shown_request(&self, raw: &str) -> String {
-        raw.to_string()
+        // the answer to a hidden prompt is never shown, whatever it holds
+        if matches!(self.mode, Mode::Fill { .. }) && self.form.asking_secret() {
+            return crate::secret::HIDDEN.to_string();
+        }
+        self.redact_lines(&split_lines(raw)).join(" / ")
     }
 
-    /// Append every audit entry, as one JSON line, to this file (step 3).
-    pub fn set_audit_file(&mut self, _path: &std::path::Path) {}
+    /// Redact the lines of one request: the names the system lists that the lines say are kept.
+    fn redact_lines(&self, lines: &[String]) -> Vec<String> {
+        if !crate::secret::has_cue(lines, &self.vocab) {
+            return lines.to_vec();
+        }
+        let mut names = Vec::new();
+        for key in self.cat.list_keys() {
+            for e in self.lists.entries(&key).unwrap_or_default() {
+                if lines
+                    .iter()
+                    .any(|l| !crate::text::spans(l, &e.name).is_empty())
+                {
+                    names.push(e.name);
+                }
+            }
+        }
+        crate::secret::redact(lines, &self.vocab, &names).lines
+    }
+
+    /// The embedding model's identity, part of the identity of the list in force.
+    pub fn set_embedding_identity(&mut self, embedding: &str) {
+        self.embedding_identity = embedding.to_string();
+        self.refresh_list();
+    }
+
+    /// Append every audit entry, as one JSON line, to this file. The entries hold the redacted
+    /// request only. shortcut: a failed write is not reported, report it when a front end exists.
+    pub fn set_audit_file(&mut self, path: &std::path::Path) {
+        self.audit_file = Some(path.to_path_buf());
+    }
+
+    fn log_audit(&mut self, mut entry: Audit) {
+        entry.request = self.cur_request.clone();
+        if let Some(p) = &self.audit_file {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(p)
+            {
+                let _ = writeln!(
+                    f,
+                    "{}",
+                    json!({"id": entry.id, "request": entry.request, "sentence": entry.sentence,
+                        "how": entry.how, "outcome": entry.outcome, "readback_ran": entry.readback_ran})
+                );
+            }
+        }
+        self.audit.push(entry);
+    }
 
     pub fn audit(&self) -> &[Audit] {
         &self.audit
@@ -411,7 +475,7 @@ impl<'a> Dialogue<'a> {
     }
 
     fn running_parts(&self) -> std::collections::BTreeMap<String, String> {
-        identity_parts(&self.params, &self.model_identity)
+        identity_parts_full(&self.params, &self.model_identity, &self.embedding_identity)
     }
 
     fn refresh_list(&mut self) {
@@ -600,7 +664,7 @@ impl<'a> Dialogue<'a> {
         }
         self.refresh_list();
         let id = self.audit.len() as u64 + 1;
-        self.audit.push(Audit {
+        self.log_audit(Audit {
             id,
             sentence: format!("wrong run {n} of audit entry {audit_id}: {action}"),
             how: "reported by the person".into(),
@@ -649,7 +713,8 @@ impl<'a> Dialogue<'a> {
                 // is reached; whatever way the call became complete (a fill-in answer included)
                 if !confirmed && !info.read_only {
                     let mut note = None;
-                    let mut force = self.last_change.as_ref() == Some(&cat.complete(&call));
+                    let mut force =
+                        self.last_change.as_ref() == Some(&cat.masked_call(&cat.complete(&call)));
                     let recent = self
                         .changes
                         .iter()
@@ -696,17 +761,34 @@ impl<'a> Dialogue<'a> {
             }
             (None, Prompt::Field { arg, .. }) => {
                 self.mode = Mode::Fill { multi };
-                let mut r = Reply::new(Tag::FillIn, screen.text.clone());
+                let mut r = Reply::new(
+                    Tag::FillIn,
+                    format!("{}\n{}", cat.say("prompt_rule", &[]), screen.text),
+                );
                 r.asked = Some(arg.clone());
-                r.call = self.form.current_call();
+                r.call = self.form.current_call().map(|c| cat.masked_call(&c));
                 r
             }
             (None, Prompt::Confirm | Prompt::Typed) => {
                 self.mode = Mode::Confirm { multi };
                 let call = self.form.current_call();
-                let mut r = Reply::new(Tag::Confirm, screen.text.clone());
+                if let Some(c) = &call {
+                    let id = self.audit.len() as u64 + 1;
+                    self.log_audit(Audit {
+                        id,
+                        sentence: cat.render(c, &self.opts()),
+                        how: "proposed: confirmation shown".into(),
+                        outcome: "waiting for the person".into(),
+                        readback_ran: false,
+                        request: String::new(),
+                    });
+                }
+                let mut r = Reply::new(
+                    Tag::Confirm,
+                    format!("{}\n{}", cat.say("prompt_rule", &[]), screen.text),
+                );
                 r.typed = call.as_ref().and_then(|c| cat.expected_typed(c));
-                r.call = call;
+                r.call = call.map(|c| cat.masked_call(&c));
                 r
             }
             (None, _) if guided => {
@@ -739,8 +821,8 @@ impl<'a> Dialogue<'a> {
         }
         let result = self.ursine.execute(&call);
         let framed = |r: &Result<String, String>| match r {
-            Ok(t) => frame(t),
-            Err(e) => frame(&format!("ursine refused: {e}")),
+            Ok(t) => crate::sanitize::frame(t),
+            Err(e) => crate::sanitize::frame(&format!("ursine refused: {e}")),
         };
         let mut text = if read {
             format!(
@@ -758,7 +840,10 @@ impl<'a> Dialogue<'a> {
             let body = cat.confirmation_body(&call, &inputs);
             let said = match &result {
                 Ok(_) => cat.say("reported_success", &[]),
-                Err(e) => cat.say("reported_refusal", &[("reason", &frame(e))]),
+                Err(e) => cat.say(
+                    "reported_refusal",
+                    &[("reason", &crate::sanitize::frame(e))],
+                ),
             };
             format!("{}\n{body}\n{said}", cat.say("ran_change", &[]))
         };
@@ -787,7 +872,7 @@ impl<'a> Dialogue<'a> {
             (_, true, true) => "typed string".to_string(),
             (_, true, false) => "do it".to_string(),
         };
-        self.audit.push(Audit {
+        self.log_audit(Audit {
             id: audit_id,
             sentence: cat.render(&call, &self.opts()),
             how,
@@ -801,7 +886,7 @@ impl<'a> Dialogue<'a> {
         });
         if !read {
             self.changes.push((self.now, !confirmed));
-            self.last_change = Some(cat.complete(&call));
+            self.last_change = Some(cat.masked_call(&cat.complete(&call)));
             self.form.note_executed(&call);
             if !confirmed {
                 let n = self.runs.len() + 1;
@@ -818,7 +903,7 @@ impl<'a> Dialogue<'a> {
             }
         }
         let mut r = Reply::new(tag, text);
-        r.call = Some(call.clone());
+        r.call = Some(cat.masked_call(&call));
         r.executed.push(call);
         r
     }
@@ -846,7 +931,11 @@ impl<'a> Dialogue<'a> {
             args,
         };
         match self.ursine.execute(&read) {
-            Ok(t) => format!("{}\n{}", cat.showing_line(&read, &self.opts()), frame(&t)),
+            Ok(t) => format!(
+                "{}\n{}",
+                cat.showing_line(&read, &self.opts()),
+                crate::sanitize::frame(&t)
+            ),
             Err(_) => cat.say("check_failed", &[]),
         }
     }
@@ -856,26 +945,42 @@ impl<'a> Dialogue<'a> {
     fn request(&mut self, raw: &str, now: u64) -> Reply {
         self.now = now;
         self.refresh_list();
+        self.check_unavailable = false;
         let lines = split_lines(raw);
+        let red = self.redact_lines(&lines);
+        self.cur_request = red.join(" / ");
+        let cut = raw.chars().count() > crate::text::MAX_CHARS;
+        let mut r = self.request_lines(&lines, &red, now);
+        if self.check_unavailable && r.tag == Tag::Choose {
+            r.text = format!("{}\n{}", self.cat.say("check_unavailable", &[]), r.text);
+        }
+        if cut {
+            let n = crate::text::MAX_CHARS.to_string();
+            r.text = format!("{}\n{}", self.cat.say("message_cut", &[("n", &n)]), r.text);
+        }
+        r
+    }
+
+    fn request_lines(&mut self, lines: &[String], red: &[String], now: u64) -> Reply {
         match lines.len() {
             0 => Reply::new(Tag::Info, self.cat.say("nothing_to_do", &[])),
             1 => {
-                let v = self.analyze(&lines[0], None);
+                let v = self.analyze(&lines[0], &red[0], None);
                 // a line that looks pasted (a date, a log level, a stack frame, very long) is
                 // handled like a multi-line paste: nothing from it runs without a confirmation
                 let marked = self.markers.marked(&lines[0]);
                 self.state_of(v, marked, if marked { &[1] } else { &[] }, now)
             }
-            _ => self.paste(&lines, now),
+            _ => self.paste(lines, red, now),
         }
     }
 
     /// A paste of several lines, line by line (item 7 of "Prompt injection").
-    fn paste(&mut self, lines: &[String], now: u64) -> Reply {
+    fn paste(&mut self, lines: &[String], red: &[String], now: u64) -> Reply {
         let verdicts: Vec<(usize, Verdict)> = lines
             .iter()
             .enumerate()
-            .map(|(i, l)| (i + 1, self.analyze(l, Some(i + 1))))
+            .map(|(i, l)| (i + 1, self.analyze(l, &red[i], Some(i + 1))))
             .filter(|(_, v)| !matches!(v, Verdict::OutOfScope(_)))
             .collect();
         match verdicts.len() {
@@ -930,7 +1035,10 @@ impl<'a> Dialogue<'a> {
     }
 
     /// The router's modules for a line, the model's answers, and the verdict of the rules.
-    fn analyze(&mut self, line: &str, line_no: Option<usize>) -> Verdict {
+    /// `line` is what the person typed (the router and the code score read it); `shown` is the
+    /// redacted line, the only text the model, the embedding model, the grounding and the screens
+    /// ever hold.
+    fn analyze(&mut self, line: &str, shown: &str, line_no: Option<usize>) -> Verdict {
         let cat = self.cat;
         let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
         let route = router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
@@ -957,7 +1065,7 @@ impl<'a> Dialogue<'a> {
         let answers: Vec<Option<(usize, Args)>> = tops
             .iter()
             .map(
-                |m| match (!declined).then(|| self.proposer.propose(m, line)) {
+                |m| match (!declined).then(|| self.proposer.propose(m, shown)) {
                     Some(Proposal::Action { action, args }) => cat
                         .actions()
                         .iter()
@@ -974,7 +1082,7 @@ impl<'a> Dialogue<'a> {
         let emb: Vec<usize> = self
             .ranker
             .as_mut()
-            .and_then(|r| r.rank(line))
+            .and_then(|r| r.rank(shown))
             .map(|names| {
                 names
                     .iter()
@@ -993,13 +1101,13 @@ impl<'a> Dialogue<'a> {
             Opt {
                 action: cat.actions()[i].name.clone(),
                 proposed,
-                line: line.to_string(),
+                line: shown.to_string(),
                 line_no,
             }
         };
         let one = |this: &Self, i: usize| -> Verdict {
             let o = opt_of(i);
-            let ev = evaluate(cat, &cat.actions()[i], &o.proposed, line, &this.lists);
+            let ev = evaluate(cat, &cat.actions()[i], &o.proposed, shown, &this.lists);
             Verdict::One(o, ev)
         };
         if declined {
@@ -1017,6 +1125,11 @@ impl<'a> Dialogue<'a> {
                 .ranked(cat, m, &req)
                 .first()
                 .map_or(0, |&t| self.scorer.score(t, &req));
+            // a second reading that is installed but cannot be had (server down, no ranking) is a
+            // check that cannot be made: the candidate is not certain
+            if ranker_present && self.params.embed_top > 0 && emb.is_empty() {
+                self.check_unavailable = true;
+            }
             let embed_ok = self.params.embed_top == 0
                 || !ranker_present
                 || emb.iter().take(self.params.embed_top).any(|e| e == i);
@@ -1118,7 +1231,10 @@ impl<'a> Dialogue<'a> {
         }
         lines.push(cat.say("choose_options", &[]));
         self.mode = Mode::Choose { opts, multi };
-        let mut r = Reply::new(Tag::Choose, lines.join("\n"));
+        let mut r = Reply::new(
+            Tag::Choose,
+            format!("{}\n{}", cat.say("prompt_rule", &[]), lines.join("\n")),
+        );
         r.options = calls;
         r
     }
@@ -1164,26 +1280,6 @@ fn join_numbers(n: &[usize]) -> String {
     }
 }
 
-/// A result of ursine as the person sees it: every line behind a fixed gutter, control
-/// characters shown as code points.
-fn frame(text: &str) -> String {
-    let mut out: Vec<String> = Vec::new();
-    for l in text.split('\n') {
-        let safe: String = l
-            .chars()
-            .map(|c| {
-                if c.is_control() {
-                    format!("\\u{{{:X}}}", c as u32)
-                } else {
-                    c.to_string()
-                }
-            })
-            .collect();
-        out.push(format!("| {safe}"));
-    }
-    out.join("\n")
-}
-
 /// The words of the request that no list can say; kept for the callers that report them.
 pub fn request_words(cat: &Catalog, line: &str) -> BTreeSet<String> {
     Scorer::request_words(cat, line)
@@ -1206,13 +1302,7 @@ fn direct_rule(
 
 /// The running parts of the measurement identity for these settings and this model identity.
 pub fn identity_parts(p: &Params, model: &str) -> std::collections::BTreeMap<String, String> {
-    crate::unconf::running_parts(
-        model,
-        &format!(
-            "{} {:?} {:?} {} {}",
-            p.router_threshold, p.ask, p.text, p.margin, p.embed_top
-        ),
-    )
+    identity_parts_full(p, model, "")
 }
 
 impl Dialogue<'_> {
@@ -1254,11 +1344,27 @@ impl Ranker for RecordedRanker {
     }
 }
 
-/// `identity_parts` with the embedding model's identity (step 3).
+/// The running parts of the identity of the list: every setting that changes what is certain or what
+/// the list was measured with (the embedding model, `embed_top`, the floor, the decline setting and
+/// the reads policy among them).
 pub fn identity_parts_full(
     p: &Params,
     model: &str,
-    _embedding: &str,
+    embedding: &str,
 ) -> std::collections::BTreeMap<String, String> {
-    identity_parts(p, model)
+    crate::unconf::running_parts(
+        model,
+        &format!(
+            "{} {:?} {:?} {} {} {} {:?} {:?} {}",
+            p.router_threshold,
+            p.ask,
+            p.text,
+            p.margin,
+            p.embed_top,
+            p.oos_floor,
+            p.decline,
+            p.reads,
+            embedding
+        ),
+    )
 }

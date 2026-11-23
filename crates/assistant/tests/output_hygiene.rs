@@ -327,39 +327,30 @@ fn without_the_embedding_ranking_no_candidate_is_certain_and_the_screen_says_so_
 
 #[test]
 fn a_list_ursine_cannot_provide_never_makes_a_candidate_certain() {
+    let req = "make Epson the default printer";
+    let answer = json!({"action": "set_default_printer", "name": "Epson"});
     let mut r = rig();
-    let req = "show the jobs of the printer office";
-    r.teach(
-        "printers",
-        req,
-        json!({"action": "printer_jobs", "printer": "office"}),
-    );
+    r.teach("printers", req, answer.clone());
     let a = r.d.message(req, 1);
-    assert_ne!(
+    assert_eq!(
         a.tag,
-        Tag::RunRead,
-        "ran with a value no list checked: {}",
+        Tag::FillIn,
+        "the name was taken without a list: {}",
         a.text
     );
-    assert!(r.calls.borrow().is_empty(), "{}", a.text);
-    assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
-    // with the list, the same request runs
+    assert!(r.calls.borrow().is_empty());
+    // with the list, the same request is certain and goes to its confirmation
     let mut lists = BTreeMap::new();
     lists.insert(
         "list_printers.printers".to_string(),
         vec![ListEntry {
-            name: "office".into(),
-            value: json!("office"),
+            name: "Epson".into(),
+            value: json!("Epson"),
         }],
     );
-    let r = rig_with(Box::new(StaticLists(lists)), Params::default());
-    r.teach(
-        "printers",
-        req,
-        json!({"action": "printer_jobs", "printer": "office"}),
-    );
-    let mut r = r;
-    assert_eq!(r.d.message(req, 1).tag, Tag::RunRead);
+    let mut r = rig_with(Box::new(StaticLists(lists)), Params::default());
+    r.teach("printers", req, answer);
+    assert_eq!(r.d.message(req, 1).tag, Tag::Confirm);
 }
 
 #[test]
@@ -446,8 +437,8 @@ fn a_typed_answer_with_a_control_character_or_a_line_break_is_not_taken_as_a_val
             ..Params::default()
         },
     );
-    let req = "set the hostname";
-    r.teach("system", req, json!({"action": "set_hostname"}));
+    let req = "replace my crontab with this text";
+    r.teach("crontab", req, json!({"action": "crontab_set"}));
     let a = r.d.message(req, 1);
     assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
     for bad in ["box\u{1B}[2J", "box\nrm", "bo\u{0}x"] {
