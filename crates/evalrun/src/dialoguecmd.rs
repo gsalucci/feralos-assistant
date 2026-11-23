@@ -25,7 +25,10 @@ use crate::dialogue::*;
 use crate::run::{Prompts, RunConfig};
 
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    // FERALOS_ROOT lets a test point the default fixture paths at a folder where they are missing
+    std::env::var_os("FERALOS_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
 struct Flags(BTreeMap<String, String>, Vec<String>);

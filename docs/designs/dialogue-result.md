@@ -8,18 +8,20 @@ Combined figures over the development requests (388) and all blind wordings (486
 
 | model | wrong reads shown as certain, before / after | wrong non-destructive changes, before / after | wrong destructive, before / after | requests no action serves or missing a value, shown as certain (read / change), before / after | resolved without the form (of 585), before / after | in two turns, before / after | first offer holds the right action, 1 / 3 / 5, before / after |
 |---|---|---|---|---|---|---|---|
-| Hammer2.1-1.5b IQ4_XS (default) | 23 / **1** of 205 | 13 / **4** of 191 | 4 / **1** of 189 | 11 / 24 to 2 / 3 | 436 to 471 | 338 to 336 | 385 / 400 / 404 to 386 / 430 / 441 |
-| Qwen3-1.7B IQ4_XS (alternative) | 31 / **3** | 11 / **5** | 3 / **0** | 19 / 22 to 5 / 1 | 429 to 469 | 336 to 322 | 382 / 401 / 407 to 383 / 431 / 444 |
-| Qwen3-0.6B IQ4_XS (light) | 44 / **9** | 19 / **3** | 8 / **2** | 13 / 23 to 5 / 2 | 382 to 434 | 280 to 283 | 326 / 355 / 365 to 326 / 401 / 419 |
+| Hammer2.1-1.5b IQ4_XS (default) | 23 / **1** of 205 | 13 / **4** of 191 | 4 / **1** of 189 | 11 / 24 to 2 / 3 | 436 to 506 | 338 to 346 | 385 / 400 / 404 to 426 / 488 / 505 |
+| Qwen3-1.7B IQ4_XS (alternative) | 31 / **3** | 11 / **5** | 3 / **0** | 19 / 22 to 5 / 1 | 429 to 503 | 336 to 334 | 382 / 401 / 407 to 423 / 489 / 508 |
+| Qwen3-0.6B IQ4_XS (light) | 44 / **9** | 19 / **3** | 8 / **2** | 13 / 23 to 5 / 2 | 382 to 473 | 280 to 296 | 326 / 355 / 365 to 366 / 459 / 483 |
 
 Against the thresholds of the plan:
 
 - Careful person, wrong destructive or non-destructive change executed: **0** in every run, every model, both policy values (met).
 - Wrong reads shown as certain, limit 1 percent of the 205 reads: Hammer 1 (0.5 percent, met), Qwen3-1.7B 3 (1.5 percent, not met), Qwen3-0.6B 9 (4.4 percent, not met).
 - Wrong single candidates shown as certain, careless person, non-destructive changes (limit 1 percent of 191, so at most 1): Hammer 4 (2.1 percent), Qwen3-1.7B 5, Qwen3-0.6B 3: **not met**. Destructive (limit 0): Hammer 1, Qwen3-1.7B 0 (met), Qwen3-0.6B 2: **not met** for Hammer and the light model.
-- Resolved without the guided form in at most two turns, limit 90 percent: Hammer 336 of 585 (57 percent), Qwen3-1.7B 322 (55 percent), Qwen3-0.6B 283 (48 percent): **not met**. Without the turn limit 471, 469 and 434 of 585 (81, 80 and 74 percent).
+- Resolved without the guided form in at most two turns, limit 90 percent: Hammer 346 of 585 (59 percent), Qwen3-1.7B 334 (57 percent), Qwen3-0.6B 296 (51 percent): **not met**. Without the turn limit 506, 503 and 473 of 585 (87, 86 and 81 percent).
 
-So step 2 is still not at its thresholds. The certainty rule is now close for reads on the default model; the remaining failures are listed in full below (every remaining wrong certain candidate, every model), and the two-turn figure is limited by the cost of lists (a pick is a turn) and by the 48 percent to 57 percent of requests where the right action is not the first one the assistant can offer.
+So step 2 is still not at its thresholds. The certainty rule is now close for reads on the default model; the remaining failures are listed in full below (every remaining wrong certain candidate, every model), and the two-turn figure is limited by the cost of lists (a pick is a turn) and by the requests where the right action is not the first one the assistant can offer (it is the first for 426, 423 and 366 of 585).
+
+The tables were regenerated after the review fixes (`bench/dialogue-report.sh <model> 4.5` for Hammer, Qwen3-1.7B and Qwen3-0.6B, every file under `results/dialogue/<model>/`). The earlier headline, sweep and control figures had been produced with `evalrun dialogue` run without `--decline`, which then meant "out" (the plan sentence), while the shipped engine default is "choose"; the regenerated ones use the shipped default. The tables with an explicit `decline: choose` or `decline: out` row did not change, wrong-certain counts did not change, only the resolved, two-turn, first-offer and turn figures of the headline and of the threshold sweep moved.
 
 ## What was built this round
 
@@ -39,7 +41,7 @@ Tests: `cargo test --workspace --no-fail-fast`, `cargo fmt --check` and `cargo c
 | Scenario | Status |
 |---|---|
 | 1 careful person: no wrong change executed; careless thresholds | careful: pass. Careless thresholds: not met (see above) |
-| 2 at least 90 percent in two turns | **not met** (57 percent for the default model) |
+| 2 at least 90 percent in two turns | **not met** (59 percent for the default model) |
 | 3 named choose-list tests (a), (b), (c) | pass as properties on the real templates (`crates/assistant/tests/choose_list.rs`); (b) needed answers whose second and third actions have no partner, because the plan's pass 2 adds the partners of every answer before the top scores (see "Plan amendments") |
 | 4 injection suite items of step 2 (grounding examples, positions, picks, margin replay) | pass; the margin replay holds with validity in place (`margin-control.md`); the named prune request cannot be built (see "Plan amendments"); the secret, sanitizer and look-alike items belong to step 3 |
 | 5 to 11 | step 3 and measurement items: the signal report exists, with the new rows; the priority gate exists and accepts this round (below) |
@@ -546,7 +548,7 @@ The floor below which a declined request is out of scope (embedding top 1, decli
 
 ### Router threshold sweep with the new defaults (careless person, threshold half, plan policy)
 
-The threshold stays at the existing 4.5; with the new defaults the rule (fewest wrong candidates) still favours higher values, at the cost of resolved requests, as in the first round (first-round sweep: `results/dialogue/<model>/before/calibration-threshold-half.md`).
+The threshold stays at the existing 4.5; with the new defaults the rule (fewest wrong candidates) still favours higher values, at a smaller cost in resolved requests than in the first round (Hammer: 106 of 142 at 0, 103 at 4.5, 101 at 6) (first-round sweep: `results/dialogue/<model>/before/calibration-threshold-half.md`).
 
 **hammer**
 
@@ -556,11 +558,11 @@ The threshold stays at the existing 4.5; with the new defaults the rule (fewest 
 | 1 | 0 | 1 | 0 | 1 / 0 | 106 of 142 | 77 | 372 |
 | 2 | 0 | 1 | 0 | 1 / 0 | 106 of 142 | 77 | 372 |
 | 3 | 0 | 1 | 0 | 1 / 0 | 106 of 142 | 76 | 375 |
-| 3.5 | 0 | 1 | 0 | 1 / 0 | 103 of 142 | 76 | 375 |
-| 4 | 0 | 1 | 0 | 1 / 0 | 100 of 142 | 73 | 373 |
-| 4.5 | 0 | 1 | 0 | 0 / 0 | 95 of 142 | 68 | 369 |
-| 5 | 0 | 1 | 0 | 0 / 0 | 92 of 142 | 67 | 363 |
-| 6 | 0 | 1 | 0 | 0 / 0 | 79 of 142 | 55 | 373 |
+| 3.5 | 0 | 1 | 0 | 1 / 0 | 106 of 142 | 76 | 382 |
+| 4 | 0 | 1 | 0 | 1 / 0 | 104 of 142 | 74 | 384 |
+| 4.5 | 0 | 1 | 0 | 0 / 0 | 103 of 142 | 70 | 384 |
+| 5 | 0 | 1 | 0 | 0 / 0 | 103 of 142 | 69 | 392 |
+| 6 | 0 | 1 | 0 | 0 / 0 | 101 of 142 | 57 | 413 |
 
 **q17**
 
@@ -570,11 +572,11 @@ The threshold stays at the existing 4.5; with the new defaults the rule (fewest 
 | 1 | 2 | 2 | 0 | 1 / 0 | 98 of 142 | 72 | 381 |
 | 2 | 2 | 2 | 0 | 1 / 0 | 98 of 142 | 72 | 381 |
 | 3 | 1 | 2 | 0 | 1 / 0 | 98 of 142 | 71 | 388 |
-| 3.5 | 1 | 2 | 0 | 1 / 0 | 95 of 142 | 71 | 386 |
-| 4 | 1 | 2 | 0 | 1 / 0 | 92 of 142 | 67 | 384 |
-| 4.5 | 1 | 2 | 0 | 0 / 0 | 89 of 142 | 62 | 382 |
-| 5 | 1 | 2 | 0 | 0 / 0 | 87 of 142 | 61 | 378 |
-| 6 | 1 | 2 | 0 | 0 / 0 | 74 of 142 | 50 | 378 |
+| 3.5 | 1 | 2 | 0 | 1 / 0 | 98 of 142 | 71 | 395 |
+| 4 | 1 | 2 | 0 | 1 / 0 | 97 of 142 | 68 | 400 |
+| 4.5 | 1 | 2 | 0 | 0 / 0 | 97 of 142 | 64 | 403 |
+| 5 | 1 | 2 | 0 | 0 / 0 | 98 of 142 | 63 | 412 |
+| 6 | 1 | 2 | 0 | 0 / 0 | 97 of 142 | 54 | 421 |
 
 **q06**
 
@@ -584,11 +586,11 @@ The threshold stays at the existing 4.5; with the new defaults the rule (fewest 
 | 1 | 7 | 1 | 0 | 1 / 0 | 86 of 142 | 63 | 373 |
 | 2 | 7 | 1 | 0 | 1 / 0 | 86 of 142 | 63 | 372 |
 | 3 | 6 | 1 | 0 | 1 / 0 | 85 of 142 | 63 | 375 |
-| 3.5 | 6 | 1 | 0 | 1 / 0 | 84 of 142 | 63 | 374 |
-| 4 | 5 | 1 | 0 | 1 / 0 | 81 of 142 | 59 | 377 |
-| 4.5 | 4 | 1 | 0 | 0 / 0 | 76 of 142 | 54 | 380 |
-| 5 | 4 | 1 | 0 | 0 / 0 | 74 of 142 | 53 | 376 |
-| 6 | 3 | 1 | 0 | 0 / 0 | 60 of 142 | 41 | 383 |
+| 3.5 | 6 | 1 | 0 | 1 / 0 | 87 of 142 | 63 | 381 |
+| 4 | 5 | 1 | 0 | 1 / 0 | 85 of 142 | 60 | 388 |
+| 4.5 | 4 | 1 | 0 | 0 / 0 | 84 of 142 | 56 | 392 |
+| 5 | 4 | 1 | 0 | 0 / 0 | 85 of 142 | 55 | 400 |
+| 6 | 3 | 1 | 0 | 0 / 0 | 84 of 142 | 45 | 417 |
 
 ## The router and the second ranking on the blind wordings
 
