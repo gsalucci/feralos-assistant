@@ -44,4 +44,9 @@ done
 "$E" dialogue sim --answers "$A" --set dev --threshold "$th" --person both --mutant first --confirm every > "$out/control-first-is-certain.md"
 "$E" dialogue sim --answers "$A" --set dev --threshold "$th" --person both --null --confirm every > "$out/control-null-build.md"
 "$E" dialogue unconfirmed-list --answers "$A" --set dev+unseen --threshold "$th" > "$out/unconfirmed-list.md"
+
+# every wrong single candidate shown as certain (reads, changes, destructive), with its request
+rm -f "$out/outcomes-careless.jsonl"
+"$E" dialogue sim --answers "$A" --set dev+unseen --threshold "$th" --person careless --confirm destructive --unconfirmed all --outcomes "$out/outcomes-careless.jsonl" > /dev/null
+jq -r 'select(.wrong_certain != null and (.first == "Confirm" or .first == "RunChange" or .first == "RunRead")) | [.id, .set, .gold, .first, (.shown.action + " " + (.shown.args | tostring)), (.gold_action // "-"), .wrong_certain, .request] | @tsv' "$out/outcomes-careless.jsonl" > "$out/wrong-certain.tsv"
 echo "written to $out"

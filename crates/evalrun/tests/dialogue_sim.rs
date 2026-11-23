@@ -193,3 +193,28 @@ fn the_list_command_lists_nothing_while_the_data_is_below_the_volume_the_rule_as
     assert_eq!(rule["min_certain_wordings"], 60);
     assert_eq!(rule["min_threshold_half_wordings"], 10);
 }
+
+#[test]
+fn the_list_command_gives_the_same_output_twice_and_records_the_identity_it_was_run_with() {
+    let path = std::env::temp_dir().join(format!("fa-c2-repro-{}.jsonl", std::process::id()));
+    let args: Vec<String> = [
+        "unconfirmed-list",
+        "--answers",
+        path.to_str().unwrap(),
+        "--set",
+        "dev+unseen",
+        "--model-identity",
+        "m",
+    ]
+    .map(String::from)
+    .to_vec();
+    let a = evalrun::dialoguecmd::command(&args).unwrap();
+    let b = evalrun::dialoguecmd::command(&args).unwrap();
+    assert_eq!(a, b);
+    // the identity of a list written for one model is not the identity of another
+    let p = assistant::dialogue::Params::default();
+    assert_ne!(
+        assistant::dialogue::identity_parts(&p, "m"),
+        assistant::dialogue::identity_parts(&p, "n")
+    );
+}

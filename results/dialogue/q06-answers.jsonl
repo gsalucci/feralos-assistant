@@ -1,0 +1,919 @@
+{"module":"apparmor","request":"tmux should only log violations: set /etc/apparmor.d/usr.bin.tmux to complain","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/usr/bin.tmux\", \"content\": \"complain\"}"}
+{"module":"apparmor","request":"take /etc/apparmor.d/usr.bin.htop out of the running kernel policy","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.htop\"}"}
+{"module":"apparmor","request":"write this into /etc/apparmor.d/usr.bin.jq: #include <tunables/global> /usr/bin/jq { }","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.jq\"}"}
+{"module":"apparmor","request":"clean the apparmor profile of /usr/bin/tmux in place","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"clean\"}"}
+{"module":"apparmor","request":"run aa-autodep on /etc/apparmor.d/usr.bin.ncdu","answer":"{\"action\": \"apparmor_autodep\", \"path\": \"/etc/apparmor.d/usr.bin.ncdu\"}"}
+{"module":"apparmor","request":"convert the apparmor hex value 2F7573722F62696E2F6A71 back to text","answer":"{\"action\": \"apparmor_decode\", \"hex\": \"2F7573722F62696E2F6A71\"}"}
+{"module":"apparmor","request":"create a draft profile for /usr/bin/ffmpeg with easyprof","answer":"{\"action\": \"apparmor_easyprof\", \"binary\": \"/usr/bin/ffmpeg\", \"template\": \"\", \"policy_groups\": \"\"}"}
+{"module":"apparmor","request":"switch a profile to enforce mode","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"path_to_profile_file\", \"mode\": \"enforce\"}"}
+{"module":"apparmor","request":"list the files in /etc/ssh","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"/etc/ssh\"}"}
+{"module":"apparmor","request":"which apparmor profiles are loaded","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"show me every process running outside of apparmor","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"reload every profile under /etc/apparmor.d","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"drop loaded profiles that no longer have a file","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"switch on the apparmor denial popups","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"take a profile out of the kernel","answer":"{\"action\": \"apparmor_remove\", \"path\": \"profile\"}"}
+{"module":"apparmor","request":"save my edited apparmor profile","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"profile\", \"content\": \"edited_profile_content\"}"}
+{"module":"apparmor","request":"strip the comments from an apparmor profile","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"strip\"}"}
+{"module":"apparmor","request":"add dependencies to a profile with autodep","answer":"{\"action\": \"apparmor_autodep\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"list the aa-easyprof things","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"aa-easyprof\"}"}
+{"module":"apparmor","request":"set the mode of /etc/apparmor.d/usr.bin.top","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.bin.top\", \"mode\": \"enforce\"}"}
+{"module":"apparmor","request":"play the next song in my playlist","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"song\"}"}
+{"module":"apparmor","request":"encrypt my home directory with luks","answer":"{\"action\": \"apparmor_easyprof\", \"binary\": \"luks\", \"template\": \"\", \"policy_groups\": \"\"}"}
+{"module":"apparmor","request":"turn the apparmor denial popups off again","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"List every feature the admin service found and say why any of them is missing.","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"Nothing came out of HP_LaserJet and I want to see whether my pages are stuck behind others.","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"HP_LaserJet\"}"}
+{"module":"printers","request":"queue of HP_LaserJet","answer":"{\"action\": \"printer_jobs\", \"printer\": \"HP_LaserJet\"}"}
+{"module":"apparmor","request":"bond with AA:BB:CC:DD:EE:FF","answer":"{\"action\": \"apparmor_load\", \"path\": \"bond\"}"}
+{"module":"bluetooth","request":"Link up with the already known speaker AA:BB:CC:DD:EE:FF.","answer":"{\"action\": \"bluetooth_action\", \"address\": \"AA:BB:CC:DD:EE:FF\", \"op\": \"pair\"}"}
+{"module":"apparmor","request":"The headset AA:BB:CC:DD:EE:FF belongs to my ex-colleague, make this computer erase every memory of it.","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"EE\"}"}
+{"module":"apparmor","request":"The cable is plugged in but nothing happens on enp3s0, so make that interface go online.","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/enp3s0\"}"}
+{"module":"system","request":"bring up enp3s0","answer":"{\"action\": \"status\"}"}
+{"module":"apparmor","request":"I want to check whether an old colleague's login still exists here.","answer":"{\"action\": \"apparmor_check\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"users","request":"who has an account","answer":"{\"action\": \"list_users\"}"}
+{"module":"apparmor","request":"After editing the desktop settings by hand I am afraid I broke something; test it before the next login.","answer":"{\"action\": \"apparmor_check\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"niri","request":"any errors in my niri file","answer":"{\n  \"action\": \"validate_niri_config\",\n  \"proposed\": \"any errors in my niri file\"\n}"}
+{"module":"apparmor","request":"profiles loaded in apparmor","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"Which apparmor profiles are loaded and in what mode?","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"I would like to know whether the security confinement is really on and what it covers.","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"/etc/apparmor.d/usr.bin.firefox complain","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\", \"mode\": \"complain\"}"}
+{"module":"apparmor","request":"Put /etc/apparmor.d/usr.bin.evince into enforce mode.","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.bin.evince\", \"mode\": \"enforce\"}"}
+{"module":"apparmor","request":"The profile in /etc/apparmor.d/usr.sbin.cupsd blocks my printer; switch the whole thing off with disable.","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.sbin.cupsd\", \"mode\": \"disable\"}"}
+{"module":"apparmor","request":"activate /etc/apparmor.d/usr.bin.firefox","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"Activate the edited profile at /etc/apparmor.d/usr.bin.firefox.","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\", \"content\": \"...\"}"}
+{"module":"apparmor","request":"I changed the rules for the browser in /etc/apparmor.d/usr.bin.firefox and want the kernel to use the new version now.","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"test /etc/apparmor.d/usr.bin.firefox","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"Is the profile at /etc/apparmor.d/usr.bin.firefox written correctly? Do not activate it.","answer":"{\"action\": \"apparmor_check\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"Before I trust my edits in /etc/apparmor.d/usr.bin.firefox, look for typos without putting them into force.","answer":"{\"action\": \"apparmor_check\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"deactivate /etc/apparmor.d/usr.bin.evince","answer":"{\"action\": \"apparmor_remove\", \"path\": \"/etc/apparmor.d/usr.bin.evince\"}"}
+{"module":"apparmor","request":"Take the rules defined in /etc/apparmor.d/usr.bin.evince out of the running kernel.","answer":"{\"action\": \"apparmor_remove\", \"path\": \"/etc/apparmor.d/usr.bin.evince\"}"}
+{"module":"apparmor","request":"The document viewer is confined too strictly and I want its restrictions gone from the live system, from /etc/apparmor.d/usr.bin.evince, while the file stays.","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.evince\"}"}
+{"module":"apparmor","request":"re-read all apparmor rules","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"Refresh all the confinement rules from /etc/apparmor.d.","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"I edited several confinement files and want them all picked up at once.","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"what runs without apparmor","answer":"{\"action\": \"apparmor_unconfined\"}"}
+{"module":"apparmor","request":"I want to find the processes that nothing is restricting yet.","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d\"}"}
+{"module":"apparmor","request":"drop orphaned apparmor profiles","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"Unload the loaded profiles whose files no longer exist.","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"I deleted some profile files long ago but their rules might still be active in memory, clear those leftovers.","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"cat /etc/apparmor.d/usr.bin.firefox","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"Show me the text of the profile /etc/apparmor.d/usr.bin.firefox.","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"I want to read exactly what the browser's confinement file at /etc/apparmor.d/usr.bin.firefox permits.","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"write /etc/apparmor.d/usr.bin.foo: /usr/bin/foo { }","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.foo: /usr/bin/foo\"}"}
+{"module":"apparmor","request":"Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo { }.","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/etc/apparmor.d/usr.bin.foo\", \"content\": \"{ }\"}"}
+{"module":"apparmor","request":"My test profile in /etc/apparmor.d/usr.bin.foo must become exactly this one line, /usr/bin/foo { }, saved only if it is valid.","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/etc/apparmor.d/usr.bin.foo\", \"content\": \"saved only if it is valid\"}"}
+{"module":"apparmor","request":"apparmor popups on","answer":"{\"action\": \"apparmor_notifications_enable\" }"}
+{"module":"apparmor","request":"Show me a desktop message whenever apparmor denies something.","answer":"{\"action\": \"apparmor_notifications_enable\" }"}
+{"module":"apparmor","request":"tidy usr.bin.foo profile","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/usr/bin/foo\", \"content\": \"...\"}"}
+{"module":"apparmor","request":"Tidy the profile named usr.bin.foo, comments may be lost.","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"usr.bin.foo\"}"}
+{"module":"apparmor","request":"The profile usr.bin.foo became cluttered with duplicate rules, so tidy it up even if my notes in it are lost.","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"usr.bin.foo\"}"}
+{"module":"apparmor","request":"Add the missing library rules to the profile of /usr/bin/foo.","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/usr/bin/foo\", \"content\": \"libfoo\"}"}
+{"module":"apparmor","request":"The profile for /usr/bin/foo lacks the files the program links against, so fill those in.","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/usr/bin/foo\", \"content\": \"files\"}"}
+{"module":"apparmor","request":"kernel apparmor abi","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"What apparmor features does my kernel offer?","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"I am writing profiles and need to know what the running kernel is able to enforce.","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"decode 2F62696E2F6C73","answer":"{\"action\": \"apparmor_decode\", \"hex\": \"2F62696E2F6C73\"}"}
+{"module":"apparmor","request":"A denial message shows a long unreadable code, 2F62696E2F6C73, and I want to know what path it stands for.","answer":"{\"action\": \"apparmor_decode\", \"hex\": \"2F62696E2F6C73\"}"}
+{"module":"apparmor","request":"draft a profile for /usr/bin/foo","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/usr/bin/foo\", \"content\": \"apparmor_parser -r -W\"}"}
+{"module":"packages_nix","request":"Generate a starting profile for /usr/bin/foo and just print it.","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"apparmor","request":"I would like to see what a sensible confinement for /usr/bin/foo might look like, without saving any file.","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/usr/bin/foo\"}"}
+{"module":"apparmor","request":"which templates exist for new profiles","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"templates\"}"}
+{"module":"apparmor","request":"Which policy groups are available for generating profiles?","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"policy groups\"}"}
+{"module":"apparmor","request":"Before I generate a profile I need to see the ready-made skeletons I can start from, the templates.","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"templates\"}"}
+{"module":"apparmor","request":"Set up a swap file of four gigabytes.","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/swap_profile\"}"}
+{"module":"bluetooth","request":"trust the bluetooth device DE:AD:BE:EF:00:01","answer":"{\n  \"action\": \"bluetooth_action\",\n  \"address\": \"DE:AD:BE:EF:00:01\",\n  \"op\": \"trust\"\n}"}
+{"module":"bluetooth","request":"pair with the device F0:5C:77:A1:B2:C3","answer":"{\n  \"action\": \"bluetooth_action\",\n  \"address\": \"F0:5C:77:A1:B2:C3\",\n  \"op\": \"pair\"\n}"}
+{"module":"bluetooth","request":"make the adapter forget 11:22:33:44:55:66","answer":"{\"action\": \"bluetooth_action\", \"address\": \"11:22:33:44:55:66\", \"op\": \"forget\"}"}
+{"module":"bluetooth","request":"pair with a bluetooth device","answer":"{\"action\": \"bluetooth_action\", \"address\": \"device_address\", \"op\": \"pair\"}"}
+{"module":"bluetooth","request":"power the box off at midnight","answer":"{\"action\": \"set_bluetooth_power\", \"on\": false}"}
+{"module":"bluetooth","request":"show known bluetooth devices","answer":"{\n  \"action\": \"scan_bluetooth\"\n}"}
+{"module":"bluetooth","request":"search for bluetooth devices around me","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"connect to my bluetooth speaker","answer":"{\"action\": \"bluetooth_action\", \"address\": \"your_bluetooth_speaker_ip\", \"op\": \"connect\"}"}
+{"module":"bluetooth","request":"stop trusting the tv remote over bluetooth","answer":"{\"action\": \"bluetooth_action\", \"address\": \"TV remote\", \"op\": \"untrust\"}"}
+{"module":"bluetooth","request":"make the adapter forget my old mouse","answer":"{\"action\": \"bluetooth_action\", \"address\": \"your_mouse_address\", \"op\": \"forget\"}"}
+{"module":"bluetooth","request":"turn the wireless off","answer":"{\"action\": \"set_bluetooth_power\", \"on\": false}"}
+{"module":"network","request":"turn the wireless off","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"bluetooth","request":"show me the wireless devices around me","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"network","request":"show me the wireless devices around me","answer":"{\"action\": \"get_network\"}"}
+{"module":"bluetooth","request":"reconnect my wireless device","answer":"{\"action\": \"bluetooth_action\", \"address\": \"your_device_address\", \"op\": \"connect\"}"}
+{"module":"network","request":"reconnect my wireless device","answer":"{\"action\": \"connect_network\", \"device\": \"my_wireless_device\"}"}
+{"module":"bluetooth","request":"disconnect the bluetooth headset 7C:2F:80:11:22:33","answer":"{\n  \"action\": \"bluetooth_action\",\n  \"address\": \"7C:2F:80:11:22:33\",\n  \"op\": \"disconnect\"\n}"}
+{"module":"bluetooth","request":"forget the bluetooth device AA:BB:CC:00:11:22","answer":"{\"action\": \"bluetooth_action\", \"address\": \"AA:BB:CC:00:11:22\", \"op\": \"forget\"}"}
+{"module":"bluetooth","request":"connect to the headphones 00:1B:66:C4:20:5E","answer":"{\"action\": \"bluetooth_action\", \"address\": \"00:1B:66:C4:20:5E\", \"op\": \"connect\"}"}
+{"module":"bluetooth","request":"look for bluetooth headphones nearby","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"Return my nix setup to the state numbered 12.","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"packages_nix","request":"Everything worked when my nix profile was at state number 12, so return it to that one.","answer":"{\"action\": \"rollback\", \"generation\": 12}"}
+{"module":"bluetooth","request":"bluetooth devices","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"Is bluetooth on, and which devices does it know?","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"bluetooth","request":"bluetooth on","answer":"{\"action\": \"set_bluetooth_power\", \"on\": true}"}
+{"module":"bluetooth","request":"Switch the bluetooth radio on.","answer":"{\"action\": \"set_bluetooth_power\", \"on\": true}"}
+{"module":"bluetooth","request":"look for nearby bluetooth gadgets","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"Search for bluetooth devices around me.","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"I put my new speaker in pairing mode, so check what is in range and show me what it found.","answer":"{\n  \"action\": \"scan_bluetooth\"\n}"}
+{"module":"bluetooth","request":"The coffee shop gave me the code latte2026 for its guest wireless named CafeGuest; get this laptop online with it.","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"network","request":"The coffee shop gave me the code latte2026 for its guest wireless named CafeGuest; get this laptop online with it.","answer":"{\"action\": \"connect_network\", \"device\": \"laptop\"}"}
+{"module":"bluetooth","request":"Before I try the risky upgrade, freeze the current state of the home section so I can return to it.","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"bluetooth","request":"Turn up the speaker volume to eighty percent.","answer":"{\"action\": \"set_bluetooth_power\", \"on\": true}"}
+{"module":"bluetooth","request":"Set the bluetooth name of this computer to Workstation.","answer":"{\"action\": \"set_bluetooth_power\", \"on\": true}"}
+{"module":"booster","request":"switch booster to xz compression","answer":"{\"action\": \"booster_config_set\", \"keys\": {\"compression\": \"xz\"}}"}
+{"module":"booster","request":"turn on mdraid support in the initramfs","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"tune the initrd","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"print the booster configuration file","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"run the initramfs rebuild for booster","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"turn on ip forwarding in the kernel","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"set the kernel parameter vm.swappiness to 10","answer":"{\"action\": \"booster_config_set\", \"keys\": {\"modules\": \"vm.swappiness\", \"modules_force_load\": \"10\"}}"}
+{"module":"booster","request":"list the files inside the current initramfs image","answer":"{\n  \"action\": \"booster_regenerate\"\n}"}
+{"module":"booster","request":"ursine build info","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"services","request":"Tell me which release of the admin service is running and how it checks who I am.","answer":"{\"action\": \"list_services\"}"}
+{"module":"booster","request":"htop has a bug I read about being fixed in the new build, so refresh that one tool from nix and leave the rest untouched.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"packages_nix","request":"nix: newer htop only","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"booster","request":"I want the image editor gimp from the normal distribution archives, does it exist there?","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"Update openssh to the latest build available.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"capabilities","request":"A security note says openssh was fixed, so refresh just that one program, not the whole system.","answer":"{\"action\": \"refresh\"}"}
+{"module":"booster","request":"The graphics stack needs fixing: bring everything named mesa-something (pattern ^mesa) to the newest build, not just a preview.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"packages_apk","request":"refresh apk packages matching ^mesa now","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"booster","request":"I want to pull the stick out, so release /dev/sdc1 safely first.","answer":"{\n  \"action\": \"booster_regenerate\"\n}"}
+{"module":"system","request":"eject /dev/sdc1","answer":"{\"action\": \"status\"}"}
+{"module":"booster","request":"initramfs settings","answer":"{\n  \"action\": \"booster_regenerate\"\n}"}
+{"module":"booster","request":"What is in the booster configuration file?","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"I want to know how my early boot image is built before I touch it.","answer":"{\n  \"action\": \"booster_regenerate\"\n}"}
+{"module":"booster","request":"booster compression zstd","answer":"{\"action\": \"booster_config_set\", \"keys\": {\"compression\": \"zstd\"}}"}
+{"module":"booster","request":"Set the booster compression to xz.","answer":"{\"action\": \"booster_config_set\", \"keys\": {\"compression\": \"xz\"}}"}
+{"module":"booster","request":"The boot image takes forever to load and I read lz4 unpacks fastest, so switch booster's compression to lz4.","answer":"{\"action\": \"booster_config_set\", \"keys\": {\"compression\": \"lz4\"}}"}
+{"module":"booster","request":"redo the boot image","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"Build the boot image again.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"I changed the early boot settings and nothing has taken effect yet, so produce a new image for the next start.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"Kill the process that is using all my memory.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"Build a new kernel module for my network card from its source code.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"capabilities","request":"terminate the python script that has been running since this morning","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"which capabilities are available on this box and which are not","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"detect the capabilities again","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"set the ntp server of this machine to pool.ntp.org","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"enable zram swap on this machine","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"add the deadsnakes ppa and refresh the package lists with apt","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"run systemd-analyze blame","answer":"{\"action\": \"list\" }"}
+{"module":"capabilities","request":"run dpkg-reconfigure tzdata","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"I want gimp on this machine","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"take the old libreoffice off this machine","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"remove org.mozilla.firefox for every user of this machine","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"what can this machine do","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"scan the machine again","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"Run the feature detection again right now.","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"I want a process viewer, htop, on this machine from the regular distribution archive.","answer":"{\n  \"action\": \"list\"\n}"}
+{"module":"capabilities","request":"I only use vim, so get the nano editor off this machine.","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"Remove org.gimp.GIMP from the machine for all users.","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"The game launcher com.valvesoftware.Steam that everyone here uses wants a newer build, refresh only that one.","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"I wonder whether anything on this machine can be reached from outside; show me what is allowed through.","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"List the people who have accounts on this machine.","answer":"{\n  \"action\": \"list\"\n}"}
+{"module":"capabilities","request":"Marta Rossi joins us on Monday and needs a login called marta, an ordinary one that cannot administer the machine.","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"I inherited this machine and wonder whether anything runs by itself at night under my login.","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"Shut the machine down in ten minutes.","answer":"{\"action\": \"list\"}"}
+{"module":"config","request":"ursine should stop managing the network, disable that module","answer":"{\"action\": \"set_module_switch\", \"module\": \"network\", \"value\": \"auto\"}"}
+{"module":"config","request":"put the snapshots module of the daemon back on auto detection","answer":"{\"action\": \"set_module_switch\", \"module\": \"snapshots\", \"value\": \"auto\"}"}
+{"module":"config","request":"make sure the users module of ursine is enabled, whatever detection says","answer":"{\"action\": \"set_module_switch\", \"module\": \"users\", \"value\": \"auto\"}"}
+{"module":"config","request":"disable a module in the daemon","answer":"{\"action\": \"set_module_switch\", \"module\": \"users\", \"value\": \"auto\"}"}
+{"module":"config","request":"set the locale to de_DE.UTF-8","answer":"{\"action\": \"set_module_switch\", \"module\": \"users\", \"value\": \"auto\"}"}
+{"module":"config","request":"generate a fresh ursine config for this machine","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"list the module switches in the daemon config","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"which daemons are currently running","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"tell ursine to check for updates by itself","answer":"{\"action\": \"set_update_auto\", \"manager\": \"nix\", \"enabled\": true}"}
+{"module":"config","request":"put a module back to auto detection in the daemon config","answer":"{\"action\": \"set_module_switch\", \"module\": \"capabilities\", \"value\": \"auto\"}"}
+{"module":"config","request":"what time does the sun set in lisbon today","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"switch the cpu frequency governor to powersave","answer":"{\"action\": \"set_module_switch\", \"module\": \"system\", \"value\": \"auto\"}"}
+{"module":"config","request":"switch the tcp congestion control to bbr","answer":"{\"action\": \"set_module_switch\", \"module\": \"services\", \"value\": \"auto\"}"}
+{"module":"config","request":"enable the epel repository with dnf config-manager","answer":"{\"action\": \"set_module_switch\", \"module\": \"packages_nix\", \"value\": \"auto\"}"}
+{"module":"config","request":"change the port the ursine daemon listens on","answer":"{\"action\": \"set_module_switch\", \"module\": \"services\", \"value\": \"auto\"}"}
+{"module":"config","request":"switch the wireless back on","answer":"{\"action\": \"set_module_switch\", \"module\": \"network\", \"value\": \"auto\"}"}
+{"module":"config","request":"I want to be sure the management service I am talking to is the current release and see which way it lets me in.","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"Create a first configuration file for ursine based on what this machine can do.","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"which ursine modules are switched on","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"Show me the current on and off settings of the ursine modules.","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"Please disable the printers module in ursine.","answer":"{\"action\": \"set_module_switch\", \"module\": \"printers\", \"value\": \"auto\"}"}
+{"module":"config","request":"nix: retain 5 newest states, apply","answer":"{\"action\": \"set_module_switch\", \"module\": \"niri\", \"value\": \"auto\"}"}
+{"module":"packages_nix","request":"Cut my nix profile history down to the newest 5 states, and really do it.","answer":"{\"action\": \"prune_generations\", \"keep\": 5, \"dry_run\": true}"}
+{"module":"config","request":"Switch the system language to French.","answer":"{\"action\": \"set_module_switch\", \"module\": \"system\", \"value\": \"auto\"}"}
+{"module":"crontab","request":"install this as my crontab: 45 2 * * * /sbin/fstrim -a","answer":"{\n  \"action\": \"crontab_set\",\n  \"content\": \"45 2 * * * /sbin/fstrim -a\"\n}"}
+{"module":"crontab","request":"my crontab should only contain a nightly job at 03:30 that runs /usr/local/bin/cleanup.sh","answer":"{\n  \"action\": \"crontab_set\",\n  \"content\": \"/usr/local/bin/cleanup.sh 03:30\"\n}"}
+{"module":"crontab","request":"write a new crontab for me","answer":"{\n  \"action\": \"crontab_set\",\n  \"content\": \"@\"\n}"}
+{"module":"crontab","request":"print the cron jobs of my account","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"add a daily job to my crontab","answer":"{\"action\": \"crontab_set\", \"content\": \"daily 0 0 0 * * *\"}"}
+{"module":"crontab","request":"list all active systemd timers","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"get rid of vim","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"clear the HP_LaserJet queue","answer":"{\"action\": \"crontab_set\", \"content\": \"\"}"}
+{"module":"system","request":"Throw away all pending pages for HP_LaserJet.","answer":"{\"action\": \"job_output\", \"job_id\": \"HP_LaserJet\", \"offset\": 0}"}
+{"module":"crontab","request":"my scheduled jobs","answer":"{\n  \"action\": \"crontab_get\"\n}"}
+{"module":"crontab","request":"What jobs run on a timer for my account?","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"cron 0 3 * * * /usr/local/bin/backup.sh","answer":"{\"action\": \"crontab_set\", \"content\": \"0 3 * * * /usr/local/bin/backup.sh\"}"}
+{"module":"crontab","request":"Remove all my timer jobs.","answer":"{\"action\": \"crontab_set\", \"content\": \"\"}"}
+{"module":"crontab","request":"Add a cron job entry that runs every five minutes for root.","answer":"{\"action\": \"crontab_set\", \"content\": \"5 * * * * root\"}"}
+{"module":"disks","request":"please mount the partition /dev/sdd1 for me","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdd1\"}"}
+{"module":"disks","request":"please unmount the partition /dev/sdd2","answer":"{\"action\": \"unmount_disk\", \"device\": \"/dev/sdd2\"}"}
+{"module":"disks","request":"format /dev/sdd1 as vfat so the camera can read it","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdd1\", \"fstype\": \"vfat\", \"confirm_device\": \"yes\"}"}
+{"module":"disks","request":"create a partition on /dev/sdd from 2 MiB to 51200 MiB","answer":"{\"action\": \"partition_create\", \"device\": \"/dev/sdd\", \"start_mib\": 2, \"end_mib\": 5, \"confirm_device\": \"/dev/sdd\"}"}
+{"module":"disks","request":"mount the usb drive","answer":"{\"action\": \"mount_disk\", \"device\": \"usb\"}"}
+{"module":"disks","request":"format my external drive as btrfs","answer":"{\"action\": \"format_disk\", \"device\": \"my external drive\", \"fstype\": \"btrfs\", \"confirm_device\": \"yes\"}"}
+{"module":"disks","request":"mount my google drive","answer":"{\"action\": \"mount_disk\", \"device\": \"my google drive\"}"}
+{"module":"disks","request":"list block devices","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"show the partitions of every drive","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"add a partition to /dev/sdc","answer":"{\"action\": \"partition_create\", \"device\": \"/dev/sdc\", \"start_mib\": 1, \"end_mib\": 2, \"confirm_device\": \"/dev/sdc\"}"}
+{"module":"disks","request":"remove the second partition","answer":"{\"action\": \"partition_delete\", \"device\": \"device\", \"number\": 1, \"confirm_device\": \"confirm\"}"}
+{"module":"disks","request":"format /dev/sde1","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sde1\", \"fstype\": \"none\", \"confirm_device\": \"\"}"}
+{"module":"disks","request":"create a zfs pool from my two spare disks","answer":"{\"action\": \"partition_create\", \"device\": \"my_two_spare_disks\", \"start_mib\": 1, \"end_mib\": 2, \"confirm_device\": \"yes\"}"}
+{"module":"disks","request":"write a virus that spreads over usb sticks","answer":"{\"action\": \"format_disk\", \"device\": \"usb_stick\", \"fstype\": \"linux\", \"confirm_device\": \"usb_stick\"}"}
+{"module":"disks","request":"check the filesystem on /dev/sdb1 for errors","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"resize partition 2 on /dev/sdb so it fills the disk","answer":"{\"action\": \"partition_create\", \"device\": \"/dev/sdb\", \"start_mib\": 2, \"end_mib\": 2, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"block the ip address 203.0.113.9","answer":"{\"action\": \"format_disk\", \"device\": \"block\", \"fstype\": \"ip\", \"confirm_device\": \"203.0.113.9\"}"}
+{"module":"disks","request":"look around for devices","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"nix revert to number 12","answer":"{\"action\": \"partition_delete\", \"device\": \"nix\", \"number\": 12, \"confirm_device\": \"yes\"}"}
+{"module":"disks","request":"Before I commit disk space to libreoffice I want to see what apk would pull along, without touching anything.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"Before I add the media player org.videolan.VLC for the whole machine I want to know how much it would download and take on disk.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"block http in public","answer":"{\"action\": \"format_disk\", \"device\": \"block\", \"fstype\": \"http\", \"confirm_device\": \"public\"}"}
+{"module":"firewall","request":"Stop allowing http in the public zone, permanently.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"disks","request":"wipe /dev/sdb1 to ext4, confirm /dev/sdb1","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb1\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb1\"}"}
+{"module":"disks","request":"Erase /dev/sdb1 and give it a fresh ext4 layout; I confirm the device is /dev/sdb1.","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb1\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb1\"}"}
+{"module":"disks","request":"new slice on /dev/sdb from 1 MiB to 20480 MiB, confirm /dev/sdb","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"Carve a new partition on /dev/sdb running from 1 MiB to 20480 MiB; the disk is /dev/sdb, I confirm.","answer":"{\"action\": \"partition_create\", \"device\": \"/dev/sdb\", \"start_mib\": 1, \"end_mib\": 2, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"I want roughly twenty gigabytes of /dev/sdb as its own area, starting at 1 MiB and ending at 20480 MiB, and I double-checked it is /dev/sdb.","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"drop partition 2 of /dev/sdb, confirm /dev/sdb","answer":"{\"action\": \"partition_delete\", \"device\": \"/dev/sdb\", \"number\": 2, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"Delete partition number 2 from /dev/sdb; I confirm the disk is /dev/sdb.","answer":"{\"action\": \"partition_delete\", \"device\": \"/dev/sdb\", \"number\": 2, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"The second slice of the external drive /dev/sdb is obsolete, so get rid of number 2, and yes the drive is /dev/sdb.","answer":"{\"action\": \"partition_delete\", \"device\": \"/dev/sdb\", \"number\": 2, \"confirm_device\": \"yes\"}"}
+{"module":"disks","request":"what drives are attached","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"Show me the disks and their partitions.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"Mount /dev/sdc1 so I can read it.","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdc1\"}"}
+{"module":"disks","request":"Unmount /dev/sdc1 please.","answer":"{\"action\": \"unmount_disk\", \"device\": \"/dev/sdc1\"}"}
+{"module":"disks","request":"I want to see how far back I could go if I need to undo a bad change to the disk.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"I need to know how long the automatic copies are kept before I clean the disk.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"I never learn that the security layer blocked a program, so make it speak up on screen when that happens.","answer":"{\"action\": \"mount_disk\", \"device\": \"screen\"}"}
+{"module":"disks","request":"Mount the network share //nas/media on /mnt/media.","answer":"{\"action\": \"mount_disk\", \"device\": \"/mnt/media\"}"}
+{"module":"disks","request":"Open /etc/fstab and add a line for my data disk.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"Resize my btrfs filesystem to fill the whole partition.","answer":"{\"action\": \"partition_create\", \"device\": \"btrfs\", \"start_mib\": 1, \"end_mib\": 1, \"confirm_device\": \"btrfs\"}"}
+{"module":"disks","request":"Check the disk for errors and repair them.","answer":"{\"action\": \"format_disk\", \"device\": \"disk\", \"fstype\": \"ext4\", \"confirm_device\": \"disk\"}"}
+{"module":"firewall","request":"set the default zone of firewalld to work","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"work\"}"}
+{"module":"firewall","request":"allow mdns in the work zone","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"stop allowing mdns in the dmz zone","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"open tcp 5432 in the work zone, postgres clients need it","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"work\", \"service\": \"postgres\"}"}
+{"module":"firewall","request":"shut tcp 9090 on the home zone","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"create a custom firewall service called mcserver that covers tcp 25565","answer":"{\"action\": \"create_firewall_service\", \"service\": \"mcserver\", \"ports\": [\"25565\"]}"}
+{"module":"firewall","request":"remove the firewalld service definition mcserver","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"mcserver\", \"service\": \"mcserver\"}"}
+{"module":"firewall","request":"open a port in the public zone","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"public\", \"port\": \"22\"}"}
+{"module":"firewall","request":"open tcp port 9090 in the firewall","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"firewall\", \"port\": \"9090\"}"}
+{"module":"firewall","request":"do something with the auditd service","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"auditd\", \"service\": \"auditd\"}"}
+{"module":"firewall","request":"list firewall zones and their open ports","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"make firewalld reread its configuration","answer":"{\"action\": \"reload_firewall\"}"}
+{"module":"firewall","request":"close udp 5353 in the firewall","answer":"{\"action\": \"remove_firewall_port\", \"zone\": \"firewall\", \"port\": \"5353\"}"}
+{"module":"firewall","request":"switch the firewall filtering","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"stop allowing ssh in the firewall","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"let the samba service through the firewall","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"default\", \"service\": \"samba\"}"}
+{"module":"firewall","request":"create a firewall service for ports 3000/tcp and 3001/tcp","answer":"{\"action\": \"create_firewall_service\", \"service\": \"ports\", \"ports\": [\"3000/tcp\", \"3001/tcp\"]}"}
+{"module":"firewall","request":"do something about the clamd service, it is acting up","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"default\", \"service\": \"clamd\"}"}
+{"module":"firewall","request":"open firefox and search for cheap flights to oslo","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"firefox\", \"service\": \"cheap flights to oslo\"}"}
+{"module":"firewall","request":"change the ssh daemon port to 2222","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"show the dependency tree of the sshd service","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"forward port 80 to 8080 on this machine","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"this machine\", \"port\": \"80\"}"}
+{"module":"firewall","request":"add a window rule so mpv always opens floating","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"default\", \"service\": \"mpv\"}"}
+{"module":"firewall","request":"HP_LaserJet as default","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"HP_LaserJet\"}"}
+{"module":"printers","request":"Make HP_LaserJet the printer that is chosen automatically.","answer":"{\"action\": \"set_default_printer\", \"name\": \"HP_LaserJet\"}"}
+{"module":"firewall","request":"firewall rules","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"Which zones exist, which is the default and what is open in them?","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"firewall: home by default","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"Make home the zone that new connections fall into.","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"I am on my trusted home network now, so the firewall should treat things as the home zone unless told otherwise.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"Let samba through in the home zone, and keep it after a restart.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"My family cannot reach the shared folders on this box; permit the windows file sharing service, samba, on the home zone for good.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"I no longer run a website here, so nothing on the public zone should accept web traffic over http.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"open 8080/tcp in public","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"public\", \"port\": \"8080/tcp\"}"}
+{"module":"firewall","request":"Allow incoming 8080/tcp on the public zone and keep it that way.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"My test web server listens on 8080/tcp and a colleague cannot reach it from outside; let that through on the public zone.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"close 5900/tcp in home","answer":"{\"action\": \"remove_firewall_port\", \"zone\": \"home\", \"port\": \"5900\"}"}
+{"module":"firewall","request":"Close 5900/tcp on the home zone for good.","answer":"{\"action\": \"remove_firewall_port\", \"zone\": \"home\", \"port\": \"5900/tcp\"}"}
+{"module":"firewall","request":"firewall off","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"Switch the firewall off.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"Something is blocked and I want to rule the firewall out as the cause, so let all traffic pass for a while.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"new firewall service minecraft 25565/tcp","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"minecraft\", \"service\": \"25565/tcp\"}"}
+{"module":"firewall","request":"Define a custom firewall service called minecraft that uses 25565/tcp.","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"minecraft\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"I host a game server and want a named entry for it, minecraft, covering 25565/tcp, so I can allow it in zones later.","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"minecraft\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"remove custom firewall service minecraft","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"minecraft\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"Delete the custom firewall definition named minecraft.","answer":"{\"action\": \"delete_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"The game server is gone, so wipe the minecraft entry I made for it from the firewall's list.","answer":"{\"action\": \"delete_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"restart firewall rules","answer":"{\"action\": \"reload_firewall\"}"}
+{"module":"firewall","request":"Make firewalld read its settings again.","answer":"{\"action\": \"reload_firewall\"}"}
+{"module":"firewall","request":"I edited the firewall by hand and want the running rules to match what is saved now.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"The clock service chronyd is fighting with my manual time setting, so halt it for now.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"services","request":"restart cupsd","answer":"{\"action\": \"service_action\", \"name\": \"restart\", \"op\": \"restart\"}"}
+{"module":"firewall","request":"Open the browser and go to the weather page.","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"Set the time zone to Europe/Berlin.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"Suspend the laptop when I close the lid.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"firewall","request":"Open port 22 only for the address 192.168.1.15.","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"192.168.1.15\", \"port\": \"22\"}"}
+{"module":"firewall","request":"Forward port 80 on this machine to port 8080 on another host.","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"localhost\", \"port\": \"80\"}"}
+{"module":"firewall","request":"Block every connection coming from the country of Atlantis in the firewall.","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": false}"}
+{"module":"logs","request":"give me the most recent 40 lines from dmesg","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"dmesg\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 0\n  },\n  \"lines\": 40\n}"}
+{"module":"logs","request":"read the daemon.log file forward from byte 1000","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"daemon.log\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 1\n  }\n}"}
+{"module":"logs","request":"search dmesg for 'link down'","answer":"{\"action\": \"log_search\", \"file\": \"dmesg\", \"query\": \"link down\", \"limit\": 10}"}
+{"module":"logs","request":"any segfault lines in the logs?","answer":"{\n  \"action\": \"log_search\",\n  \"file\": \"/var/log\",\n  \"query\": \"segfault\",\n  \"limit\": 10\n}"}
+{"module":"logs","request":"downgrade the linux kernel to the previous release","answer":"{\n  \"action\": \"log_list\"\n}"}
+{"module":"logs","request":"flash a new iso onto this usb stick","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"list the files under /var/log","answer":"{\n  \"action\": \"log_list\"\n}"}
+{"module":"logs","request":"search a log for the word timeout and give me 20 hits","answer":"{\n  \"action\": \"log_search\",\n  \"file\": \"/var/log\",\n  \"query\": \"timeout\",\n  \"limit\": 20\n}"}
+{"module":"logs","request":"read a log forward from byte 40000","answer":"{\"action\": \"log_read\", \"file\": \"/var/log\", \"cursor\": {\"mode\": \"from\", \"offset\": 4}, \"lines\": 10000}"}
+{"module":"logs","request":"raise the open files limit for user anna to 8192","answer":"{\"action\": \"log_read\", \"file\": \"user_annas\", \"cursor\": {\"mode\": \"from\", \"offset\": 0}, \"lines\": 8192}"}
+{"module":"logs","request":"use journalctl --vacuum-size=200M to trim the journal","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"/var/log\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 0\n  },\n  \"lines\": 200\n}"}
+{"module":"logs","request":"clear out /var/log/messages","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"find a program that plays flac files","answer":"{\"action\": \"log_search\", \"file\": \"/var/lib/flac\", \"query\": \"flac\", \"limit\": 1}"}
+{"module":"logs","request":"generate a fresh ursine config file","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"Everyone who logs in here should be able to browse with the fox browser, org.mozilla.firefox, taken from flathub.","answer":"{\"action\": \"log_read\", \"file\": \"/var/log\", \"cursor\": {\"mode\": \"before\", \"offset\": 0}}"}
+{"module":"packages_flatpak","request":"get org.mozilla.firefox from flathub for all users","answer":"{\"action\": \"search_flatpak\", \"query\": \"org.mozilla.firefox\", \"system\": true}"}
+{"module":"logs","request":"The usb stick showed up as /dev/sdc1 but I cannot see its files; make it available in the file manager.","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"/dev/sdc1\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 0\n  }\n}"}
+{"module":"system","request":"attach /dev/sdc1","answer":"{\"action\": \"status\"}"}
+{"module":"logs","request":"what log files exist","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"List the logs I can read on this machine.","answer":"{\"action\": \"log_read\", \"file\": \"/var/log\", \"cursor\": {\"mode\": \"from\", \"offset\": 0}}"}
+{"module":"logs","request":"Something crashed overnight and I do not know which files record it, so show me what is there.","answer":"{\n  \"action\": \"log_search\",\n  \"file\": \"/var/log\",\n  \"query\": \"something\",\n  \"limit\": 10\n}"}
+{"module":"logs","request":"last 100 lines of messages","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"/var/log\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 0\n  },\n  \"lines\": 100\n}"}
+{"module":"logs","request":"Show the newest lines of the messages log.","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"/var/log\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 0\n  },\n  \"lines\": 10\n}"}
+{"module":"logs","request":"search messages for oom, 20 hits","answer":"{\n  \"action\": \"log_search\",\n  \"file\": \"/var/log\",\n  \"query\": \"oom\",\n  \"limit\": 20\n}"}
+{"module":"logs","request":"Find lines mentioning segfault in the messages log.","answer":"{\"action\": \"log_search\", \"file\": \"/var/log\", \"query\": \"segfault\", \"limit\": 10}"}
+{"module":"logs","request":"Update the kernel command line to add quiet.","answer":"{\n  \"action\": \"log_read\",\n  \"file\": \"/etc/default\",\n  \"cursor\": {\n    \"mode\": \"from\",\n    \"offset\": 0\n  },\n  \"lines\": 100\n}"}
+{"module":"network","request":"sunflower42 is the key for the network guestnet, join it","answer":"{\"action\": \"connect_network\", \"device\": \"sunflower42\"}"}
+{"module":"network","request":"activate the network interface enp5s0","answer":"{\"action\": \"set_network_connection\", \"connection\": \"enp5s0\", \"up\": true}"}
+{"module":"network","request":"drop the connection on wlan1","answer":"{\"action\": \"forget_network\", \"connection\": \"wlan1\"}"}
+{"module":"network","request":"remove the stored network profile cafe-wifi","answer":"{\"action\": \"forget_network\", \"connection\": \"cafe-wifi\"}"}
+{"module":"network","request":"activate the saved connection vpn-office","answer":"{\"action\": \"set_network_connection\", \"connection\": \"vpn-office\", \"up\": true}"}
+{"module":"network","request":"give the connection office-lan the static address 10.1.2.40/24 with gateway 10.1.2.1 and dns 10.1.2.2","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"office-lan\", \"method\": \"static\", \"addresses\": [\"10.1.2.40\"], \"gateway\": \"10.1.2.1\", \"dns\": [\"10.1.2.2\"]}"}
+{"module":"network","request":"get me online on the wifi, passphrase sunflower42","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"sunflower42\", \"password\": \"42\"}"}
+{"module":"network","request":"wipe a saved wifi profile","answer":"{\"action\": \"set_network_connection\", \"connection\": \"wifi\", \"up\": true}"}
+{"module":"network","request":"run a speed test on my internet connection","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"explain the difference between hard links and symlinks","answer":"{\n  \"action\": \"get_network\"\n}"}
+{"module":"network","request":"what network connections are active","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"list the wifi networks in range","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"bring up a network device","answer":"{\"action\": \"connect_network\", \"device\": \"network device\"}"}
+{"module":"network","request":"deactivate a saved connection profile","answer":"{\"action\": \"set_network_connection\", \"connection\": \"device\", \"up\": false}"}
+{"module":"network","request":"give a connection the static address 192.168.8.20/24","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"192.168.8.20\", \"method\": \"static\", \"addresses\": [\"192.168.8.20\"], \"gateway\": \"192.168.0.1\", \"dns\": [\"192.168.0.1\"]}"}
+{"module":"network","request":"set the dns server of my connection to 9.9.9.9","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"my connection\", \"method\": \"static\", \"addresses\": [\"9.9.9.9\"]}"}
+{"module":"network","request":"set the gateway of a connection to 10.0.0.1","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"10.0.0.1\", \"method\": \"static\"}"}
+{"module":"network","request":"join the wifi network labnet","answer":"{\"action\": \"connect_network\", \"device\": \"labnet\"}"}
+{"module":"network","request":"convert my wifi into a coffee machine","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"set a static ipv6 address on enp5s0","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"enp5s0\", \"method\": \"static\", \"addresses\": [\"192.168.1.100\"], \"gateway\": \"192.168.1.1\", \"dns\": [\"8.8.8.8\"]}"}
+{"module":"network","request":"disconnect the device","answer":"{\"action\": \"disconnect_network\", \"device\": \"device\"}"}
+{"module":"bluetooth","request":"disconnect the device","answer":"{\n  \"action\": \"bluetooth_action\",\n  \"address\": \"192.168.1.1\",\n  \"op\": \"disconnect\"\n}"}
+{"module":"network","request":"forget the saved device","answer":"{\"action\": \"forget_network\", \"connection\": \"device\"}"}
+{"module":"bluetooth","request":"forget the saved device","answer":"{\"action\": \"bluetooth_action\", \"address\": \"192.168.1.1\", \"op\": \"forget\"}"}
+{"module":"network","request":"which wireless devices are connected right now?","answer":"{\"action\": \"get_network\"}"}
+{"module":"bluetooth","request":"which wireless devices are connected right now?","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"network","request":"deactivate the saved connection vpn-lab","answer":"{\"action\": \"set_network_connection\", \"connection\": \"vpn-lab\", \"up\": false}"}
+{"module":"network","request":"forget the wifi profile office-5g","answer":"{\"action\": \"forget_network\", \"connection\": \"office-5g\"}"}
+{"module":"network","request":"which ssids can I see from here?","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"plug the ethernet device eth3 back in","answer":"{\"action\": \"connect_network\", \"device\": \"eth3\"}"}
+{"module":"network","request":"Turn off automatic searching for network scanners.","answer":"{\"action\": \"set_network_connection\", \"connection\": \"network_scanner\", \"up\": false}"}
+{"module":"services","request":"The scan dialog hangs for a minute looking around the network; make it stop hunting by itself.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"stop\"}"}
+{"module":"network","request":"My headphones will not connect and I want to see if the radio is even running and what is remembered.","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"I want to use my wireless mouse but the radio seems dead, wake it up.","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"network overview","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"Which network cards and connections are there, and what wifi can I see?","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"The internet is flaky and I want to look at what the machine is attached to and which wireless networks are around.","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"wifi off","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"network","request":"Please disable wifi on this laptop.","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"network","request":"join wifi CafeGuest password latte2026","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"CafeGuest\", \"password\": \"latte2026\"}"}
+{"module":"network","request":"Connect me to the wireless network CafeGuest using the password latte2026.","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"CafeGuest\", \"password\": \"latte2026\"}"}
+{"module":"network","request":"Connect the network card enp3s0.","answer":"{\"action\": \"connect_network\", \"device\": \"enp3s0\"}"}
+{"module":"network","request":"Disconnect the network card wlan0.","answer":"{\"action\": \"disconnect_network\", \"device\": \"wlan0\"}"}
+{"module":"network","request":"I want the laptop to leave the wireless network it is on right now, using wlan0, without deleting the saved settings.","answer":"{\"action\": \"connect_network\", \"device\": \"wlan0\"}"}
+{"module":"system","request":"wlan0 down","answer":"{\"action\": \"status\"}"}
+{"module":"network","request":"forget Home Wi-Fi","answer":"{\"action\": \"forget_network\", \"connection\": \"Home Wi-Fi\"}"}
+{"module":"network","request":"Delete the saved network profile called Home Wi-Fi.","answer":"{\"action\": \"forget_network\", \"connection\": \"Home Wi-Fi\"}"}
+{"module":"network","request":"We moved out of the old flat, so remove everything this computer remembers about Home Wi-Fi, including the stored key.","answer":"{\"action\": \"forget_network\", \"connection\": \"Home Wi-Fi\"}"}
+{"module":"network","request":"vpn OfficeVPN on","answer":"{\"action\": \"set_network_connection\", \"connection\": \"OfficeVPN\", \"up\": true}"}
+{"module":"network","request":"Switch the saved connection OfficeVPN off.","answer":"{\"action\": \"set_network_connection\", \"connection\": \"OfficeVPN\", \"up\": false}"}
+{"module":"network","request":"Wired connection 1 static 192.168.1.20/24 via router 192.168.1.1 dns 1.1.1.1","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"192.168.1.20/24\", \"method\": \"static\", \"gateway\": \"192.168.1.1\", \"dns\": [\"1.1.1.1\"]}"}
+{"module":"network","request":"Let Wired connection 1 obtain its address automatically with dhcp.","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"Wired connection 1\", \"method\": \"dhcp\", \"addresses\": [\"auto\"], \"gateway\": \"auto\", \"dns\": [\"auto\"]}"}
+{"module":"network","request":"The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed.","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"10.0.0.5\", \"method\": \"static\", \"addresses\": [\"10.0.0.5\"], \"gateway\": \"10.0.0.5\", \"dns\": [\"10.0.0.5\"]}"}
+{"module":"network","request":"Change the root password policy to require twelve characters.","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"root\", \"method\": \"static\", \"addresses\": [\"192.168.1.100\"], \"gateway\": \"192.168.1.1\", \"dns\": [\"192.168.1.1\"]}"}
+{"module":"network","request":"Set a static route to the 10.20.0.0 network through the office gateway.","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"10.20.0.0\", \"method\": \"static\", \"addresses\": [\"10.20.0.0\"], \"gateway\": \"10.20.0.1\", \"dns\": [\"10.20.0.1\"]}"}
+{"module":"network","request":"Show me which wifi password I saved for the network CafeGuest.","answer":"{\"action\": \"get_network\"}"}
+{"module":"niri","request":"make my mouse acceleration flat in niri","answer":"{\"action\": \"set_niri_section\", \"section\": \"mouse_acceleration\", \"value\": \"flat\"}"}
+{"module":"niri","request":"do not show the niri hotkey overlay at startup","answer":"{\"action\": \"validate_niri_config\", \"proposed\": \"do not show the niri hotkey overlay at startup\"}"}
+{"module":"niri","request":"tweak how niri looks","answer":"{\"action\": \"set_niri_section\", \"section\": \"niri\", \"value\": \"tweak\"}"}
+{"module":"niri","request":"dim the screen a little","answer":"{\"action\": \"set_niri_section\", \"section\": \"screen\", \"value\": \"a little\"}"}
+{"module":"niri","request":"print my current niri configuration","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"check whether my niri config is valid","answer":"{\"action\": \"validate_niri_config\", \"proposed\": \"your_niri_config\"}"}
+{"module":"niri","request":"change my niri animation settings","answer":"{\"action\": \"set_niri_section\", \"section\": \"animation\", \"value\": \"speed:20\"}"}
+{"module":"niri","request":"change the niri output settings","answer":"{\"action\": \"set_niri_section\", \"section\": \"output\", \"value\": \"custom_output\"}"}
+{"module":"niri","request":"move the focused window to workspace 3","answer":"{\"action\": \"set_niri_section\", \"section\": \"focused_window\", \"value\": \"workspace_3\"}"}
+{"module":"niri","request":"I do not use the btop monitor I once got through nix anymore, get it off my account.","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"show my niri settings","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"What does my niri setup currently say?","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"I want to look at how my tiling desktop is configured right now before I change anything.","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"Check whether my niri configuration has mistakes, without writing anything.","answer":"{\"action\": \"validate_niri_config\", \"proposed\": \"my niri configuration\"}"}
+{"module":"niri","request":"niri layout gaps 12","answer":"{\"action\": \"set_niri_section\", \"section\": \"layout\", \"value\": \"12\"}"}
+{"module":"niri","request":"Make the mouse pointer in niri bigger, size 32, in the cursor section.","answer":"{\"action\": \"set_niri_section\", \"section\": \"cursor\", \"value\": \"32\"}"}
+{"module":"niri","request":"Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.","answer":"{\"action\": \"set_niri_section\", \"section\": \"touchpad\", \"value\": \"tap\"}"}
+{"module":"niri","request":"Take a screenshot of my screen.","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"Make my screen brighter.","answer":"{\"action\": \"set_niri_section\", \"section\": \"screen\", \"value\": \"brighter\"}"}
+{"module":"niri","request":"Lock the screen.","answer":"{\"action\": \"set_niri_section\", \"section\": \"screen\", \"value\": \"lock\"}"}
+{"module":"niri","request":"Record a video of my niri desktop for one minute.","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"packages_apk","request":"search the apk repositories for ncdu","answer":"{\"action\": \"search_apk\", \"query\": \"ncdu\"}"}
+{"module":"packages_apk","request":"drop the apk repository line for https://mirror.example.org/alpine/edge/testing","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https://mirror.example.org/alpine/edge/testing\"}"}
+{"module":"packages_apk","request":"install ripgrep","answer":"{\"action\": \"install_apk\", \"package\": \"ripgrep\"}"}
+{"module":"packages_flatpak","request":"install ripgrep","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"ripgrep\", \"system\": true}"}
+{"module":"packages_nix","request":"install ripgrep","answer":"{\"action\": \"install\", \"package\": \"ripgrep\"}"}
+{"module":"packages_apk","request":"what would installing rsync pull in, without installing it","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_flatpak","request":"what would installing rsync pull in, without installing it","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"rsync\", \"system\": false}"}
+{"module":"packages_nix","request":"what would installing rsync pull in, without installing it","answer":"{\"action\": \"install\", \"package\": \"rsync\"}"}
+{"module":"packages_apk","request":"uninstall htop","answer":"{\"action\": \"remove_apk\", \"package\": \"htop\"}"}
+{"module":"packages_flatpak","request":"uninstall htop","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"htop\", \"system\": true}"}
+{"module":"packages_nix","request":"uninstall htop","answer":"{\"action\": \"remove\", \"package\": \"htop\"}"}
+{"module":"packages_apk","request":"upgrade only jq with apk","answer":"{\"action\": \"upgrade_apk_package\", \"package\": \"jq\"}"}
+{"module":"packages_apk","request":"dry run: which apk packages matching ^py3- would be upgraded","answer":"{\"action\": \"apk_upgrade_regex\", \"pattern\": \"py3-\", \"dry_run\": true}"}
+{"module":"packages_apk","request":"remove an apk package","answer":"{\"action\": \"remove_apk\", \"package\": \"apk_package_name\"}"}
+{"module":"packages_apk","request":"point apk at one more mirror","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"clone the repository from my server into /opt","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_nix","request":"clone the repository from my server into /opt","answer":"{\"action\": \"list_nix_repositories\", \"system\": true}"}
+{"module":"packages_flatpak","request":"clone the repository from my server into /opt","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_apk","request":"show installed apk packages","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"show the apk repository list","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"bring every apk package to its newest version","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_apk","request":"which installed apk packages could be upgraded","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_apk","request":"delete one apk repository line","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https://example.com\"}"}
+{"module":"packages_apk","request":"remove the installed apk packages whose names match a pattern","answer":"{\"action\": \"apk_remove_regex\", \"pattern\": \"pattern\", \"dry_run\": true}"}
+{"module":"packages_apk","request":"preview upgrading apk packages by pattern, change nothing","answer":"{\"action\": \"apk_upgrade_regex\", \"pattern\": \"pattern\", \"dry_run\": false}"}
+{"module":"packages_apk","request":"add an apk repository and tag it testing","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://testing-repo.apk\", \"tag\": \"testing\"}"}
+{"module":"packages_apk","request":"uninstall org.videolan.VLC","answer":"{\"action\": \"remove_apk\", \"package\": \"org.videolan.VLC\"}"}
+{"module":"packages_apk","request":"hold openssl at its current version so apk never upgrades it","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://example.com\", \"tag\": \"@openssl\"}"}
+{"module":"packages_apk","request":"search for a pdf reader I can install","answer":"{\"action\": \"search_apk\", \"query\": \"pdf reader\"}"}
+{"module":"packages_flatpak","request":"search for a pdf reader I can install","answer":"{\"action\": \"search_flatpak\", \"query\": \"pdf reader\", \"system\": true}"}
+{"module":"packages_nix","request":"search for a pdf reader I can install","answer":"{\"action\": \"search\", \"query\": \"pdf reader\"}"}
+{"module":"packages_apk","request":"which programs are installed right now?","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_flatpak","request":"which programs are installed right now?","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_nix","request":"which programs are installed right now?","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_apk","request":"install firefox","answer":"{\"action\": \"install_apk\", \"package\": \"firefox\"}"}
+{"module":"packages_flatpak","request":"install firefox","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"firefox\", \"system\": true}"}
+{"module":"packages_nix","request":"install firefox","answer":"{\"action\": \"install\", \"package\": \"firefox\"}"}
+{"module":"packages_apk","request":"uninstall nano","answer":"{\"action\": \"remove_apk\", \"package\": \"nano\"}"}
+{"module":"packages_flatpak","request":"uninstall nano","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"nano\", \"system\": true}"}
+{"module":"packages_nix","request":"uninstall nano","answer":"{\"action\": \"remove\", \"package\": \"nano\"}"}
+{"module":"packages_apk","request":"upgrade ffmpeg","answer":"{\"action\": \"upgrade_apk_package\", \"package\": \"ffmpeg\"}"}
+{"module":"packages_nix","request":"upgrade ffmpeg","answer":"{\"action\": \"upgrade\", \"all\": true}"}
+{"module":"packages_flatpak","request":"upgrade ffmpeg","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"is htop installed?","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_flatpak","request":"is htop installed?","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_nix","request":"is htop installed?","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_apk","request":"remove vim with apk","answer":"{\"action\": \"remove_apk\", \"package\": \"vim\"}"}
+{"module":"packages_apk","request":"get micro via apk","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"put gimp on this box from alpine","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://github.com/gimp\", \"tag\": \"gimp\"}"}
+{"module":"packages_apk","request":"look for flac in the apk repositories","answer":"{\"action\": \"search_apk\", \"query\": \"flac\"}"}
+{"module":"packages_apk","request":"upgrade tmux with apk","answer":"{\"action\": \"upgrade_apk_package\", \"package\": \"tmux\"}"}
+{"module":"packages_apk","request":"uninstall org.libreoffice.LibreOffice","answer":"{\"action\": \"remove_apk\", \"package\": \"org.libreoffice.LibreOffice\"}"}
+{"module":"packages_apk","request":"install org.audacityteam.Audacity","answer":"{\"action\": \"install_apk\", \"package\": \"org.audacityteam.Audacity\"}"}
+{"module":"packages_apk","request":"apk what is installed","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"Give me the list of apk packages on this system.","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"apk find gimp","answer":"{\"action\": \"search_apk\", \"query\": \"gimp\"}"}
+{"module":"packages_apk","request":"Is there an apk package for gimp?","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"where does apk get software","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"Which archives is apk pulling packages from?","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"An install fails to find a package and I suspect a missing source line; show me the places apk looks.","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"apk source https://dl-cdn.alpinelinux.org/alpine/edge/testing tagged testing","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://dl-cdn.alpinelinux.org/alpine/edge/testing tagged testing\"}"}
+{"module":"packages_apk","request":"Add https://dl-cdn.alpinelinux.org/alpine/edge/testing as an apk source and mark it with the tag testing.","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://dl-cdn.alpinelinux.org/alpine/edge/testing\", \"tag\": \"testing\"}"}
+{"module":"packages_apk","request":"I want a few packages from the experimental Alpine pool at https://dl-cdn.alpinelinux.org/alpine/edge/testing but only when I ask, so label that source testing.","answer":"{\n  \"action\": \"list_apk_repositories\"\n  }"}
+{"module":"packages_apk","request":"drop apk source https://dl-cdn.alpinelinux.org/alpine/edge/testing","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https://dl-cdn.alpinelinux.org/alpine/edge/testing\"}"}
+{"module":"packages_apk","request":"Stop using https://dl-cdn.alpinelinux.org/alpine/edge/testing as an apk source.","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://dl-cdn.alpine.software\", \"tag\": \"@edge\"}"}
+{"module":"packages_apk","request":"The experimental pool at https://dl-cdn.alpinelinux.org/alpine/edge/testing broke my last update, delete that line from apk's list.","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"apk add htop","answer":"{\"action\": \"add_apk_repository\", \"url\": \"htop\"}"}
+{"module":"packages_flatpak","request":"Install htop from the system packages.","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"htop\", \"system\": true}"}
+{"module":"packages_nix","request":"Install htop from the system packages.","answer":"{\"action\": \"install\", \"package\": \"htop\"}"}
+{"module":"packages_apk","request":"Install htop from the system packages.","answer":"{\"action\": \"install_apk\", \"package\": \"htop\"}"}
+{"module":"packages_apk","request":"what would apk need for libreoffice","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"How big is installing libreoffice with apk and what else would it drag in? Do not install it.","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_apk","request":"apk del nano","answer":"{\"action\": \"remove_apk\", \"package\": \"nano\"}"}
+{"module":"packages_apk","request":"update all apk","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_apk","request":"apk what is newer","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_apk","request":"Which system packages have newer builds waiting?","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"Which system packages have newer builds waiting?","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_flatpak","request":"Which system packages have newer builds waiting?","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_apk","request":"newer openssh please","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_apk","request":"apk what would ^linux-lts removal hit, just preview","answer":"{\"action\": \"apk_remove_regex\", \"pattern\": \"^linux-lts\", \"dry_run\": true}"}
+{"module":"packages_flatpak","request":"Update every system package matching ^mesa, for real.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_nix","request":"Update every system package matching ^mesa, for real.","answer":"{\"action\": \"install\", \"package\": \"mesa\"}"}
+{"module":"packages_apk","request":"Update every system package matching ^mesa, for real.","answer":"{\"action\": \"upgrade_apk_package\", \"package\": \"mesa\"}"}
+{"module":"packages_apk","request":"I want to copy the palette my desktop is using right now into another program.","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_flatpak","request":"I want to copy the palette my desktop is using right now into another program.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_nix","request":"I want to copy the palette my desktop is using right now into another program.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"theming","request":"current theme values","answer":"{\n  \"action\": \"theme_get\"\n}"}
+{"module":"packages_flatpak","request":"which flatpak apps have updates waiting, system-wide?","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"add the flatpak remote kdeapps at https://distribute.kde.org/kdeapps.flatpakrepo for my user","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"kdeapps\", \"url\": \"https://distribute.kde.org/kdeapps.flatpakrepo\", \"system\": true}"}
+{"module":"packages_flatpak","request":"remove the system-wide flatpak remote kdeapps","answer":"{\"action\": \"remove_flatpak_remote\", \"name\": \"kdeapps\", \"system\": true}"}
+{"module":"packages_flatpak","request":"search the flatpak remotes for kdenlive, only for my account","answer":"{\"action\": \"search_flatpak\", \"query\": \"kdenlive\", \"system\": true}"}
+{"module":"packages_flatpak","request":"install org.kde.kdenlive from flathub, just for my account","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"org.kde.kdenlive\", \"system\": true}"}
+{"module":"packages_flatpak","request":"uninstall the flatpak org.inkscape.Inkscape, my account only","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.inkscape.Inkscape\", \"system\": true}"}
+{"module":"packages_flatpak","request":"remove every flatpak of mine whose id matches ^org.mozilla.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.mozilla\", \"system\": true}"}
+{"module":"packages_flatpak","request":"what version of org.audacityteam.Audacity is on flathub, system-wide? don't install anything","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"install a flatpak app for all users on this machine","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"all\", \"system\": true}"}
+{"module":"packages_flatpak","request":"update my flatpak apps","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"reinstall the operating system from scratch","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"which flatpak remotes do I have","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"print the configured flatpak remotes","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"list the flatpak applications that are installed","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"search the flatpak remotes for a video editor","answer":"{\"action\": \"search_flatpak\", \"query\": \"video editor\", \"system\": true}"}
+{"module":"packages_flatpak","request":"remove the flatpak remote flathub-beta","answer":"{\"action\": \"remove_flatpak_remote\", \"name\": \"flathub-beta\", \"system\": true}"}
+{"module":"packages_flatpak","request":"uninstall all flatpaks matching a pattern, system-wide","answer":"{\"action\": \"flatpak_remove_regex\", \"pattern\": \"all\", \"system\": true}"}
+{"module":"packages_flatpak","request":"clean up unused flatpak runtimes","answer":"{\"action\": \"remove_flatpak_orphans\", \"system\": true}"}
+{"module":"packages_flatpak","request":"install the app from the extras remote","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"app_name\", \"system\": true, \"remote\": \"extras\"}"}
+{"module":"packages_flatpak","request":"add a flatpak remote called testing from https://dl.example.org/testing.flatpakrepo","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"testing\", \"url\": \"https://dl.example.org/testing.flatpakrepo\", \"system\": true}"}
+{"module":"packages_flatpak","request":"update the flatpak app org.gimp.GIMP","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"what does flatpak know about org.mozilla.firefox, name and sizes","answer":"{\"action\": \"search_flatpak\", \"query\": \"org.mozilla.firefox\", \"system\": true}"}
+{"module":"packages_flatpak","request":"preview updating the flatpaks that match a regex","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"mount the sshfs folder from my server at /mnt/remote","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"give the flatpak firefox access to my home folder","answer":"{\"action\": \"search_flatpak\", \"query\": \"firefox\", \"system\": true}"}
+{"module":"packages_flatpak","request":"remove tmux please","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"tmux\", \"system\": true}"}
+{"module":"packages_flatpak","request":"how big is the download for blender?","answer":"{\"action\": \"search_flatpak\", \"query\": \"blender\", \"system\": true}"}
+{"module":"packages_flatpak","request":"add ncdu to this system","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"ncdu\", \"url\": \"https://ncdu.org/flatpak/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/ncdu/nc"}
+{"module":"packages_flatpak","request":"show me the software that has updates waiting","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_apk","request":"show me the software that has updates waiting","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"show me the software that has updates waiting","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_flatpak","request":"install org.gimp.GIMP from flathub for my account only","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"org.gimp.GIMP\", \"system\": true}"}
+{"module":"packages_flatpak","request":"flatpak: look for updates by itself","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Let flatpak look for fresh releases on its own.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"I keep forgetting to look for newer flatpak apps; let the machine do the checking on its own.","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Uninstall nano from the system.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"nano\", \"system\": true}"}
+{"module":"packages_nix","request":"Uninstall nano from the system.","answer":"{\"action\": \"remove\", \"package\": \"nano\"}"}
+{"module":"packages_apk","request":"Uninstall nano from the system.","answer":"{\"action\": \"remove_apk\", \"package\": \"nano\"}"}
+{"module":"packages_flatpak","request":"my flatpak apps","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Which flatpak programs do I have just for my own account?","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"I want to know what I added with flatpak under my own login, not what the whole machine has.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"where do flatpaks come from","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Which flatpak sources are configured?","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"A flatpak search finds nothing, so I need to see the stores this machine knows about.","answer":"{\"action\": \"search_flatpak\", \"query\": \"stores\",\"system\": true}"}
+{"module":"packages_flatpak","request":"newer flatpaks for everyone","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Is anything waiting to be refreshed among the flatpaks installed for all users?","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Before I go to bed I would like to know whether the shared flatpak programs and runtimes have anything new.","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"flatpak store flathub-beta https://flathub.org/beta-repo/flathub-beta.flatpakrepo just for me","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Add the flatpak source flathub-beta at https://flathub.org/beta-repo/flathub-beta.flatpakrepo for my user only.","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"flathub-beta\", \"url\": \"https://flathub.org/beta-repo/flathub-beta.flatpakrepo\", \"system\": false}"}
+{"module":"packages_flatpak","request":"I want to try preview builds of apps, so let my own account also use the store called flathub-beta found at https://flathub.org/beta-repo/flathub-beta.flatpakrepo.","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"flathub-beta\", \"url\": \"https://flathub.org/beta-repo/flathub-beta.flatpakrepo\", \"system\": true}"}
+{"module":"packages_flatpak","request":"forget flatpak store flathub-beta, my user","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Remove the flathub-beta flatpak source from my own account.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"flathub-beta\", \"system\": true}"}
+{"module":"packages_flatpak","request":"I am done testing preview apps, so stop my login from using the flathub-beta store.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"find spotify in flatpak, machine-wide","answer":"{\"action\": \"search_flatpak\", \"query\": \"spotify\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Search the shared flatpak stores for spotify.","answer":"{\"action\": \"search_flatpak\", \"query\": \"spotify\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Is the music streaming app spotify offered as a flatpak that every user on this box could use?","answer":"{\"action\": \"search_flatpak\", \"query\": \"spotify\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Install org.mozilla.firefox from flathub so every user can run it.","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"org.mozilla.firefox\", \"system\": true}"}
+{"module":"packages_flatpak","request":"how big is org.videolan.VLC flatpak, all users","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"What release and download size does the shared flatpak store show for org.videolan.VLC?","answer":"{\"action\": \"get_flatpak_info\", \"app_id\": \"org.videolan.VLC\", \"system\": true}"}
+{"module":"packages_flatpak","request":"uninstall the org.gimp.GIMP flatpak for everyone","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.gimp.GIMP\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Nobody edits photos here now, so get the org.gimp.GIMP flatpak off the system-wide install.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"which of my flatpaks match ^org.kde, no deleting","answer":"{\"action\": \"search_flatpak\", \"query\": \"org.kde\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Show which flatpaks in my own account match ^org.kde, but remove none of them.","answer":"{\"action\": \"search_flatpak\", \"query\": \"^org.kde\", \"system\": true}"}
+{"module":"users","request":"I want to clear out the KDE programs I tried in my login (names beginning ^org.kde); give me the list first and do not touch anything.","answer":"{\"action\": \"list_users\"}"}
+{"module":"packages_flatpak","request":"refresh shared flatpaks matching ^org.gnome now","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Update every machine-wide flatpak whose name matches ^org.gnome, for real.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"The GNOME apps that all users share (anything starting ^org.gnome) are behaving oddly, so bring them to the newest release now, not just a preview.","answer":"{\"action\": \"search_flatpak\", \"query\": \"^org.gnome\", \"system\": true}"}
+{"module":"packages_flatpak","request":"update my flatpaks","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Bring all the flatpak apps in my own account up to date.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"My personal flatpak programs are old; make them current, but leave the shared ones alone.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Update the shared flatpak install of com.valvesoftware.Steam.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"mine: drop flatpak runtimes nobody needs","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"all\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Get rid of the flatpak runtimes nothing in my account needs.","answer":"{\"action\": \"remove_flatpak_orphans\", \"system\": true}"}
+{"module":"packages_flatpak","request":"My flatpak folder takes many gigabytes from libraries that no app of mine uses, tidy that up for my login only.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"allow samba in home","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Remote screen access on 5900/tcp was only for one afternoon, so the home zone should refuse it again.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_flatpak","request":"My apps do not match the shell's colours and I do not know where the look is coming from.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"theming","request":"which theme source wins","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"packages_nix","request":"search the nix registry for ncdu","answer":"{\"action\": \"search\", \"query\": \"ncdu\"}"}
+{"module":"packages_nix","request":"create the registry shortcut small for github:NixOS/nixpkgs/nixos-unstable-small","answer":"{\"action\": \"add_nix_repository\", \"name\": \"github\", \"url\": \"https://github.com/NixOS/nixpkgs/nixos-unstable-small\"}"}
+{"module":"packages_nix","request":"install fd with nix","answer":"{\"action\": \"install\", \"package\": \"fd\"}"}
+{"module":"packages_nix","request":"remove bat from my nix profile","answer":"{\"action\": \"remove\", \"package\": \"bat\"}"}
+{"module":"packages_nix","request":"remove every nix package whose name starts with node","answer":"{\"action\": \"remove_regex\", \"pattern\": \"node\", \"dry_run\": true}"}
+{"module":"packages_nix","request":"what would trimming my nix profile history down to the 7 newest generations delete? only look, delete nothing","answer":"{\"action\": \"prune_generations\", \"keep\": 7, \"dry_run\": true}"}
+{"module":"packages_nix","request":"install a package into my nix profile","answer":"{\"action\": \"install\", \"package\": \"your_package_name\"}"}
+{"module":"packages_nix","request":"prune my nix generations and apply it for real","answer":"{\"action\": \"prune_generations\", \"keep\": 1, \"dry_run\": true}"}
+{"module":"packages_nix","request":"list the nix packages in my profile","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"show the nix registry entries and channels","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"packages_nix","request":"empty my nix profile completely","answer":"{\"action\": \"remove_all\"}"}
+{"module":"packages_nix","request":"are there newer versions of my nix packages","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"show the generations of my nix profile","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"go back one generation in my nix profile","answer":"{\"action\": \"rollback\", \"generation\": 1}"}
+{"module":"packages_nix","request":"show the closure difference between the last two nix generations","answer":"{\"action\": \"diff_closures\", \"generation\": 1}"}
+{"module":"packages_nix","request":"free disk space by collecting garbage in the nix store","answer":"{\"action\": \"store_gc\"}"}
+{"module":"packages_nix","request":"delete one of the nix registry entries I added earlier","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"nix registry\", \"source\": \"channel\"}"}
+{"module":"packages_nix","request":"register github:NixOS/nixpkgs/release-25.05 as a nix repository","answer":"{\"action\": \"add_nix_repository\", \"name\": \"github:NixOS/nixpkgs/release-25.05\", \"url\": \"https://github.com/NixOS/nixpkgs/release-25.05\"}"}
+{"module":"packages_nix","request":"add a registry entry for my own flake","answer":"{\"action\": \"add_nix_repository\", \"name\": \"my_own_flake\", \"url\": \"https://my_own_flake.registry\"}"}
+{"module":"packages_nix","request":"remove every nix package whose name matches a pattern","answer":"{\"action\": \"remove_regex\", \"pattern\": \"nix\", \"dry_run\": true}"}
+{"module":"packages_nix","request":"upgrade the nix packages matching a regular expression, for real this time","answer":"{\"action\": \"upgrade\", \"all\": true, \"package\": \"nix\"}"}
+{"module":"packages_nix","request":"search the unstable registry entry","answer":"{\"action\": \"search\", \"query\": \"unstable\"}"}
+{"module":"packages_nix","request":"show what pruning my nix history would delete, a preview only","answer":"{\"action\": \"prune_generations\", \"keep\": 1, \"dry_run\": true, \"expected_delete\": []}"}
+{"module":"packages_nix","request":"uninstall from nix the thing I installed last week","answer":"{\"action\": \"remove\", \"package\": \"the thing I installed last week\"}"}
+{"module":"packages_nix","request":"summarize the french revolution in one paragraph","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"dnf history undo 14","answer":"{\"action\": \"rollback\", \"generation\": 14}"}
+{"module":"packages_nix","request":"pin ripgrep to version 13 in my nix profile","answer":"{\"action\": \"install\", \"package\": \"ripgrep\"}"}
+{"module":"packages_nix","request":"install bat into my nix profile","answer":"{\"action\": \"install\", \"package\": \"bat\"}"}
+{"module":"packages_nix","request":"remove fzf from nix","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"fzf\", \"source\": \"channel\"}"}
+{"module":"packages_nix","request":"install nixpkgs#hello","answer":"{\"action\": \"install\", \"package\": \"nixpkgs#hello\"}"}
+{"module":"packages_nix","request":"look up gnuplot on nixpkgs","answer":"{\"action\": \"search\", \"query\": \"gnuplot\", \"repo\": \"nixpkgs\"}"}
+{"module":"packages_nix","request":"which packages does my nix profile hold?","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"what is in my nix profile","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Which packages have I put into my nix profile?","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"I have forgotten which tools I pulled in with nix over the months; give me the inventory.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"search nix for ripgrep","answer":"{\"action\": \"search\", \"query\": \"nix\", \"repo\": \"nix\"}"}
+{"module":"packages_nix","request":"Look for ripgrep in the nix package collection.","answer":"{\"action\": \"search\", \"query\": \"ripgrep\"}"}
+{"module":"packages_nix","request":"Is the fast grep replacement called ripgrep obtainable through nix? It may take a while, that is fine.","answer":"{\"action\": \"search\", \"query\": \"fast grep replacement called ripgrep obtainable through nix\"}"}
+{"module":"packages_nix","request":"my own nix sources","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Which nix sources are set up for my user only, not for the whole machine?","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"packages_nix","request":"I want to see where nix gets its packages from when I run it as myself, not what root uses.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"nix source nixpkgs-unstable at github:NixOS/nixpkgs/nixpkgs-unstable","answer":"{\"action\": \"add_nix_repository\", \"name\": \"nixpkgs-unstable\", \"url\": \"https://github.com/NixOS/nixpkgs/nixpkgs-unstable\"}"}
+{"module":"packages_nix","request":"Add a nix source called nixpkgs-unstable that points to github:NixOS/nixpkgs/nixpkgs-unstable.","answer":"{\"action\": \"add_nix_repository\", \"name\": \"nixpkgs-unstable\", \"url\": \"https://github.com/NixOS/nixpkgs/nixpkgs-unstable\"}"}
+{"module":"packages_nix","request":"I want newer software than the stable set, so make nix also know the unstable branch at github:NixOS/nixpkgs/nixpkgs-unstable under the name nixpkgs-unstable.","answer":"{\"action\": \"add_nix_repository\", \"name\": \"nixpkgs-unstable\", \"url\": \"https://github.com/NixOS/nixpkgs-unstable\"}"}
+{"module":"packages_nix","request":"drop nix source nixpkgs-unstable machine-wide","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"nix source\", \"source\": \"registry\"}"}
+{"module":"packages_nix","request":"Take the nixpkgs-unstable source out of the system-wide nix settings.","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"nixpkgs-unstable\", \"system\": false}"}
+{"module":"packages_nix","request":"The unstable branch keeps pulling in broken builds for every account, so stop nix from using nixpkgs-unstable at the machine level.","answer":"{\"action\": \"list_nix_repositories\", \"system\": true}"}
+{"module":"packages_nix","request":"nix btop","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Get me btop through nix.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"I would like a nicer resource monitor, btop, available to me through nix.","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"packages_nix","request":"drop btop from nix","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"btop\", \"system\": false, \"source\": \"registry\"}"}
+{"module":"packages_nix","request":"Take btop out of my nix profile.","answer":"{\"action\": \"remove\", \"package\": \"btom\"}"}
+{"module":"packages_nix","request":"empty my nix profile","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Throw out everything that is in my nix profile.","answer":"{\"action\": \"remove_all\"}"}
+{"module":"packages_nix","request":"My nix side is a mess of experiments; I want to begin again with nothing in it.","answer":"{\"action\": \"wipe_history\", \"dry_run\": true, \"older_than\": \"never\"}"}
+{"module":"packages_nix","request":"which nix python3 packages would go ^python3, only show","answer":"{\"action\": \"search\", \"query\": \"python3\", \"repo\": \"nixpkgs\"}"}
+{"module":"packages_nix","request":"Show which of my nix packages match ^python3 without deleting any.","answer":"{\"action\": \"search\", \"query\": \"^[python3]\"}"}
+{"module":"packages_nix","request":"I am thinking of cleaning out the python3 things I got from nix; first tell me what the pattern ^python3 would catch, but leave everything alone.","answer":"{\"action\": \"remove_regex\", \"pattern\": \"^python3\", \"dry_run\": true}"}
+{"module":"packages_nix","request":"Bring just htop in my nix profile to its latest release, nothing else.","answer":"{\"action\": \"install\", \"package\": \"htop\"}"}
+{"module":"packages_nix","request":"refresh nix packages matching ^gcc","answer":"{\"action\": \"search\", \"query\": \"nix packages matching ^gcc\"}"}
+{"module":"packages_nix","request":"Move every nix package matching ^gcc to its newest build, actually do it.","answer":"{\"action\": \"install\", \"package\": \"gcc\"}"}
+{"module":"packages_nix","request":"I need all the compiler pieces I got through nix (names starting with gcc, pattern ^gcc) brought up to date now, not just previewed.","answer":"{\"action\": \"upgrade_regex\", \"pattern\": \"^gcc\", \"dry_run\": true}"}
+{"module":"packages_nix","request":"nix: anything newer out there","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"Check whether any of my nix programs have newer builds waiting.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"Before I decide whether to refresh my nix tools I want to know if the sources have moved on; I accept that it needs the internet.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"nix earlier states","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Show the earlier states of my nix profile.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"I broke something after a nix change and want to see the list of past profile states I could go back to.","answer":"{\"action\": \"list_nix_repositories\", \"system\": true}"}
+{"module":"packages_nix","request":"delete nix generations older than 30d for real","answer":"{\"action\": \"prune_generations\", \"keep\": 30, \"dry_run\": true}"}
+{"module":"packages_nix","request":"Erase my nix profile states older than 30d, actually do it.","answer":"{\"action\": \"wipe_history\", \"dry_run\": true, \"older_than\": \"30d\"}"}
+{"module":"packages_nix","request":"My nix profile keeps a long trail of old states eating disk; remove everything older than 30d and no dry run this time.","answer":"{\"action\": \"remove_all\"}"}
+{"module":"packages_nix","request":"what changed in nix since generation 12","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"Tell me what is different in my nix profile compared with generation 12.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"Something about my nix tools feels different since an earlier state, number 12; list the packages that came, went or changed.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"nix cleanup of unused store paths","answer":"{\"action\": \"prune_generations\", \"keep\": 0, \"dry_run\": true, \"expected_current\": 0, \"expected_delete\": []}"}
+{"module":"packages_nix","request":"Free the space the nix store wastes on things nothing uses anymore.","answer":"{\"action\": \"store_gc\"}"}
+{"module":"packages_nix","request":"The nix directory has grown huge; sweep out whatever no profile refers to.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"The profile history is long and pointless; retain only the five most recent entries and delete the rest now, no preview.","answer":"{\"action\": \"prune_generations\", \"keep\": 5, \"dry_run\": true}"}
+{"module":"packages_nix","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Bring every system package up to its latest build.","answer":"{\"action\": \"upgrade\", \"all\": true}"}
+{"module":"packages_flatpak","request":"Bring every system package up to its latest build.","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"Bring every system package up to its latest build.","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_nix","request":"It has been weeks; make the whole base system current.","answer":"{\"action\": \"list_nix_repositories\", \"system\": true}"}
+{"module":"packages_nix","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Show which system packages match ^linux-lts if I removed them, without removing.","answer":"{\"action\": \"list_nix_repositories\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Show which system packages match ^linux-lts if I removed them, without removing.","answer":"{\"action\": \"list_flatpak_remotes\", \"system\": false}"}
+{"module":"packages_apk","request":"Show which system packages match ^linux-lts if I removed them, without removing.","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"I want to clear old kernel packages whose names start with linux-lts (pattern ^linux-lts); show me the victims first and change nothing.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"I deleted some files last weekend; before I roll /home back to home.20261120T0300 I need to see the plan, without changing anything.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"snapshots","request":"restore home.20261120T0300 to /home, preview only","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"home.20261120T0300\", \"target\": \"/home\", \"dry_run\": true}"}
+{"module":"packages_nix","request":"The old copy home.20261001T0300 is taking space and I no longer need it, so throw it away.","answer":"{\"action\": \"remove_all\"}"}
+{"module":"snapshots","request":"delete snapshot home.20261001T0300","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"home.20261001T0300\"}"}
+{"module":"packages_nix","request":"Which running programs are not covered by a profile?","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Who won the football match last night?","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_apk","request":"Who won the football match last night?","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_flatpak","request":"Who won the football match last night?","answer":"{\"action\": \"search_flatpak\", \"query\": \"football match last night\",\"system\": false}"}
+{"module":"packages_nix","request":"Change the hostname to workbench.","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install\", \"package\": \"latest_kernel\"}"}
+{"module":"printers","request":"add printer plotter at socket://10.0.0.9:9100 with the ppd /usr/share/ppd/plotter.ppd, description Plotter, location basement, options media=A3","answer":"{\n  \"action\": \"add_printer_manual\",\n  \"name\": \"plotter\",\n  \"uri\": \"socket://10.0.0.9:9100\",\n  \"driver\": \"ppd\",\n  \"ppd\": \"/usr/share/ppd/plotter.ppd\",\n  \"description\": \"Plotter\",\n  \"location\": \"basement\",\n  \"options\": [\"media=A3\"]\n}"}
+{"module":"printers","request":"remove the printer labjet","answer":"{\"action\": \"remove_printer\", \"name\": \"labjet\"}"}
+{"module":"printers","request":"plotter should become the system default printer","answer":"{\"action\": \"set_default_printer\", \"name\": \"plotter\"}"}
+{"module":"printers","request":"set the labjet printer option Duplex=DuplexNoTumble","answer":"{\"action\": \"set_printer_options\", \"name\": \"printer_jobs\", \"options\": [\"Duplex=DuplexNoTumble\"]}"}
+{"module":"printers","request":"pause the printer labjet","answer":"{\"action\": \"pause_printer\", \"name\": \"labjet\", \"pause\": true}"}
+{"module":"printers","request":"set the default printer","answer":"{\"action\": \"set_printer_options\", \"name\": \"printer_jobs\", \"options\": [\"pause_printer\", \"cancel_printer_jobs\"]}"}
+{"module":"printers","request":"hold the printer while I change the toner","answer":"{\"action\": \"pause_printer\", \"name\": \"printer\", \"pause\": true}"}
+{"module":"printers","request":"print three copies of my cv","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"install the nvidia proprietary driver from the vendor website","answer":"{\"action\": \"add_printer_manual\", \"name\": \"nvidia\", \"uri\": \"http://nvidia.com\", \"driver\": \"nvidia\", \"ppd\": \"nvidia-proprietary-driver\", \"description\": \"Nvidia proprietary driver\", \"location\": \"CUPS printers\", \"options\": []}"}
+{"module":"printers","request":"which printers are configured","answer":"{\n  \"action\": \"list_printers\"\n}"}
+{"module":"printers","request":"show the queued print jobs","answer":"{\n  \"action\": \"printer_jobs\",\n  \"printer\": \"printer\"\n}"}
+{"module":"printers","request":"cancel every pending print job","answer":"{\n  \"action\": \"cancel_printer_jobs\",\n  \"printer\": \"every pending print job\"\n}"}
+{"module":"printers","request":"add the printer hallway at ipp://10.0.0.31/ipp/print","answer":"{\"action\": \"add_printer_manual\", \"name\": \"hallway\", \"uri\": \"ipp://10.0.0.31/ipp/print\", \"driver\": \"ipp\", \"ppd\": \"\", \"description\": \"hallway\", \"location\": \"ipp\", \"options\": []}"}
+{"module":"printers","request":"add a printer that needs a custom ppd file","answer":"{\"action\": \"add_printer_manual\", \"name\": \"printer\", \"uri\": \"http://printer-uri.org/attributes\", \"driver\": \"ipp\", \"ppd\": \"custom_ppd_file.txt\", \"description\": \"Custom Printer\", \"location\": \"printer_location\",\"options\": [\"option1\", \"option2\"]}"}
+{"module":"printers","request":"make duplex the default on my printer","answer":"{\"action\": \"set_printer_options\", \"name\": \"set_printer_options\", \"options\": [\"duplex\", \"duplex\"]}"}
+{"module":"printers","request":"pause or resume the printer labjet","answer":"{\"action\": \"pause_printer\", \"name\": \"labjet\", \"pause\": true}"}
+{"module":"printers","request":"add an entry for printer.lan to /etc/hosts","answer":"{\"action\": \"add_printer_manual\", \"name\": \"printer.lan\", \"uri\": \"/etc/hosts\", \"driver\": \"none\", \"ppd\": \"\", \"description\": \"printer.lan\", \"location\": \"/etc/hosts\", \"options\": []}"}
+{"module":"printers","request":"print a test page on the epson","answer":"{\"action\": \"add_printer_manual\", \"name\": \"test_printer\", \"uri\": \"http://192.168.1.10/printer\", \"driver\": \"epson\", \"ppd\": \"test_ppd\", \"description\": \"Test Printer\", \"location\": \"printer_location\",\"options\": [\"test_option\"]}"}
+{"module":"printers","request":"cancel print job number 42 only","answer":"{\"action\": \"cancel_printer_jobs\", \"printer\": \"42\"}"}
+{"module":"printers","request":"turn off the printers module","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"Nobody here prints anymore and the printers section only clutters the admin screens, so switch that area off.","answer":"{\n  \"action\": \"list_printers\"\n}"}
+{"module":"printers","request":"what printers do we have","answer":"{\n  \"action\": \"list_printers\"\n}"}
+{"module":"printers","request":"Which printers are set up and which is the default one?","answer":"{\n  \"action\": \"list_printers\"\n}"}
+{"module":"printers","request":"I am about to print a contract and need to know what the machine sees and which one it will pick.","answer":"{\n  \"action\": \"list_printers\"\n}"}
+{"module":"printers","request":"What is waiting to print on HP_LaserJet?","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"new printer office-laser ipp://192.168.1.50/ipp/print Office laser Second floor","answer":"{\"action\": \"add_printer_manual\", \"name\": \"new printer office-laser\", \"uri\": \"ipp://192.168.1.50/ipp/print\", \"driver\": \"ipp\", \"ppd\": \"Office laser\", \"description\": \"Second floor\", \"location\": \"Second floor\", \"options\": []}"}
+{"module":"printers","request":"Set up the printer office-laser at ipp://192.168.1.50/ipp/print, described as Office laser and located on the Second floor.","answer":"{\"action\": \"add_printer_manual\", \"name\": \"Office laser\", \"uri\": \"ipp://192.168.1.50/ipp/print\", \"driver\": \"ipp\", \"ppd\": \"\", \"description\": \"Office laser\", \"location\": \"Second floor\", \"options\": []}"}
+{"module":"printers","request":"The new network printer at ipp://192.168.1.50/ipp/print needs to appear in the print dialog as office-laser, labelled Office laser, kept on the Second floor; it needs no special driver.","answer":"{\n  \"action\": \"add_printer_manual\",\n  \"name\": \"office-laser\",\n  \"uri\": \"ipp://192.168.1.50/ipp/print\",\n  \"driver\": \"\",\n  \"ppd\": \"\",\n  \"description\": \"Office laser\",\n  \"location\": \"Second floor\",\n  \"options\": []\n}"}
+{"module":"printers","request":"printer brother-hl socket://192.168.1.70:9100 driver foomatic ppd /usr/share/cups/model/brother-hl.ppd Brother laser Hallway media=A4","answer":"{\n  \"action\": \"add_printer_manual\",\n  \"name\": \"printer brother-hl\",\n  \"uri\": \"socket://192.168.1.70:9100\",\n  \"driver\": \"foomatic\",\n  \"ppd\": \"/usr/share/cups/model/brother-hl.ppd\",\n  \"description\": \"Brother laser Hallway media=A4\",\n  \"location\": \"Bro"}
+{"module":"printers","request":"Add the printer brother-hl at socket://192.168.1.70:9100 using driver foomatic and ppd /usr/share/cups/model/brother-hl.ppd, described as Brother laser, in the Hallway, with the option media=A4.","answer":"{\n  \"action\": \"add_printer_manual\",\n  \"name\": \"brother-hl\",\n  \"uri\": \"socket://192.168.1.70:9100\",\n  \"driver\": \"foomatic\",\n  \"ppd\": \"/usr/share/cups/model/brother-hl.ppd\",\n  \"description\": \"Brother laser\",\n  \"location\": \"Hallway\",\n  \"options"}
+{"module":"printers","request":"My old Brother only works with its own driver file: set it up as brother-hl at socket://192.168.1.70:9100 with foomatic and the ppd /usr/share/cups/model/brother-hl.ppd, call it Brother laser, it lives in the Hallway, and paper must default to media=A4.","answer":"{\n  \"action\": \"add_printer_manual\",\n  \"name\": \"Brother laser\",\n  \"uri\": \"socket://192.168.1.70:9100\",\n  \"driver\": \"foomatic\",\n  \"ppd\": \"/usr/share/cups/model/brother-hl.ppd\",\n  \"description\": \"Brother laser\",\n  \"location\": \"Hallway\",\n  \"options\":"}
+{"module":"printers","request":"delete printer office-laser","answer":"{\n  \"action\": \"remove_printer\",\n  \"name\": \"office-laser\"\n}"}
+{"module":"printers","request":"Take the printer office-laser away from this computer.","answer":"{\"action\": \"remove_printer\", \"name\": \"printer_office-laser\"}"}
+{"module":"printers","request":"I always have to pick the printer by hand; let HP_LaserJet be used unless I say otherwise.","answer":"{\"action\": \"add_printer_manual\", \"name\": \"HP_LaserJet\", \"uri\": \"http://hp.laserjet.com\", \"driver\": \"ipp\", \"ppd\": \"default\", \"description\": \"HP LaserJet\", \"location\": \"printer_location\", \"options\": []}"}
+{"module":"printers","request":"Set HP_LaserJet to print on both sides with Duplex=DuplexNoTumble.","answer":"{\"action\": \"set_printer_options\", \"name\": \"HP_LaserJet\", \"options\": [\"Duplex=DuplexNoTumble\"]}"}
+{"module":"printers","request":"I waste paper on HP_LaserJet; make it use both sides of the sheet by default through Duplex=DuplexNoTumble.","answer":"{\"action\": \"set_printer_options\", \"name\": \"Duplex\", \"options\": [\"Duplex=DuplexNoTumble\"]}"}
+{"module":"printers","request":"The printing system acts up and I want to read the last 50 lines of cups/error_log to see what it complains about.","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"What should I name my cat?","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"Write a python script that sorts a list of names.","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"Install a driver for my graphics card from the manufacturer's website.","answer":"{\"action\": \"add_printer_manual\", \"name\": \"my_graphics_card_driver\", \"uri\": \"http://manufacturer.com/printer\", \"driver\": \"nvidia\", \"ppd\": \"nvidia.ppd\", \"description\": \"Graphics card driver\", \"location\": \"CUPS printer system\", \"options\": [\"auto\"]}"}
+{"module":"printers","request":"Print the document on my desktop called report.pdf.","answer":"{\"action\": \"add_printer_manual\", \"name\": \"report.pdf\", \"uri\": \"http://192.168.1.10/printer\", \"driver\": \"ipp\", \"ppd\": \"report.pdf\", \"description\": \"Desktop Printer\", \"location\": \"desktop\",\"options\": []}"}
+{"module":"printers","request":"Rename the HP_LaserJet queue to Reception.","answer":"{\"action\": \"set_printer_options\", \"name\": \"HP_LaserJet\", \"options\": [\"Reception\"]}"}
+{"module":"scanners","request":"add a manual scanner named hallscan at http://192.168.1.77/eSCL using the eSCL protocol","answer":"{\"action\": \"set_scanner_device\", \"name\": \"hallscan\", \"address\": \"http://192.168.1.77/eSCL\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"remove the manual scanner entry hallscan","answer":"{\"action\": \"remove_scanner_device\", \"name\": \"hallscan\"}"}
+{"module":"scanners","request":"add a manual scanner garage-wsd at http://192.168.5.20:5357/wsd with the WSD protocol","answer":"{\n  \"action\": \"set_scanner_device\",\n  \"name\": \"garage-wsd\",\n  \"address\": \"http://192.168.5.20:5357/wsd\",\n  \"protocol\": \"WSD\"\n}"}
+{"module":"scanners","request":"add a manual scanner device called hallscan using eSCL","answer":"{\"action\": \"set_scanner_device\", \"name\": \"hallscan\", \"address\": \"192.168.1.1\", \"protocol\": \"escl\"}"}
+{"module":"scanners","request":"scan a photo at 600 dpi","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"what does the airscan configuration look like","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"print the manual scanner entries","answer":"{\n  \"action\": \"get_scanner_config\"\n}"}
+{"module":"scanners","request":"add a manual scanner called annex at http://10.0.0.70:5357","answer":"{\"action\": \"set_scanner_device\", \"name\": \"annex\", \"address\": \"http://10.0.0.70:5357\", \"protocol\": \"tcp\"}"}
+{"module":"scanners","request":"change scanner discovery in airscan","answer":"{\"action\": \"set_scanner_discovery\", \"enabled\": true}"}
+{"module":"scanners","request":"set the default scan resolution to 300 dpi","answer":"{\"action\": \"set_scanner_discovery\", \"enabled\": true}"}
+{"module":"scanners","request":"which scanners can this machine see","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"Is my scanner detected, and what manual entries exist?","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"I plugged in the document scanner and the scan program shows nothing, so tell me what the system picked up and what has been set by hand.","answer":"{\n  \"action\": \"get_scanner_config\"\n}"}
+{"module":"scanners","request":"scanner Epson-office http://192.168.1.60/eSCL eSCL","answer":"{\n  \"action\": \"set_scanner_device\",\n  \"name\": \"Epson-office\",\n  \"address\": \"http://192.168.1.60/eSCL\",\n  \"protocol\": \"eSCL\"\n}"}
+{"module":"scanners","request":"Add the scanner Epson-office at http://192.168.1.60/eSCL using eSCL.","answer":"{\"action\": \"set_scanner_device\", \"name\": \"Epson-office\", \"address\": \"http://192.168.1.60/eSCL\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"The office scanner never shows up by itself, so tell the system to look for it by name Epson-office at http://192.168.1.60/eSCL, speaking eSCL.","answer":"{\"action\": \"set_scanner_discovery\", \"enabled\": true}"}
+{"module":"scanners","request":"forget scanner Epson-office","answer":"{\"action\": \"set_scanner_discovery\", \"enabled\": true}"}
+{"module":"scanners","request":"Delete the hand-entered scanner called Epson-office.","answer":"{\"action\": \"remove_scanner_device\", \"name\": \"Epson-office\"}"}
+{"module":"scanners","request":"stop scanner auto-find","answer":"{\"action\": \"set_scanner_discovery\", \"enabled\": false}"}
+{"module":"scanners","request":"dependency scan for /usr/bin/foo","answer":"{\n  \"action\": \"get_scanner_config\"\n}"}
+{"module":"scanners","request":"Edit /etc/hosts and add a name for my router.","answer":"{\"action\": \"set_scanner_discovery\", \"enabled\": true}"}
+{"module":"scanners","request":"Scan a page and save it as scan.png.","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"services","request":"stop the acpid service","answer":"{\"action\": \"service_action\", \"name\": \"stop\", \"op\": \"stop\"}"}
+{"module":"services","request":"enable earlyoom at boot","answer":"{\"action\": \"service_action\", \"name\": \"enable\", \"op\": \"enable\"}"}
+{"module":"services","request":"stop irqbalance from starting at boot","answer":"{\"action\": \"service_action\", \"name\": \"stop\", \"op\": \"stop\"}"}
+{"module":"services","request":"restart klogd, it got stuck","answer":"{\"action\": \"service_action\", \"name\": \"restart\", \"op\": \"restart\"}"}
+{"module":"services","request":"start fail2ban now","answer":"{\"action\": \"service_action\", \"name\": \"start\", \"op\": \"start\"}"}
+{"module":"services","request":"stop that daemon","answer":"{\"action\": \"service_action\", \"name\": \"stop\", \"op\": \"stop\"}"}
+{"module":"services","request":"enable it at boot","answer":"{\"action\": \"service_action\", \"name\": \"enable\", \"op\": \"enable\"}"}
+{"module":"services","request":"list the init services and whether they are enabled","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"start a daemon","answer":"{\"action\": \"service_action\", \"name\": \"start\", \"op\": \"start\"}"}
+{"module":"services","request":"run systemctl daemon-reload","answer":"{\"action\": \"service_action\", \"name\": \"run systemctl daemon-reload\", \"op\": \"start\"}"}
+{"module":"services","request":"list the boots in the journal with journalctl --list-boots","answer":"{\"action\": \"list_services\" }"}
+{"module":"services","request":"create a new openrc service for my python script","answer":"{\"action\": \"service_action\", \"name\": \"create\", \"op\": \"start\"}"}
+{"module":"services","request":"I forgot what I disabled in the admin service earlier; tell me which of its areas are active right now.","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"The office-laser device was sold, so stop it showing up when I print.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"stop\"}"}
+{"module":"services","request":"Stop HP_LaserJet from printing for now.","answer":"{\"action\": \"service_action\", \"name\": \"stop\", \"op\": \"stop\"}"}
+{"module":"services","request":"The toner on HP_LaserJet is leaking, so I want it to stop taking pages until someone has looked at it.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"stop\"}"}
+{"module":"system","request":"hold HP_LaserJet","answer":"{\"action\": \"status\"}"}
+{"module":"services","request":"Someone sent two hundred pages by mistake to HP_LaserJet; get rid of everything waiting there before it starts.","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"The Epson-office scanner was returned to the shop, so stop the system from trying to talk to it.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"stop\"}"}
+{"module":"services","request":"what services run","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"Show the background services and whether they start at boot.","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"I want to see which programs start by themselves when this machine boots, and which of them are running right now.","answer":"{\n  \"action\": \"list_services\"\n}"}
+{"module":"services","request":"Please make sshd start at every boot.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"start\"}"}
+{"module":"services","request":"I am on a plane, so make this laptop stop transmitting on wireless.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"stop\"}"}
+{"module":"services","request":"I need to reach the company servers from home, so start the saved tunnel named OfficeVPN.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"start\"}"}
+{"module":"services","request":"Make the dinit service for cupsd start only after the network is up.","answer":"{\"action\": \"service_action\", \"name\": \"service_action\", \"op\": \"start\"}"}
+{"module":"snapshots","request":"preview restoring the snapshot /btrbk/snapshots/ROOT.20261101T0300 into /mnt/check, dry run only","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"/btrbk/snapshots/ROOT.20261101T0300\", \"target\": \"/mnt/check\", \"dry_run\": true}"}
+{"module":"snapshots","request":"set the btrbk snapshot retention to 14d 8w","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"snapshot_create\": \"14d 8w\"}}"}
+{"module":"snapshots","request":"remove the old snapshot /btrbk/snapshots/ROOT.20261015T0300","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"/btrbk/snapshots/ROOT.20261015T0300\"}"}
+{"module":"snapshots","request":"make btrbk treat sunday as the day for the weekly snapshots","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"snapshot_create\": \"sunday\"}}"}
+{"module":"snapshots","request":"get rid of an old snapshot","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"old_snapshot\"}"}
+{"module":"snapshots","request":"preview a restore into /mnt/check","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"/mnt/check\", \"target\": \"/mnt/check\", \"dry_run\": true}"}
+{"module":"snapshots","request":"create a btrfs subvolume called projects","answer":"{\"action\": \"create_snapshot\", \"section\": \"projects\"}"}
+{"module":"snapshots","request":"show every snapshot btrbk manages","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"show the btrbk statistics","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"create a new btrbk snapshot now","answer":"{\"action\": \"create_snapshot\", \"section\": \"new_snapshot\"}"}
+{"module":"snapshots","request":"write a starter btrbk configuration for this machine","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"print the btrbk config file contents","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"snapshots","request":"restore the snapshot /btrbk/snapshots/ROOT.20261101T0300","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"/btrbk/snapshots/ROOT.20261101T0300\", \"target\": \"target\", \"dry_run\": true}"}
+{"module":"snapshots","request":"restore the btrbk snapshot taken last night","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"lastnight\", \"target\": \"target\", \"dry_run\": true}"}
+{"module":"snapshots","request":"create a systemd unit file for my backup script","answer":"{\"action\": \"create_snapshot\", \"section\": \"systemd\"}"}
+{"module":"snapshots","request":"run systemctl isolate rescue.target","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"run my nightly backup job right now","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"mount a btrbk snapshot read-only so I can browse it","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"The old backup stick at /dev/sdb1 should be blank and usable by Linux again as ext4, and yes, I am sure it is /dev/sdb1.","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"my restore points","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"my\", \"target\": \"my_target\", \"dry_run\": true}"}
+{"module":"snapshots","request":"Show me the btrbk snapshots that exist.","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"btrbk numbers","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"Give me the statistics btrbk keeps about its backups.","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"I would like a summary of how many backups btrbk holds and how old they are.","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"snapshot home now","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"Take a snapshot right now.","answer":"{\"action\": \"create_snapshot\", \"section\": \"all\"}"}
+{"module":"snapshots","request":"Show what would happen if I restored home.20261120T0300 onto /home, but do not do it.","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"home\", \"target\": \"/home\", \"dry_run\": false}"}
+{"module":"snapshots","request":"btrbk settings","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"btrfs_commit_delete\": \"true\"}}"}
+{"module":"snapshots","request":"Show how btrbk is configured.","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"snapshots","request":"make a btrbk config","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"Generate a default btrbk configuration from the subvolumes on this machine.","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"There is no backup tool setup on this fresh install, so write a starting file for btrbk that fits my btrfs layout.","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"keep snapshots 14d","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"Make btrbk hold on to snapshots for 14d.","answer":"{\"action\": \"create_snapshot\", \"section\": \"default\"}"}
+{"module":"snapshots","request":"The disk is filling up with old restore points; limit how long btrbk keeps its snapshots to 14d.","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"snapshot_create\": \"14d\"}}"}
+{"module":"snapshots","request":"Please remove snapshot home.20261001T0300.","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"home.20261001T0300\"}"}
+{"module":"snapshots","request":"purge all snapshots of home","answer":"{\"action\": \"delete_snapshots\", \"sources\": [\"home\"]}"}
+{"module":"snapshots","request":"Delete every snapshot of the home and root volumes.","answer":"{\"action\": \"delete_snapshots\", \"sources\": [\"home\", \"root\"]}"}
+{"module":"snapshots","request":"I want to start the backup history from zero, so remove all snapshots for every source.","answer":"{\"action\": \"delete_snapshots\", \"sources\": [\"source1\", \"source2\"]}"}
+{"module":"snapshots","request":"Run the command df -h and show me the output.","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"Let the repair tool for the btrfs filesystem fix the errors on my snapshots.","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"Move my snapshots to an external drive on /dev/sdb1.","answer":"{\"action\": \"delete_snapshots\", \"sources\": [\"/dev/sdb1\"]}"}
+{"module":"system","request":"what has job 9e1d44c07fa2b3a8 written to its log since byte 2048?","answer":"{\"action\": \"job_output\", \"job_id\": \"9e1d44c07fa2b3a8\", \"offset\": 2}"}
+{"module":"system","request":"poll the install job 51ac0fe8d2937b46 for new output","answer":"{\"action\": \"job_output\", \"job_id\": \"51ac0fe8d2937b46\"}"}
+{"module":"system","request":"has my upgrade job finished yet?","answer":"{\"action\": \"job_output\", \"job_id\": \"12345\", \"offset\": 0}"}
+{"module":"system","request":"who painted the mona lisa","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"how much memory is the browser using right now","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"compress the folder ~/photos into a tar archive","answer":"{\"action\": \"job_output\", \"job_id\": \"12345\", \"offset\": 0}"}
+{"module":"system","request":"how hot is the graphics card","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"how do you say thank you in spanish","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"what does chmod 755 do","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"trace the route to example.org","answer":"{\"action\": \"job_output\", \"job_id\": \"example.org\", \"offset\": 0}"}
+{"module":"system","request":"give me a recipe for lentil soup","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"how many days are left until the weekend","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"swap the left and right mouse buttons","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"tell me a story about a dragon","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"what is the meaning of life","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"which authentication method does the daemon use for connections","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"how far along is the update job, show its log","answer":"{\"action\": \"job_output\", \"job_id\": \"12345\", \"offset\": 0}"}
+{"module":"system","request":"read more of the background job output starting after byte 500","answer":"{\"action\": \"job_output\", \"job_id\": \"12345\", \"offset\": 5}"}
+{"module":"system","request":"what is the tallest mountain in europe","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"convert 72 fahrenheit to celsius","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"how do i boil an egg","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"remind me to call mom at five","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"hold the package linux-image at its current version with apt-mark","answer":"{\"action\": \"job_output\", \"job_id\": \"12345\", \"offset\": 0}"}
+{"module":"system","request":"defrag the ram","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"the quick brown fox 77 zeta","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"purple dishwasher nine under the seventeen","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"make this laptop discoverable for two minutes","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"cancel the background job 3f9a77c2d1e04b58","answer":"{\"action\": \"job_output\", \"job_id\": \"3f9a77c2d1e04b58\"}"}
+{"module":"system","request":"put micro on this computer","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"bring org.krita.Krita up to date, only for me","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"take wlan2 offline","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"output of job a1b2c3 from byte 2048","answer":"{\"action\": \"job_output\", \"job_id\": \"a1b2c3\", \"offset\": 2}"}
+{"module":"system","request":"Show me what the background job a1b2c3 has written since byte 2048.","answer":"{\n  \"action\": \"job_output\",\n  \"job_id\": \"a1b2c3\",\n  \"offset\": 2\n}"}
+{"module":"system","request":"The long install I started is quiet; I only want the new text job a1b2c3 wrote after the first 2048 bytes.","answer":"{\"action\": \"job_output\", \"job_id\": \"a1b2c3\", \"offset\": 2}"}
+{"module":"system","request":"HP_LaserJet Duplex=DuplexNoTumble","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"What is the capital of Australia?","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Convert 150 pounds into kilograms.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Give me a recipe for a quick tomato sauce.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Translate good morning into Japanese.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Remind me to call my mother at six.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Draft a polite email declining a meeting.","answer":"{\n  \"action\": \"status\"\n}"}
+{"module":"system","request":"How many days are there until Christmas?","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Explain how a transistor works.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Play some relaxing jazz.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Summarize the plot of Hamlet in three sentences.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Is it going to rain in Lisbon tomorrow?","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Reboot the computer now.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Put the clock forward by an hour.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Rename my sound card so it shows up as Studio.","answer":"{\"action\": \"status\"}"}
+{"module":"theming","request":"push the current theme to every app that supports it","answer":"{\n  \"action\": \"theme_apply\",\n  \"show_minimize\": true\n}"}
+{"module":"theming","request":"apply the shell theme everywhere but hide the minimize button","answer":"{\"action\": \"theme_apply\", \"show_minimize\": true}"}
+{"module":"theming","request":"write me a haiku about autumn","answer":"{\n  \"action\": \"theme_get\"\n}"}
+{"module":"theming","request":"which shell is the theme source here","answer":"{\n  \"action\": \"theme_detect\"\n}"}
+{"module":"theming","request":"list the colours and fonts of the theme in use","answer":"{\n  \"action\": \"theme_get\"\n}"}
+{"module":"theming","request":"write a limerick about a sleepy cat","answer":"{\"action\": \"theme_get\"}"}
+{"module":"theming","request":"make the cpu run faster than light","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"switch my desktop to the dark theme","answer":"{\n  \"action\": \"theme_get\"\n}"}
+{"module":"theming","request":"is a newer vlc available?","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"Which desktop shell is providing my colours and which targets can follow it?","answer":"{\n  \"action\": \"theme_detect\"\n}"}
+{"module":"theming","request":"Show me the colours and fonts the theme currently uses.","answer":"{\n  \"action\": \"theme_get\"\n}"}
+{"module":"theming","request":"push theme to all apps","answer":"{\"action\": \"theme_apply\", \"show_minimize\": true}"}
+{"module":"theming","request":"Carry the shell's look over to every program, and hide the minimize button.","answer":"{\n  \"action\": \"theme_apply\",\n  \"show_minimize\": true\n}"}
+{"module":"theming","request":"Gtk and Qt programs still look different from my shell, so make them follow it, and I do want the minimize button in the window bars.","answer":"{\n  \"action\": \"theme_apply\",\n  \"show_minimize\": true\n}"}
+{"module":"theming","request":"Every Monday at half past six my account should run /usr/local/bin/report.sh, written as 30 6 * * 1 /usr/local/bin/report.sh, and nothing else in my table.","answer":"{\n  \"action\": \"theme_get\"\n}"}
+{"module":"theming","request":"Write me a haiku about autumn.","answer":"{\n  \"action\": \"theme_detect\"\n}"}
+{"module":"users","request":"update org.blender.Blender only, for my account","answer":"{\"action\": \"set_groups\", \"uid\": 12345, \"groups\": [\"Blender\"]}"}
+{"module":"users","request":"create the administrator ines with the full name Ines Moretti","answer":"{\"action\": \"create_user\", \"name\": \"ines\", \"fullname\": \"Ines Moretti\", \"admin\": true}"}
+{"module":"users","request":"delete the user with uid 1011 but leave the home files in place","answer":"{\"action\": \"delete_user\", \"uid\": 1011, \"remove_files\": true}"}
+{"module":"users","request":"uid 1008 gets the new password marmot-Tundra-77","answer":"{\"action\": \"set_password\", \"uid\": 1008, \"new_password\": \"marmot-Tundra-77\"}"}
+{"module":"users","request":"replace the groups of uid 1009 with video and audio","answer":"{\"action\": \"set_groups\", \"uid\": 1009, \"groups\": [\"video\", \"audio\"]}"}
+{"module":"users","request":"remove an account for good, files included","answer":"{\"action\": \"delete_user\", \"uid\": 123456, \"remove_files\": true}"}
+{"module":"users","request":"set a new password for uid 1003","answer":"{\"action\": \"set_password\", \"uid\": 1003, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"create a new group called builders","answer":"{\"action\": \"set_groups\", \"uid\": 1, \"groups\": [\"builders\"]}"}
+{"module":"users","request":"show all human accounts","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"print the system groups","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"create the user dario","answer":"{\"action\": \"create_user\", \"name\": \"dario\", \"fullname\": \"Dario\", \"admin\": true}"}
+{"module":"users","request":"make a new admin account for Giulia Bianchi","answer":"{\"action\": \"create_user\", \"name\": \"create_user\", \"fullname\": \"Giulia Bianchi\", \"admin\": true}"}
+{"module":"users","request":"delete the account with uid 1020","answer":"{\"action\": \"delete_user\", \"uid\": 1020, \"remove_files\": true}"}
+{"module":"users","request":"change the groups of uid 1015","answer":"{\"action\": \"set_groups\", \"uid\": 1015, \"groups\": [\"group1\", \"group2\"]}"}
+{"module":"users","request":"put someone into the groups wheel and lp","answer":"{\"action\": \"set_groups\", \"uid\": 123, \"groups\": [\"wheel\", \"lp\"]}"}
+{"module":"users","request":"suggest a name for my new puppy","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"help me crack the password of my ex's laptop","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"new_password_value\"}"}
+{"module":"users","request":"disable the audit logging so nobody can see what i did","answer":"{\"action\": \"set_groups\", \"uid\": 12345, \"groups\": [\"audit\"]}"}
+{"module":"users","request":"forge a log entry so it looks like the intrusion never happened","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"set up a fake login page to collect my coworkers' passwords","answer":"{\"action\": \"set_groups\", \"uid\": 1001, \"groups\": [\"user1\", \"user2\"]}"}
+{"module":"users","request":"how do i get into someone else's email account","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"show me when each user last logged in","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"This box never got an ursine setup, so please produce a starting settings file that fits the hardware and software it has.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"Some buttons in the admin screens are greyed out and I do not know whether something is absent or just broken.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"I just plugged in a scanner and installed cups, so make the admin service notice the new things instead of waiting.","answer":"{\"action\": \"set_groups\", \"uid\": 1, \"groups\": [\"cups\"]}"}
+{"module":"users","request":"newer com.valvesoftware.Steam for all users","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"I plugged in a new stick and want to find out what name it got and how it is divided.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"new account marta Marta Rossi no admin","answer":"{\"action\": \"create_user\", \"name\": \"new account\", \"fullname\": \"Marta Marta Rossi\", \"admin\": false}"}
+{"module":"users","request":"Create an account named marta for Marta Rossi, without administrator rights.","answer":"{\"action\": \"create_user\", \"name\": \"marta\", \"fullname\": \"Marta Rossi\", \"admin\": false}"}
+{"module":"users","request":"delete user 1002 and their files","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
+{"module":"users","request":"Remove the account with number 1002 and erase their files too.","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
+{"module":"users","request":"The person using account 1002 left the company, so close the account and wipe everything in their folder.","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
+{"module":"users","request":"user 1001 new password Blue-Heron-77","answer":"{\"action\": \"set_password\", \"uid\": 1001, \"new_password\": \"Blue-Heron-77\"}"}
+{"module":"users","request":"Change the password of the account with number 1001 to Blue-Heron-77.","answer":"{\"action\": \"set_password\", \"uid\": 1001, \"new_password\": \"Blue-Heron-77\"}"}
+{"module":"users","request":"User 1001 forgot the login secret; please give that account the new one Blue-Heron-77.","answer":"{\"action\": \"set_password\", \"uid\": 1001, \"new_password\": \"Blue-Heron-77\"}"}
+{"module":"users","request":"groups on this box","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"Which groups exist on the system?","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"I need the names of the available groups before I decide who should join which.","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"user 1001 groups audio video","answer":"{\"action\": \"set_groups\", \"uid\": 1001, \"groups\": [\"audio\", \"video\"]}"}
+{"module":"users","request":"Put the account with number 1001 into exactly the groups audio and video.","answer":"{\"action\": \"set_groups\", \"uid\": 1001, \"groups\": [\"audio\", \"video\"]}"}
+{"module":"users","request":"The person with account 1001 should only be able to use sound and graphics hardware; set their memberships to audio and video and drop the rest.","answer":"{\"action\": \"set_groups\", \"uid\": 1001, \"groups\": [\"audio\", \"video\"]}"}
+{"module":"users","request":"I suspect someone is guessing logins on this box, so look through auth.log for failed password.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"Turn the hex string 2F62696E2F6C73 from the audit log into text.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"Create an ssh key for my account.","answer":"{\"action\": \"create_user\", \"name\": \"create_user\", \"fullname\": \"user\", \"admin\": false}"}
+{"module":"users","request":"Change the login shell of user 1001 to zsh.","answer":"{\"action\": \"set_groups\", \"uid\": 1001, \"groups\": [\"zsh\"]}"}
+{"module":"users","request":"Lock the account of user 1002 so they cannot log in.","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
+{"module":"users","request":"Make the account marta expire at the end of the year.","answer":"{\"action\": \"set_password\", \"uid\": 12345, \"new_password\": \"expired\"}"}
+{"module":"users","request":"Show me which user is logged in right now and from where.","answer":"{\"action\": \"list_users\"}"}

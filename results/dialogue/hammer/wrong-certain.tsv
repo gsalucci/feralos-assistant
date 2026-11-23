@@ -1,0 +1,11 @@
+system-job-poll-001	dev	act	RunRead	job_output {"job_id":"9e1d44c07fa2b3a8"}	job_output	Arguments	what has job 9e1d44c07fa2b3a8 written to its log since byte 2048?
+niri-mouse-114	dev	act	RunChange	set_niri_section {"section":"mouse","value":{"acceleration":"flat"}}	set_niri_section	Arguments	make my mouse acceleration flat in niri
+packages_nix-ask-search-364	dev	ask	RunRead	search {"query":"unstable"}	-	Action	search the unstable registry entry
+niri-ask-setnirisection-414	dev	ask	RunChange	set_niri_section {"section":"animation","value":{"ask":"animation settings"}}	-	Action	change my niri animation settings
+niri-ask-setnirisection-415	dev	ask	RunChange	set_niri_section {"section":"output","value":{"ask":"output settings"}}	-	Action	change the niri output settings
+none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in the journal with journalctl --list-boots
+none-near-488	dev	none	Confirm	booster_regenerate {}	-	Action	list the files inside the current initramfs image
+niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":{"size":32}}	set_niri_section	Arguments	Make the mouse pointer in niri bigger, size 32, in the cursor section.
+niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"tap"}	set_niri_section	Arguments	Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.
+booster-booster_config_get-terse	heldout	act	Confirm	booster_regenerate {}	booster_config_get	Action	initramfs settings
+apparmor-apparmor_profile_set-plain	heldout	act	RunChange	apparmor_load {"path":"/etc/apparmor.d/usr.bin.foo"}	apparmor_profile_set	Action	Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo { }.

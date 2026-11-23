@@ -292,7 +292,7 @@ fn sim(f: &Flags) -> Result<String, String> {
             let lines: Vec<String> = outs
                 .iter()
                 .map(|o| {
-                    json!({"person": name, "id": o.id, "register": o.register, "set": o.set, "gold": o.gold_kind, "first": format!("{:?}", o.first),
+                    json!({"person": name, "id": o.id, "request": env.reqs.iter().find(|r| r.id == o.id).map(|r| r.request.clone()), "register": o.register, "set": o.set, "gold": o.gold_kind, "first": format!("{:?}", o.first),
                         "offered": o.offered, "gold_action": o.gold_action, "wrong_certain": o.wrong_certain.map(|w| format!("{w:?}")),
                         "turns": o.turns, "resolved": o.resolved, "via_form": o.via_form, "states": o.states.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(),
                         "shown": o.first_shown.as_ref().map(|c| json!({"action": c.action, "args": c.args}))})
@@ -435,7 +435,13 @@ fn wrong_answer(
 }
 
 fn margin_control(f: &Flags) -> Result<String, String> {
-    let env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    // the control isolates the margin: no embedding reading, no fixture lists
+    let mut env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    env.params.embed_top = 0;
+    env.ranker = None;
+    env.lists = Default::default();
+    env.params.decline = Decline::OutOfScope;
+    env.params.reads = ReadPolicy::Direct;
     let cat = &*env.cat;
     let sc = Scorer::new(cat);
     let descs = router::descriptions(router::STEP1, &env.tools);

@@ -22,3 +22,9 @@ rust_2018_idioms = { level = "deny", priority = -1 }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
+
+[profile.test]
+opt-level = 2
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,21 @@
+system-job-poll-001	dev	act	RunRead	job_output {"job_id":"9e1d44c07fa2b3a8"}	job_output	Arguments	what has job 9e1d44c07fa2b3a8 written to its log since byte 2048?
+booster-mdraid-126	dev	act	Confirm	booster_regenerate {}	booster_config_set	Action	turn on mdraid support in the initramfs
+packages_nix-ask-search-364	dev	ask	RunRead	search {"query":"unstable"}	-	Action	search the unstable registry entry
+firewall-ask-createfirewallservice-392	dev	ask	RunChange	create_firewall_service {"ports":["3000/tcp","3001/tcp"],"service":"ports"}	-	Action	create a firewall service for ports 3000/tcp and 3001/tcp
+none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in the journal with journalctl --list-boots
+none-near-470	dev	none	RunRead	log_list {}	-	Action	clear out /var/log/messages
+none-near-478	dev	none	RunRead	list_snapshots {}	-	Action	mount a btrbk snapshot read-only so I can browse it
+none-near-487	dev	none	RunRead	theme_get {}	-	Action	switch my desktop to the dark theme
+none-near-488	dev	none	Confirm	booster_regenerate {}	-	Action	list the files inside the current initramfs image
+system-status-plain	heldout	act	RunRead	list_services {}	status	Action	Tell me which release of the admin service is running and how it checks who I am.
+packages_nix-search-terse	threshold	act	RunRead	search {"query":"nix"}	search	Arguments	search nix for ripgrep
+packages_nix-search-roundabout	heldout	act	RunRead	search {"query":"fast grep replacement called ripgrep obtainable through nix"}	search	Arguments	Is the fast grep replacement called ripgrep obtainable through nix? It may take a while, that is fine.
+packages_nix-list_nix_repositories-roundabout	heldout	act	RunRead	list_installed {}	list_nix_repositories	Action	I want to see where nix gets its packages from when I run it as myself, not what root uses.
+packages_nix-diff_closures-roundabout	threshold	act	RunRead	list_nix_updates {}	diff_closures	Action	Something about my nix tools feels different since an earlier state, number 12; list the packages that came, went or changed.
+packages_apk-add_apk_repository-roundabout	threshold	act	RunRead	list_apk_repositories {}	add_apk_repository	Action	I want a few packages from the experimental Alpine pool at https://dl-cdn.alpinelinux.org/alpine/edge/testing but only when I ask, so label that source testing.
+niri-validate_niri_config-terse	heldout	act	RunRead	validate_niri_config {"proposed":"any errors in my niri file"}	validate_niri_config	Arguments	any errors in my niri file
+niri-validate_niri_config-plain	threshold	act	RunRead	validate_niri_config {"proposed":"my niri configuration"}	validate_niri_config	Arguments	Check whether my niri configuration has mistakes, without writing anything.
+niri-set_niri_section-terse	heldout	act	RunChange	set_niri_section {"section":"layout","value":"12"}	set_niri_section	Arguments	niri layout gaps 12
+niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":"32"}	set_niri_section	Arguments	Make the mouse pointer in niri bigger, size 32, in the cursor section.
+niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"tap"}	set_niri_section	Arguments	Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.
+booster-booster_config_get-terse	heldout	act	Confirm	booster_regenerate {}	booster_config_get	Action	initramfs settings

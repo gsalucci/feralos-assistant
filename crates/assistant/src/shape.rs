@@ -101,7 +101,9 @@ pub fn ok(name: &str, value: &str) -> bool {
             p.len() >= 3 && p.iter().all(|x| word_chars(x, "_-"))
         }
         "job_id" => v.len() == 16 && v.chars().all(|c| c.is_ascii_hexdigit()),
-        "hex" => !v.is_empty() && v.len() % 2 == 0 && v.chars().all(|c| c.is_ascii_hexdigit()),
+        "hex" => {
+            !v.is_empty() && v.len().is_multiple_of(2) && v.chars().all(|c| c.is_ascii_hexdigit())
+        }
         "crontab" => crontab(value),
         _ => false,
     }
