@@ -21,8 +21,8 @@ fn hash(parts: &[&str]) -> String {
 
 /// The running parts of the measurement identity, computed from what ships: the model (its identity
 /// string, given by the caller: the hash of the weights file with its quantization and runtime
-/// settings), the router tables and thresholds, the language pack, the program's grounding and
-/// certainty code, and ursine's tool list. The admission parts (request files, source files) are held
+/// settings), the router tables and thresholds, the language pack, every source file of the program (grounding, certainty, routing, forms,
+/// catalog, rules), and ursine's tool list. The admission parts (request files, source files) are held
 /// by the evaluation tool only.
 pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, String> {
     let mut m = BTreeMap::new();
@@ -46,11 +46,21 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
     m.insert(
         "program".to_string(),
         hash(&[
-            include_str!("ground.rs"),
-            include_str!("dialogue.rs"),
+            include_str!("catalog.rs"),
             include_str!("choose.rs"),
-            include_str!("text.rs"),
+            include_str!("cli.rs"),
+            include_str!("confirm.rs"),
+            include_str!("dialogue.rs"),
+            include_str!("escape.rs"),
+            include_str!("form.rs"),
+            include_str!("ground.rs"),
+            include_str!("lists.rs"),
+            include_str!("render.rs"),
+            include_str!("router.rs"),
+            include_str!("rules.rs"),
             include_str!("shape.rs"),
+            include_str!("similar.rs"),
+            include_str!("text.rs"),
             include_str!("unconf.rs"),
         ]),
     );

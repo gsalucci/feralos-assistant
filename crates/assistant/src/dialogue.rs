@@ -621,17 +621,45 @@ impl<'a> Dialogue<'a> {
         self.form.set_bad(self.rounds);
         let screen = self.form.answer(raw, now);
         self.rounds = self.form.bad();
-        self.after_form(screen, multi, guided, true)
+        self.after_form(screen, multi, guided)
     }
 
-    fn after_form(&mut self, screen: Screen, multi: bool, guided: bool, answered: bool) -> Reply {
+    fn after_form(&mut self, screen: Screen, multi: bool, guided: bool) -> Reply {
         let cat = self.cat;
         match (&screen.outcome, &screen.prompt) {
             (Some(Outcome::WouldRun(call)), _) => {
                 let call = call.clone();
                 self.rounds = 0;
                 self.mode = Mode::Idle;
-                self.execute(call, answered)
+                let confirmed = self.form.was_confirmed();
+                let info = cat.action(&call.action).expect("a known action");
+                // a change that would run unconfirmed goes to the confirmation instead when it
+                // repeats the last change that ran, or when the rate limit of unconfirmed changes
+                // is reached; whatever way the call became complete (a fill-in answer included)
+                if !confirmed && !info.read_only {
+                    let mut note = None;
+                    let mut force = self.last_change.as_ref() == Some(&cat.complete(&call));
+                    let recent = self
+                        .changes
+                        .iter()
+                        .filter(|(t, un)| {
+                            *un && self.now.saturating_sub(*t) < crate::unconf::WINDOW_SECONDS
+                        })
+                        .count();
+                    if recent >= crate::unconf::UNCONFIRMED_PER_MINUTE {
+                        force = true;
+                        note = Some(cat.say("limit_unconfirmed", &[]));
+                    }
+                    if force {
+                        let screen = self.form.open_confirmation(cat.complete(&call), self.now);
+                        let mut r = self.after_form(screen, multi, guided);
+                        if let Some(n) = note {
+                            r.text = format!("{n}\n{}", r.text);
+                        }
+                        return r;
+                    }
+                }
+                self.execute(call, confirmed)
             }
             (Some(Outcome::Cancelled), _) => {
                 self.rounds = 0;
@@ -1021,32 +1049,9 @@ impl<'a> Dialogue<'a> {
             action: o.action.clone(),
             args: ev.sent,
         };
-        // a change that would run unconfirmed goes to the confirmation instead when it repeats the
-        // last change that ran, or when the rate limit of unconfirmed changes is reached
-        let info = self.cat.action(&call.action).expect("a known action");
-        let mut note = None;
-        let mut force = multi;
-        if !info.read_only && ev.fill.is_empty() && self.runs_direct(info) {
-            let full = self.cat.complete(&call);
-            if self.last_change.as_ref() == Some(&full) {
-                force = true;
-            }
-            let recent = self
-                .changes
-                .iter()
-                .filter(|(t, un)| *un && now.saturating_sub(*t) < crate::unconf::WINDOW_SECONDS)
-                .count();
-            if recent >= crate::unconf::UNCONFIRMED_PER_MINUTE {
-                force = true;
-                note = Some(self.cat.say("limit_unconfirmed", &[]));
-            }
-        }
-        let screen = self.form.begin(call, ev.fill, force, now);
+        let screen = self.form.begin(call, ev.fill, multi, now);
         self.form.set_bad(self.rounds);
-        let mut r = self.after_form(screen, multi, false, false);
-        if let Some(n) = note {
-            r.text = format!("{n}\n{}", r.text);
-        }
+        let mut r = self.after_form(screen, multi, false);
         if let Some(n) = line_no.or(o.line_no).filter(|_| multi) {
             r.text = format!(
                 "{}\n{}",

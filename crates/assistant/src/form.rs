@@ -113,6 +113,8 @@ pub struct Form<'a> {
     opts: RenderOptions,
     state: State,
     last_executed: Option<Call>,
+    /// Whether the last `WouldRun` came from the confirmation (true) or ran directly (false).
+    confirmed: bool,
     bad: u32,
     /// A read that is complete goes to the confirmation screen like a change (a read found in a
     /// multi-line paste).
@@ -143,6 +145,7 @@ impl<'a> Form<'a> {
             opts,
             state: State::Module,
             last_executed: None,
+            confirmed: false,
             bad: 0,
             confirm_reads: false,
             direct: None,
@@ -682,8 +685,20 @@ impl<'a> Form<'a> {
         }
         let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
         if direct && !self.confirm_reads {
-            return self.would_run(call);
+            return self.would_run(call, false);
         }
+        self.open_confirmation(call, now)
+    }
+
+    /// Whether the last `WouldRun` outcome passed through the confirmation screen.
+    pub fn was_confirmed(&self) -> bool {
+        self.confirmed
+    }
+
+    /// Put a complete call on the confirmation screen, even one that would run directly.
+    pub fn open_confirmation(&mut self, call: Call, now: u64) -> Screen {
+        let cat = self.cat;
+        let a = cat.action(&call.action).expect("action");
         let repeat = self.last_executed.as_ref() == Some(&call);
         let inputs = ConfirmInputs {
             opts: self.opts,
@@ -716,7 +731,8 @@ impl<'a> Form<'a> {
         }
     }
 
-    fn would_run(&mut self, call: Call) -> Screen {
+    fn would_run(&mut self, call: Call, confirmed: bool) -> Screen {
+        self.confirmed = confirmed;
         self.state = State::Module;
         self.bad = 0;
         let text = format!(
@@ -746,8 +762,11 @@ impl<'a> Form<'a> {
         };
         match conf.answer(self.cat, input, &inputs, now) {
             Verdict::Run(call) => {
-                self.last_executed = Some(call.clone());
-                self.would_run(call)
+                // a read in between is not "another change": only a change counts as the last one
+                if !self.cat.action(&call.action).is_some_and(|a| a.read_only) {
+                    self.last_executed = Some(call.clone());
+                }
+                self.would_run(call, true)
             }
             Verdict::NotThis => self.ended(Outcome::NotThis, "not_this"),
             Verdict::Rephrase => self.ended(Outcome::Rephrase, "rephrase_msg"),

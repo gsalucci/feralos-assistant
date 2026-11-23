@@ -140,7 +140,8 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
     }
     params.unconfirmed_all = f.get("unconfirmed") == Some("all");
     match f.get("decline") {
-        None | Some("out") => params.decline = Decline::OutOfScope,
+        None => {} // the shipped default of Params, never a different build
+        Some("out") => params.decline = Decline::OutOfScope,
         Some("choose") => params.decline = Decline::Choose,
         Some(o) => return Err(format!("--decline: out or choose, not {o}")),
     }
@@ -162,12 +163,16 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
     let lists = match f.get("lists") {
         Some("none") => Default::default(),
         Some(p) => load_fixture(Path::new(p))?,
-        None => load_fixture(&root().join("data/fixtures/feralos-lists.json")).unwrap_or_default(),
+        None => load_fixture(&root().join("data/fixtures/feralos-lists.json"))
+            .map_err(|e| format!("{e} (give --lists FILE, or --lists none)"))?,
     };
     let ranker = match f.get("embed") {
         Some("none") => None,
         Some(p) => Some(EmbedRanker::open(Path::new(p))?),
-        None => EmbedRanker::open(&root().join("results/dialogue/embed-ranks.jsonl")).ok(),
+        None => Some(
+            EmbedRanker::open(&root().join("results/dialogue/embed-ranks.jsonl"))
+                .map_err(|e| format!("{e} (give --embed FILE, or --embed none)"))?,
+        ),
     };
     Ok(Env {
         cat,
