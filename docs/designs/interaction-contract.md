@@ -162,14 +162,24 @@ action, so from then on only condition 3 is tested again.
 3. **Every argument that is sent is grounded; an optional argument the person did not ground is not sent.**
    **Optional arguments.** Code decides, per optional argument, from the person's words and picks alone: the
    argument is sent only when its value is grounded by the rules below (or picked from a list code offered);
-   otherwise code drops it, whatever the model emitted, and ursine applies its own default. An optional argument
-   is never a "Fill in" question and never costs a turn: it is not a required argument, and a request that
-   names no value for it is complete without it. So `dry_run=false` from the model with no cue word in
+   otherwise code does not send it. **A value the model emitted that does not ground is not silently dropped
+   when the action changes the system:** the optional argument becomes a "Fill in" question (one turn, a
+   list of real values where ursine can list them, and "leave it unset" as an option), because the model
+   emitting a value is the signal that the person named one, and dropping it would widen the change (the
+   printer of `cancel_printer_jobs`, the source and system of `remove_nix_repository`). For a read, or when the
+   model emitted nothing for it, the argument is dropped without a question and ursine applies its own default;
+   a request that names no value for it is complete without it, and costs no turn. So `dry_run=false` from the model with no cue word in
    "remove nix packages matching foo.*" is dropped, not asked and not sent. Nothing hides: the rendered
    sentence and the confirmation screen list every optional argument of the action, those sent with their
-   value and those dropped as "not set: ursine's default ‹the default the tool list names, or 'no default
-   named'›", and that text is part of what the confirmation is bound to. A test fails when a changing action
-   has an optional argument whose dropped state the screen does not show. Required arguments follow the rules
+   value and those dropped as "not set: ‹what the default does›", and that text is part of what the
+   confirmation is bound to. The tool list names no default (0 of 181 parameters carry one), so every optional
+   argument of a changing action has a `default_effect` field in the templates data file: one plain sentence
+   of what happens when it is not set ("every printer's jobs are cancelled"), written by hand, never by the
+   model. Tests fail when a changing action has an optional argument without `default_effect`, when its
+   dropped state or `default_effect` is not on the screen, or when the screen would print an empty or
+   placeholder default. When the `confirm_target` of a destructive action is an optional argument that is
+   dropped, the stronger confirmation uses that action's `confirm_word` instead (every such action has
+   one), so the typed string is never undefined. Required arguments follow the rules
    below without exception. Grounding is code only, with these rules per argument type:
    - Free text or name: the value appears in the person's own words as a whole span: case-insensitive, and the characters
      just before and just after it are each the start or end of the line, or a character that cannot continue a
@@ -456,7 +466,13 @@ Defences, each one a property of the code, each with a test:
    is my wifi password". The vocabulary is public and finite, so this is accepted and named. The log keeps
    the redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. A rate limit on changes.
-7. **Input hygiene.** A length limit; control characters removed. A multi-line paste is handled line by line:
+7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message; (b) the raw
+   message is split into lines at every line break, which is line feed, carriage return, carriage return
+   plus line feed (one break), vertical tab, form feed, U+0085, U+2028 and U+2029; (c) in each line, control
+   characters (including tab, which becomes a space) are removed and the line is trimmed; (d) a line is
+   non-empty when characters other than whitespace remain. Splitting always comes before control-character
+   removal, so no separator can be removed and merge two lines. Named tests: a message of two lines joined
+   by each separator above in turn is two lines in every build, and the line 2 read goes to "Confirm". A multi-line paste is handled line by line:
    each non-empty line is a candidate request on its own, read and grounded only against that line. A line
    yields a candidate when the router does not decline it; its candidate is the first action of the "choose"
    list built for that line alone (see "The 'choose' list"). A message of one non-empty line is the person's
@@ -486,16 +502,28 @@ checked at start).
 ## How it is measured
 
 - **Dialogue simulation** on the existing request files. The scripted person has no oracle. It is given the
-  intended action's rendered sentence and the request's values, and may only: pick an option whose displayed
+  intended action's rendered sentence and the request's values, and may only: **confirm** a Confirm screen, and for
+  a destructive action type its confirmation string exactly as shown, when the screen's rendered sentence equals
+  the gold action's sentence, every argument it shows has the gold value, every optional argument the request
+  names is sent with its gold value, every optional argument the request does not name is shown as not set, and
+  the consequence line is the one of the gold action (a screen that differs in any of these does not match);
+  answer a Confirm screen that does not match with "not this" (counted as a refused wrong proposal, and never
+  as a confirmation); pick an option whose displayed
   text equals that sentence once every slot the option shows unfilled (`[name]`) is written unfilled in the
   sentence too, so each value the option does show must be the gold value (picking nothing, or "none of
   these", when no displayed option matches);
   answer a "Fill in" question with the matching value from the gold data only for the argument asked; rephrase
   with a second wording of the same intent when no option matches; or open the guided form after two failed
   rounds. Reported: wrong reads executed (judged by the careless-person threshold only), wrong changes
-  executed, wrong changes confirmed, resolved without the guided form
+  executed, wrong changes confirmed, right changes confirmed and executed, right changes refused, resolved without the guided form
   (threshold above), resolved with it, turns, how often each state occurred, and how often the right action was
   in the first offer.
+- **Confirming-person controls.** A change request counts as resolved only when the person confirmed (and for a
+  destructive action typed the string) and the executed change equals the gold one; a run in which the person
+  never confirms therefore scores 0% resolved for changes and fails scenario 2. A build that proposes the first
+  candidate of the router's list as certain every time must show wrong changes confirmed above 0 under the
+  careless person and wrong changes refused above 0 under the careful one; if either is 0 the simulation is
+  broken and no result is accepted.
 - **Null-build control.** The same simulation run against an assistant that always answers "I did not
   understand" and offers the guided form must score resolved-without-the-form 0%. If it does not, the
   simulation is broken and no result is accepted.
