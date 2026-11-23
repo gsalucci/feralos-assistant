@@ -42,6 +42,25 @@ fn router_run_compose_replay_and_args() {
         &path("r1.jsonl"),
     ]))
     .unwrap();
+    // The router alone at a threshold, per half: the second case (odd position) is held out.
+    let report = command(&args(&["router-eval", &path("cases.jsonl"), "full", "0"])).unwrap();
+    assert!(report.contains("held-out half  act 0:"), "{report}");
+    assert!(
+        report
+            .contains("all            act 1: top-1 1 top-3 1 wrongly declined 0 right and kept 1"),
+        "{report}"
+    );
+    let misses = command(&args(&[
+        "router-misses",
+        &path("cases.jsonl"),
+        "full",
+        "1000",
+    ]))
+    .unwrap();
+    assert!(
+        misses.starts_with("declined\tact\tfit\tc1\twant services\t"),
+        "{misses}"
+    );
     let r0 = Run::read(std::path::Path::new(&path("r0.jsonl"))).unwrap();
     let r1 = Run::read(std::path::Path::new(&path("r1.jsonl"))).unwrap();
     let answer = |r: &Run, id: &str| {

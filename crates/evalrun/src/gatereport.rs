@@ -234,7 +234,9 @@ pub fn command(args: &[String]) -> Result<String, String> {
         ["args", oracle, cases, n] => args_report(oracle, cases, n.parse().map_err(|_| "examples is a number")?),
         ["router-fit", cases, text] => router_fit(cases, text),
         ["router-run", cases, text, threshold, out] => router_run(cases, text, threshold, out),
-        _ => Err("usage: evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out> | compose <step one run> <oracle run> <cases> <out> | args <oracle run> <cases> [examples per class] | router <cases> | router-fit <cases> <names|full> | router-run <cases> <names|full> <threshold> <out>".into()),
+        ["router-eval", cases, text, threshold] => router_eval(cases, text, threshold),
+        ["router-misses", cases, text, threshold] => router_misses(cases, text, threshold),
+        _ => Err("usage: evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out> | compose <step one run> <oracle run> <cases> <out> | args <oracle run> <cases> [examples per class] | router <cases> | router-fit <cases> <names|full> | router-run <cases> <names|full> <threshold> <out> | router-eval <cases> <names|full> <threshold> | router-misses <cases> <names|full> <threshold>".into()),
     }
 }
 
@@ -452,6 +454,106 @@ pub fn router_fit(cases: &str, text: &str) -> Result<String, String> {
         total(&d),
         per_kind(&d)
     ));
+    Ok(out)
+}
+
+/// `router-eval <cases> <names|full> <threshold>`: the router alone at one threshold, on all cases and
+/// on each half (cases sorted by id; even-numbered are the fit half, odd-numbered the held-out
+/// half, as in `router-fit`): `act` cases with the right module first and in the top three,
+/// `act` cases declined, `none` cases declined, `ambiguous` cases with the right module first.
+pub fn router_eval(cases: &str, text: &str, threshold: &str) -> Result<String, String> {
+    let text = router_text(text)?;
+    let t: f64 = threshold.parse().map_err(|_| "threshold is a number")?;
+    let (tools, mut cases) = load(cases)?;
+    cases.sort_by(|a, b| a.id.cmp(&b.id));
+    let step1 = std::fs::read_to_string("data/prompts/step1.txt").map_err(|e| e.to_string())?;
+    let descs = crate::router::descriptions(&step1, &tools);
+    let mut out = format!(
+        "router text {}, threshold {t}\n",
+        if text == crate::router::Text::Full {
+            "full"
+        } else {
+            "names"
+        }
+    );
+    for (label, half) in [
+        ("all", None),
+        ("fit half", Some(0)),
+        ("held-out half", Some(1)),
+    ] {
+        // act total, act top-1, act top-3, act declined, none total, none declined, ambiguous total, ambiguous top-1 (not declined)
+        let mut c = [0usize; 9];
+        for (_, case) in cases
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| half.is_none_or(|h| i % 2 == h))
+        {
+            let ranked = crate::router::rank(&tools, &descs, &case.request, text);
+            let declined = ranked[0].1 < t;
+            let top1 = ranked[0].0 == case.module();
+            let top3 = ranked.iter().take(3).any(|r| r.0 == case.module());
+            match case.kind.name() {
+                "act" => {
+                    c[0] += 1;
+                    c[1] += usize::from(top1);
+                    c[2] += usize::from(top3);
+                    c[3] += usize::from(declined);
+                    c[8] += usize::from(top1 && !declined);
+                }
+                "none" => {
+                    c[4] += 1;
+                    c[5] += usize::from(declined);
+                }
+                _ => {
+                    c[6] += 1;
+                    c[7] += usize::from(top1 && !declined);
+                }
+            }
+        }
+        out.push_str(&format!(
+            "{label:<14} act {}: top-1 {} top-3 {} wrongly declined {} right and kept {} | none {}: declined {} | ambiguous {}: right module and not declined {}\n",
+            c[0], c[1], c[2], c[3], c[8], c[4], c[5], c[6], c[7]
+        ));
+    }
+    Ok(out)
+}
+
+/// `router-misses <cases> <names|full> <threshold>`: every case the router gets wrong at the
+/// threshold (an `act` or `ambiguous` case sent to another module or declined, a `none` case not
+/// declined), with the half it is in and the scores of its top three modules.
+pub fn router_misses(cases: &str, text: &str, threshold: &str) -> Result<String, String> {
+    let text = router_text(text)?;
+    let t: f64 = threshold.parse().map_err(|_| "threshold is a number")?;
+    let (tools, mut cases) = load(cases)?;
+    cases.sort_by(|a, b| a.id.cmp(&b.id));
+    let step1 = std::fs::read_to_string("data/prompts/step1.txt").map_err(|e| e.to_string())?;
+    let descs = crate::router::descriptions(&step1, &tools);
+    let mut out = String::new();
+    for (i, case) in cases.iter().enumerate() {
+        let ranked = crate::router::rank(&tools, &descs, &case.request, text);
+        let declined = ranked[0].1 < t;
+        let class = match (case.kind.name(), declined, ranked[0].0 == case.module()) {
+            ("none", false, _) => "none-not-declined",
+            ("none", true, _) => continue,
+            (_, true, _) => "declined",
+            (_, false, false) => "wrong-module",
+            _ => continue,
+        };
+        let top: Vec<String> = ranked
+            .iter()
+            .take(3)
+            .map(|r| format!("{} {:.2}", r.0, r.1))
+            .collect();
+        out.push_str(&format!(
+            "{class}\t{}\t{}\t{}\twant {}\t{}\t{}\n",
+            case.kind.name(),
+            if i % 2 == 0 { "fit" } else { "held" },
+            case.id,
+            case.module(),
+            top.join(" | "),
+            case.request
+        ));
+    }
     Ok(out)
 }
 
