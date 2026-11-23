@@ -1,0 +1,17 @@
+# Several documents and one comment no longer match the code after the security split and the package moves
+
+Kind: documentation. FeralOS source: branch `develop`, commit e2ecda9. Package source: `skea999/feralos-aports`, commit a92ed69.
+Status: open at e2ecda9 (2026-11-23), not filed.
+
+Each item below is a statement that the code at e2ecda9 contradicts.
+
+1. `docs/architecture/package-configs.md`, row for `/etc/greetd/greeter.sh` ([line 26](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/docs/architecture/package-configs.md#L26)): it says the file comes from `dms-config` (niri) or `wayle-config` (niriWayle). In the packages, `greetd-config` ships `/etc/greetd/greeter.sh` as a dispatcher ([`greetd-config/APKBUILD:28`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/greetd-config/APKBUILD#L28)), `dms-config` ships `/etc/greetd/greeter-niri.sh` ([`dms-config/APKBUILD:24`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/dms-config/APKBUILD#L24)) and `wayle-config` ships `/etc/greetd/greeter-wayle.sh` ([`wayle-config/APKBUILD:33`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/wayle-config/APKBUILD#L33)). The `wayle-config` row at line 22 already names `greeter-wayle.sh`.
+2. Same file, `set-permissions` row ([line 18](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/docs/architecture/package-configs.md#L18)): it says `set-permissions 0.1.0-r0`; the package is at `0.1.0-r1` ([`set-permissions/APKBUILD:10`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/set-permissions/APKBUILD#L10)).
+3. `docs/adr/ADR-012-security-stack.md`, line 5 ([`ADR-012:5`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/docs/adr/ADR-012-security-stack.md#L5)): "shipped by the BASE installer (every target, no flag)". Since architecture decision record 14 the stack is behind `enableBaseSecurity` and `enableCompleteSecurity`; the record's status line does not say it is partly superseded.
+4. `docs/INSTALLER.md`, step 7 "Apply Hardening" lists "Enable AppArmor" ([`INSTALLER.md:218`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/docs/INSTALLER.md#L218)). `hardening.go` says AppArmor is no longer part of that family and rides `base-security-config` ([`hardening.go:17`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/chrootPhase/features/hardening.go#L17)).
+5. `src/variables/internal_rules.yaml` line 177 ([`internal_rules.yaml:177`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/variables/internal_rules.yaml#L177)): the comment says to bump the package's pin "whenever `src/firstBoot/dbus-audit` changes". That folder was removed in commit cf13723 (the tool now lives in its own repository `skea999/feralos-dbus-audit`).
+6. The comments of `base-security-config`, `hardening-config` and their trigger say the trigger "reassembles `/etc/kernel/cmdline`"; the trigger does not write that file (brief 9).
+
+**How verified:** each statement was read at the commit above next to the code or package it describes; the line numbers were checked in the files. Nothing was run.
+
+**Expected:** correct the six statements (one line each). Smallest fix for item 3: a status note "partly superseded by ADR-014" on ADR-012.

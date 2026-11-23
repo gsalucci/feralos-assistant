@@ -1,0 +1,17 @@
+# The boot hook assembles the kernel command line live, but the signing tools and the installer read the static file, and the upgrade trigger does not refresh it
+
+Kind: defect. FeralOS source: branch `develop`, commit e2ecda9. Package source: `skea999/feralos-aports`, commit a92ed69.
+Status: open at e2ecda9 (2026-11-23), not filed.
+
+After the security split, kernel parameters come from fragments in `/etc/kernel/cmdline.d/` (`00-base.conf` from the installer, `40-apparmor.conf` from `base-security-config`, `50-hardening.conf` from `hardening-config`, `99-debug.conf`). `assemble-cmdline` joins them and prints the result to standard output only ([`assemble-cmdline` APKBUILD:5](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/assemble-cmdline/APKBUILD#L5)). Consumers disagree on where the command line comes from:
+
+- live from the fragments: the kernel hook written by `writeBoosterHook` ([`boot.go:125`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/chrootPhase/internal/boot.go#L125));
+- from the static file `/etc/kernel/cmdline`, written once at install ([`boot.go:48`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/chrootPhase/internal/boot.go#L48)): `BuildUKI` ([`uki.go:66`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/chrootPhase/internal/uki.go#L66)), the signed rebuild `rebuildSignedUKI` in the trusted platform module tool (`feralos-tpm`) ([`tpm/main.go:502`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/firstBoot/tpm/main.go#L502)) and the hook configuration written by the secure boot tool ([`secureboot/main.go:145`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/firstBoot/secureboot/main.go#L145)).
+
+The upgrade trigger of `base-security-config` and `hardening-config` runs `/usr/sbin/assemble-cmdline || exit 0` and throws the output away ([`base-security-config.trigger:6`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/base-security-config/base-security-config.trigger#L6)); its comment and the packages' comments say it "reassembles `/etc/kernel/cmdline`", but nothing writes the file. It then runs the kernel hook, which assembles live.
+
+**Failing case:** install with secure boot or the trusted platform module option enabled, then upgrade `hardening-config` to a version whose `50-hardening.conf` changes a parameter. The trigger rebuilds through the live hook, but the next rebuild by `feralos-tpm` or the secure boot hook reads the old static file and produces an image without the change; which image is on disk depends on which tool ran last. With the trigger's file-path problem (brief 11) the trigger may not fire at all, and then the fragment change never reaches any image until the next kernel upgrade.
+
+**How verified:** by reading the code and the package files at the commits above. Not run: it needs an installed machine with signed boot.
+
+**Expected:** one source of truth. Smallest fix: the trigger writes the file (`/usr/sbin/assemble-cmdline > /etc/kernel/cmdline.new && mv ...`, keeping the installer's comment marker if wanted) before it runs the hook, and the comments in the packages say what the code does. Alternative: the three static readers call `assemble-cmdline` as the hook does.
