@@ -125,7 +125,8 @@ Every request ends in exactly one of five states. All of them are decided in cod
   Test: "remove package" then "never mind" and then another unlisted name ends in the guided form offer
   with nothing run, and `cancel` at any "Fill in" ends the request with zero calls. Test: "show the journal of sshd2
   service" asks for lines, and the answers 2 and 1 are each taken as the lines value; "twenty" and "sure"
-  are each one unsuccessful round, and the third in a row offers the guided form.
+  are each one unsuccessful round, so the guided form is offered right after "sure" (the second unsuccessful
+  round) and the lines question is not asked a third time.
 - **Rights.** The assistant acts as the logged-in person through ursine's socket, never as root. An action
   whose rights the person lacks is still selected and rendered; ursine refuses it, and the assistant says in
   plain words that it needs administrator rights and which user is logged in. That counts as resolved (right
