@@ -1,0 +1,12 @@
+//! The assistant for ursine, step 1 of `docs/designs/interaction-contract.md`: the templates, their
+//! rendering and parsing back, and the guided form. No model, no network, no clock of its own.
+
+pub mod catalog;
+pub mod cli;
+pub mod confirm;
+pub mod escape;
+pub mod form;
+pub mod lists;
+pub mod render;
+pub mod rules;
+pub mod similar;

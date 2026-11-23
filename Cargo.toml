@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/toolgen", "crates/evalrun"]
+members = ["crates/toolgen", "crates/evalrun", "crates/assistant"]
 # ursine is a git submodule with its own workspace; only its api crate is used, by path.
 exclude = ["vendor"]
 

@@ -1,0 +1,17 @@
+[package]
+name = "assistant"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+toolgen.workspace = true
+ursine-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+unicode-script = "0.5"
+unicode-security = "0.1"
+unicode-general-category = "1"
+
+[lints]
+workspace = true
