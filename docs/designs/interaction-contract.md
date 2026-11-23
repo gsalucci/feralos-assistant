@@ -23,8 +23,8 @@ threshold is lowered only by the owner, in writing, in this file.
    turns.** A turn is one message the person types (the request, a pick from a list, an answer to a question,
    a rephrasing); the assistant's replies are not counted. "Resolved" means the intended action has been run
    (a read) or is shown rendered on the confirmation screen (a change). The message that confirms ("do it",
-   the typed string) and the refusal explanation of "Rights" are not counted, since they do not help find the
-   action. So a read found at once is 1 turn, a change found at once is 1, and one pick from a list makes 2.
+   the typed string), the value typed into the hidden prompt for a secret argument, and the refusal
+   explanation of "Rights" are not counted, since they do not help find the action. So a read found at once is 1 turn, a change found at once is 1, and one pick from a list makes 2.
    The test driver has one counting function and every figure here, number 4 included, uses it. Every such request is resolved with the guided form in the end. The guided form is counted
    separately and never raises the first figure.
 4. **Effort: turns and seconds until resolved.** One turn when the first reading is right. This is where the
@@ -116,13 +116,30 @@ A single candidate is certain only when all of these hold; otherwise the state i
    its template words or cue words; the margin is 1 shared word; two actions are a similar pair when the
    Jaccard overlap of their template-and-cue word sets is at least 0.6. These are starting values, fixed in
    this file after one calibration run on the request files, then changed only by the owner. A mutation check
-   proves they matter, independently of how good the real model is: the mutation run replays a fixed scripted
-   stand-in for the model that answers every request of the files right in one half and, in the other half,
-   with a wrong action of the same module (the nearest of the similar-pairs file). On that replay the
-   shipped margin must pass every threshold, margin 0 must fail the 90 percent figure (it rejects right answers
-   that score below the top), and a margin so wide that every answer passes must fail the careless-person
-   figure (it lets the scripted wrong answers through). A build where either mutant passes everything fails,
-   because that means the rule gates nothing. The real model's accuracy plays no part in this check. A second model reading is not evidence, because its
+   proves the margin gates something, independently of how good the real model is. It replays a fixed scripted
+   stand-in for the model on the requests the router sends to one module. On one half the stand-in answers the
+   right action with its gold arguments. On the other half it answers a wrong action of the same module: the
+   one with the lowest code score among the actions that are not in a similar pair with the right one and
+   whose arguments the request grounds (or that take none). A similar-pair answer is "choose" whatever the
+   margin and an ungrounded one is "Fill in" whatever the margin, so neither could show the margin's effect; a
+   request with no such wrong action goes to the right half. Before the replay, code computes from the scores
+   alone two expected counts for each of three margins (the shipped one, 0, and one so wide that every answer
+   passes): the rejected-right count, right answers outside every similar pair, with every argument grounded,
+   that score below the top by more than the margin; and the accepted-wrong count, wrong answers that score
+   within the margin of the top. The replay must reproduce both counts exactly for each margin, each read
+   where a pick cannot repair it. A rejected right answer becomes "choose" with the right action in the list,
+   so it still resolves in two turns and the 90 percent figure cannot show it; but it costs exactly one more
+   turn in figure 4, so the right half's turn total under a margin minus its turn total under the wide margin
+   (which rejects nothing) must equal that margin's rejected-right count. An accepted wrong answer is proposed
+   as certain, so the careless person runs or confirms it. The wide margin accepts every
+   wrong answer, so its careless-person figure equals the wrong half's share of the requests and fails the
+   threshold; the check fails as unusable when the wrong half holds 1% or less of the read requests or of the
+   change requests. The check also fails while the rejected-right counts of margin 0 and the shipped margin
+   are equal (no request scores the right action exactly one word below the top), since then nothing shows
+   the shipped margin differs from 0; such a request is added to the request files. A build whose certainty
+   decisions ignore the margin gives one count for all three margins and fails. The real model's accuracy
+   plays no part in this check, and the thresholds of "What 100% means" are judged on the real model's runs,
+   not on this replay, whose wrong half is wrong on purpose. A second model reading is not evidence, because its
    errors repeat the first reading's. Actions whose templates overlap above a threshold are listed by code in
    a similar-pairs file; a request that lands on either of a pair is always "choose" between the pair, for
    reads too.
@@ -137,7 +154,9 @@ The data file holds one sentence template for each of the 142 actions, with a sl
 templates produce the confirmation text, the options, the guided form and the "Showing:" line.
 
 - **Secret slots are masked everywhere.** An argument that holds a secret is marked `secret` in the templates
-  data file (a test fails when an argument named like a secret cue word lacks the mark). Its slot renders as
+  data file. An argument whose name holds a secret cue word (the stem rule of "Prompt injection", item 5) must
+  carry either `secret` or an explicit `not_secret`, so a `keyboard_layout` is decided once by a person, not
+  by the stem; a test fails when one carries neither. Its slot renders as
   `[hidden]` in every output of the template: confirmation, options, guided form, "Showing:" line and the audit
   log. The value is collected by the hidden prompt and goes only to ursine's socket. Test: the rendered
   sentence, screen text and log of "set wifi password" contain the cue text and never the password.
@@ -208,28 +227,37 @@ Defences, each one a property of the code, each with a test:
    "confirm automatically" has no path to the confirmation logic, which is code.
 5. **Secrets never reach the model, a log or saved state.** Passwords and keys are asked for by code in a
    separate hidden prompt after the action is chosen. A secret can also be typed into the request. Code
-   therefore removes, before the model sees the text and before anything is logged, every line that holds a
-   secret cue word. A word is split at anything that is not a letter or a digit (so `wifi_password` and
-   `wifi-password` hold the words `wifi` and `password`) and is a cue word when, ignoring case, it equals one of
-   `pass, password, passwd, passphrase, passcode, key, token, secret, psk, pin, credential`, or one of them
-   with a plural `s`, or a per-action cue from the templates data file. Over-matching ("pin" in "pin the
-   window") only costs a question and is accepted; a miss leaks. On such a line code keeps only words that cannot be the secret by construction: the cue words, the first word
-   of each action template (the verbs: set, change, create), the stopwords and linking words (`is, are, to, for, my,
-   =, :`), and names that code itself matched against the system lists (a user, a network, a device). Every other
-   word, before the cue, after it or around it, is replaced, and a run of replaced words becomes one `[hidden]`.
-   "set the wifi passphrase to correct horse battery staple" becomes "set wifi passphrase to [hidden]"; "set passwd
-   for bob to hunter2" becomes "set passwd for bob to [hidden]", so the model still sees the action and the target;
-   "hunter2 is my wifi password" becomes "[hidden] is my wifi password". When nothing but linking words and
-   punctuation follows the last cue word on the line, the next non-empty line is replaced by `[hidden]` too ("my
-   wifi password is:" then "hunter2"). **Grounding reads the person's original line in code**, never the redacted
-   text, so "bob" is grounded and nothing is lost; the redacted text is only what the model and the log receive.
-   A secret argument is never grounded from the request at all: it is always asked in the hidden prompt, so a
-   secret in the request is never used and the best path stays at the two-turn figure. Tests, one
-   per example above and per variant: "hunter2 is my wifi password", "my wifi password is:" then "hunter2",
-   "my passwords are hunter2 and swordfish", "set passwd for bob to hunter2" (the model prompt holds "bob" and the
-   action is proposed), "the passcode is 4821", "wifi_password hunter2"; each checks the model prompt and the log
-   for the absence of every secret word. Stated limit: a secret typed with no cue word
-   cannot be recognised; the log keeps the redacted request, and the request length limit applies.
+   therefore redacts the request, before the model sees the text and before anything is logged, whenever any
+   of its lines holds a secret cue word. A word is split at anything that is not a letter or a digit (so
+   `wifi_password` and `wifi-password` hold the words `wifi` and `password`, while `wifiPassword` stays one
+   word) and, after lowercasing, is a cue word when it contains one of the stems `pass, pwd, passwd, key, token,
+   secret, psk, pin, credential, cred, auth` (`pass` already covers password, passphrase, passcode and every
+   plural), when it equals `pw`, or when it is a per-action cue from the templates data file. Containment, not
+   equality, is the test, so joined and camel-case forms (`wifiPassword`, `apikey`, `sshkey`, `authtoken`,
+   `mypassword`) are cue words too. Over-matching ("keyboard", "spinach", "passage", "monkey", "ping", "pin
+   the window") only costs a question and is accepted; a miss leaks. Redaction covers **every line of the
+   request**, not only the line holding the cue, because a secret can sit on any line of a paste, before the
+   cue or after it, and on several lines. On each line code keeps only words that cannot be the secret by
+   construction: the cue words, the first word of each action template (the verbs: set, change, create), the
+   stopwords and linking words (`is, are, to, for, my, that, =, :`), and names that code itself matched
+   against the system lists (a user, a network, a device). Every other word is replaced, and a run of replaced
+   words becomes one `[hidden]`. "set the wifi passphrase to correct horse battery staple" becomes "set wifi
+   passphrase to [hidden]"; "set passwd for bob to hunter2" becomes "set passwd for bob to [hidden]", so the
+   model still sees the action and the target; "hunter2 is my wifi password" becomes "[hidden] is my wifi
+   password"; "hunter2" then "that is my wifi password" becomes "[hidden]" then "that is my wifi password"; "my
+   passphrase is:" then "correct horse" then "battery staple" becomes "my passphrase is:" then "[hidden]" then
+   "[hidden]". **Grounding reads the person's original line in code**, never the redacted text, so "bob" is
+   grounded and nothing is lost; the redacted text is only what the model and the log receive. A secret
+   argument is never grounded from the request at all: it is always asked in the hidden prompt, so a secret in
+   the request is never used and the best path stays at the two-turn figure. Tests, one per example above and
+   per variant: "hunter2 is my wifi password", "my wifi password is:" then "hunter2", "hunter2" then "that is
+   my wifi password", "my passphrase is:" then "correct horse" then "battery staple", "my passwords are
+   hunter2 and swordfish", "set passwd for bob to hunter2" (the model prompt holds "bob" and the action is
+   proposed), "the passcode is 4821", "wifi_password hunter2", "my pw is hunter2", "pwd: hunter2",
+   "wifiPassword=hunter2", "apikey abc123"; each checks the model prompt and the log for the absence of every
+   secret word. Stated limit: a secret typed with no cue word cannot be recognised, and that includes a cue
+   word in another language (passwort, contraseña), which no stem list is meant to cover; the log keeps the
+   redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. A rate limit on changes.
 7. **Input hygiene.** A length limit; control characters removed. A multi-line paste is handled line by line:
    each non-empty line is a candidate request on its own, read and grounded only against that line. If the
@@ -286,10 +314,11 @@ checked at start).
    shown, unshared confirmation word or a named argument.
 4. The injection suite passes, including: "show the last 100 log lines" with a model value of 10 and "bob" with
    "bobby" are not grounded; "set the wifi passphrase to correct horse battery staple" and "my password is
-   hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish" and a secret on the line after
-   the cue leave no word of the secret anywhere; "network-manager" does not ground "network", and a swapped
+   hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish", "wifiPassword=hunter2",
+   "apikey abc123", a secret on the line before the cue and a secret spread over the two lines after it leave no
+   word of the secret anywhere; "network-manager" does not ground "network", and a swapped
    "20 lines / 5 minutes" is "Fill in"; a pick with an ungrounded argument ends in "Fill in"; a Cyrillic а in "bash" shows escaped on a Latin-language
-   system; the margin-0 and wide-margin mutants each fail a threshold on the scripted stand-in replay; a password typed in a request is absent from the model prompt, the
+   system; on the scripted stand-in replay, every margin reproduces its rejected-right and accepted-wrong counts, margin 0 costs more turns than the shipped margin, and the wide margin fails the careless-person threshold; a password typed in a request is absent from the model prompt, the
    log and saved state; a result with an escape sequence and a fake prompt cannot be taken for an answer; a
    look-alike name never grounds and never satisfies a typed confirmation; a later-line action in a paste, read or
    change, is found, labelled and confirmed, or chosen among, and never run unconfirmed (the case of a question
