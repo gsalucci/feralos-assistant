@@ -88,8 +88,8 @@ A single candidate is certain only when all of these hold; otherwise the state i
      "bob-smith" nor "bob.smith", "network" is not grounded by "network-manager", while "bob," and "bob." at the
      end of a sentence are (the existing span check, extended from required arguments to all of them), or is picked by the person from a list code produced. A name taken
      from the system must equal a listed name by code point (see "Look-alike characters").
-   - Number: the value, written in decimal digits without leading zeros, equals a whole run of digits of the
-     request (a run is the maximal sequence of digits, so 10 is not grounded by "100" and "show the last 100
+   - Number: the value, written in decimal digits without leading zeros, is the same as one whole run of digits in the
+     request, which must also pass the position rule below (a run is the maximal sequence of digits, so 10 is not grounded by "100" and "show the last 100
      log lines" with a model value of 10 is "Fill in"). A number written in words is not grounded.
    - **Position.** One span grounds at most one argument of an action. Where an action has two or more
      arguments of the same type (two numbers, two names), each such argument has a cue list in the templates
