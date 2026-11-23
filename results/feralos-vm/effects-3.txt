@@ -1,0 +1,35 @@
+  call: users create_user name=ines fullname=Ines Moretti admin=true -> {"created":"ines"}
+PASS users-create-admin-105: id ines: uid=1016(ines) gid=1016(ines) groups=1016(ines),10(wheel); groups ines wheel
+  before: fx1011:/home/fx1011
+  call: users delete_user uid=1011 remove_files=false -> {"deleted":1011}
+PASS users-delete-keep-108: uid 1011 gone from passwd; home kept: /home/fx1011
+  call: users set_groups uid=1009 groups=["video","audio"] -> {"groups_set":1009}
+PASS users-groups-112: id -nG fx1009 = fx1009 audio video
+  call: disks format_disk device=/dev/loop1p1 fstype=btrfs confirm_device=/dev/loop1p1 -> {"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","
+PASS disks-format-004: blkid /dev/loop1p1 TYPE=btrfs
+  call: disks format_disk device=/dev/loop3p1 fstype=vfat confirm_device=/dev/loop3p1 -> {"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","
+PASS disks-format-080: blkid /dev/loop3p1 TYPE=vfat
+  before: 0 partitions
+  call: disks partition_create device=/dev/loop1 confirm_device=/dev/loop1 start_mib=1 end_mib=20480 -> {"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","
+PASS disks-partcreate-007: parted print:  1      1.00MiB  20480MiB  20479MiB               primary
+  before: 3 partitions
+  call: disks partition_delete device=/dev/loop1 confirm_device=/dev/loop1 number=2 -> {"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","
+PASS disks-partdelete-009: partition 2 absent: 2 left
+  call: disks mount_disk device=/dev/loop1p1 -> {"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","
+PASS disks-mount-011: /proc/mounts: /dev/loop1p1 /media/ursine/loop1p1 vfat rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=utf
+  call: disks unmount_disk device=/dev/loop1p1 -> {"disks":[{"name":"luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","path":"/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b","kind":"disk","
+PASS disks-unmount-015: /dev/loop1p1 no longer in /proc/mounts
+  call: firewall add_firewall_port zone=public port=8080/tcp -> {"running":true,"default_zone":"public","zones":[{"name":"block","default":false,"services":["ssh"],"ports":[],"target":"%%REJECT%%","interf
+PASS firewall-addport-010: firewall-cmd --permanent --query-port=8080/tcp in public
+  call: firewall remove_firewall_port zone=public port=5353/udp -> {"running":true,"default_zone":"public","zones":[{"name":"block","default":false,"services":["ssh"],"ports":[],"target":"%%REJECT%%","interf
+PASS firewall-removeport-014: 5353/udp no longer in public (permanent)
+  call: firewall add_firewall_service zone=home service=samba -> {"running":true,"default_zone":"public","zones":[{"name":"block","default":false,"services":["ssh"],"ports":[],"target":"%%REJECT%%","interf
+PASS firewall-addservice-006: samba in home (permanent)
+  call: firewall remove_firewall_service zone=public service=http -> {"running":true,"default_zone":"public","zones":[{"name":"block","default":false,"services":["ssh"],"ports":[],"target":"%%REJECT%%","interf
+PASS firewall-removeservice-008: http no longer in public (permanent)
+  call: network set_network_connection connection=vpn-office up=true -> {"wifi_enabled":true,"devices":[{"device":"eth0","kind":"ethernet","state":"connected","connection":"Wired connection 1","ip4":["10.0.2.15/2
+PASS network-activate-093: vpn-office active: vpn-office:wg35173
+  before: active=yes
+  call: network set_network_connection connection=vpn-lab up=false -> {"wifi_enabled":true,"devices":[{"device":"eth0","kind":"ethernet","state":"connected","connection":"Wired connection 1","ip4":["10.0.2.15/2
+PASS network-cue-638: vpn-lab not active
+FINISHED

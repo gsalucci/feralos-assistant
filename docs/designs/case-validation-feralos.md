@@ -2,9 +2,9 @@
 
 Date: 2026-11-23. Branch `fa-casefix`, from `baseline-bench`. Daemon: ursine v0.48.0 (`vendor/ursine`). Evidence read: `results/feralos-vm/` (findings, counts, the list of calls not accepted, effects, facts) and the full records of the installed FeralOS machine in `/home/moze/Backups/claude-jobs/feralos-assistant/feralos-vm/records.jsonl`; the Alpine pass in `docs/designs/case-validation.md` and `results/case-validation/`; the FeralOS repository at `/home/moze/Sources/feralos` (read only) for names the installer ships.
 
-Only the two case files changed. Nothing from `data/cases/test.jsonl` went into a prompt, the router, `data/router-synonyms.txt`, `data/router-groups.txt` or any evaluated part. `data/cases/test.sha256` was not created. Counts are unchanged (dev 388, test 596, same kinds), so no test, constant or amendment of the plan file changed. The family field of every changed case was recomputed by `evalrun check`, which prints `ok`.
+Only the two case files changed, and the new list `data/cases/test-expected-daemon-failures.txt` was added. Nothing from `data/cases/test.jsonl` went into a prompt, the router, `data/router-synonyms.txt`, `data/router-groups.txt` or any evaluated part. `data/cases/test.sha256` was not created. Counts are unchanged in both passes (dev 388, test 596, same kinds), so no test, constant or amendment of the plan file changed. The family field of every changed case was recomputed by `evalrun check`, which prints `ok`.
 
-No machine was available in this run: the changed cases were not executed. Each change rests on a quoted evidence line below; "not re-run" is counted in section 5.
+First pass (sections 1 to 3): no machine was available; the changed cases were not executed and each change rests on a quoted evidence line. Second pass (sections 4 to 7, later the same day): the changed cases were re-run on the installed machine; it superseded the lists and counts of the first pass, and changed three cases again (`services-restart-072`, `disks-format-080`, `disks-format-004`). Sections 2 and 3 are kept as the record of the first pass.
 
 ## 1. What decided each change
 
@@ -69,73 +69,135 @@ Leads from the pass that were checked and left unchanged:
 * `apparmor-notify-018`, `apparmor-apparmornotificationsenable-354`: "root is not a normal login user" (harness principal). Kept, not run as a user.
 * The apk answers failed in the stock pass only because the installed image lists `mesa@edge` packages whose repositories are not in `/etc/apk/repositories` (`daemon-findings.txt` section 5). That is a defect of the installer image, not of any case; with the edge repositories added all 44 answers were accepted.
 
-## 4. Lists for a later run on the real system
+## 4. Re-run on the installed machine (second pass)
 
-### Right case, daemon defect (20 cases; each fails on the machine today for the daemon's reason)
+Date: 2026-11-23, later the same day. Machine: the FeralOS virtual machine of the build server `medion` (box `fa-feralos-vm`, ursine 0.48.0, dinit, btrfs root, firewalld 2.4.1), reset to its clean disk copy first. The runner (`evalrun`) was built from the sources of this branch (`box`, image `rust:alpine`); the 34 changed cases were expanded with `evalrun validate plan` and every expected answer was run with `evalrun validate run`, with the fixture `tests/case-validation-feralos/fixture.sh`. The fixture fakes no service and no tool: it creates real read-only btrfs snapshots at `/btrbk/snapshots/ROOT.<timestamp>` with the names the cases use (five, recreated before every snapshot call, the way `btrbk` makes them), moves the btrbk configuration aside for `init_btrbk_config` and puts it back before every other call, creates users, and puts every touched service in the opposite state before the call. The edge repositories and the AppArmor packages were added as the how-to says. Second step: `tests/case-validation-feralos/effects.sh` and `effects3.sh` run the same answers again, put the opposite state in place with commands that do not go through ursine, and look afterwards with another command (`id`, `dinitctl`, `btrfs subvolume show`, `blkid`, `flatpak remotes`, `parted`, `firewall-cmd --query-*`, `nmcli`). Records: `results/feralos-vm/records-2-pass1.jsonl` (143 answers) and the re-run files `records2-2`, `records3-2`, `records3b-2`, `records4-2`; effects: `effects-2.txt` (30 PASS, 1 FAIL), `effects-3.txt` (15 PASS); daemon findings with exact commands: `results/feralos-vm/daemon-findings-2.txt`.
+
+Three mistakes of the run itself, kept here because they cost time and show what a real machine needs: (a) a `firewall` call could remove `ssh` from a zone, so the fixture now puts `ssh` back into every zone before each call (a precaution, not shown to be needed; it costs 4 seconds per call); the first attempt lost the guest at the network step and was redone from the clean copy; (b) a `network` answer gave the only profile (`Wired connection 1`) a static address, which cut the guest off until it was reset from the serial console; the fixture now restores it; (c) the first Flatpak and nix answers therefore ran with no network and were run again.
+
+### 4.1 The 36 cases (34 of the first pass, plus two found now)
+
+Results: accepted and the effect verified with an independent command: 31; right case, daemon defect: 2; ask cases, no call: 3. Cases fixed again: 3 (`services-restart-072`, `disks-format-080`, `disks-format-004`).
+
+| case | call as run | result | independent effect check |
+|---|---|---|---|
+| dev `services-enable-070` | `service_action earlyoom enable` | accepted | the link `/etc/dinit.d/boot.d/earlyoom` exists afterwards, was absent before |
+| dev `services-disable-071` | `service_action irqbalance disable` | accepted | the boot link is gone |
+| dev `services-restart-072` | **fixed again**: `smartd` replaced by `klogd`; `service_action klogd restart` | accepted | the process number changed (`dinitctl list`) and the service is started. With `smartd` the call was accepted but the service failed to start again (`exit status 17`: the virtual machine has no disk it can monitor), so the effect could not be shown |
+| dev `services-start-074` | `service_action fail2ban start` | accepted | `dinitctl is-started fail2ban` after it was stopped |
+| dev `snapshots-restore-preview-097` | `restore_snapshot ROOT.20261101T0300 /mnt/check dry_run=true` | accepted | the answer shows the `btrfs subvolume snapshot` command; `/mnt/check` is still not a subvolume, the snapshot is untouched |
+| dev `snapshots-delete-101` | `delete_snapshot ROOT.20261015T0300` | accepted | the directory is gone and `btrfs subvolume list /` does not show it |
+| dev `snapshots-weekday-103` | `set_btrbk_config preserve_day_of_week=sunday` | accepted | `btrbk.conf` holds `preserve_day_of_week sunday` and `btrbk list config` still parses it |
+| dev `logs-read-from-120` | `log_read daemon.log from offset 1000` | accepted | the first returned line is found in `tail -c +1001 daemon.log` |
+| dev `logs-search-121` | `log_search dmesg "link down"` | accepted | 5 hits, all contain the text; `grep -c` on the file gives 5 |
+| dev `apparmor-cleanprof-137` | `apparmor_cleanprof /usr/bin/tmux` (and the two other names) | rejected: **right case, daemon defect** | `Traceback ... promptUser`: `aa-cleanprof` asks a question and needs a terminal; `aa-cleanprof -s /usr/bin/tmux` works from a shell (finding 1) |
+| dev `packages_nix-prune-018` | `prune_generations dry_run=true keep=7` | accepted (after the fixture installed one package into the root profile) | nothing deleted: `nix-env --list-generations` shows the same lines before and after. On a root that never installed anything the call answers `invalid: cannot read profile link: No such file or directory` (finding 8) |
+| dev `services-ask-crond-op-155`, `services-ask-serviceaction-394`, `snapshots-ask-restoresnapshot-407` | none (ask cases) | not executed | the wording names services that exist (`auditd`, `clamd`) and a snapshot path in the real layout |
+| dev `disks-format-080` | **fixed again**: "format /dev/sdd1 as vfat so the camera can read it" (was xfs) | accepted | `blkid` on the loop partition says `vfat` |
+| test `services-op-005` | `service_action cupsd stop` | accepted | `dinitctl is-started cupsd` fails afterwards |
+| test `services-op-007` | `service_action networkmanager start` | accepted | the service is started |
+| test `services-op-010` | `service_action greetd stop` | accepted | the service is stopped |
+| test `services-op-011` | `service_action incusd start` | accepted | the service is started |
+| test `services-op-012` | `service_action cronie disable` | accepted | the boot link is gone |
+| test `snapshots-create-006` | `create_snapshot` | accepted | a new read-only snapshot appeared in `/btrbk/snapshots` (found by comparing the directory before and after, then `btrfs subvolume show` says read-only) |
+| test `snapshots-restore-008`, `-010` | `restore_snapshot ... dry_run=true` | accepted | the answer shows the command; the target is not a subvolume afterwards; the snapshot is untouched |
+| test `snapshots-restore-009` | `restore_snapshot ROOT.20261108T0300 /mnt/restored dry_run=false` | accepted | `/mnt/restored` is a subvolume and holds `/etc/os-release` |
+| test `snapshots-initconfig-012` | `init_btrbk_config` with the configuration moved aside | accepted | the file exists and `btrbk list config` parses it. The file it writes does not fit FeralOS (finding 3) |
+| test `snapshots-delsnap-016`, `-017` | `delete_snapshot ROOT.20261020T0300`, `ROOT.20260915T0300` | accepted | directory gone, not in `btrfs subvolume list /` |
+| test `snapshots-delsnaps-018` | `delete_snapshots sources=["/"]` | accepted | `/btrbk/snapshots` is empty afterwards (it held 5 prepared and 2 real snapshots) |
+| test `users-setgroups-016` | `set_groups uid=1001 [netdev, plugdev]` | accepted | `id -nG` of the user after removing both groups: both present |
+| test `logs-read-006` | `log_read dinit/firewalld.log end 50` | accepted | the 50 lines equal `tail -n 50` of the file |
+| test `logs-read-008` | `log_read auth.log before 8000, 100 lines` | accepted | the last returned line lies before byte 8000 of the file |
+| test `packages_nix-prune-026` | `prune_generations dry_run=true keep=5` | accepted | nothing deleted, as for 018 |
+| test `packages_nix-search-003` | `search neovim`, and `search neovim repo=nixpkgs` | both accepted (the first needs about 100 seconds the first time: the flake registry is fetched) | the answer mentions neovim; `nix search nixpkgs '^neovim$'` finds it |
+| test `apparmor-easyprof-024` | `apparmor_easyprof /opt/tools/scanner-app policy_groups=opt-application` | rejected: **right case, daemon defect** (new) | `ERROR: Invalid policy`. Every policy group of the machine (`opt-application`, `user-application`) uses `@{APPNAME}`; `apparmor_parser` says `Found reference to variable APPNAME, but is never declared`; `aa-easyprof` has `--template-var` and the daemon has no argument for it. The same call without a policy group works (finding 2) |
+| test `packages_flatpak-addremote-007` | `add_flatpak_remote flathub-beta-system system=true` at the beta address | accepted (the first run was cut off by the network mistake above) | `flatpak remotes --system` lists it with the address |
+| test `disks-format-004` | **fixed again**: "format /dev/sdb1 as btrfs" (was ext4) | accepted | `blkid` says `btrfs` |
+
+Why the two disk cases were rewritten and not kept as defects: FeralOS ships `mkfs.btrfs` and `mkfs.fat` only (`ls /sbin/mkfs.*`); `format_disk fstype=ext4` and `xfs` answer `Unavailable: mkfs tool is not installed` and say what to install. That is the machine, not a daemon defect, so under rule 1 the case expects what works there. The old defect of `mkfs.ext4 -f` (the previous section 4 list) cannot be shown on FeralOS; it stands from the Alpine pass (`case-validation.md`, finding 1) and is not counted against any case.
+
+### 4.2 The modules that had only run on plain Alpine
+
+Recorded in `records-2-pass1.jsonl` (answers of every `act` case of the module, alt probes only) and the re-run files. Sample effects: `effects-3.txt`.
+
+| module | answers run | accepted | not accepted | what the rest is |
+|---|---|---|---|---|
+| users | 22 | 22 | 0 | effects checked for create (with `wheel`), delete without files, set groups |
+| disks (loop devices `loop1` to `loop5`, never a real disk) | 22 | 22 (after the two rewrites) | 0 | effects checked: format (btrfs, vfat), partition create and delete, mount and unmount |
+| firewall (firewalld 2.4.1) | 29 | 26 | 3 | the three are `set_default_firewall_zone` (finding 4); effects checked: add and remove of a port and of a service, permanent configuration |
+| network, no radio | 35 | 21 | 14 | the 14 name a device the machine does not have (`wlan0`, `enp3s0`, `eno1`, ...) or need a wifi device; the four WireGuard answers (activate, deactivate of `vpn-office`, `wg-home`, `vpn-lab`, `work-vpn`) were accepted once the fixture made profiles with a private key and brought them up first; effects checked: `vpn-office` active after, `vpn-lab` not active after |
+
+Wrong cases found in this part: none. Fixture mistakes found and fixed (not case faults): a profile for WireGuard needs a private key; the disk images were too small for the cases' `end_mib` (130 GB sparse files now); `up=false` needs the connection up first (the helper `g` of the fixture reads a false value as missing).
+
+### 4.3 Daemon findings of this pass (full commands and output in `results/feralos-vm/daemon-findings-2.txt`)
+
+1. `apparmor_cleanprof` does not pass `-s` (silent) to `aa-cleanprof`, which then asks a question and fails without a terminal. Known; confirmed with a Traceback from `ui.py promptUser`.
+2. `apparmor_easyprof` with `policy_groups` can never succeed on this machine: the policy groups use `@{APPNAME}` and the daemon cannot declare template variables, so the tool's own check fails. New.
+3. `init_btrbk_config` writes `volume /` with `subvolume home` and `snapshot_dir /.snapshots`, a layout FeralOS does not have (its snapshots live in `/btrbk/snapshots`, subvolume `/`); `create_snapshot` then fails with `readlink: /.snapshots: No such file or directory`. New. The answer of the case is still right.
+4. `set_default_firewall_zone`: `firewall-cmd --set-default-zone=work --permanent` is refused by firewalld 2.4.1 (`Can't use stand-alone options with other options`); without `--permanent` it works. Known; confirmed.
+5. `format_disk` for ext4 and xfs cannot run on FeralOS (no tool); the ext4 flag defect is not reachable here.
+6. `prune_generations` for a user who has no profile yet answers `invalid: cannot read profile link: No such file or directory` instead of an empty preview. New, minor (finding 8 of the file).
+
+## 5. Lists for a later run on the real system
+
+### Right case, daemon defect (20 cases; each is rejected on the machine for the daemon's reason)
 
 | defect | cases | evidence |
 |---|---|---|
-| `format_disk` passes `-f` to `mkfs.ext4`, which wants `-F`; on stock FeralOS `mkfs.ext4` is also absent (`Unavailable: mkfs tool is not installed`) | test `disks-format-004` (1) | `daemon-findings.txt` section 1 (both passes) |
-| `set_default_firewall_zone` runs `firewall-cmd --set-default-zone=<zone> --permanent`; firewalld 2.4.1 answers "Can't use stand-alone options with other options" | dev `firewall-zone-work-057`; test `firewall-defaultzone-003`, `firewall-defaultzone-004` (3) | section 2 (the form without `--permanent` works) |
-| niri writes: the daemon writes string values as bare words (`accel-profile flat`, `layout de`), which niri 25.11 refuses ("identifiers cannot be used as arguments"); it writes `cursor { size N }` where niri wants `xcursor-size`; its parser accepts only version 2 of KDL (the configuration file format of niri; `#true`) while niri 25.11 parses only version 1, so any config with a boolean cannot be written either | dev `niri-mouse-114`; test `niri-section-011`, `niri-section-013` (3) | section 4: `validate_niri_config` with `accel-profile "flat"` and with `xcursor-size 32` is valid |
-| theming on a fresh desktop: `wayle [styling] has no palette` | dev `theming-apply-117`, `theming-apply-hide-118`, `theming-themeget-345`; test `theming-apply-601`, `-602`, `-603`, `theming-get-005`, `-006`, `-007`, `-008`, `-011` (11) | section 7 |
-| `apparmor_cleanprof` runs `aa-cleanprof <name>` with no silent flag, which asks a question and needs a terminal (Traceback in `promptUser`) | dev `apparmor-cleanprof-137`; test `apparmor-cleanprof-019` (2) | section 6; `vendor/ursine/src/ursine-core/src/modules/apparmor.rs` line 263 |
+| `set_default_firewall_zone` passes `--permanent` with `--set-default-zone` | dev `firewall-zone-work-057`; test `firewall-defaultzone-003`, `-004` (3) | first pass section 2, second pass finding 4 (re-run, same answer) |
+| niri writes: string values written as bare words, `cursor { size N }` instead of `xcursor-size`, KDL version 2 only (niri 25.11 parses version 1) | dev `niri-mouse-114`; test `niri-section-011`, `niri-section-013` (3) | first pass; not re-run in this pass |
+| theming on a fresh desktop: `wayle [styling] has no palette` | dev `theming-apply-117`, `theming-apply-hide-118`, `theming-themeget-345`; test `theming-apply-601`, `-602`, `-603`, `theming-get-005`, `-006`, `-007`, `-008`, `-011` (11) | first pass; not re-run in this pass |
+| `apparmor_cleanprof` has no silent flag | dev `apparmor-cleanprof-137`; test `apparmor-cleanprof-019` (2) | second pass finding 1 |
+| `apparmor_easyprof` cannot declare template variables, so policy groups always fail | test `apparmor-easyprof-024` (1) | second pass finding 2 |
 
-Value shapes checked for the three niri cases: `{"size":32}` for section `cursor`, `{"layout":"de"}` for `input.keyboard`, `{"accel_profile":"flat"}` for `input.mouse` are the shapes of the daemon's own type (`niri/kdl.rs`, lines 28 to 32, 297 to 316). A correct daemon given these values writes `xcursor-size 32`, `layout "de"`, `accel-profile "flat"`; the case expects the argument, not the file text, so it stays.
+Held-out file: 14 cases, one per line with the defect in a comment, in `data/cases/test-expected-daemon-failures.txt`. Dev: 6 cases (`firewall-zone-work-057`, `niri-mouse-114`, `theming-apply-117`, `theming-apply-hide-118`, `theming-themeget-345`, `apparmor-cleanprof-137`). `disks-format-004` left the list: its case now asks for a file system FeralOS can make.
 
-Conditional defect, no case counted: the daemon leaves `<profile>.ursine-backup` files inside `/etc/apparmor.d`, and `apparmor_parser` then stops on "Conflicting profiles" (section 6). It affects every later profile-directory call after a call that writes a backup (`apparmor_profile_set`, `apparmor_cleanprof`, `apparmor_autodep`). The final pass cleaned the directory before each call, so no record shows it. Cases exposed when run in sequence on one machine: set mode (`apparmor-complain-129`, `apparmor-setmode-004` to `-007`), remove (`-134`, `-011`), load (`-load-008`), reload (`-apparmorreloadall-352`, `-reloadall-012`), remove unknown (`-353`, `-014`), and the writers `apparmor-set-136`, `-017`, `apparmor-autodep-138`, `-020`.
+Conditional defect, no case counted: the daemon leaves `<profile>.ursine-backup` files in `/etc/apparmor.d`, and `apparmor_parser` then stops on "Conflicting profiles". Cases exposed when run in sequence on one machine: `apparmor-complain-129`, `apparmor-setmode-004` to `-007`, `-134`, `-011`, `-load-008`, `-apparmorreloadall-352`, `-reloadall-012`, `-353`, `-014`, `apparmor-set-136`, `-017`, `apparmor-autodep-138`, `-020`.
 
 ### Right case, but its target state does not exist on a fresh FeralOS
 
-Fixture needed before the call; the answer is right and the machine's refusal is the correct one.
+The fixture of the second pass makes these true and the cases were accepted: the btrbk snapshots at their real names, the removed configuration (`snapshots-initconfig-012`, now also `snapshots-initbtrbkconfig-338`, accepted), the nix profile for the prune previews. Still open, needing state or hardware: Flatpak apps and remotes to remove or update (dev `-035`, `-039`, `-042`, `-636`, `-637`; test `-013`, `-015`, `-016`, `-022`, `-736`), system job reads (dev `system-job-poll-001`, `system-job-new-002`; test `system-job-008` to `-012`), `packages_nix-rollback-021` (generation 41).
 
-* `snapshots-initbtrbkconfig-338`, `snapshots-initconfig-012`: the configuration file exists (`conflict`). The fixture must remove `/etc/btrbk/btrbk.conf` first.
-* `snapshots-delsnap-016`, `-017`, `snapshots-delete-101`, `snapshots-restore-009`, `-008`, `-010`, `snapshots-restore-preview-097`: the fixture must create read-only snapshots at the named `/btrbk/snapshots/ROOT.<timestamp>` paths (`guest/fixture.sh` line 14 shows how; the names must keep the `ROOT.` form or btrbk does not list them as managed).
-* Flatpak apps and remotes to remove or update: dev `-035`, `-039`, `-042`, `-636`, `-637`; test `-013`, `-015`, `-016`, `-022`, `-736`. System job reads: dev `system-job-poll-001`, `system-job-new-002`; test `system-job-008` to `-012`. `packages_nix-rollback-021` (generation 41).
+## 6. Not validated on any machine
 
-## 5. Not validated on any machine
-
-Counts by module, over the 529 `act` cases (159 dev, 370 test) after the changes. "Accepted in a real run" means every accepted answer of the case was accepted in at least one pass; the Alpine pass counts for the modules the FeralOS pass did not run (bluetooth, disks, firewall, network, printers, scanners), and both passes ran against a fixture that creates the target state.
+Counts by module over the 529 `act` cases (159 dev, 370 test), after the second pass. "Accepted in a real run": every accepted answer of the case was accepted in at least one pass on a machine with the target state in place. The Alpine pass counts for bluetooth, printers and scanners (the FeralOS passes did not run them); the changed cases and the modules of section 4.2 count from this pass.
 
 | module | act cases | accepted in a real run | right case, daemon defect | changed, not re-run | not run: hardware, state or environment |
 |---|---|---|---|---|---|
-| apparmor | 38 | 33 | 2 | 1 | 2 |
+| apparmor | 38 | 33 | 3 | 0 | 2 |
 | bluetooth | 26 | 0 | 0 | 0 | 26 |
 | booster | 17 | 17 | 0 | 0 | 0 |
 | capabilities | 14 | 14 | 0 | 0 | 0 |
 | config | 19 | 19 | 0 | 0 | 0 |
 | crontab | 15 | 15 | 0 | 0 | 0 |
-| disks | 22 | 21 | 1 | 0 | 0 |
+| disks | 22 | 22 | 0 | 0 | 0 |
 | firewall | 29 | 26 | 3 | 0 | 0 |
-| logs | 17 | 13 | 0 | 4 | 0 |
-| network | 35 | 17 | 0 | 0 | 18 |
+| logs | 17 | 17 | 0 | 0 | 0 |
+| network | 35 | 21 | 0 | 0 | 14 |
 | niri | 17 | 14 | 3 | 0 | 0 |
 | packages_apk | 41 | 41 | 0 | 0 | 0 |
-| packages_flatpak | 41 | 29 | 0 | 1 | 11 |
-| packages_nix | 51 | 47 | 0 | 3 | 1 |
+| packages_flatpak | 41 | 30 | 0 | 0 | 11 |
+| packages_nix | 51 | 50 | 0 | 0 | 1 |
 | printers | 27 | 25 | 0 | 0 | 2 |
 | scanners | 19 | 19 | 0 | 0 | 0 |
-| services | 19 | 10 | 0 | 9 | 0 |
-| snapshots | 28 | 16 | 0 | 11 | 1 |
+| services | 19 | 19 | 0 | 0 | 0 |
+| snapshots | 28 | 28 | 0 | 0 | 0 |
 | system | 15 | 8 | 0 | 0 | 7 |
 | theming | 17 | 6 | 11 | 0 | 0 |
-| users | 22 | 21 | 0 | 1 | 0 |
-| all | 529 | 411 | 20 | 30 | 68 |
+| users | 22 | 22 | 0 | 0 | 0 |
+| all | 529 | 446 | 20 | 0 | 63 |
 
-What the last two columns mean:
+What is left and why: bluetooth (26) no adapter in either machine; network (14) devices the machine does not have and wifi; printers (2) contact a device; Flatpak (11), system (7), nix (1), apparmor (2: `apparmor_notifications_enable` needs a login user as principal) need state, jobs or a user session that one call cannot assume. Disks ran on loop devices only; every `act` case of the file ran, but a disk with a mounted file system in use, or a real partition table of a real disk, was never touched. Nix ran with one package (`hello`) in the root profile; no real build. Not checked for effect: niri writes (the daemon cannot write), bluetooth, wifi, printers and scanners with hardware. The ask and `none` cases were checked in the Alpine pass against the daemon's argument rules.
 
-* Changed, not re-run (30): the cases of sections 2 and 3 that are `act` cases (the three ask cases `services-ask-crond-op-155`, `services-ask-serviceaction-394`, `snapshots-ask-restoresnapshot-407` need no execution). Re-running them on the machine is one short run of these identifiers. Two need the fixture of section 4 first (restore, delete), and `apparmor-easyprof-024` was not run with `opt-application`.
-* Not run, by cause: bluetooth (26): no adapter in either machine, the calls time out. Network (18): no wifi device, no wired device of the case's name, no WireGuard support (connect, disconnect, activate cases). Printers (2): `printers-add-006`, `-007` contact a device. Flatpak (11), system (7), snapshots (1), nix (1), apparmor (2): section 4 lists them (state, or the login-user principal for `apparmor_notifications_enable`).
-* Nix is only partly validated: the machine runs nix, but `search` needs the network and the registry cases need the system registry file; answers were accepted as root and as the user, not with a real package build or a real generation history.
-* Disks beyond loop devices: every disk case ran on a loop device, never on a real disk with a partition table, a mounted file system or a busy device. `disks-format-004` cannot pass until the `-f` defect is fixed.
-* Not checked at all: whether the effect matches the request for niri writes (the daemon cannot write), bluetooth, wifi, printers and scanners with real hardware.
-* The ask and `none` cases were checked in the Alpine pass against the daemon's argument rules, not on FeralOS; only their service and snapshot wording was updated here.
+Before: 411 accepted, 20 defects, 30 changed and not re-run, 68 not run. After: 446 accepted, 20 defects, 0 not re-run, 63 not run. Not validated by a run on any machine: 63 of 529 (12 percent); not accepted for a daemon reason: 20 (4 percent).
 
-## 6. Verdict on freezing `data/cases/test.jsonl`
+## 7. Verdict on freezing `data/cases/test.jsonl`
 
-No case of the held-out file is known to be wrong now: every answer the machine refused for a reason about FeralOS was rewritten, and what remains refused is a listed daemon defect (14 test cases, 6 dev cases, 20 in all) or a state or hardware gap. The file can be frozen with that gap stated, on two conditions that cost little:
+No case of the held-out file is known to be wrong. Every changed case now has been executed on a real installed FeralOS: 31 accepted with the effect checked by an independent command, 2 rejected for a daemon defect (`apparmor-cleanprof-137`, `apparmor-easyprof-024`; the second is new and is on the held-out list), 3 ask cases that need no run. Three cases were rewritten again because the machine disproved them (`services-restart-072`, `disks-format-080`, `disks-format-004`); the held-out one is `disks-format-004` (ext4 became btrfs, the same module, kind and request form).
 
-1. Re-run the 30 changed `act` cases once on the FeralOS machine, with the snapshot and configuration fixture of section 4, before the hash is recorded. They are rewrites made from evidence, not from a run.
-2. Record the lists of section 4 next to the hash, so that a later run on the real system expects those failures. The 14 test cases of the defect list: `disks-format-004`, `firewall-defaultzone-003`, `-004`, `niri-section-011`, `-013`, `theming-apply-601`, `-602`, `-603`, `theming-get-005`, `-006`, `-007`, `-008`, `-011`, `apparmor-cleanprof-019`.
+The file can be frozen now, with the conditions that cost nothing:
 
-About 18 percent of the `act` cases (98 of 529: 30 changed, 68 not runnable) are unvalidated by execution; that is coverage, not a known fault. The rule about a changed test file after the freeze (a new hash in its own commit) is untouched.
+1. Record `data/cases/test-expected-daemon-failures.txt` (14 cases) next to the hash, so that a later run on the real system expects those rejections and counts any other rejection as a case fault. `data/cases/test.sha256` was not created here; the hash is recorded by whoever freezes, in its own commit, after this branch is merged.
+2. State the coverage gap: 63 `act` cases are not validated by a run (hardware, state or session), and 20 are rejected for daemon defects that the owner of the daemon can fix; fixing them turns those 20 into accepted cases without any change to the files.
+
+Open question left with the owner of the daemon, not a case question: whether `init_btrbk_config` should write the FeralOS layout (finding 3), and whether `prune_generations` should answer an empty preview for a user without a profile (finding 6).

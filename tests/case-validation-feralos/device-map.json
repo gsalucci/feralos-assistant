@@ -1,0 +1,7 @@
+{
+  "/dev/sdb": "/dev/loop1", "/dev/sdb1": "/dev/loop1p1", "/dev/sdb2": "/dev/loop1p2",
+  "/dev/sdc": "/dev/loop2", "/dev/sdc1": "/dev/loop2p1",
+  "/dev/sdd": "/dev/loop3", "/dev/sdd1": "/dev/loop3p1", "/dev/sdd2": "/dev/loop3p2",
+  "/dev/sda": "/dev/loop4", "/dev/sda2": "/dev/loop4p2",
+  "/dev/nvme1n1": "/dev/loop5", "/dev/nvme1n1p1": "/dev/loop5p1", "/dev/nvme1n1p2": "/dev/loop5p2"
+}

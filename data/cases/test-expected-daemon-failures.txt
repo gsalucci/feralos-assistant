@@ -1,0 +1,14 @@
+firewall-defaultzone-003 # set_default_firewall_zone passes --permanent with --set-default-zone, firewalld 2.4.1 refuses
+firewall-defaultzone-004 # same defect
+niri-section-011 # niri writes: string values written as bare words, xcursor-size written as size, KDL version 2 only
+niri-section-013 # same defect
+theming-apply-601 # wayle [styling] has no palette on a fresh desktop
+theming-apply-602 # same
+theming-apply-603 # same
+theming-get-005 # same
+theming-get-006 # same
+theming-get-007 # same
+theming-get-008 # same
+theming-get-011 # same
+apparmor-cleanprof-019 # aa-cleanprof is run without -s and asks a question, needs a terminal
+apparmor-easyprof-024 # policy_groups always fail: the groups use @{APPNAME}, the daemon has no template variable argument
