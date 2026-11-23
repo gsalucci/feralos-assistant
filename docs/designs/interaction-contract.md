@@ -768,7 +768,9 @@ Defences, each one a property of the code, each with a test:
 5. **Secrets never reach the model, a log or saved state.** Passwords and keys are asked for by code in a
    separate hidden prompt after the action is chosen. A secret can also be typed into the request. Code
    therefore redacts the request, before the model sees the text and before anything is logged, whenever any
-   of its lines holds a secret cue word. A line is first folded, in this order: (a) compatibility folding; (b) every combining mark removed; (c) every
+   of its lines holds a secret cue word. Redaction reads the lines of input hygiene step (b) (the raw message split at line
+   breaks), **before** step (c) removes control characters, so a control character is still there for the fold below to
+   replace and for reading (5) to remove; it is never merged away first. A line is folded, in this order: (a) compatibility folding; (b) every combining mark removed; (c) every
    other invisible character (zero-width, format, direction and control characters) replaced by a space, so that it
    separates words as the space it stands for (a zero-width space between `wifi` and `pin` is a word break); (d) the
    words and their parts are cut and the case boundaries are marked, on this text, **before any letter is lowercased**,
@@ -824,7 +826,7 @@ Defences, each one a property of the code, each with a test:
    language is a stated limit below. The cost: an ordinary word that begins with a short stem ("keyboard", "passage",
    "ping", "pin the window", "author", "credit") is a cue word and costs one question, which is accepted; a miss leaks.
    The command `evalrun dialogue redaction-census` prints how many request texts the rule changes (a result, not a
-   rule). Named tests: each of `pAsS`, `PsK`, `cReD`, `aUth`, `kEys`, a kappa, a hooked k and a small-capital p
+   rule). Named tests: `set my<U+001B>pin to 4821` and `my<U+0001>pin is 4821` leave no `4821` in the model prompt, any screen and the log; `pa<U+0001>ss is Zq7canaryKv4` the same; each of `pAsS`, `PsK`, `cReD`, `aUth`, `kEys`, a kappa, a hooked k and a small-capital p
    written in place of the Latin letter, each followed by "is Zq7canaryKv4", leaves no byte of the secret in the model
    prompt, the second reading's input, any screen and the log; the word `pa` / `ss` on two lines and `k` / `e` / `y`
    on three do the same; `alpine`, `spinning`, `monkey` and `mapping` change no request. An argument name is tested by the
@@ -907,7 +909,9 @@ Defences, each one a property of the code, each with a test:
    plus line feed (one break), vertical tab, form feed, U+0085, U+2028 and U+2029; (c) in each line, control
    characters (including tab, which becomes a space) are removed and the line is trimmed; (d) a line is
    non-empty when characters other than whitespace remain. Splitting always comes before control-character
-   removal, so no separator can be removed and merge two lines. Named tests: a message of two lines joined
+   removal, so no separator can be removed and merge two lines. Secret redaction (item 5) reads the lines before step (c), not after it: it needs the control
+   characters, which it replaces by a space in one reading and removes in another, so `set my<U+001B>pin to 4821` and
+   `my<U+0001>pin is 4821` find `pin` and redact `4821`, and `pa<U+0001>ss` is found by reading (5). Named tests: a message of two lines joined
    by each separator above in turn is two lines in every build, and the line 2 read goes to "Confirm". A multi-line paste is handled line by line:
    each non-empty line is a candidate request on its own, read and grounded only against that line. A line
    yields a candidate when it is not "out of scope" (a line the router declines yields one when its best module
