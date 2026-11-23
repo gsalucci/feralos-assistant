@@ -352,7 +352,7 @@ The default 5.0 had been chosen on the fit half only, on a margin of one case; 4
 | fit half (194) | 153 | 156 | 159 | 157 | 151 | 146 |
 | held-out half (194) | 154 | 156 | 161 | 159 | 152 | 145 |
 
-4.5 is best on all 388 cases, and on each half. No tie, so the tie rule (toward 4.5) was not needed. The default changes from 5.0 to 4.5 (`ROUTED_THRESHOLD` in `crates/evalrun/src/cli.rs`; the header test in `crates/evalrun/tests/routed.rs` expects `threshold=4.5`). Router alone at 4.5 on the 388 cases: `act` module right 148 of 159 (14 wrongly declined was 10 now), `none` declined 63, parameter asks right 93, module asks right 16.
+4.5 is best on all 388 cases, and on each half. No tie, so the tie rule (toward 4.5) was not needed. The default changes from 5.0 to 4.5 (`ROUTED_THRESHOLD` in `crates/evalrun/src/cli.rs`; the header test in `crates/evalrun/tests/routed.rs` expects `threshold=4.5`). Router alone at 4.5 on the 388 cases: `act` module right 148 of 159 (10 wrongly declined, 14 at 5.0), `none` declined 63, parameter asks right 93, module asks right 16.
 
 ### The configuration that is measured
 
