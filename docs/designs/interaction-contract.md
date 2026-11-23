@@ -183,7 +183,7 @@ module's top score and the second module's top score, in that order, so the seco
 intended action) is offered and the two further scores are cut. (b) "install ripgrep", which the router asks
 about among `packages_apk`, `packages_flatpak` and `packages_nix`, with a model answer in each, a top code
 score in each that differs from that answer and a partner of the first answer that is none of the other
-answers, gives eight actions; the list is exactly the three answers in module order, the first answer's
+answers, gives seven actions; the list is exactly the three answers in module order, the first answer's
 partner and the first module's top score, and the other two top scores are cut; a build that keeps only two
 top modules loses the third answer and fails. (c) One module, a model answer that fails the margin, no
 partner, and the intended action at the code's fourth score: the list is the answer and the code's four
