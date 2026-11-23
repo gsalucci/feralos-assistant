@@ -47,10 +47,9 @@ unamended part disagree, the amended text wins and the unamended part is a defec
   action" or "every action on the list" attributes by the proposed action in this way, and the list command and the held-out check both
   scan the certain candidates of all requests, not only those whose gold is the action. An action is listed only when all of these hold, counted over **distinct wordings**: zero wrong certain
   candidates, counted per request (one wrong certain request inside a wording is one wrong certain candidate), on the development requests and on the threshold half of the unseen wordings ("Unseen wording"); at
-  least 60 **counted wordings** (a wording with at least one certain request, thinned as below); zero errors in `n` independent
-  observations bounds the true wrong rate near `3/n` (5% at 95% confidence for 60), and that holds only for independent observations, so the count is thinned: wordings are taken in the bytewise
-  order of their normalised forms, and one is counted only when its distance in words (insertions, deletions, substitutions) to every wording already counted is at least `min(3, the word count of the shorter of the two)`;
-  sixty fillers on one request ("turn wifi on now", "turn wifi on today") are one observation. The thinning is conservative and can leave a real action short, which is the safe side;
+  least 60 **counted wordings** (a wording with at least one certain request, thinned as below). The 60 is a coverage floor and **no bound on the wrong rate**: the development wordings are the ones the router tables were written against and the threshold half is the one the certainty margin was fitted on, so zero wrong there is true by construction. The only independent evidence is the held-out check of "How it is measured": zero wrong in `n` independent counted held-out wordings bounds the true wrong rate near `3/n` at 95% confidence, which is about 26% for the 10 of today and 5% only at 60 held-out wordings; the report prints that bound beside every listed action and nothing in this document claims a better one. The count is thinned so that it measures coverage and not padding. Each wording is first **reduced** to the words the router and the templates know (the cue words, slot names and router table words of the language pack, in their order); words outside that vocabulary change nothing the router sees, so they are dropped. Wordings are then taken in the bytewise
+  order of their normalised forms, and one is counted only when its reduced form differs from the reduced form of every wording already counted by a distance in words (insertions, deletions, substitutions) of at least `min(3, the word count of the shorter of the two reduced forms)`, and an empty reduced form is never counted;
+  sixty fillers on one request ("turn wifi on now", "turn wifi on today") and sixty three-word tails of unknown words ("turn wifi on quickly right now", "turn wifi on slowly later today") reduce to one form and are one observation. The thinning is conservative and can leave a real action short, which is the safe side;
   at least 10 counted wordings on the threshold half of the unseen wordings (thinned within that half the same way); and
   the action is not named in `data/runs-unconfirmed-ineligible.json` (see "Dangerous but not marked"). The
   figures 60 and 10 are in `data/runs-unconfirmed-rule.json`, which the list command reads and the owner alone
@@ -755,9 +754,9 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   output, and the output lists exactly the actions that meet the rule of "Settings" (zero wrong certain candidates
   as that section defines them, at least 60 counted wordings, at least 10 on the unseen threshold half, not
   ineligible) and no others; a test feeds it measurements in which one action has one wrong certain candidate, one
-  has 59 distinct wordings, one has 60 near-duplicate wordings that differ only in their values, one has 60 requests that differ only in case, punctuation, spacing or a politeness word, one has 60 filler-word variants of one request ("turn wifi on now", "turn wifi on today"), one has a wording whose requests differ only in a value and one of them is wrong, one has a right
+  has 59 distinct wordings, one has 60 near-duplicate wordings that differ only in their values, one has 60 requests that differ only in case, punctuation, spacing or a politeness word, one has 60 filler-word variants of one request ("turn wifi on now", "turn wifi on today"), one has 60 requests padded with three different words outside the router vocabulary each ("turn wifi on quickly right now", "turn wifi on slowly later today"), one has a wording whose requests differ only in a value and one of them is wrong, one has a right
   action name with a wrong value in the role of a second argument, one is ineligible with a perfect measurement,
-  and one was never certain, and requires all nine to be absent; it reads no held-out wording (a test makes the
+  and one was never certain, and requires all ten to be absent; a further test builds an action with 50 development wordings and 10 threshold-half wordings, all right, and checks that the report prints the held-out bound (about 26% for 10) and no 5% figure; it reads no held-out wording (a test makes the
   held-out file unreadable to it). A change in any running part of the measurement identity empties the list at start (a
   test edits one cue word, loads another language pack, swaps the weights file, changes `data/tools.json`); the assistant cannot compute the admission
   parts, so a changed request file or source file is tested on the list command instead: it writes output whose recorded identity differs from the one before.
@@ -851,8 +850,8 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
    or not, gives zero calls until its typed string is given, under both policy values, and "do it" never
    confirms it; this includes the actions added by "Dangerous but not marked", once the owner has decided.
 15. The list is reproducible: the list command, run on the recorded measurements, writes the same
-   `data/runs-unconfirmed.json` twice; the nine absent cases of "How it is measured" (one wrong certain candidate,
-   59 distinct wordings, 60 near-duplicates, 60 case-punctuation-politeness variants, 60 filler-word variants, a wording holding one wrong value request, a wrong value in the right action, an ineligible action, never
+   `data/runs-unconfirmed.json` twice; the ten absent cases of "How it is measured" (one wrong certain candidate,
+   59 distinct wordings, 60 near-duplicates, 60 case-punctuation-politeness variants, 60 filler-word variants, 60 three-word padded tails, a wording holding one wrong value request, a wrong value in the right action, an ineligible action, never
    certain) are not in it; a change of any running part of the measurement identity empties the list at start (every change
    confirmed), and a change of an admission part changes the identity the list command records; the list file holds none of the ten ineligible actions; the check on the held-out half finds 0
    wrong certain candidates for every listed action.
