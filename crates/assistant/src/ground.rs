@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use unicode_security::confusable_detection::skeleton;
 
-use crate::catalog::{ActionInfo, ArgInfo, Args, Catalog, Class, Kind};
+use crate::catalog::{ActionInfo, ArgInfo, Args, Catalog, Class, Kind, Valid};
 use crate::lists::SystemLists;
 use crate::text::{number_tokens, spans, word_range, words_at};
 
@@ -82,7 +82,16 @@ fn ground_number(
         let Some(e) = listed(es, v) else {
             return G::No;
         };
-        let sp = spans(line, &e.name);
+        // a listed number (a user's number) is said by the user's name or by the number itself
+        let mut sp = spans(line, &e.name);
+        if sp.is_empty() {
+            let t = e.value.as_u64().map(|n| n.to_string()).unwrap_or_default();
+            sp = number_tokens(line)
+                .into_iter()
+                .filter(|x| x.0 == t)
+                .map(|x| (x.1, x.2))
+                .collect();
+        }
         return if sp.is_empty() {
             G::No
         } else {
@@ -194,6 +203,24 @@ fn ground_settings(keys: &[String], v: &Value, line: &str) -> G {
 }
 
 fn ground_one(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) -> G {
+    let g = ground_kind(arg, v, line, lists);
+    // validity: a value that is in the person's words must also have the shape the parameter has
+    if let (G::Yes(val, _), Some(Valid::Shape(s))) = (&g, &arg.valid) {
+        let all_ok = match val {
+            Value::String(x) => crate::shape::ok(s, x),
+            Value::Array(items) => items
+                .iter()
+                .all(|i| i.as_str().is_some_and(|x| crate::shape::ok(s, x))),
+            _ => false,
+        };
+        if !all_ok {
+            return G::No;
+        }
+    }
+    g
+}
+
+fn ground_kind(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) -> G {
     if arg.secret {
         return G::No;
     }

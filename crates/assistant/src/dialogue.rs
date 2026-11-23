@@ -79,6 +79,12 @@ pub trait Proposer {
     fn propose(&mut self, module: &str, request: &str) -> Proposal;
 }
 
+/// The second, independent reading of a request: the 142 actions ranked by a small embedding model
+/// against their sentences, best first. `None` when the ranking is not available.
+pub trait Ranker {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>>;
+}
+
 /// ursine's side: runs one typed action as the logged-in person and returns what it said.
 pub trait Ursine {
     fn execute(&mut self, call: &Call) -> Result<String, String>;
@@ -98,6 +104,22 @@ pub struct Params {
     /// Measurement only: every non-destructive change runs unconfirmed under `destructive_only`,
     /// whatever the list says.
     pub unconfirmed_all: bool,
+    /// The embedding reading: the model's action must be among the first `embed_top` actions of the
+    /// embedding ranking to be certain (0: the reading is not used).
+    pub embed_top: usize,
+    /// A declined request is a choice (not out of scope) when the router's best score is at least this.
+    pub oos_floor: f64,
+    pub reads: ReadPolicy,
+}
+
+/// Whether a read runs directly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadPolicy {
+    /// Every read runs directly when certain (the plan as reviewed).
+    Direct,
+    /// Under `destructive_only` a read runs directly only when its action is on the measured list
+    /// (`runs-unconfirmed.json`); otherwise its sentence is shown for a confirmation.
+    Listed,
 }
 
 /// What a request does that the router declines (its best score is under the threshold).
@@ -155,8 +177,11 @@ impl Default for Params {
             margin: 1,
             mutant: Mutant::None,
             confirm: ConfirmPolicy::DestructiveOnly,
-            decline: Decline::OutOfScope,
+            decline: Decline::Choose,
             unconfirmed_all: false,
+            embed_top: 1,
+            oos_floor: 3.0,
+            reads: ReadPolicy::Direct,
         }
     }
 }
@@ -258,9 +283,44 @@ pub struct Dialogue<'a> {
     proposer: Box<dyn Proposer + 'a>,
     ursine: Box<dyn Ursine + 'a>,
     lists: SharedLists,
+    ranker: Option<Box<dyn Ranker + 'a>>,
     form: Form<'a>,
     mode: Mode,
     rounds: u32,
+    // what may run unconfirmed, and what ran
+    now: u64,
+    model_identity: String,
+    state_dir: Option<std::path::PathBuf>,
+    override_list: Option<BTreeSet<String>>,
+    in_force: Rc<RefCell<BTreeSet<String>>>,
+    list_id: String,
+    markers: crate::unconf::Markers,
+    runs: Vec<Run>,
+    audit: Vec<Audit>,
+    changes: Vec<(u64, bool)>,
+    last_change: Option<Call>,
+    removed_now: BTreeSet<String>,
+}
+
+/// One unconfirmed change that ran, numbered for the session ("wrong run 2").
+#[derive(Debug, Clone)]
+struct Run {
+    n: usize,
+    action: String,
+    removed: bool,
+    audit_id: u64,
+}
+
+/// One line of the audit log: what was shown, who confirmed it, the outcome. The request text is
+/// not kept here (the redaction of the request belongs to step 3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Audit {
+    pub id: u64,
+    pub sentence: String,
+    /// `unconfirmed: listed` with the policy and the list identity, `do it`, `typed string`, or `read`.
+    pub how: String,
+    pub outcome: String,
+    pub readback_ran: bool,
 }
 
 /// Unsuccessful rounds in a row after which the guided form is offered.
@@ -295,26 +355,119 @@ impl<'a> Dialogue<'a> {
             params,
             proposer,
             ursine,
+            ranker: None,
             form: Form::new(cat, Box::new(shared.clone()), RenderOptions::default()),
             lists: shared,
             mode: Mode::Idle,
             rounds: 0,
+            now: 0,
+            model_identity: String::new(),
+            state_dir: None,
+            override_list: None,
+            in_force: Rc::new(RefCell::new(BTreeSet::new())),
+            list_id: String::new(),
+            markers: crate::unconf::Markers::builtin(),
+            runs: Vec::new(),
+            audit: Vec::new(),
+            changes: Vec::new(),
+            last_change: None,
+            removed_now: BTreeSet::new(),
         };
-        d.set_unconfirmed(None);
+        d.install_direct_rule();
+        d.refresh_list();
         d
     }
 
-    /// Which non-destructive changes run unconfirmed under `destructive_only`: the data file's list,
-    /// or the list given here (measurement and tests).
+    /// The model the installed list must have been measured with (its identity string).
+    pub fn set_model_identity(&mut self, model: &str) {
+        self.model_identity = model.to_string();
+        self.refresh_list();
+    }
+
+    /// Where the exclusion file lives (`runs-unconfirmed-removed.json`); checked writable at start.
+    pub fn set_state_dir(&mut self, dir: &std::path::Path) {
+        self.state_dir = Some(dir.to_path_buf());
+        self.refresh_list();
+    }
+
+    pub fn audit(&self) -> &[Audit] {
+        &self.audit
+    }
+
+    /// The list in force now: the installed list when its running parts match this machine's, minus
+    /// the removals for it; a list given by `set_unconfirmed` (measurement and tests) replaces it.
+    pub fn list_in_force(&self) -> BTreeSet<String> {
+        self.in_force.borrow().clone()
+    }
+
+    fn running_parts(&self) -> std::collections::BTreeMap<String, String> {
+        identity_parts(&self.params, &self.model_identity)
+    }
+
+    fn refresh_list(&mut self) {
+        let running = self.running_parts();
+        self.list_id = crate::unconf::list_identity(&running);
+        let list = match &self.override_list {
+            Some(l) => l.clone(),
+            None => {
+                let installed = crate::unconf::installed_list(RUNS_UNCONFIRMED, &running);
+                let file = self
+                    .state_dir
+                    .as_ref()
+                    .map(|d| d.join("runs-unconfirmed-removed.json"));
+                let mut l = crate::unconf::in_force(&installed, file.as_deref(), &self.list_id);
+                // a state directory the person cannot write to makes the list empty
+                if let Some(d) = &self.state_dir {
+                    if std::fs::metadata(d)
+                        .map(|m| m.permissions().readonly() || !m.is_dir())
+                        .unwrap_or(true)
+                    {
+                        l.clear();
+                    }
+                }
+                l
+            }
+        };
+        let mut l = list;
+        for a in &self.removed_now {
+            l.remove(a);
+        }
+        *self.in_force.borrow_mut() = l;
+    }
+
+    /// Measurement and tests: replace the installed list by this one (`None`: the installed list).
     pub fn set_unconfirmed(&mut self, list: Option<BTreeSet<String>>) {
-        let list = list.unwrap_or_else(runs_unconfirmed_list);
-        let (policy, all) = (self.params.confirm, self.params.unconfirmed_all);
+        self.override_list = list;
+        self.refresh_list();
+    }
+
+    /// The one rule that says which actions run without a confirmation when complete: reads (all of
+    /// them, or only the listed ones under `ReadPolicy::Listed`), and under `destructive_only` the
+    /// listed non-destructive changes. The list is read live, so a removal holds from the next request.
+    fn install_direct_rule(&mut self) {
+        let (policy, all, reads) = (
+            self.params.confirm,
+            self.params.unconfirmed_all,
+            self.params.reads,
+        );
+        let list = self.in_force.clone();
         self.form.set_direct(Rc::new(move |a: &ActionInfo| {
-            a.read_only
-                || (policy == ConfirmPolicy::DestructiveOnly
-                    && !a.destructive
-                    && (all || list.contains(&a.name)))
+            direct_rule(policy, all, reads, &list.borrow(), a)
         }));
+    }
+
+    fn runs_direct(&self, a: &ActionInfo) -> bool {
+        direct_rule(
+            self.params.confirm,
+            self.params.unconfirmed_all,
+            self.params.reads,
+            &self.in_force.borrow(),
+            a,
+        )
+    }
+
+    pub fn set_ranker(&mut self, r: Box<dyn Ranker + 'a>) {
+        self.ranker = Some(r);
     }
 
     pub fn set_lists(&mut self, lists: Box<dyn SystemLists>) {
@@ -329,6 +482,12 @@ impl<'a> Dialogue<'a> {
 
     /// One message of the person; `now` is seconds on a clock the caller owns.
     pub fn message(&mut self, raw: &str, now: u64) -> Reply {
+        self.now = now;
+        if matches!(self.mode, Mode::Idle) {
+            if let Some(which) = self.parse_wrong_run(raw) {
+                return self.wrong_run(which, now);
+            }
+        }
         let mode = std::mem::replace(&mut self.mode, Mode::Idle);
         match mode {
             Mode::Guided => self.forward(raw, now, false, true),
@@ -367,6 +526,78 @@ impl<'a> Dialogue<'a> {
                 self.request(raw, now)
             }
         }
+    }
+
+    /// "wrong run" or "wrong run 2": `Some(None)` bare, `Some(Some(n))` numbered.
+    fn parse_wrong_run(&self, raw: &str) -> Option<Option<usize>> {
+        let t = raw.trim().to_lowercase();
+        let phrase = self.cat.say("word_wrong_run", &[]);
+        let rest = t.strip_prefix(&phrase)?.trim();
+        if rest.is_empty() {
+            return Some(None);
+        }
+        rest.parse::<usize>()
+            .ok()
+            .filter(|n| n.to_string() == rest)
+            .map(Some)
+    }
+
+    /// The person says an unconfirmed change was wrong: its action leaves the list in force at once,
+    /// the exclusion file holds it, and the audit log keeps the case.
+    fn wrong_run(&mut self, which: Option<usize>, now: u64) -> Reply {
+        let cat = self.cat;
+        let open: Vec<usize> = self
+            .runs
+            .iter()
+            .filter(|r| !r.removed)
+            .map(|r| r.n)
+            .collect();
+        let n = match (which, open.as_slice()) {
+            (_, []) => return Reply::new(Tag::Info, cat.say("wrong_run_none", &[])),
+            (Some(n), _) if open.contains(&n) => n,
+            (Some(_), _) => return Reply::new(Tag::Info, cat.say("wrong_run_none", &[])),
+            (None, [one]) => *one,
+            (None, many) => {
+                let list: Vec<String> = many
+                    .iter()
+                    .map(|n| format!("{n}: {}", self.runs[n - 1].action))
+                    .collect();
+                return Reply::new(
+                    Tag::Info,
+                    cat.say("wrong_run_which", &[("list", &list.join("; "))]),
+                );
+            }
+        };
+        let (action, audit_id) = {
+            let r = &mut self.runs[n - 1];
+            r.removed = true;
+            (r.action.clone(), r.audit_id)
+        };
+        self.removed_now.insert(action.clone());
+        let mut text = cat.say("wrong_run_done", &[("action", &action)]);
+        if let Some(d) = self.state_dir.clone() {
+            if crate::unconf::append_removal(
+                &d.join("runs-unconfirmed-removed.json"),
+                &action,
+                now,
+                &self.list_id,
+                audit_id,
+            )
+            .is_err()
+            {
+                text.push_str(&format!("\n{}", cat.say("wrong_run_unsaved", &[])));
+            }
+        }
+        self.refresh_list();
+        let id = self.audit.len() as u64 + 1;
+        self.audit.push(Audit {
+            id,
+            sentence: format!("wrong run {n} of audit entry {audit_id}: {action}"),
+            how: "reported by the person".into(),
+            outcome: "removed from the list in force".into(),
+            readback_ran: false,
+        });
+        Reply::new(Tag::Info, text)
     }
 
     fn open_guided(&mut self) -> Reply {
@@ -456,6 +687,17 @@ impl<'a> Dialogue<'a> {
         let cat = self.cat;
         let info = cat.action(&call.action).expect("a known action");
         let read = info.read_only;
+        if !read
+            && self
+                .changes
+                .iter()
+                .filter(|(t, _)| self.now.saturating_sub(*t) < crate::unconf::WINDOW_SECONDS)
+                .count()
+                >= crate::unconf::CHANGES_PER_MINUTE
+        {
+            // over the rate limit: nothing runs and nothing is queued
+            return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
+        }
         let result = self.ursine.execute(&call);
         let framed = |r: &Result<String, String>| match r {
             Ok(t) => frame(t),
@@ -489,6 +731,52 @@ impl<'a> Dialogue<'a> {
             (false, false) => Tag::RunChange,
             _ => Tag::Executed,
         };
+        let readback_ran =
+            !read && result.is_ok() && matches!(info.readback, Some(ReadbackSpec::Read(_)));
+        let audit_id = self.audit.len() as u64 + 1;
+        let policy = if self.params.confirm == ConfirmPolicy::DestructiveOnly {
+            "destructive_only"
+        } else {
+            "every_change"
+        };
+        let how = match (read, confirmed, info.destructive) {
+            (true, false, _) => "read".to_string(),
+            (false, false, _) => format!(
+                "unconfirmed: listed, policy {policy}, list {}",
+                self.list_id
+            ),
+            (_, true, true) => "typed string".to_string(),
+            (_, true, false) => "do it".to_string(),
+        };
+        self.audit.push(Audit {
+            id: audit_id,
+            sentence: cat.render(&call, &self.opts()),
+            how,
+            outcome: if result.is_ok() {
+                "ok".into()
+            } else {
+                "refused".into()
+            },
+            readback_ran,
+        });
+        if !read {
+            self.changes.push((self.now, !confirmed));
+            self.last_change = Some(cat.complete(&call));
+            self.form.note_executed(&call);
+            if !confirmed {
+                let n = self.runs.len() + 1;
+                self.runs.push(Run {
+                    n,
+                    action: call.action.clone(),
+                    removed: false,
+                    audit_id,
+                });
+                text.push_str(&format!(
+                    "\n{}",
+                    cat.say("wrong_run_hint", &[("n", &n.to_string())])
+                ));
+            }
+        }
         let mut r = Reply::new(tag, text);
         r.call = Some(call.clone());
         r.executed.push(call);
@@ -526,12 +814,17 @@ impl<'a> Dialogue<'a> {
     // ---- a request
 
     fn request(&mut self, raw: &str, now: u64) -> Reply {
+        self.now = now;
+        self.refresh_list();
         let lines = split_lines(raw);
         match lines.len() {
             0 => Reply::new(Tag::Info, self.cat.say("nothing_to_do", &[])),
             1 => {
                 let v = self.analyze(&lines[0], None);
-                self.state_of(v, false, &[], now)
+                // a line that looks pasted (a date, a log level, a stack frame, very long) is
+                // handled like a multi-line paste: nothing from it runs without a confirmation
+                let marked = self.markers.marked(&lines[0]);
+                self.state_of(v, marked, if marked { &[1] } else { &[] }, now)
             }
             _ => self.paste(&lines, now),
         }
@@ -615,7 +908,7 @@ impl<'a> Dialogue<'a> {
         let mut tops = tops;
         if tops.is_empty() {
             let best = ranked.first().map_or(0.0, |r| r.1);
-            if self.params.decline == Decline::OutOfScope || best < 1.0 {
+            if self.params.decline == Decline::OutOfScope || best < self.params.oos_floor {
                 return Verdict::OutOfScope(self.nearest(line));
             }
             declined = true;
@@ -636,7 +929,20 @@ impl<'a> Dialogue<'a> {
             .collect();
         let req = Scorer::request_words(cat, line);
         let idx: Vec<Option<usize>> = answers.iter().map(|a| a.as_ref().map(|x| x.0)).collect();
-        let list = build_list(cat, &self.scorer, &req, &tops, &idx);
+        // the embedding reading, when there is one: action indexes, best first
+        let ranker_present = self.ranker.is_some();
+        let emb: Vec<usize> = self
+            .ranker
+            .as_mut()
+            .and_then(|r| r.rank(line))
+            .map(|names| {
+                names
+                    .iter()
+                    .filter_map(|n| cat.actions().iter().position(|a| a.name == *n))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let list = build_list(cat, &self.scorer, &req, &tops, &idx, &emb);
         let opt_of = |i: usize| -> Opt {
             let proposed = answers
                 .iter()
@@ -671,8 +977,12 @@ impl<'a> Dialogue<'a> {
                 .ranked(cat, m, &req)
                 .first()
                 .map_or(0, |&t| self.scorer.score(t, &req));
+            let embed_ok = self.params.embed_top == 0
+                || !ranker_present
+                || emb.iter().take(self.params.embed_top).any(|e| e == i);
             let passes = !self.scorer.in_pair(*i)
-                && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin);
+                && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
+                && embed_ok;
             if passes {
                 return one(self, *i);
             }
@@ -711,9 +1021,32 @@ impl<'a> Dialogue<'a> {
             action: o.action.clone(),
             args: ev.sent,
         };
-        let screen = self.form.begin(call, ev.fill, multi, now);
+        // a change that would run unconfirmed goes to the confirmation instead when it repeats the
+        // last change that ran, or when the rate limit of unconfirmed changes is reached
+        let info = self.cat.action(&call.action).expect("a known action");
+        let mut note = None;
+        let mut force = multi;
+        if !info.read_only && ev.fill.is_empty() && self.runs_direct(info) {
+            let full = self.cat.complete(&call);
+            if self.last_change.as_ref() == Some(&full) {
+                force = true;
+            }
+            let recent = self
+                .changes
+                .iter()
+                .filter(|(t, un)| *un && now.saturating_sub(*t) < crate::unconf::WINDOW_SECONDS)
+                .count();
+            if recent >= crate::unconf::UNCONFIRMED_PER_MINUTE {
+                force = true;
+                note = Some(self.cat.say("limit_unconfirmed", &[]));
+            }
+        }
+        let screen = self.form.begin(call, ev.fill, force, now);
         self.form.set_bad(self.rounds);
         let mut r = self.after_form(screen, multi, false, false);
+        if let Some(n) = note {
+            r.text = format!("{n}\n{}", r.text);
+        }
         if let Some(n) = line_no.or(o.line_no).filter(|_| multi) {
             r.text = format!(
                 "{}\n{}",
@@ -837,4 +1170,69 @@ fn frame(text: &str) -> String {
 /// The words of the request that no list can say; kept for the callers that report them.
 pub fn request_words(cat: &Catalog, line: &str) -> BTreeSet<String> {
     Scorer::request_words(cat, line)
+}
+
+fn direct_rule(
+    policy: ConfirmPolicy,
+    all: bool,
+    reads: ReadPolicy,
+    list: &BTreeSet<String>,
+    a: &ActionInfo,
+) -> bool {
+    let listed = all || list.contains(&a.name);
+    if a.read_only {
+        policy == ConfirmPolicy::EveryChange || reads == ReadPolicy::Direct || listed
+    } else {
+        policy == ConfirmPolicy::DestructiveOnly && !a.destructive && listed
+    }
+}
+
+/// The running parts of the measurement identity for these settings and this model identity.
+pub fn identity_parts(p: &Params, model: &str) -> std::collections::BTreeMap<String, String> {
+    crate::unconf::running_parts(
+        model,
+        &format!(
+            "{} {:?} {:?} {} {}",
+            p.router_threshold, p.ask, p.text, p.margin, p.embed_top
+        ),
+    )
+}
+
+impl Dialogue<'_> {
+    /// Test hook: would this action run without a confirmation under the settings and list in force?
+    pub fn runs_directly_for_test(&self, action: &str) -> bool {
+        self.cat.action(action).is_some_and(|a| self.runs_direct(a))
+    }
+}
+
+/// The embedding ranking read from a file of lines `{"request": ..., "ranking": [action names]}`
+/// (recorded once by `evalrun dialogue embed-record`, replayed).
+#[derive(Clone, Default)]
+pub struct RecordedRanker(pub Rc<RefCell<std::collections::BTreeMap<String, Vec<String>>>>);
+
+impl RecordedRanker {
+    pub fn open(path: &std::path::Path) -> Result<RecordedRanker, String> {
+        let mut map = std::collections::BTreeMap::new();
+        for l in std::fs::read_to_string(path)
+            .map_err(|e| format!("{}: {e}", path.display()))?
+            .lines()
+        {
+            let v: Value = serde_json::from_str(l).map_err(|e| e.to_string())?;
+            if let (Some(r), Some(a)) = (v["request"].as_str(), v["ranking"].as_array()) {
+                map.insert(
+                    r.to_string(),
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect(),
+                );
+            }
+        }
+        Ok(RecordedRanker(Rc::new(RefCell::new(map))))
+    }
+}
+
+impl Ranker for RecordedRanker {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        self.0.borrow().get(request).cloned()
+    }
 }

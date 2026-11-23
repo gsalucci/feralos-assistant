@@ -199,6 +199,7 @@ impl Ursine for Recorder {
 fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
     let mut params = Params::default();
     let (mut proposals, mut lists_path, mut script_path) = (None, None, None);
+    let mut rankings: Option<String> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = |what: &str| {
@@ -211,6 +212,7 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
             "--lists" => lists_path = Some(val("--lists")?),
             "--script" => script_path = Some(val("--script")?),
             "--unconfirmed" => params.unconfirmed_all = val("--unconfirmed")? == "all",
+            "--rankings" => rankings = Some(val("--rankings")?),
             "--confirm" => {
                 params.confirm = match val("--confirm")?.as_str() {
                     "every" => crate::dialogue::ConfirmPolicy::EveryChange,
@@ -258,6 +260,11 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         Box::new(lists),
         params,
     );
+    if let Some(p) = rankings {
+        d.set_ranker(Box::new(crate::dialogue::RecordedRanker::open(
+            std::path::Path::new(&p),
+        )?));
+    }
     let mut now = 0u64;
     let mut hidden = false;
     for raw in script.lines() {

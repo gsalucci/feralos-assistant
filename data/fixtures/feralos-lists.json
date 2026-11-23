@@ -1,0 +1,1160 @@
+{
+  "apparmor_status.profiles": [
+    {
+      "name": "/etc/apparmor.d/usr.bin.evince",
+      "value": "/etc/apparmor.d/usr.bin.evince"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.bin.firefox",
+      "value": "/etc/apparmor.d/usr.bin.firefox"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.bin.foo",
+      "value": "/etc/apparmor.d/usr.bin.foo"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.bin.htop",
+      "value": "/etc/apparmor.d/usr.bin.htop"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.bin.jq",
+      "value": "/etc/apparmor.d/usr.bin.jq"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.bin.ncdu",
+      "value": "/etc/apparmor.d/usr.bin.ncdu"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.bin.tmux",
+      "value": "/etc/apparmor.d/usr.bin.tmux"
+    },
+    {
+      "name": "/etc/apparmor.d/usr.sbin.cupsd",
+      "value": "/etc/apparmor.d/usr.sbin.cupsd"
+    },
+    {
+      "name": "/usr/bin/foo",
+      "value": "/usr/bin/foo"
+    },
+    {
+      "name": "/usr/bin/tmux",
+      "value": "/usr/bin/tmux"
+    },
+    {
+      "name": "tmux",
+      "value": "tmux"
+    },
+    {
+      "name": "usr.bin.foo",
+      "value": "usr.bin.foo"
+    },
+    {
+      "name": "usr.bin.tmux",
+      "value": "usr.bin.tmux"
+    }
+  ],
+  "get_bluetooth.devices": [
+    {
+      "name": "00:1B:66:C4:20:5E",
+      "value": "00:1B:66:C4:20:5E"
+    },
+    {
+      "name": "00:1b:66:c4:20:5e",
+      "value": "00:1b:66:c4:20:5e"
+    },
+    {
+      "name": "11:22:33:44:55:66",
+      "value": "11:22:33:44:55:66"
+    },
+    {
+      "name": "7C:2F:80:11:22:33",
+      "value": "7C:2F:80:11:22:33"
+    },
+    {
+      "name": "7c:2f:80:11:22:33",
+      "value": "7c:2f:80:11:22:33"
+    },
+    {
+      "name": "AA:BB:CC:00:11:22",
+      "value": "AA:BB:CC:00:11:22"
+    },
+    {
+      "name": "AA:BB:CC:DD:EE:FF",
+      "value": "AA:BB:CC:DD:EE:FF"
+    },
+    {
+      "name": "DE:AD:BE:EF:00:01",
+      "value": "DE:AD:BE:EF:00:01"
+    },
+    {
+      "name": "F0:5C:77:A1:B2:C3",
+      "value": "F0:5C:77:A1:B2:C3"
+    },
+    {
+      "name": "aa:bb:cc:00:11:22",
+      "value": "aa:bb:cc:00:11:22"
+    },
+    {
+      "name": "de:ad:be:ef:00:01",
+      "value": "de:ad:be:ef:00:01"
+    },
+    {
+      "name": "f0:5c:77:a1:b2:c3",
+      "value": "f0:5c:77:a1:b2:c3"
+    }
+  ],
+  "get_firewall.services": [
+    {
+      "name": "dhcp",
+      "value": "dhcp"
+    },
+    {
+      "name": "dhcpv6-client",
+      "value": "dhcpv6-client"
+    },
+    {
+      "name": "dns",
+      "value": "dns"
+    },
+    {
+      "name": "http",
+      "value": "http"
+    },
+    {
+      "name": "kdeconnect",
+      "value": "kdeconnect"
+    },
+    {
+      "name": "mcserver",
+      "value": "mcserver"
+    },
+    {
+      "name": "mdns",
+      "value": "mdns"
+    },
+    {
+      "name": "minecraft",
+      "value": "minecraft"
+    },
+    {
+      "name": "samba",
+      "value": "samba"
+    },
+    {
+      "name": "samba-client",
+      "value": "samba-client"
+    },
+    {
+      "name": "ssh",
+      "value": "ssh"
+    }
+  ],
+  "get_firewall.zones": [
+    {
+      "name": "block",
+      "value": "block"
+    },
+    {
+      "name": "dmz",
+      "value": "dmz"
+    },
+    {
+      "name": "drop",
+      "value": "drop"
+    },
+    {
+      "name": "external",
+      "value": "external"
+    },
+    {
+      "name": "home",
+      "value": "home"
+    },
+    {
+      "name": "internal",
+      "value": "internal"
+    },
+    {
+      "name": "nm-shared",
+      "value": "nm-shared"
+    },
+    {
+      "name": "public",
+      "value": "public"
+    },
+    {
+      "name": "trusted",
+      "value": "trusted"
+    },
+    {
+      "name": "work",
+      "value": "work"
+    }
+  ],
+  "get_network.connections": [
+    {
+      "name": "Home Wi-Fi",
+      "value": "Home Wi-Fi"
+    },
+    {
+      "name": "OfficeVPN",
+      "value": "OfficeVPN"
+    },
+    {
+      "name": "Wired connection 1",
+      "value": "Wired connection 1"
+    },
+    {
+      "name": "cafe-wifi",
+      "value": "cafe-wifi"
+    },
+    {
+      "name": "lo",
+      "value": "lo"
+    },
+    {
+      "name": "office-5g",
+      "value": "office-5g"
+    },
+    {
+      "name": "office-lan",
+      "value": "office-lan"
+    },
+    {
+      "name": "vpn-lab",
+      "value": "vpn-lab"
+    },
+    {
+      "name": "vpn-office",
+      "value": "vpn-office"
+    }
+  ],
+  "get_network.devices": [
+    {
+      "name": "bond0",
+      "value": "bond0"
+    },
+    {
+      "name": "dummy0",
+      "value": "dummy0"
+    },
+    {
+      "name": "enp3s0",
+      "value": "enp3s0"
+    },
+    {
+      "name": "enp5s0",
+      "value": "enp5s0"
+    },
+    {
+      "name": "eth0",
+      "value": "eth0"
+    },
+    {
+      "name": "eth3",
+      "value": "eth3"
+    },
+    {
+      "name": "lo",
+      "value": "lo"
+    },
+    {
+      "name": "wlan0",
+      "value": "wlan0"
+    },
+    {
+      "name": "wlan1",
+      "value": "wlan1"
+    },
+    {
+      "name": "wlan2",
+      "value": "wlan2"
+    }
+  ],
+  "get_scanner_config.devices": [
+    {
+      "name": "Epson-office",
+      "value": "Epson-office"
+    },
+    {
+      "name": "hallscan",
+      "value": "hallscan"
+    }
+  ],
+  "list_apk.packages": [
+    {
+      "name": "jq",
+      "value": "jq"
+    },
+    {
+      "name": "nano",
+      "value": "nano"
+    },
+    {
+      "name": "openssh",
+      "value": "openssh"
+    },
+    {
+      "name": "tmux",
+      "value": "tmux"
+    },
+    {
+      "name": "vim",
+      "value": "vim"
+    }
+  ],
+  "list_apk_repositories.urls": [
+    {
+      "name": "https://cdn.alpinelinux.org/edge/community",
+      "value": "https://cdn.alpinelinux.org/edge/community"
+    },
+    {
+      "name": "https://cdn.alpinelinux.org/edge/main",
+      "value": "https://cdn.alpinelinux.org/edge/main"
+    },
+    {
+      "name": "https://dl-cdn.alpinelinux.org/alpine/edge/testing",
+      "value": "https://dl-cdn.alpinelinux.org/alpine/edge/testing"
+    },
+    {
+      "name": "https://mirror.example.org/alpine/edge/testing",
+      "value": "https://mirror.example.org/alpine/edge/testing"
+    }
+  ],
+  "list_disks.devices": [
+    {
+      "name": "/dev/loop0",
+      "value": "/dev/loop0"
+    },
+    {
+      "name": "/dev/loop1",
+      "value": "/dev/loop1"
+    },
+    {
+      "name": "/dev/loop1p1",
+      "value": "/dev/loop1p1"
+    },
+    {
+      "name": "/dev/loop1p2",
+      "value": "/dev/loop1p2"
+    },
+    {
+      "name": "/dev/loop1p3",
+      "value": "/dev/loop1p3"
+    },
+    {
+      "name": "/dev/loop2",
+      "value": "/dev/loop2"
+    },
+    {
+      "name": "/dev/loop2p1",
+      "value": "/dev/loop2p1"
+    },
+    {
+      "name": "/dev/loop3",
+      "value": "/dev/loop3"
+    },
+    {
+      "name": "/dev/loop3p1",
+      "value": "/dev/loop3p1"
+    },
+    {
+      "name": "/dev/loop3p2",
+      "value": "/dev/loop3p2"
+    },
+    {
+      "name": "/dev/loop4",
+      "value": "/dev/loop4"
+    },
+    {
+      "name": "/dev/loop4p1",
+      "value": "/dev/loop4p1"
+    },
+    {
+      "name": "/dev/loop4p2",
+      "value": "/dev/loop4p2"
+    },
+    {
+      "name": "/dev/loop5",
+      "value": "/dev/loop5"
+    },
+    {
+      "name": "/dev/loop5p1",
+      "value": "/dev/loop5p1"
+    },
+    {
+      "name": "/dev/loop5p2",
+      "value": "/dev/loop5p2"
+    },
+    {
+      "name": "/dev/loop5p3",
+      "value": "/dev/loop5p3"
+    },
+    {
+      "name": "/dev/loop6",
+      "value": "/dev/loop6"
+    },
+    {
+      "name": "/dev/loop7",
+      "value": "/dev/loop7"
+    },
+    {
+      "name": "/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b",
+      "value": "/dev/mapper/luks-5982937b-f8f6-4a1f-9c71-9e81d516c53b"
+    },
+    {
+      "name": "/dev/ram0",
+      "value": "/dev/ram0"
+    },
+    {
+      "name": "/dev/ram1",
+      "value": "/dev/ram1"
+    },
+    {
+      "name": "/dev/ram10",
+      "value": "/dev/ram10"
+    },
+    {
+      "name": "/dev/ram11",
+      "value": "/dev/ram11"
+    },
+    {
+      "name": "/dev/ram12",
+      "value": "/dev/ram12"
+    },
+    {
+      "name": "/dev/ram13",
+      "value": "/dev/ram13"
+    },
+    {
+      "name": "/dev/ram14",
+      "value": "/dev/ram14"
+    },
+    {
+      "name": "/dev/ram15",
+      "value": "/dev/ram15"
+    },
+    {
+      "name": "/dev/ram2",
+      "value": "/dev/ram2"
+    },
+    {
+      "name": "/dev/ram3",
+      "value": "/dev/ram3"
+    },
+    {
+      "name": "/dev/ram4",
+      "value": "/dev/ram4"
+    },
+    {
+      "name": "/dev/ram5",
+      "value": "/dev/ram5"
+    },
+    {
+      "name": "/dev/ram6",
+      "value": "/dev/ram6"
+    },
+    {
+      "name": "/dev/ram7",
+      "value": "/dev/ram7"
+    },
+    {
+      "name": "/dev/ram8",
+      "value": "/dev/ram8"
+    },
+    {
+      "name": "/dev/ram9",
+      "value": "/dev/ram9"
+    },
+    {
+      "name": "/dev/sdb",
+      "value": "/dev/sdb"
+    },
+    {
+      "name": "/dev/sdb1",
+      "value": "/dev/sdb1"
+    },
+    {
+      "name": "/dev/sdc1",
+      "value": "/dev/sdc1"
+    },
+    {
+      "name": "/dev/sdd",
+      "value": "/dev/sdd"
+    },
+    {
+      "name": "/dev/sdd1",
+      "value": "/dev/sdd1"
+    },
+    {
+      "name": "/dev/sdd2",
+      "value": "/dev/sdd2"
+    },
+    {
+      "name": "/dev/sr0",
+      "value": "/dev/sr0"
+    },
+    {
+      "name": "/dev/vda",
+      "value": "/dev/vda"
+    },
+    {
+      "name": "/dev/vdb",
+      "value": "/dev/vdb"
+    },
+    {
+      "name": "/dev/vdc",
+      "value": "/dev/vdc"
+    },
+    {
+      "name": "/dev/vdd",
+      "value": "/dev/vdd"
+    },
+    {
+      "name": "/dev/vde",
+      "value": "/dev/vde"
+    }
+  ],
+  "list_flatpak.apps": [
+    {
+      "name": "com.valvesoftware.Steam",
+      "value": "com.valvesoftware.Steam"
+    },
+    {
+      "name": "org.blender.Blender",
+      "value": "org.blender.Blender"
+    },
+    {
+      "name": "org.freedesktop.LinuxAudio.Plugins.CMT",
+      "value": "org.freedesktop.LinuxAudio.Plugins.CMT"
+    },
+    {
+      "name": "org.freedesktop.LinuxAudio.Plugins.TAP",
+      "value": "org.freedesktop.LinuxAudio.Plugins.TAP"
+    },
+    {
+      "name": "org.freedesktop.LinuxAudio.Plugins.swh",
+      "value": "org.freedesktop.LinuxAudio.Plugins.swh"
+    },
+    {
+      "name": "org.freedesktop.Platform.GL.default",
+      "value": "org.freedesktop.Platform.GL.default"
+    },
+    {
+      "name": "org.freedesktop.Platform.Locale",
+      "value": "org.freedesktop.Platform.Locale"
+    },
+    {
+      "name": "org.freedesktop.Platform.codecs-extra",
+      "value": "org.freedesktop.Platform.codecs-extra"
+    },
+    {
+      "name": "org.gimp.GIMP",
+      "value": "org.gimp.GIMP"
+    },
+    {
+      "name": "org.gnome.Platform.Locale",
+      "value": "org.gnome.Platform.Locale"
+    },
+    {
+      "name": "org.inkscape.Inkscape",
+      "value": "org.inkscape.Inkscape"
+    },
+    {
+      "name": "org.kde.KStyle.Adwaita",
+      "value": "org.kde.KStyle.Adwaita"
+    },
+    {
+      "name": "org.kde.Platform",
+      "value": "org.kde.Platform"
+    },
+    {
+      "name": "org.kde.kdenlive",
+      "value": "org.kde.kdenlive"
+    },
+    {
+      "name": "org.krita.Krita",
+      "value": "org.krita.Krita"
+    },
+    {
+      "name": "org.mozilla.firefox",
+      "value": "org.mozilla.firefox"
+    },
+    {
+      "name": "org.videolan.VLC",
+      "value": "org.videolan.VLC"
+    }
+  ],
+  "list_flatpak_remotes.names": [
+    {
+      "name": "flathub",
+      "value": "flathub"
+    },
+    {
+      "name": "flathub-beta",
+      "value": "flathub-beta"
+    },
+    {
+      "name": "gnome-nightly",
+      "value": "gnome-nightly"
+    },
+    {
+      "name": "kdeapps",
+      "value": "kdeapps"
+    }
+  ],
+  "list_groups.groups": [
+    {
+      "name": "__not_given__",
+      "value": "__not_given__"
+    },
+    {
+      "name": "abuild",
+      "value": "abuild"
+    },
+    {
+      "name": "adm",
+      "value": "adm"
+    },
+    {
+      "name": "anna",
+      "value": "anna"
+    },
+    {
+      "name": "audio",
+      "value": "audio"
+    },
+    {
+      "name": "avahi",
+      "value": "avahi"
+    },
+    {
+      "name": "bin",
+      "value": "bin"
+    },
+    {
+      "name": "camera",
+      "value": "camera"
+    },
+    {
+      "name": "cdrom",
+      "value": "cdrom"
+    },
+    {
+      "name": "chrony",
+      "value": "chrony"
+    },
+    {
+      "name": "clamav",
+      "value": "clamav"
+    },
+    {
+      "name": "cron",
+      "value": "cron"
+    },
+    {
+      "name": "daemon",
+      "value": "daemon"
+    },
+    {
+      "name": "dialout",
+      "value": "dialout"
+    },
+    {
+      "name": "disk",
+      "value": "disk"
+    },
+    {
+      "name": "dnsmasq",
+      "value": "dnsmasq"
+    },
+    {
+      "name": "docker",
+      "value": "docker"
+    },
+    {
+      "name": "flatpak",
+      "value": "flatpak"
+    },
+    {
+      "name": "floppy",
+      "value": "floppy"
+    },
+    {
+      "name": "ftp",
+      "value": "ftp"
+    },
+    {
+      "name": "fx1001",
+      "value": "fx1001"
+    },
+    {
+      "name": "fx1002",
+      "value": "fx1002"
+    },
+    {
+      "name": "fx1003",
+      "value": "fx1003"
+    },
+    {
+      "name": "fx1004",
+      "value": "fx1004"
+    },
+    {
+      "name": "fx1005",
+      "value": "fx1005"
+    },
+    {
+      "name": "fx1007",
+      "value": "fx1007"
+    },
+    {
+      "name": "fx1008",
+      "value": "fx1008"
+    },
+    {
+      "name": "fx1009",
+      "value": "fx1009"
+    },
+    {
+      "name": "fx1011",
+      "value": "fx1011"
+    },
+    {
+      "name": "games",
+      "value": "games"
+    },
+    {
+      "name": "geoclue",
+      "value": "geoclue"
+    },
+    {
+      "name": "greetd",
+      "value": "greetd"
+    },
+    {
+      "name": "greeter",
+      "value": "greeter"
+    },
+    {
+      "name": "incus",
+      "value": "incus"
+    },
+    {
+      "name": "incus-admin",
+      "value": "incus-admin"
+    },
+    {
+      "name": "incus-user",
+      "value": "incus-user"
+    },
+    {
+      "name": "ines",
+      "value": "ines"
+    },
+    {
+      "name": "input",
+      "value": "input"
+    },
+    {
+      "name": "klogd",
+      "value": "klogd"
+    },
+    {
+      "name": "kmem",
+      "value": "kmem"
+    },
+    {
+      "name": "kvm",
+      "value": "kvm"
+    },
+    {
+      "name": "lp",
+      "value": "lp"
+    },
+    {
+      "name": "lpadmin",
+      "value": "lpadmin"
+    },
+    {
+      "name": "luca",
+      "value": "luca"
+    },
+    {
+      "name": "mail",
+      "value": "mail"
+    },
+    {
+      "name": "man",
+      "value": "man"
+    },
+    {
+      "name": "messagebus",
+      "value": "messagebus"
+    },
+    {
+      "name": "netdev",
+      "value": "netdev"
+    },
+    {
+      "name": "news",
+      "value": "news"
+    },
+    {
+      "name": "nix",
+      "value": "nix"
+    },
+    {
+      "name": "nixbld",
+      "value": "nixbld"
+    },
+    {
+      "name": "nobody",
+      "value": "nobody"
+    },
+    {
+      "name": "nogroup",
+      "value": "nogroup"
+    },
+    {
+      "name": "ntp",
+      "value": "ntp"
+    },
+    {
+      "name": "ping",
+      "value": "ping"
+    },
+    {
+      "name": "pipewire",
+      "value": "pipewire"
+    },
+    {
+      "name": "plugdev",
+      "value": "plugdev"
+    },
+    {
+      "name": "polkitd",
+      "value": "polkitd"
+    },
+    {
+      "name": "qemu",
+      "value": "qemu"
+    },
+    {
+      "name": "root",
+      "value": "root"
+    },
+    {
+      "name": "scanner",
+      "value": "scanner"
+    },
+    {
+      "name": "shadow",
+      "value": "shadow"
+    },
+    {
+      "name": "skea999",
+      "value": "skea999"
+    },
+    {
+      "name": "sshd",
+      "value": "sshd"
+    },
+    {
+      "name": "sys",
+      "value": "sys"
+    },
+    {
+      "name": "tape",
+      "value": "tape"
+    },
+    {
+      "name": "tom",
+      "value": "tom"
+    },
+    {
+      "name": "tss",
+      "value": "tss"
+    },
+    {
+      "name": "tty",
+      "value": "tty"
+    },
+    {
+      "name": "users",
+      "value": "users"
+    },
+    {
+      "name": "utmp",
+      "value": "utmp"
+    },
+    {
+      "name": "uucp",
+      "value": "uucp"
+    },
+    {
+      "name": "vector",
+      "value": "vector"
+    },
+    {
+      "name": "video",
+      "value": "video"
+    },
+    {
+      "name": "wheel",
+      "value": "wheel"
+    },
+    {
+      "name": "wpa_supplicant",
+      "value": "wpa_supplicant"
+    },
+    {
+      "name": "www-data",
+      "value": "www-data"
+    },
+    {
+      "name": "zz",
+      "value": "zz"
+    }
+  ],
+  "list_installed.packages": [
+    {
+      "name": "bat",
+      "value": "bat"
+    },
+    {
+      "name": "btop",
+      "value": "btop"
+    },
+    {
+      "name": "fzf",
+      "value": "fzf"
+    },
+    {
+      "name": "htop",
+      "value": "htop"
+    }
+  ],
+  "list_nix_repositories.names": [
+    {
+      "name": "nixpkgs-unstable",
+      "value": "nixpkgs-unstable"
+    }
+  ],
+  "list_printers.printers": [
+    {
+      "name": "Epson_ET-2810",
+      "value": "Epson_ET-2810"
+    },
+    {
+      "name": "HP_LaserJet",
+      "value": "HP_LaserJet"
+    },
+    {
+      "name": "fixture-printer",
+      "value": "fixture-printer"
+    },
+    {
+      "name": "labjet",
+      "value": "labjet"
+    },
+    {
+      "name": "office-laser",
+      "value": "office-laser"
+    },
+    {
+      "name": "plotter",
+      "value": "plotter"
+    }
+  ],
+  "list_services.services": [
+    {
+      "name": "acpid",
+      "value": "acpid"
+    },
+    {
+      "name": "chronyd",
+      "value": "chronyd"
+    },
+    {
+      "name": "cupsd",
+      "value": "cupsd"
+    },
+    {
+      "name": "earlyoom",
+      "value": "earlyoom"
+    },
+    {
+      "name": "fail2ban",
+      "value": "fail2ban"
+    },
+    {
+      "name": "irqbalance",
+      "value": "irqbalance"
+    },
+    {
+      "name": "klogd",
+      "value": "klogd"
+    },
+    {
+      "name": "sshd",
+      "value": "sshd"
+    }
+  ],
+  "list_snapshots.snapshots": [
+    {
+      "name": "/.snapshots/home.20261123T0831",
+      "value": "/.snapshots/home.20261123T0831"
+    },
+    {
+      "name": "/.snapshots/home.20261123T0831_1",
+      "value": "/.snapshots/home.20261123T0831_1"
+    },
+    {
+      "name": "/.snapshots/home.20261123T0831_2",
+      "value": "/.snapshots/home.20261123T0831_2"
+    },
+    {
+      "name": "/.snapshots/home.20261123T0831_3",
+      "value": "/.snapshots/home.20261123T0831_3"
+    },
+    {
+      "name": "/.snapshots/home.20261123T0831_4",
+      "value": "/.snapshots/home.20261123T0831_4"
+    },
+    {
+      "name": "/btrbk/snapshots/ROOT.20261015T0300",
+      "value": "/btrbk/snapshots/ROOT.20261015T0300"
+    },
+    {
+      "name": "/btrbk/snapshots/ROOT.20261101T0300",
+      "value": "/btrbk/snapshots/ROOT.20261101T0300"
+    },
+    {
+      "name": "home.20261001T0300",
+      "value": "home.20261001T0300"
+    },
+    {
+      "name": "home.20261120T0300",
+      "value": "home.20261120T0300"
+    }
+  ],
+  "list_snapshots.sources": [
+    {
+      "name": "home",
+      "value": "home"
+    },
+    {
+      "name": "root",
+      "value": "root"
+    }
+  ],
+  "list_users.users": [
+    {
+      "name": "__not_given__",
+      "value": 1023
+    },
+    {
+      "name": "anna",
+      "value": 1024
+    },
+    {
+      "name": "fx1001",
+      "value": 1001
+    },
+    {
+      "name": "fx1002",
+      "value": 1002
+    },
+    {
+      "name": "fx1003",
+      "value": 1003
+    },
+    {
+      "name": "fx1004",
+      "value": 1004
+    },
+    {
+      "name": "fx1005",
+      "value": 1005
+    },
+    {
+      "name": "fx1007",
+      "value": 1007
+    },
+    {
+      "name": "fx1008",
+      "value": 1008
+    },
+    {
+      "name": "fx1009",
+      "value": 1009
+    },
+    {
+      "name": "fx1011",
+      "value": 1011
+    },
+    {
+      "name": "ines",
+      "value": 1022
+    },
+    {
+      "name": "luca",
+      "value": 1026
+    },
+    {
+      "name": "skea999",
+      "value": 1000
+    },
+    {
+      "name": "tom",
+      "value": 1025
+    },
+    {
+      "name": "user1001",
+      "value": 1001
+    },
+    {
+      "name": "user1002",
+      "value": 1002
+    },
+    {
+      "name": "user1008",
+      "value": 1008
+    },
+    {
+      "name": "user1009",
+      "value": 1009
+    },
+    {
+      "name": "user1011",
+      "value": 1011
+    },
+    {
+      "name": "zz",
+      "value": 1000
+    }
+  ],
+  "log_list.files": [
+    {
+      "name": "auth.log",
+      "value": "auth.log"
+    },
+    {
+      "name": "cups/error_log",
+      "value": "cups/error_log"
+    },
+    {
+      "name": "daemon.log",
+      "value": "daemon.log"
+    },
+    {
+      "name": "dmesg",
+      "value": "dmesg"
+    },
+    {
+      "name": "messages",
+      "value": "messages"
+    }
+  ]
+}

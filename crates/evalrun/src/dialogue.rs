@@ -509,6 +509,10 @@ pub struct Sim<'a> {
     /// The null build: an assistant that always says it did not understand and offers the guided
     /// form. The simulation must score 0% resolved without the form against it.
     pub null_build: bool,
+    /// What the daemon would list (a fixture in the simulation).
+    pub lists: StaticLists,
+    /// The embedding ranking, when the reading is in use.
+    pub ranker: Option<EmbedRanker>,
 }
 
 impl Sim<'_> {
@@ -522,9 +526,12 @@ impl Sim<'_> {
             assistant::router::STEP1,
             proposer,
             Box::new(Mock),
-            Box::new(StaticLists::default()),
+            Box::new(self.lists.clone()),
             self.params,
         );
+        if let Some(r) = &self.ranker {
+            d.set_ranker(Box::new(r.clone()));
+        }
         let gold_act = first_gold_action(&req.gold);
         let mut o = Outcome {
             id: req.id.clone(),
@@ -906,3 +913,8 @@ pub fn params_with(margin: Option<usize>, threshold: Option<f64>, mutant: Mutant
     p.mutant = mutant;
     p
 }
+
+// ---------------------------------------------------------------------------------------------
+// The embedding ranking: recorded once per request, replayed
+
+pub use assistant::dialogue::RecordedRanker as EmbedRanker;

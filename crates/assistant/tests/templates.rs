@@ -600,3 +600,42 @@ fn the_language_file_is_separate_and_holds_every_word_a_person_reads() {
     }
     assert_eq!(lang["language"], "en");
 }
+
+#[test]
+fn every_parameter_of_the_142_actions_has_a_validity_decision() {
+    use assistant::catalog::Valid;
+    let c = cat();
+    let mut decided = 0;
+    for a in c.actions() {
+        for x in &a.args {
+            assert!(
+                x.valid.is_some(),
+                "{}.{} has no validity decision",
+                a.name,
+                x.name
+            );
+            if let Some(Valid::Shape(s)) = &x.valid {
+                assert!(
+                    assistant::shape::SHAPES.contains(&s.as_str()),
+                    "{}.{}: {s}",
+                    a.name,
+                    x.name
+                );
+            }
+            decided += 1;
+        }
+    }
+    assert_eq!(decided, 181, "the 181 parameters of data/tools.json");
+    // a listed argument is decided as list, and nothing else is
+    for a in c.actions() {
+        for x in &a.args {
+            assert_eq!(
+                x.list.is_some(),
+                x.valid == Some(Valid::List),
+                "{}.{}",
+                a.name,
+                x.name
+            );
+        }
+    }
+}

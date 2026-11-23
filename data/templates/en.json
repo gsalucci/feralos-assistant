@@ -119,7 +119,15 @@
     "reported_success": "ursine reported success.",
     "reported_refusal": "ursine refused: {reason}",
     "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
-    "check_failed": "ursine reported success; the check afterwards failed, so it is not verified."
+    "check_failed": "ursine reported success; the check afterwards failed, so it is not verified.",
+  "limit_unconfirmed": "Unconfirmed changes are limited to 3 a minute.",
+  "limit_changes": "Too many changes in a minute, wait.",
+  "wrong_run_hint": "Not what you meant? Say: wrong run {n}",
+  "word_wrong_run": "wrong run",
+  "wrong_run_which": "Several changes ran without a confirmation: {list}. Say wrong run and its number.",
+  "wrong_run_done": "Understood. {action} will be confirmed from now on.",
+  "wrong_run_unsaved": "The removal could not be saved; it holds until this program ends.",
+  "wrong_run_none": "No change that ran without a confirmation can be removed."
   },
   "actions": {
     "status": {

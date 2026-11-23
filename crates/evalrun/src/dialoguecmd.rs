@@ -14,7 +14,9 @@ use std::rc::Rc;
 
 use assistant::catalog::Catalog;
 use assistant::choose::Scorer;
-use assistant::dialogue::{ConfirmPolicy, Decline, Mutant, Params, Proposal, Proposer, Tag};
+use assistant::dialogue::{
+    ConfirmPolicy, Decline, Mutant, Params, Proposal, Proposer, ReadPolicy, Tag,
+};
 use assistant::router::{self, Route};
 use serde_json::{json, Value};
 use toolgen::ToolList;
@@ -60,6 +62,8 @@ struct Env {
     reqs: Vec<Req>,
     store: Rc<RefCell<AnswerStore>>,
     params: Params,
+    lists: assistant::lists::StaticLists,
+    ranker: Option<EmbedRanker>,
 }
 
 fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
@@ -140,15 +144,39 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
         Some("choose") => params.decline = Decline::Choose,
         Some(o) => return Err(format!("--decline: out or choose, not {o}")),
     }
+    if let Some(n) = f.get("embed-top") {
+        params.embed_top = n.parse().map_err(|_| "--embed-top: a whole number")?;
+    }
+    if let Some(n) = f.get("oos-floor") {
+        params.oos_floor = n.parse().map_err(|_| "--oos-floor: a number")?;
+    }
+    match f.get("reads") {
+        None => {}
+        Some("direct") => params.reads = ReadPolicy::Direct,
+        Some("listed") => params.reads = ReadPolicy::Listed,
+        Some(o) => return Err(format!("--reads: direct or listed, not {o}")),
+    }
     if f.get("mutant") == Some("first") {
         params.mutant = Mutant::FirstIsCertain;
     }
+    let lists = match f.get("lists") {
+        Some("none") => Default::default(),
+        Some(p) => load_fixture(Path::new(p))?,
+        None => load_fixture(&root().join("data/fixtures/feralos-lists.json")).unwrap_or_default(),
+    };
+    let ranker = match f.get("embed") {
+        Some("none") => None,
+        Some(p) => Some(EmbedRanker::open(Path::new(p))?),
+        None => EmbedRanker::open(&root().join("results/dialogue/embed-ranks.jsonl")).ok(),
+    };
     Ok(Env {
         cat,
         tools,
         reqs,
         store,
         params,
+        lists,
+        ranker,
     })
 }
 
@@ -161,6 +189,8 @@ pub fn command(args: &[String]) -> Result<String, String> {
         Some("signals") => signals(&f),
         Some("router") => router_report(&f),
         Some("gate") => gate(&f),
+        Some("embed-record") => embed_record(&f),
+        Some("build-fixture") => build_fixture(&f),
         Some("embed-recall") => embed_recall(&f),
         Some("unconfirmed-list") => unconfirmed_list(&f),
         _ => Err(
@@ -228,6 +258,8 @@ fn sim(f: &Flags) -> Result<String, String> {
         tools: &env.tools,
         params: env.params,
         null_build: f.get("null").is_some(),
+        lists: env.lists.clone(),
+        ranker: env.ranker.clone(),
     };
     let proposer = StoreProposer(env.store.clone());
     let mut s = String::new();
@@ -489,6 +521,8 @@ fn margin_control(f: &Flags) -> Result<String, String> {
             tools: &env.tools,
             params,
             null_build: false,
+            lists: env.lists.clone(),
+            ranker: env.ranker.clone(),
         };
         let mut counts: BTreeMap<&str, [u32; 4]> = BTreeMap::new();
         let mut right_turns = 0;
@@ -614,7 +648,7 @@ fn gold_json(req: &Req, cat: &Catalog) -> Value {
 // The signal report
 
 /// One request of the signal report: router lead, code reading, wrong answer, which files.
-type SignalRow = (bool, bool, bool, &'static str);
+type SignalRow = (bool, bool, bool, &'static str, bool, bool);
 type SignalFn = Box<dyn Fn(&SignalRow) -> bool>;
 
 fn signals(f: &Flags) -> Result<String, String> {
@@ -651,8 +685,18 @@ fn signals(f: &Flags) -> Result<String, String> {
             }
             _ => (false, true),
         };
+        let emb = env
+            .ranker
+            .as_ref()
+            .and_then(|rk| rk.0.borrow().get(&r.request).cloned())
+            .unwrap_or_default();
+        let at = match &prop {
+            Proposal::Action { action, .. } => emb.iter().position(|n| n == action),
+            _ => None,
+        };
+        let (emb1, emb3) = (at == Some(0), at.is_some_and(|p| p < 3));
         let file = if r.set == "dev" { "dev" } else { "unseen" };
-        rows.push((lead, reading, wrong, file));
+        rows.push((lead, reading, wrong, file, emb1, emb3));
         if matches!(r.gold, Gold::Act(_)) {
             rows.push((
                 lead,
@@ -663,11 +707,26 @@ fn signals(f: &Flags) -> Result<String, String> {
                 } else {
                     "unseen, act requests only"
                 },
+                emb1,
+                emb3,
             ));
         }
     }
     let mut s = String::from("## Signal report\n\nA signal is admitted when the share of wrong answers among the requests it calls certain is at most half the share among the others, and the files hold at least 20 wrong answers in all.\n\n| signal | files | certain: n | certain: wrong | share | others: n | others: wrong | share | at most half | admitted |\n|---|---|---|---|---|---|---|---|---|---|\n");
-    let sigs: [(&str, SignalFn); 3] = [
+    let sigs: [(&str, SignalFn); 7] = [
+        (
+            "embedding: the model's action is the embedding ranking's first",
+            Box::new(|r| r.4),
+        ),
+        (
+            "embedding: the model's action is in the embedding ranking's first three",
+            Box::new(|r| r.5),
+        ),
+        ("router lead and embedding first", Box::new(|r| r.0 && r.4)),
+        (
+            "router lead, code reading and embedding first",
+            Box::new(|r| r.0 && r.1 && r.4),
+        ),
         ("router lead (condition 1)", Box::new(|r| r.0)),
         (
             "code reading: not in a similar pair, within the margin (condition 4)",
@@ -1015,6 +1074,8 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
         tools: &env.tools,
         params: env.params,
         null_build: false,
+        lists: env.lists.clone(),
+        ranker: env.ranker.clone(),
     };
     let proposer = StoreProposer(env.store.clone());
     let outs = run_set(&sim, &env.reqs, Person::Careful, &proposer);
@@ -1043,7 +1104,7 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
     }
     let mut cases: Vec<(String, String, String, String, bool)> = Vec::new();
     for o in &outs {
-        if o.first != Tag::RunChange {
+        if !matches!(o.first, Tag::RunChange | Tag::RunRead) {
             continue;
         }
         let Some(shown) = &o.first_shown else {
@@ -1076,11 +1137,8 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
             ));
         }
     }
-    let nd: Vec<&assistant::catalog::ActionInfo> = cat
-        .actions()
-        .iter()
-        .filter(|a| !a.read_only && !a.destructive)
-        .collect();
+    let nd: Vec<&assistant::catalog::ActionInfo> =
+        cat.actions().iter().filter(|a| !a.destructive).collect();
     let qualifies = |a: &assistant::catalog::ActionInfo| {
         per.get(&a.name).is_some_and(|e| {
             e.wrong_setting == 0
@@ -1095,7 +1153,7 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
         .map(|a| a.name.as_str())
         .collect();
     let mut s = format!("## Actions that may run unconfirmed\n\nRule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least {min_certain} distinct certain wordings, at least {min_threshold} of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file ({} entries). Wordings are counted after the normalisation of the plan.\n\n", ineligible.len());
-    s.push_str(&format!("non-destructive changing actions: {} (the destructive set holds {} actions); observed as certain at least once: {}; qualify: {}\n\n", nd.len(), cat.actions().iter().filter(|a| a.destructive).count(), nd.iter().filter(|a| per.get(&a.name).is_some_and(|e| !e.certain.is_empty() || !e.heldout.is_empty())).count(), listed.len()));
+    s.push_str(&format!("non-destructive actions, reads and changes (reads: {}, changes: {}): {} (the destructive set holds {} actions); observed as certain at least once: {}; qualify: {}\n\n", nd.iter().filter(|a| a.read_only).count(), nd.iter().filter(|a| !a.read_only).count(), nd.len(), cat.actions().iter().filter(|a| a.destructive).count(), nd.iter().filter(|a| per.get(&a.name).is_some_and(|e| !e.certain.is_empty() || !e.heldout.is_empty())).count(), listed.len()));
     s.push_str("What the best action reached, to show how far the rule is from the data: ");
     let best = nd
         .iter()
@@ -1159,7 +1217,14 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
     if f.get("write").is_some() {
         let file = json!({
             "actions": listed,
-            "measurement": {"model_answers": f.get("answers").unwrap_or(""), "router_threshold": env.params.router_threshold, "margin": env.params.margin, "rule": rule},
+            "measurement": {
+                "model_answers": f.get("answers").unwrap_or(""),
+                "rule": rule,
+                "identity": {
+                    "running": assistant::dialogue::identity_parts(&env.params, f.get("model-identity").unwrap_or("")),
+                    "admission": {"request_files": admission_hash(&["data/cases/dev.jsonl", "data/unseen/wordings.jsonl", "data/unseen/split.tsv"]), "source_files": admission_hash(&["crates/evalrun/src/dialogue.rs", "crates/evalrun/src/dialoguecmd.rs"])},
+                },
+            },
         });
         std::fs::write(
             root().join("data/runs-unconfirmed.json"),
@@ -1172,4 +1237,295 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
         ));
     }
     Ok(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The fixture of a FeralOS machine's lists
+
+fn load_fixture(path: &Path) -> Result<assistant::lists::StaticLists, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let v: BTreeMap<String, Vec<Value>> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(assistant::lists::StaticLists(
+        v.into_iter()
+            .map(|(k, es)| {
+                let entries = es
+                    .iter()
+                    .filter_map(|e| {
+                        Some(assistant::lists::ListEntry {
+                            name: e["name"].as_str()?.to_string(),
+                            value: e["value"].clone(),
+                        })
+                    })
+                    .collect();
+                (k, entries)
+            })
+            .collect(),
+    ))
+}
+
+/// Strings between `"key":"` and the next quote, for output the records cut at 4000 characters.
+fn scan_strings(text: &str, key: &str) -> Vec<String> {
+    let pat = format!("\"{key}\":\"");
+    text.match_indices(&pat)
+        .filter_map(|(i, _)| {
+            let rest = &text[i + pat.len()..];
+            rest.find('"').map(|e| rest[..e].to_string())
+        })
+        .collect()
+}
+
+/// `build-fixture`: the lists a FeralOS machine shows, from what the validation runs recorded
+/// (`results/feralos-vm`, `results/case-validation`), plus every value of a listed parameter that a
+/// development or blind request names (the machine of the fixture has the things the person talks
+/// about; a value the model invents is not on it). Written to `data/fixtures/feralos-lists.json`.
+fn build_fixture(f: &Flags) -> Result<String, String> {
+    let mut lists: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
+    let mut add = |key: &str, name: String, value: Value| {
+        lists
+            .entry(key.to_string())
+            .or_default()
+            .entry(name)
+            .or_insert(value);
+    };
+    let mut files: Vec<PathBuf> = Vec::new();
+    for d in ["results/feralos-vm", "results/case-validation"] {
+        for e in std::fs::read_dir(root().join(d)).map_err(|e| e.to_string())? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.extension().is_some_and(|x| x == "jsonl") {
+                files.push(p);
+            }
+        }
+    }
+    files.sort();
+    for p in &files {
+        for line in std::fs::read_to_string(p)
+            .map_err(|e| e.to_string())?
+            .lines()
+        {
+            let Ok(r) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            if r["outcome"]["status"] != "ok" {
+                continue;
+            }
+            let (action, out) = (
+                r["action"].as_str().unwrap_or(""),
+                r["outcome"]["stdout"].as_str().unwrap_or(""),
+            );
+            let j: Option<Value> = serde_json::from_str(out).ok();
+            let names = |path: &str, key: &str| -> Vec<String> {
+                j.as_ref()
+                    .and_then(|j| j[path].as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x[key].as_str().map(String::from))
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            match action {
+                "list_users" => {
+                    for u in j
+                        .as_ref()
+                        .and_then(|j| j["users"].as_array())
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let (Some(n), Some(uid)) = (u["name"].as_str(), u["uid"].as_u64()) {
+                            add("list_users.users", n.to_string(), json!(uid));
+                        }
+                    }
+                }
+                "list_services" => names("services", "name")
+                    .into_iter()
+                    .for_each(|n| add("list_services.services", n.clone(), json!(n))),
+                "list_groups" => {
+                    for g in j
+                        .as_ref()
+                        .and_then(|j| j["groups"].as_array())
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                    {
+                        add("list_groups.groups", g.to_string(), json!(g));
+                    }
+                }
+                "get_network" => {
+                    names("devices", "device")
+                        .into_iter()
+                        .for_each(|n| add("get_network.devices", n.clone(), json!(n)));
+                    names("devices", "connection")
+                        .into_iter()
+                        .for_each(|n| add("get_network.connections", n.clone(), json!(n)));
+                }
+                "get_firewall" => {
+                    names("zones", "name")
+                        .into_iter()
+                        .for_each(|n| add("get_firewall.zones", n.clone(), json!(n)));
+                    for z in j
+                        .as_ref()
+                        .and_then(|j| j["zones"].as_array())
+                        .into_iter()
+                        .flatten()
+                    {
+                        for s in z["services"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                        {
+                            add("get_firewall.services", s.to_string(), json!(s));
+                        }
+                    }
+                }
+                "list_snapshots" => names("snapshots", "snapshot_subvolume")
+                    .into_iter()
+                    .for_each(|n| add("list_snapshots.snapshots", n.clone(), json!(n))),
+                "list_printers" => names("printers", "name")
+                    .into_iter()
+                    .for_each(|n| add("list_printers.printers", n.clone(), json!(n))),
+                "list_apk" => names("packages", "name")
+                    .into_iter()
+                    .for_each(|n| add("list_apk.packages", n.clone(), json!(n))),
+                "list_flatpak" => names("packages", "app_id")
+                    .into_iter()
+                    .for_each(|n| add("list_flatpak.apps", n.clone(), json!(n))),
+                "list_flatpak_remotes" => names("remotes", "name")
+                    .into_iter()
+                    .for_each(|n| add("list_flatpak_remotes.names", n.clone(), json!(n))),
+                "list_apk_repositories" => names("repositories", "url")
+                    .into_iter()
+                    .for_each(|n| add("list_apk_repositories.urls", n.clone(), json!(n))),
+                "list_disks" => scan_strings(out, "path")
+                    .into_iter()
+                    .for_each(|n| add("list_disks.devices", n.clone(), json!(n))),
+                _ => {}
+            }
+        }
+    }
+    // what the requests talk about
+    let cat = Catalog::builtin().map_err(|p| p.join("; "))?;
+    let mut reqs = load_dev(&root().join("data/cases/dev.jsonl"))?;
+    reqs.extend(load_unseen(&root().join("data/unseen"))?);
+    for r in &reqs {
+        let Gold::Act(alts) = &r.gold else { continue };
+        for (_, action, args) in alts {
+            let Some(a) = cat.action(action) else {
+                continue;
+            };
+            for (k, m) in args {
+                let Some(key) = a.arg(k).and_then(|x| x.list.clone()) else {
+                    continue;
+                };
+                let vals: Vec<Value> = match m {
+                    crate::case::Matcher::Exact(v) => vec![v.clone()],
+                    crate::case::Matcher::AnyOf(vs) | crate::case::Matcher::Set(vs) => vs.clone(),
+                    crate::case::Matcher::Free => vec![],
+                };
+                for v in vals
+                    .iter()
+                    .flat_map(|v| v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]))
+                {
+                    match &v {
+                        Value::String(s) => add(&key, s.clone(), v.clone()),
+                        Value::Number(n) => add(&key, format!("user{n}"), v.clone()),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    let out: BTreeMap<&String, Vec<Value>> = lists
+        .iter()
+        .map(|(k, es)| {
+            (
+                k,
+                es.iter()
+                    .map(|(n, v)| json!({"name": n, "value": v}))
+                    .collect(),
+            )
+        })
+        .collect();
+    let dir = root().join("data/fixtures");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(
+        dir.join("feralos-lists.json"),
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?
+        ),
+    )
+    .map_err(|e| e.to_string())?;
+    let _ = f;
+    Ok(out
+        .iter()
+        .map(|(k, v)| format!("{k}: {} entries\n", v.len()))
+        .collect())
+}
+
+/// `embed-record`: the 142 actions ranked for every request text of the sets (and every second
+/// wording), recorded once to `--out` (default `results/dialogue/embed-ranks.jsonl`). The documents are
+/// the rendered sentence and the first sentence of the description; the model is
+/// `granite-embedding-30m-english-Q8_0` behind `--endpoint`.
+fn embed_record(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    let cat = &*env.cat;
+    let endpoint = f
+        .get("endpoint")
+        .ok_or("--endpoint URL of a llama-server --embedding")?;
+    let out = f
+        .get("out")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root().join("results/dialogue/embed-ranks.jsonl"));
+    let docs: Vec<String> = cat
+        .actions()
+        .iter()
+        .map(|a| {
+            let sent = cat.render(&assistant::catalog::Call::new(&a.name), &Default::default());
+            format!(
+                "{sent}. {}",
+                a.description
+                    .split_once(". ")
+                    .map_or(a.description.as_str(), |h| h.0)
+            )
+        })
+        .collect();
+    let dv = embed(endpoint, &docs)?;
+    let mut texts: Vec<String> = env
+        .reqs
+        .iter()
+        .flat_map(|r| std::iter::once(r.request.clone()).chain(r.second.clone()))
+        .collect();
+    texts.sort();
+    texts.dedup();
+    let rv = embed(endpoint, &texts)?;
+    let mut lines = String::new();
+    for (t, v) in texts.iter().zip(&rv) {
+        let cos = |i: usize| dv[i].iter().zip(v).map(|(a, b)| a * b).sum::<f64>();
+        let mut order: Vec<usize> = (0..docs.len()).collect();
+        order.sort_by(|&a, &b| cos(b).total_cmp(&cos(a)).then(a.cmp(&b)));
+        let names: Vec<&str> = order
+            .iter()
+            .map(|&i| cat.actions()[i].name.as_str())
+            .collect();
+        lines.push_str(&format!("{}\n", json!({"request": t, "ranking": names})));
+    }
+    std::fs::write(&out, lines).map_err(|e| e.to_string())?;
+    Ok(format!(
+        "{} requests ranked into {}\n",
+        texts.len(),
+        out.display()
+    ))
+}
+
+/// The admission parts of the identity: a hash of the request files and of the source files, held by
+/// the evaluation tool only. A changed file is a new measurement.
+fn admission_hash(files: &[&str]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    for f in files {
+        h.update(std::fs::read(root().join(f)).unwrap_or_default());
+        h.update([0]);
+    }
+    format!("{:x}", h.finalize())
 }

@@ -1,0 +1,10 @@
+{
+  "comment": "A line that any pattern matches (case-insensitive, after trimming), or that is longer than the limit, is paste-marked: nothing from it runs without the person's confirmation. Over-inclusive on purpose.",
+  "max_chars": 200,
+  "patterns": [
+    "^\\[?(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}:\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+\\d{1,2})",
+    "^\\[?(trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|emerg|fatal|panic)\\b",
+    "\\bat\\s+\\S+\\s*\\(\\S+:\\d+",
+    "File \".+\", line \\d+"
+  ]
+}

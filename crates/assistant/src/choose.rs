@@ -78,6 +78,7 @@ pub fn build_list(
     request: &BTreeSet<String>,
     tops: &[String],
     answers: &[Option<usize>],
+    emb: &[usize],
 ) -> Vec<usize> {
     let mut list: Vec<usize> = Vec::new();
     let add = |list: &mut Vec<usize>, i: usize| {
@@ -99,17 +100,23 @@ pub fn build_list(
         .map(|m| scorer.ranked(cat, m, request))
         .collect();
     let tops_of: Vec<usize> = ranked.iter().filter_map(|r| r.first().copied()).collect();
+    // the code's own reading, in the plan's order: the top score of each top module, their partners,
+    // then the next scores of the first top module
+    let mut code: Vec<usize> = tops_of.clone();
     for &t in &tops_of {
-        add(&mut list, t);
-    }
-    for &t in &tops_of {
-        for &p in scorer.partners(t) {
-            add(&mut list, p);
-        }
+        code.extend_from_slice(scorer.partners(t));
     }
     if let Some(first) = ranked.first() {
-        for &i in first.iter().skip(1) {
-            add(&mut list, i);
+        code.extend(first.iter().skip(1).copied());
+    }
+    // with an embedding reading the two readings are interleaved, embedding first; without it the
+    // code's reading alone, as the plan has it
+    for k in 0..emb.len().max(code.len()) {
+        if let Some(&e) = emb.get(k) {
+            add(&mut list, e);
+        }
+        if let Some(&c) = code.get(k) {
+            add(&mut list, c);
         }
     }
     list.truncate(LIST_LEN);

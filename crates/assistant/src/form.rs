@@ -813,3 +813,11 @@ fn resolve_listed(entries: &[ListEntry], t: &str) -> Result<Value, Reject> {
         .map(|e| e.value.clone())
         .ok_or_else(|| reject("reason_not_listed"))
 }
+
+impl Form<'_> {
+    /// Record a change that ran without passing through this form's confirmation (a directly running
+    /// one), so the next identical request carries the repeat line.
+    pub fn note_executed(&mut self, call: &Call) {
+        self.last_executed = Some(call.clone());
+    }
+}

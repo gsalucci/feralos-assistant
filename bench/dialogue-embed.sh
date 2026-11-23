@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Recall of the right action in the first 1, 3 and 5 for the keyword reading, the small embedding
-# model and their union, on the blind wordings. One container fa-c2-emb, removed at exit.
+# The second ranking: the small embedding model against the action sentences. Records the ranking of
+# the 142 actions for every request text (`results/dialogue/embed-ranks.jsonl`, replayed by the
+# engine's simulation) and the recall of the right action in the first 1, 3 and 5 for the keyword
+# reading, the embedding and their union (`results/dialogue/embed-recall.md`). One container fa-c2-emb,
+# removed at exit.
 # usage: bench/dialogue-embed.sh [port 48730-48739]
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -15,6 +18,9 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health
   [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || { echo "server died"; exit 1; }
   sleep 0.3 # readiness poll interval
 done
-"$ROOT/target/release/evalrun" dialogue embed-recall --set unseen --answers "$(mktemp -u)" \
+none=$(mktemp)
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$none"' EXIT
+"$ROOT/target/release/evalrun" dialogue embed-record --set dev+unseen --answers "$none" \
+  --endpoint "http://127.0.0.1:$port"
+"$ROOT/target/release/evalrun" dialogue embed-recall --set unseen --answers "$none" \
   --endpoint "http://127.0.0.1:$port" > "$ROOT/results/dialogue/embed-recall.md"
-cat "$ROOT/results/dialogue/embed-recall.md"

@@ -24,6 +24,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("cues", cues),
     ("positions", positions),
     ("lists", lists),
+    ("validity", validity),
     ("ui", ui),
     ("modules", modules),
 ];
@@ -505,6 +506,47 @@ fn modules(cat: &Catalog) -> Vec<String> {
         .collect();
     if cat.stopwords.len() < 10 {
         out.push("the stopword list is missing or too short".into());
+    }
+    out
+}
+
+/// Every parameter has a validity decision (a system list, a shape, free text or its own type), and
+/// the decision fits the parameter: a list for an argument that has one, a shape the code knows, free
+/// only for text, typed only for a number, a fixed list or a flag.
+fn validity(cat: &Catalog) -> Vec<String> {
+    use crate::catalog::Valid;
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        for x in &a.args {
+            let at = format!("{}.{}", a.name, x.name);
+            let text = matches!(x.kind, Kind::Text | Kind::TextList);
+            match (&x.valid, x.derived_from.is_some()) {
+                (None, _) => out.push(format!("{at}: no validity decision")),
+                (Some(Valid::Derived), false) => {
+                    out.push(format!("{at}: derived but copies nothing"))
+                }
+                (Some(_), true) => {}
+                (Some(Valid::List), _) if x.list.is_none() => {
+                    out.push(format!("{at}: list without a list key"))
+                }
+                (Some(Valid::Shape(s)), _) if !crate::shape::SHAPES.contains(&s.as_str()) => {
+                    out.push(format!("{at}: unknown shape {s}"))
+                }
+                (Some(Valid::Shape(_)), _) if x.list.is_some() => {
+                    out.push(format!("{at}: shape on a listed argument"))
+                }
+                (Some(Valid::Typed), _) if text => out.push(format!("{at}: text decided as typed")),
+                (Some(Valid::Free | Valid::Shape(_)), _)
+                    if matches!(x.kind, Kind::Choice(_) | Kind::Number { .. }) =>
+                {
+                    out.push(format!("{at}: a typed value decided as free or shaped"))
+                }
+                (Some(v), _) if x.list.is_some() && *v != Valid::List => {
+                    out.push(format!("{at}: a listed argument must be decided as list"))
+                }
+                _ => {}
+            }
+        }
     }
     out
 }

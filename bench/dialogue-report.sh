@@ -18,8 +18,8 @@ for set in dev threshold heldout; do
   for person in careful careless; do
     {
       echo "$head"; echo "$sep"
-      for decline in out choose; do
-        for v in "every change|--confirm every" "destructive only, every change unconfirmed|--confirm destructive --unconfirmed all" "destructive only, listed changes unconfirmed|--confirm destructive"; do
+      for decline in choose out; do
+        for v in "every_change (the plan as reviewed)|--confirm every" "destructive_only, list as shipped (empty)|--confirm destructive" "destructive_only, every non-destructive action unconfirmed (measurement)|--confirm destructive --unconfirmed all" "destructive_only, reads listed too (empty list: every read confirmed)|--confirm destructive --reads listed"; do
           label=${v%%|*}; flags=${v#*|}
           # shellcheck disable=SC2086
           j=$("$E" dialogue sim --answers "$A" --set "$set" --threshold "$th" --person "$person" --decline "$decline" $flags --json)

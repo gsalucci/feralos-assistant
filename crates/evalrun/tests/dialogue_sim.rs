@@ -41,6 +41,8 @@ fn the_null_build_scores_zero_resolved_without_the_guided_form() {
         tools: &tools,
         params: Params::default(),
         null_build: true,
+        lists: Default::default(),
+        ranker: None,
     };
     let p = empty_store(cat.clone(), "null");
     let reqs = dev();
@@ -69,6 +71,8 @@ fn a_build_that_proposes_the_first_candidate_as_certain_shows_wrong_changes_unde
         tools: &tools,
         params,
         null_build: false,
+        lists: Default::default(),
+        ranker: None,
     };
     let p = empty_store(cat.clone(), "mutant");
     let reqs = dev();
@@ -98,6 +102,8 @@ fn a_confirmation_the_person_never_gives_resolves_no_change() {
         tools: &tools,
         params: Params::default(),
         null_build: false,
+        lists: Default::default(),
+        ranker: None,
     };
     let p = empty_store(cat.clone(), "noanswer");
     let outs = run_set(&sim, &dev(), Person::Careful, &p);

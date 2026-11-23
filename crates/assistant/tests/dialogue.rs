@@ -370,3 +370,30 @@ fn the_two_added_destructive_actions_need_their_typed_string_under_both_policies
         }
     }
 }
+
+#[test]
+fn a_value_that_is_in_the_request_but_not_on_the_systems_list_is_not_certain() {
+    let lists = r#"{"list_disks.devices":[{"name":"/dev/sda","value":"/dev/sda"},{"name":"/dev/sdd1","value":"/dev/sdd1"}]}"#;
+    let wrong = r#"{"module":"disks","request":"mount my external drive","answer":{"action":"mount_disk","device":"my external drive"}}
+"#;
+    // the span is the person's own words, but it is no device of the machine: fill in, nothing runs
+    let t = ask(wrong, Some(lists), "mount my external drive\n");
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert!(
+        t[0].text.contains("/dev/sda"),
+        "the real values are offered: {}",
+        t[0].text
+    );
+    assert_eq!(calls(&t), 0);
+    // a listed device named in the request is grounded
+    let right = r#"{"module":"disks","request":"mount /dev/sdd1","answer":{"action":"mount_disk","device":"/dev/sdd1"}}
+"#;
+    let t = ask(right, Some(lists), "mount /dev/sdd1\n");
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    // a value with the wrong shape is not grounded even with no list (a port needs its protocol)
+    let port = r#"{"module":"firewall","request":"open port 3000 in the public zone","answer":{"action":"add_firewall_port","port":"3000","zone":"public"}}
+"#;
+    let t = ask(port, None, "open port 3000 in the public zone\n");
+    assert_ne!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(calls(&t), 0);
+}

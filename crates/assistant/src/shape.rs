@@ -1,0 +1,152 @@
+//! Shape checks of values that have one (a device path, a port with its protocol, an address, an
+//! application identifier, a profile path, a cron line). Code, no model; the data file
+//! `data/templates/structure.json` names the shape of each parameter (`"valid": "shape:<name>"`).
+
+fn word_chars(s: &str, extra: &str) -> bool {
+    !s.is_empty()
+        && s.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
+}
+
+fn ipv4(s: &str) -> bool {
+    let p: Vec<&str> = s.split('.').collect();
+    p.len() == 4
+        && p.iter().all(|x| {
+            !x.is_empty()
+                && x.len() <= 3
+                && x.chars().all(|c| c.is_ascii_digit())
+                && x.parse::<u16>().is_ok_and(|n| n <= 255)
+        })
+}
+
+fn ipv6(s: &str) -> bool {
+    s.contains(':')
+        && s.chars()
+            .all(|c| c.is_ascii_hexdigit() || c == ':' || c == '.')
+        && s.matches("::").count() <= 1
+}
+
+fn ip(s: &str) -> bool {
+    ipv4(s) || ipv6(s)
+}
+
+fn path(s: &str) -> bool {
+    (s.starts_with('/') || s.starts_with("~/")) && s.len() > 1 && !s.chars().any(char::is_control)
+}
+
+fn crontab(s: &str) -> bool {
+    let lines: Vec<&str> = s
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    !lines.is_empty()
+        && lines.iter().all(|l| {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            let field = |x: &str| {
+                x.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "*/,-?".contains(c))
+            };
+            if l.starts_with('@') {
+                f.len() >= 2 && field(&f[0][1..])
+            } else if f.first().is_some_and(|x| x.contains('='))
+                && !f[0].starts_with(|c: char| c.is_ascii_digit() || c == '*')
+            {
+                true
+            } else {
+                f.len() >= 6 && f[..5].iter().all(|x| field(x))
+            }
+        })
+}
+
+/// Does `value` have the shape `name`? An unknown shape name is never satisfied.
+pub fn ok(name: &str, value: &str) -> bool {
+    let v = value.trim();
+    match name {
+        "word" => word_chars(v, "._@+-"),
+        "package_name" => word_chars(v, "._@+-"),
+        "word_or_path" => word_chars(v, "._@+-/") || path(v),
+        "username" => {
+            !v.is_empty()
+                && v.len() <= 32
+                && v.chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+                && v.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+        }
+        "path" => path(v),
+        "device_path" => v.starts_with("/dev/") && v.len() > 5 && word_chars(&v[5..], "._/-"),
+        "port_proto" => v.split_once('/').is_some_and(|(p, pr)| {
+            p.parse::<u32>().is_ok_and(|n| (1..=65535).contains(&n))
+                && ["tcp", "udp", "sctp", "dccp"].contains(&pr)
+        }),
+        "ip" => ip(v),
+        "cidr" => v.split_once('/').is_some_and(|(a, n)| {
+            ip(a)
+                && n.parse::<u8>()
+                    .is_ok_and(|n| n <= if ipv4(a) { 32 } else { 128 })
+        }),
+        "uri" => v.split_once("://").is_some_and(|(s, r)| {
+            word_chars(s, "+.-") && !r.is_empty() && !r.contains(char::is_whitespace)
+        }),
+        "url" => v.split_once(':').is_some_and(|(s, r)| {
+            word_chars(s, "+.-") && !r.is_empty() && !v.contains(char::is_whitespace)
+        }),
+        "reverse_domain" => {
+            let p: Vec<&str> = v.split('.').collect();
+            p.len() >= 3 && p.iter().all(|x| word_chars(x, "_-"))
+        }
+        "job_id" => v.len() == 16 && v.chars().all(|c| c.is_ascii_hexdigit()),
+        "hex" => !v.is_empty() && v.len() % 2 == 0 && v.chars().all(|c| c.is_ascii_hexdigit()),
+        "crontab" => crontab(value),
+        _ => false,
+    }
+}
+
+/// The shape names the data file may use.
+pub const SHAPES: &[&str] = &[
+    "word",
+    "package_name",
+    "word_or_path",
+    "username",
+    "path",
+    "device_path",
+    "port_proto",
+    "ip",
+    "cidr",
+    "uri",
+    "url",
+    "reverse_domain",
+    "job_id",
+    "hex",
+    "crontab",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::ok;
+
+    #[test]
+    fn shapes_accept_real_values_and_reject_phrases() {
+        for (s, good, bad) in [
+            ("device_path", "/dev/sdd1", "my external drive"),
+            ("port_proto", "3000/tcp", "3000"),
+            ("cidr", "10.1.2.40/24", "10.1.2.40"),
+            ("ip", "10.1.2.1", "gateway"),
+            ("reverse_domain", "org.gnome.Gimp", "gimp"),
+            ("path", "/etc/apparmor.d/usr.bin.foo", "my profile"),
+            ("word", "guest-net", "usb drive"),
+            ("crontab", "0 3 * * * /usr/bin/backup", "new crontab"),
+            ("job_id", "9e1d44c07fa2b3a8", "the install job"),
+            ("url", "https://dl.flathub.org/repo/", "flathub site"),
+        ] {
+            assert!(ok(s, good), "{s} {good}");
+            assert!(!ok(s, bad), "{s} {bad}");
+        }
+        assert!(!ok("no_such_shape", "x"));
+    }
+}

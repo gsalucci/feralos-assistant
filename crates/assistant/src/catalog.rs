@@ -74,6 +74,21 @@ impl Kind {
     }
 }
 
+/// The validity decision of one parameter (data: `structure.json`, `"valid"`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Valid {
+    /// The value must be a name the system lists (`list` of the argument).
+    List,
+    /// The value must have this shape (`crate::shape`).
+    Shape(String),
+    /// Free text: grounded by its span alone.
+    Free,
+    /// Checked by the type itself (a number range, a fixed list, a flag).
+    Typed,
+    /// Copies another argument.
+    Derived,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArgInfo {
     pub name: String,
@@ -82,6 +97,9 @@ pub struct ArgInfo {
     pub kind: Kind,
     pub secret: bool,
     pub not_secret: bool,
+    /// How the value is checked besides being in the person's words: a system list, a shape, free
+    /// text, or its own type (`None`: no decision, which a rule rejects).
+    pub valid: Option<Valid>,
     /// Words that point at this argument: its usual spellings (secret arguments) or its position cues.
     pub cues: Vec<String>,
     /// What happens when the argument is not set (changing actions, optional arguments).
@@ -187,6 +205,7 @@ struct StructArg {
     secret: bool,
     #[serde(default)]
     not_secret: bool,
+    valid: Option<String>,
     choices: Option<Vec<String>>,
     min: Option<u64>,
     max: Option<u64>,
@@ -495,6 +514,15 @@ impl Catalog {
                     kind,
                     secret: sa.secret,
                     not_secret: sa.not_secret,
+                    valid: sa.valid.as_deref().map(|v| match v {
+                        "list" => Valid::List,
+                        "free" => Valid::Free,
+                        "typed" => Valid::Typed,
+                        "derived" => Valid::Derived,
+                        other => {
+                            Valid::Shape(other.strip_prefix("shape:").unwrap_or(other).to_string())
+                        }
+                    }),
                     cues: la
                         .cues
                         .iter()
@@ -698,6 +726,14 @@ pub const UI_KEYS: &[&str] = &[
     "reported_refusal",
     "not_verified",
     "check_failed",
+    "limit_unconfirmed",
+    "limit_changes",
+    "wrong_run_hint",
+    "word_wrong_run",
+    "wrong_run_which",
+    "wrong_run_done",
+    "wrong_run_unsaved",
+    "wrong_run_none",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.
