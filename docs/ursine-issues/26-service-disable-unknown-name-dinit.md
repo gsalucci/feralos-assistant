@@ -2,6 +2,10 @@
 
 Kind: behaviour. ursine tag: v0.48.0.
 
+Status: fixed at 5c26e48 (2026-11-23), issue 15 is closed and the code shows the fix; not re-run.
+
+Fixed by commit e4fcb7e (released in 0.49.0): `src/ursine-core/src/modules/services/mod.rs` `dinit_action` now answers `ErrorCode::NotFound` ("service {name} does not exist") for `disable` and `enable` when `dinit_service_exists` finds no unit file. That check looks only in `/etc/dinit.d` and `/lib/dinit.d` (lines 171 to 175), so a unit kept in another dinit service directory would now answer `not_found` too.
+
 For `op=disable` the dinit branch returns success before it calls `dinitctl` whenever no boot link exists ([`src/ursine-core/src/modules/services/mod.rs:247`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/services/mod.rs#L247)). The link test only looks in four `boot.d` directories ([`src/ursine-core/src/modules/services/mod.rs:164`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/services/mod.rs#L164)); it cannot tell "not enabled" from "no such service". The handler then answers with the service list ([`src/ursine-core/src/modules/services/mod.rs:63`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/services/mod.rs#L63)), so a misspelt name looks like a success and nothing changed. The other operations do not have this problem, because they run `dinitctl`, which checks the name.
 
 **Observed** on FeralOS (ursine v0.48.0), with a name that has no service file anywhere:

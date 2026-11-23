@@ -2,6 +2,10 @@
 
 Kind: defect. ursine tag: v0.48.0.
 
+Status: fixed at 5c26e48 (2026-11-23), issue 12 is closed and the code shows the fix; not re-run.
+
+Fixed by commit e4fcb7e (released in 0.49.0): `src/ursine-core/src/modules/apparmor.rs:183-195` passes `&["-s", "--no-reload"]` to `aa-cleanprof`. The whole-directory backup before the run (`rotate_profiles_dir`, line 280) is unchanged.
+
 `apparmor_cleanprof` runs `aa-cleanprof <name>` through the shared profile-tool path ([`src/ursine-core/src/modules/apparmor.rs:183`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/apparmor.rs#L183), [`src/ursine-core/src/modules/apparmor.rs:253`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/apparmor.rs#L253)). The child process gets no input at all: its standard input is null when ursine passes none ([`src/ursine-core/src/modules/packages_nix/exec.rs:262`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/packages_nix/exec.rs#L262)). `aa-cleanprof` reaches a place where it asks the user what to do, tries to read a key, and fails. The path also copies the whole profile directory into a backup before it runs ([`src/ursine-core/src/modules/apparmor.rs:262`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/apparmor.rs#L262)), so every failed call still leaves a backup.
 
 **Observed** on FeralOS (AppArmor tools installed, ursine v0.48.0), with `name=tmux` and with `name=/usr/bin/tmux` (identical result):

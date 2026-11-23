@@ -1,7 +1,8 @@
 # Confirmation and dry run exist only at the edges
 
-Kind: enhancement. ursine tag: v0.48.0.
+Kind: enhancement. First seen at v0.48.0, still present at 5c26e48.
+Status: closed but still present at 5c26e48 (2026-11-23), issue 1 on skea999/ursine is closed but the daemon still has no gate; the owner calls socket confirmation "a client duty by design".
 
-The `--yes` gate for destructive actions lives in `ursinectl` ([`src/ursinectl/src/cli.rs:339`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursinectl/src/cli.rs#L339)); a client on the socket gets no gate at all. Dry run exists only on the regex actions, `restore_snapshot` and a few previews; services, firewall, users, disks and network mutations have none.
+The `--yes` gate for destructive actions lives in `ursinectl` ([`src/ursinectl/src/main.rs:70`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursinectl/src/main.rs#L70)); a client on the socket gets no gate at all. Since 0.49.0 the classification of which actions are destructive is shared (`Action::is_destructive`, [`src/ursine-api/src/catalogue.rs:1652`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursine-api/src/catalogue.rs#L1652)), but nothing in the daemon reads it: a search of `ursine-core` and `ursined` for a confirm field finds none, and `DeleteUser` still says "confirmation enforced by the frontend" ([`src/ursine-api/src/action.rs:552`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursine-api/src/action.rs#L552)). Dry run exists only on the regex actions, `wipe_history`, `prune_generations` and `restore_snapshot` ([`catalogue.rs:1620`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursine-api/src/catalogue.rs#L1620)); services, firewall, users, disks and network mutations have none.
 
 **Proposal:** a protocol-level `confirm` or `dry_run` field honoured by the daemon for every action that `is_destructive` names, so every client gets the same safety.

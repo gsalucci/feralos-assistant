@@ -1,6 +1,8 @@
 # `format_disk` fails for ext4: `mkfs.ext4` is given `-f`, its force flag is `-F`
 
 Kind: defect. ursine tag: v0.48.0.
+Status: fixed at 5c26e48 (2026-11-23), issue 2 is closed and the code shows the fix (not re-run).
+Fixed by commit e4fcb7e (0.49.0): `src/ursine-core/src/modules/disks/mod.rs:698` is now `"ext4" | "ntfs" => vec!["-F".to_string()],` and btrfs and xfs keep `-f` (line 699).
 
 `mkfs_args` returns `-f` for `ext4`, `btrfs` and `xfs` alike ([`src/ursine-core/src/modules/disks/mod.rs:697`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/disks/mod.rs#L697)). `-f` is the force flag of `mkfs.btrfs` and `mkfs.xfs`, but `mkfs.ext4` (e2fsprogs) uses `-F`; it rejects `-f`.
 

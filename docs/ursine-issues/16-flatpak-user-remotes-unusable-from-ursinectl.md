@@ -1,6 +1,8 @@
 # User-scope flatpak remote and pattern actions cannot be run from `ursinectl`
 
 Kind: defect. ursine tag: v0.48.0.
+Status: fixed at 5c26e48 (2026-11-23), issue 5 is closed and the code shows the fix (not re-run).
+Fixed by commit 0ac129e (0.49.0): `flatpak_allows_as_user` (`src/ursine-core/src/dispatch.rs:540`) now lists `AddFlatpakRemote`, `RemoveFlatpakRemote`, `FlatpakRemoveRegex` and `FlatpakUpgradeRegex` (lines 551 to 554) and `ListFlatpakRemotes` with `system == Some(false)`.
 
 `add_flatpak_remote`, `remove_flatpak_remote` and the two flatpak `*_regex` actions with `system=false` cannot be run by the root command line at all.
 

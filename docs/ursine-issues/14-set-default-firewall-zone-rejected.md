@@ -1,6 +1,8 @@
 # `set_default_firewall_zone` fails: `--set-default-zone` is combined with `--permanent`
 
 Kind: defect. ursine tag: v0.48.0.
+Status: fixed at 5c26e48 (2026-11-23), issue 3 is closed and the code shows the fix (not re-run).
+Fixed by commit e4fcb7e (0.49.0): `src/ursine-core/src/modules/firewall/mod.rs:39` is now `run(&[&format!("--set-default-zone={zone}")]).await?;`, without `--permanent`.
 
 The handler runs `firewall-cmd --set-default-zone=<zone> --permanent` ([`src/ursine-core/src/modules/firewall/mod.rs:36`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/firewall/mod.rs#L36)). `--set-default-zone` is a stand-alone option of `firewall-cmd` (it changes the runtime and the permanent configuration by itself) and cannot be combined with `--permanent`.
 

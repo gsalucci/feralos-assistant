@@ -2,6 +2,10 @@
 
 Kind: defect. ursine tag: v0.48.0.
 
+Status: fixed at 5c26e48 (2026-11-23), issue 17 is closed and the code shows the fix; not re-run.
+
+Fixed by commit 51a470b (released in 0.49.0): `src/ursine-core/src/modules/snapshots/conf.rs` `snapshot_dir()` (line 282) prefers an existing `/btrbk/snapshots`, then `/.snapshots`, and `prepare_default_layout()` (line 301) creates the directory and refuses the write with `invalid` and a fix when `btrfs subvolume show /<subvolume>` fails. `init` calls it at line 54. The text is still a fixed layout (`volume /` plus `home` or `@`), but one that cannot run is no longer written.
+
 The default configuration is a fixed text: `volume /`, one `subvolume` line and `snapshot_dir /.snapshots` ([`src/ursine-core/src/modules/snapshots/conf.rs:259`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/snapshots/conf.rs#L259)). The only choice the code makes is `home` when the path `/home` exists and `@` when it does not ([`src/ursine-core/src/modules/snapshots/conf.rs:261`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/snapshots/conf.rs#L261)). It does not read the subvolumes of the filesystem and does not check that the snapshot directory exists. `init_btrbk_config` writes that text ([`src/ursine-core/src/modules/snapshots/conf.rs:54`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/snapshots/conf.rs#L54), called from [`src/ursine-core/src/modules/snapshots/mod.rs:56`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/snapshots/mod.rs#L56)), and `btrbk` stops on a missing snapshot directory. On FeralOS the snapshots live in `/btrbk/snapshots`, so the written configuration cannot work and the action reports success.
 
 **Observed** on FeralOS (btrfs root, `btrbk` installed, ursine v0.48.0):

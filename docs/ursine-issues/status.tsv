@@ -1,0 +1,39 @@
+number	status	checked at commit	fixing commit	issue	reason
+1	fixed	5c26e48	e4fcb7e	1	list_scanners now handled (scanners/mod.rs:22)
+2	fixed	5c26e48	e4fcb7e	1	doc comment moved to ReloadFirewall (action.rs:508)
+3	fixed	5c26e48	e3a3681	1	documented on the action and classed Mutating in the catalogue; apk update still runs
+4	partly	5c26e48	0dd09e5	1	catalogue gives names, effect, gate, required flags; no types, no JSON Schema (issue closed)
+5	fixed	5c26e48	0dd09e5	1	Action::is_read_only in ursine-api (catalogue.rs:1642)
+6	closed but still present	5c26e48	-	1	daemon has no confirm or dry_run; gate only in ursinectl main.rs:70; owner: client duty by design
+7	fixed	5c26e48	0ff908c	1	delete_user, set_password, set_groups accept uid or name
+8	closed but still present	5c26e48	-	1	nix actions still bare names (action.rs:51-105); moved to backlog
+9	partly	5c26e48	0ff908c	1	remove_files defaults to false; flatpak system and nix upgrade all still required
+10	closed but still present	5c26e48	-	1	no reboot, shutdown, hostname, timezone action; moved to backlog
+11	closed but still present	5c26e48	-	1	no scoped credential, audit.rs unchanged; moved to backlog
+12	closed but still present	5c26e48	-	1	feralos-aports APKBUILD pkgver=0.35.0, latest release v0.49.0, still PAM
+13	fixed	5c26e48	e4fcb7e	2	mkfs_args gives -F for ext4 (disks/mod.rs:698); not re-run
+14	fixed	5c26e48	e4fcb7e	3	--set-default-zone called alone (firewall/mod.rs:39); not re-run
+15	fixed	5c26e48	0ac129e	4	ModuleId::Niri in as_user allowlist, handler uses ctx.as_user; not re-run
+16	fixed	5c26e48	0ac129e	5	flatpak remote and regex actions in flatpak_allows_as_user; not re-run
+17	partly	5c26e48	e4fcb7e	6	disable idempotent on OpenRC and dinit; dinit enable-starts and disable-keeps-running still undocumented; not re-run
+18	partly	5c26e48	0ac129e	7	firewalld NAME_CONFLICT, BUILTIN_SERVICE, INVALID_ZONE typed; ursinectl still prints no code (main.rs:146)
+19	fixed	5c26e48	c017a9f	8	kdl 4 (KDL v1) in Cargo.toml:49; not re-run
+20	fixed	5c26e48	e4fcb7e	9	cursor keys are xcursor-size and xcursor-theme (kdl.rs:30,305,316)
+21	fixed	5c26e48	dc7545e	10	matugen cache read and typed unavailable (wayle.rs:36-53); other providers still Internal
+22	fixed	5c26e48	e4fcb7e	11	profile backups go to /var/backups/ursine/apparmor (apparmor.rs:630-666)
+23	fixed	5c26e48	e4fcb7e	12	aa-cleanprof runs with -s --no-reload (apparmor.rs:193)
+24	fixed	5c26e48	51a470b	13	mount point target refused before rotation (restore.rs:52); trailing slash not normalised
+25	closed but still present	5c26e48	e4fcb7e (partial)	14	start marker replaced but end marker line still added each call (conf.rs:193,204)
+26	fixed	5c26e48	e4fcb7e	15	disable and enable answer NotFound for a missing unit (services/mod.rs dinit_action)
+27	fixed	5c26e48	51a470b	16	template_vars field added and passed as --template-var (apparmor.rs:236)
+28	fixed	5c26e48	51a470b	17	init picks existing snapshot dir, creates it, probes the subvolume (conf.rs:282,301)
+29	fixed	5c26e48	e4fcb7e	18	missing profile link gives an empty preview (packages_nix/mod.rs:1257)
+30	open, not filed	5c26e48	-	-	upgrade_apk_package still runs apk add <package> (packages_apk/mod.rs:91)
+31	open, not filed	5c26e48	-	-	merge_managed still deletes managed options not in the call (conf.rs:204-216)
+32	open, not filed	5c26e48	-	-	removal still stops at the first volume/subvolume/target line (conf.rs:208-216)
+33	open, not filed	5c26e48	-	-	chpasswd still called with empty argument list (accounts.rs:167); create_user locks via lock_password (183)
+34	open, not filed	5c26e48	-	-	write_config/render_config unchanged, comments and other options dropped (scanners/mod.rs:127,164,190)
+35	open, not filed	5c26e48	-	-	oldest slot still removed with remove_dir_all (backup_configs.rs:56), docs unchanged
+36	open, not filed	5c26e48	-	-	matching_app_ids unchanged, list includes runtimes (packages_flatpak/mod.rs:204-220)
+37	open, not filed	5c26e48	-	-	diff_closures still passes --to (packages_nix/mod.rs:1226)
+38	open, not filed	5c26e48	-	-	create_snapshot gate is Never (catalogue.rs:932-938), no retention note in action docs

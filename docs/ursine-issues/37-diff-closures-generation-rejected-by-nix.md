@@ -1,8 +1,10 @@
 # `diff_closures` with a generation number builds a command that nix rejects
 
-Kind: defect. ursine tag: v0.48.0.
+Kind: defect. first seen at v0.48.0, still present at 5c26e48.
 
-`diff_closures generation=N` runs `nix profile diff-closures --to N` ([`src/ursine-core/src/modules/packages_nix/mod.rs:1226`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/packages_nix/mod.rs#L1226)). `nix profile diff-closures` has no `--to` flag; the flag belongs to `nix profile rollback`. The call fails with code `Internal` whenever a generation is given.
+Status: open, not filed at 5c26e48 (2026-11-23), `DiffClosures` still pushes `--to` to `nix profile diff-closures`; not re-run.
+
+`diff_closures generation=N` runs `nix profile diff-closures --to N` ([`src/ursine-core/src/modules/packages_nix/mod.rs:1226`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursine-core/src/modules/packages_nix/mod.rs#L1226)). `nix profile diff-closures` has no `--to` flag; the flag belongs to `nix profile rollback`. The call fails with code `Internal` whenever a generation is given.
 
 **Observed** on FeralOS (nix 2.31.5, ursine v0.48.0), a root profile with two generations (`hello`, then `cowsay`):
 

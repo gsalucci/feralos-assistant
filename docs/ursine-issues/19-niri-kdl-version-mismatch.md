@@ -1,6 +1,8 @@
 # The niri write actions use a different version of the KDL language than niri 25.11
 
 Kind: defect. ursine tag: v0.48.0.
+Status: fixed at 5c26e48 (2026-11-23), issue 8 is closed and the code shows the fix (not re-run).
+Fixed by commit c017a9f (0.49.0): `Cargo.toml:49` is now `kdl = "4"` (KDL version 1), the node `autoformat` calls are gone, and the document is formatted once per applied section (`doc.fmt()` at `src/ursine-core/src/modules/niri/kdl.rs:375`).
 
 niri 25.11 reads its configuration as KDL version 1 (KDL is the configuration language niri uses). ursine parses and writes it with the crate `kdl` version 6 ([`Cargo.toml:49`](https://github.com/skea999/ursine/blob/v0.48.0/Cargo.toml#L49)), which is KDL version 2. Two differences break `set_niri_section`:
 

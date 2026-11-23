@@ -1,8 +1,10 @@
 # `set_btrbk_config` removes the managed options that the call does not name
 
-Kind: defect. ursine tag: v0.48.0.
+Kind: defect. first seen at v0.48.0, still present at 5c26e48.
 
-The action is documented as "Update managed global btrbk options". The handler renders a managed block from the options of this one call only ([`src/ursine-core/src/modules/snapshots/conf.rs:194`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/snapshots/conf.rs#L194)) and deletes every managed option line that sits before the first section ([`src/ursine-core/src/modules/snapshots/conf.rs:115`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/snapshots/conf.rs#L115)). An option set by an earlier call and not repeated in the next one is therefore gone. A client that changes one option has to read the file, merge, and send all of them. This is a different problem from brief 25 (the block is added again on every call): here the earlier values are lost.
+Status: open, not filed at 5c26e48 (2026-11-23), the block is still rendered from this call's options only; not re-run (checked on a copy of the function).
+
+The action is documented as "Update managed global btrbk options". The handler renders a managed block from the options of this one call only ([`src/ursine-core/src/modules/snapshots/conf.rs:184`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursine-core/src/modules/snapshots/conf.rs#L184)) and deletes every managed option line that sits before the first section ([`src/ursine-core/src/modules/snapshots/conf.rs:214`](https://github.com/skea999/ursine/blob/5c26e48cd408a30eac87a6d9c2900219cb58f029/src/ursine-core/src/modules/snapshots/conf.rs#L214)). An option set by an earlier call and not repeated in the next one is therefore gone. A client that changes one option has to read the file, merge, and send all of them. This is a different problem from brief 25 (the block was added again on every call; upstream replaced the start marker in 0.49.0 but the end marker still stacks): here the earlier values are lost.
 
 **Observed** on FeralOS (ursine v0.48.0), two calls in a row on the shipped file:
 

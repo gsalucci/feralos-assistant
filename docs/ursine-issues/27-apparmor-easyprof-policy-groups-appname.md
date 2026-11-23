@@ -2,6 +2,10 @@
 
 Kind: defect. ursine tag: v0.48.0.
 
+Status: fixed at 5c26e48 (2026-11-23), issue 16 is closed and the code shows the fix; not re-run.
+
+Fixed by commit 51a470b (released in 0.49.0): `Action::ApparmorEasyprof` has the new optional field `template_vars` (`src/ursine-api/src/action.rs`, a list of `@{NAME}=VALUE`), passed as `--template-var` after `validate_template_var` (`src/ursine-core/src/modules/apparmor.rs:236-240`, `validate_template_var` at 498).
+
 The handler builds `aa-easyprof [-t template] [-p groups] <binary>` and nothing else ([`src/ursine-core/src/modules/apparmor.rs:210`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/apparmor.rs#L210), [`src/ursine-core/src/modules/apparmor.rs:219`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/apparmor.rs#L219)). The action has three fields, `binary`, `template` and `policy_groups` ([`src/ursine-api/src/action.rs:689`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-api/src/action.rs#L689)), so a client has no way to pass `--template-var`, the option `aa-easyprof` has to declare a variable. The policy group `opt-application` writes the variable `@{APPNAME}` into the policy. `aa-easyprof` then verifies the policy, finds a variable that is never declared, and refuses with `ERROR: Invalid policy`. The daemon returns that as `Internal`, so every call that names a group that uses a variable ends the same way. Without `policy_groups` the action works.
 
 **Observed** on FeralOS (AppArmor tools installed, ursine v0.48.0):
