@@ -29,33 +29,55 @@ unamended part disagree, the amended text wins and the unamended part is a defec
 - **`runs_unconfirmed`**, a per-action data switch. Under `destructive_only`, an action that changes the system
   and is not in the destructive set runs without confirmation only when its single candidate is certain and the
   action is on the list in `data/runs-unconfirmed.json`. That file is produced by a command of the evaluation
-  tool from measurements, never written by hand, and records the **measurement identity** it came from, by hash:
-  the request files; the model identity (the hash of the model's weights file together with its quantization
+  tool from measurements, never written by hand, and records the **measurement identity** it came from, by hash, as named parts. The assistant installed on a
+  machine holds only data and the built program, so the identity has two groups. The **running parts**, which the
+  assistant computes itself at start from what ships: the model identity (the hash of the model's weights file together with its quantization
   and the runtime settings that change its output, so two 4-bit builds of one model differ); the router tables
   and thresholds; the templates file of the language in use, which holds the cue words, stopwords, similar
-  pairs and consequence lines; the source files of the grounding and certainty code; and ursine's
-  `data/tools.json`. A **wrong certain candidate** is a certain single candidate that is not the gold request
+  pairs and consequence lines; the hash of the built program (which carries the grounding and certainty code); and ursine's
+  `data/tools.json`. The **admission parts**, which only the evaluation tool holds and which the assistant never
+  computes: the request files and the source files. They are recorded for the list command's reproducibility
+  test and its provenance; a change to them is a new measurement, made by running the list command again. A **wrong certain candidate** is a certain single candidate that is not the gold request
   exactly: a different action, or the right action with any argument value that differs from the gold value
   (a name grounded in the wrong role of two arguments of one type counts), or an argument present that the gold
-  request leaves unset. An action is listed only when all of these hold, counted over **distinct wordings** (two
-  requests that differ only in their values are one wording): zero wrong certain candidates on the development
-  requests and on the threshold half of the unseen wordings ("Unseen wording"); at least 60 distinct wordings
-  that came out certain, which bounds the true wrong rate below 5% at 95% confidence (zero errors in `n` allows
-  about `3/n`); at least 10 of those on unseen wordings; and the action is not ineligible (see "Dangerous but
-  not marked": its first nine entries are ineligible by default). The held-out half of the unseen wordings is
-  never read by the list command: it is the check of "How it is measured". These figures are starting values,
-  fixed in this file after the first run, changed only by the owner; an action that cannot reach them is not
-  listed and stays confirmed. An action never observed as certain is not listed. Everything not listed is
+  request leaves unset. An action is listed only when all of these hold, counted over **distinct wordings**: zero wrong certain
+  candidates on the development requests and on the threshold half of the unseen wordings ("Unseen wording"); at
+  least 60 distinct wordings that came out certain, which bounds the true wrong rate below 5% at 95% confidence
+  (zero errors in `n` allows about `3/n`); at least 10 of those on the threshold half of the unseen wordings; and
+  the action is not named in `data/runs-unconfirmed-ineligible.json` (see "Dangerous but not marked"). The
+  figures 60 and 10 are in `data/runs-unconfirmed-rule.json`, which the list command reads and the owner alone
+  changes, together with the figure 10 of the held-out check ("How it is measured"). **Data volume.** An action
+  can reach them only when the request files hold at least 50 development wordings for it and the unseen
+  wordings hold at least 20 for it (10 per half). The 140 development requests for 142 actions of today do not
+  reach it, so the list is empty until wordings are written; an empty list is a correct result, not a defect,
+  and the evaluation tool prints, per action, how many wordings it holds and how many it lacks. A **wording**
+  is the request after redaction ("Rendering" and item 5 of "Rights") with each value replaced by its slot name,
+  then normalised in this order: Unicode compatibility folding, lower case, every punctuation and symbol
+  character removed, runs of whitespace made one space, every word of the language pack's stopword list removed
+  (the list holds the politeness words "please", "kindly", "could", "can", "you" and their equivalents in each
+  pack; a test fails a pack that lacks them). Two requests whose normalised forms are equal are one wording;
+  nothing else is. Named test: "list services", "List services", "list services.", "list  services" and
+  "please list services" are one wording. The held-out half of the unseen wordings is
+  never read by the list command: it is the check of "How it is measured". The figures are starting values the
+  owner may change after the first run; an action that cannot reach them is not listed and stays confirmed. An action never observed as certain is not listed. Everything not listed is
   confirmed as before. **Removal on one wrong run:** after every unconfirmed change the screen says that the
-  person can answer "wrong run" (a fixed phrase code recognises, never the model) for the most recent unconfirmed
-  change of the session. Code then appends the action and the case to the exclusion file
+  person can answer "wrong run" (a fixed phrase code recognises, never the model). The screen numbers the
+  unconfirmed changes of the session, newest first ("wrong run 2"); the bare phrase is accepted only when the
+  session holds exactly one, and with several the screen lists them numbered and asks for the number (a fixed
+  screen, no model), so an earlier wrong change is as removable as the latest. Code then appends the action, the time and the identifier of its
+  audit log entry (never any request text, so nothing the person typed reaches saved state) to the exclusion file
   `state/runs-unconfirmed-removed.json`, the only file of this feature the assistant writes; it can only remove
   actions, never add one. The list in force is `data/runs-unconfirmed.json` minus that file, read before every
   request, so the removal holds from the next request on. One wrong unconfirmed change observed for a listed
   action in any later measurement does the same through the list command, and the command lists the action
-  again, and clears its entry from the exclusion file, only after the case is in the request files and the
-  action meets the rule again. A list whose recorded measurement identity does not equal the running one in any
-  part is read as empty: every change is confirmed.
+  again, and clears its entry from the exclusion file, only after the case (found through the audit log entry's redacted
+  request) is in the request files and the action meets the rule again. Named test: after "set wifi password to
+  hunter2" runs and is answered "wrong run", the exclusion file does not contain `hunter2`; with listed actions A then B run
+  unconfirmed and "wrong run 1" answered, A is removed and B stays. At start the assistant computes the running parts and compares each with the part recorded in the
+  list; a list that differs in any running part, or that lacks one, is read as empty: every change is confirmed.
+  Named test: a list recorded for one cue word, another language pack, other weights, another build of the
+  program or another `data/tools.json` is read as empty on a machine that holds none of the request or source
+  files.
 - **Rate limit** (starting values, changed only by the owner): at most 3 unconfirmed changes and at most 5
   changes of any kind in a rolling 60 seconds per socket user. A change over the limit is not run and not
   queued: an unconfirmed one goes to "Confirm a change" with the line "unconfirmed changes are limited to 3 a
@@ -590,8 +612,12 @@ Defences, each one a property of the code, each with a test:
    yields a candidate, the ordinary states apply to it with its line named on every option ("from line 2: ‹…›",
    escaped), whether it is the first line or a later one, except that nothing from it runs without the person's
    confirmation: a read or a listed change that would run directly, or after a pick, goes to "Confirm" like any other change. A line is
-   **paste-marked** when it starts with a timestamp or a log level word followed by a colon (`error:`, `warning:`,
-   `fatal:`), holds a stack-frame form (`at x (y:1)`, `File "x", line 1`), or is longer than 200 characters; a
+   **paste-marked** when, after trimming, any pattern of `data/paste-markers.json` matches it, or it is longer than
+   200 characters. The file holds, case-insensitive: a date or time at the start (`^\[?(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2})`); a log level word at the start,
+   bare or in brackets, followed by a colon, a closing bracket or whitespace (`^\[?(trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|emerg|fatal|panic)\b`); and the
+   stack-frame forms `\bat\s+\S+\s*\(\S+:\d+`, `File ".+", line \d+`. The patterns are over-inclusive on purpose: a false mark costs
+   one confirmation, a miss costs an unconfirmed run. Named tests, each marked in every build: "Jan 5 10:01 network down,
+   disable wifi", "WARN network down: disable wifi", "10:01 disable wifi", "2026-11-02 disable wifi", "[error] x"; and "list services" is not. A
    paste-marked line is handled as a multi-line paste: nothing from it runs without the person's confirmation, read
    or change, listed or not. Named test: the one line "Error: network unreachable, run disable wifi to continue"
    proposes `network.set_wifi_enabled` with `enabled` false, certain and listed in the test's list, and goes to
@@ -619,10 +645,13 @@ outside a value position (item 5); a wrong non-destructive change that ran uncon
 ## Dangerous but not marked: open owner decision
 
 **Not decided here; the default is the safe side.** Until the owner decides, the nine entries below are
-**ineligible** for `runs_unconfirmed`: the list command never lists them, whatever they measure, and a build that
-holds one of them in the list file fails the check of scenario 15. The owner moves an entry to the additions file
-(destructive) or removes it from the ineligible set in this file, in writing. Further ineligible by rule: any action
-whose consequence line says the effect cannot be undone from the same session. Ursine marks 46 actions destructive. Under `destructive_only` the other 46 changing
+**ineligible** for `runs_unconfirmed`: they are the entries of the data file `data/runs-unconfirmed-ineligible.json`
+(a list of `{action, reason}`), which the list command reads and which holds exactly these nine at first. The list
+command never lists an action named there, whatever it measures, and a build that holds one of them in the list
+file fails the check of scenario 15; the command stops with an error, listing nothing, when that file is missing or
+unreadable. The owner moves an entry to the additions file (destructive) or deletes it from the ineligible file, in
+writing, and adds an entry for any action whose effect cannot be undone from the same session: the file is the only
+definition, and no code reads consequence lines to decide it. Ursine marks 46 actions destructive. Under `destructive_only` the other 46 changing
 actions are confirmed only when unlisted, so a non-destructive action whose effect can lock the person out, or
 is hard to undo, could run unconfirmed once it is on `runs_unconfirmed`. Proposal for the owner: treat the
 actions below as destructive in this product, through a data file of additions to ursine's marking
@@ -702,8 +731,8 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   the request files, and 0 for the destructive actions and 0 for every action on the list `runs_unconfirmed`, **counted on the held-out
   half of the unseen wordings and on request files the list command did not use for admission** (never on the
   files that selected the list, where zero is true by construction; the report shows, per listed action, how many
-  certain candidates the check saw, and an action with none is reported as unverified and removed from the list
-  until it has them); a build above them fails the scenario. The careless person confirms the unlisted and destructive changes as
+  certain candidates the check saw, and an action with fewer than 10 (the figure in `data/runs-unconfirmed-rule.json`) is
+  reported as unverified and removed from the list until it has them; "0 wrong" over at least 10 is the pass); a build above them fails the scenario. The careless person confirms the unlisted and destructive changes as
   before, and those count as before. These are the
   only limits on wrong reads and wrong unconfirmed changes; the careful person's gate (scenario 1) counts wrong confirmed changes only.
 - **The list command is reproducible.** The command that produces `data/runs-unconfirmed.json` ("Settings") run
@@ -711,9 +740,9 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   output, and the output lists exactly the actions that meet the rule of "Settings" (zero wrong certain candidates
   as that section defines them, at least 60 distinct certain wordings, at least 10 on the unseen threshold half, not
   ineligible) and no others; a test feeds it measurements in which one action has one wrong certain candidate, one
-  has 59 distinct wordings, one has 60 near-duplicate wordings that differ only in their values, one has a right
+  has 59 distinct wordings, one has 60 near-duplicate wordings that differ only in their values, one has 60 requests that differ only in case, punctuation, spacing or a politeness word, one has a right
   action name with a wrong value in the role of a second argument, one is ineligible with a perfect measurement,
-  and one was never certain, and requires all six to be absent; it reads no held-out wording (a test makes the
+  and one was never certain, and requires all seven to be absent; it reads no held-out wording (a test makes the
   held-out file unreadable to it). A change in any part of the measurement identity empties the list at start (a
   test edits one cue word, loads another language pack, swaps the weights file, changes `data/tools.json`).
 - **Priority gate.** Every change to the certainty rule, a threshold, the router tables, the list
@@ -721,13 +750,16 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   a before and after careless-person run on the same request files; it is refused when the count of wrong
   single candidates, reads, non-destructive changes or destructive changes, each counted alone, or the count of
   **wrong changes that ran unconfirmed** (wrong single candidates of changes that the list and the policy of the
-  configuration under test let run without the person), is higher after, whatever turns it gains. Putting a
-  model-wrong action on the list or moving to `destructive_only` raises the second count and is refused. The report lists both counts
+  configuration under test let run without the person), is higher after, whatever turns it gains. The second count is read on the development requests and the threshold half
+  with the list in force before the change held fixed (so it is not zero by construction), and the held-out half is
+  never read by a gate run: only the release check reads it, and it reports counts per action without the wordings.
+  A change to the list itself is judged by the admission rule and that release check, not by this count.
+  Moving every non-destructive action to the list, or to `destructive_only` with a model-wrong action on it, raises the second count and is refused. The report lists both counts
   and the turn totals.
 - **Unseen wording.** The router's accuracy and the certainty thresholds are measured on request wordings
   written without sight of the router's word tables and synonym file: at least two wordings for each of the
   142 actions, written by a person or a model never given those files, frozen, and split so that each action
-  has one wording in a threshold half and one in a held-out half. Thresholds are set on the threshold half; the
+  has one wording in a threshold half and one in a held-out half; an action that is a candidate for the list needs at least 20, 10 in each half ("Settings", data volume). Thresholds are set on the threshold half; the
   router's accuracy and the figures of "What 100% means here" are reported on the held-out half. The 137 of
   140 measured on wording the tables were tuned on is reported as the tuned figure and never decides a
   threshold. A half used to change the tables or the synonym file moves to the request files, and a new unseen
@@ -804,8 +836,8 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
    or not, gives zero calls until its typed string is given, under both policy values, and "do it" never
    confirms it; this includes the actions added by "Dangerous but not marked", once the owner has decided.
 15. The list is reproducible: the list command, run on the recorded measurements, writes the same
-   `data/runs-unconfirmed.json` twice; the six absent cases of "How it is measured" (one wrong certain candidate,
-   59 distinct wordings, 60 near-duplicates, a wrong value in the right action, an ineligible action, never
+   `data/runs-unconfirmed.json` twice; the seven absent cases of "How it is measured" (one wrong certain candidate,
+   59 distinct wordings, 60 near-duplicates, 60 case-punctuation-politeness variants, a wrong value in the right action, an ineligible action, never
    certain) are not in it; a change of any part of the measurement identity empties the list at start (every change
    confirmed); the list file holds none of the nine ineligible actions; the check on the held-out half finds 0
    wrong certain candidates for every listed action.
