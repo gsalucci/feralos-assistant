@@ -1147,10 +1147,7 @@
         "show_minimize": {}
       },
       "confirm_target": "confirm_word",
-      "readback": {
-        "action": "theme_get",
-        "args": {}
-      }
+      "readback": "none"
     },
     "log_list": {
       "args": {}

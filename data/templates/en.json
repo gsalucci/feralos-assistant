@@ -146,7 +146,7 @@
         "by": "value",
         "lines": {
           "auto": "ursine decides by itself whether the module can run.",
-          "true": "The module is switched on and stays on after ursine restarts.",
+          "true": "The module is kept on and stays so after ursine restarts; its actions still fail while a tool it needs is missing.",
           "false": "The module is switched off; its actions are refused until it is switched on again."
         }
       },
@@ -318,12 +318,12 @@
       }
     },
     "set_update_auto": {
-      "sentence": "Turn the automatic check for {manager} updates {enabled}",
+      "sentence": "Turn the check for {manager} updates that the graphical ursine program makes when it opens its package screen {enabled}",
       "consequence": {
         "by": "enabled",
         "lines": {
-          "true": "Updates of that package manager are checked for automatically.",
-          "false": "Updates of that package manager are no longer checked for automatically."
+          "true": "The graphical ursine program looks for updates of that package manager whenever it opens its package screen.",
+          "false": "The graphical ursine program no longer looks for updates of that package manager when it opens its package screen."
         }
       },
       "args": {
@@ -629,7 +629,7 @@
       "consequence": {
         "by": "all",
         "lines": {
-          "true": "Every package of your profile is upgraded, which can take a while.",
+          "true": "Every package of your profile is upgraded, which can take a while; a package named as well makes no difference.",
           "false": "Only the package named is upgraded."
         }
       },
@@ -732,7 +732,7 @@
       "args": {
         "older_than": {
           "ask": "How old must a generation be? Digits and a unit, for example 30d for thirty days.",
-          "default_effect": "Every old generation is deleted, whatever its age."
+          "default_effect": "Every generation except the current one is deleted, whatever its age."
         },
         "dry_run": {
           "ask": "Only preview what would happen, or do it for real?",
@@ -772,12 +772,12 @@
       "args": {}
     },
     "prune_generations": {
-      "sentence": "Prune your Nix profile history to the last {keep} generations, {dry_run}; preview check: current generation {expected_current}, generations to delete {expected_delete}",
+      "sentence": "Prune your Nix profile history to the last {keep} generations, {dry_run}; values from a preview that applying needs: current generation {expected_current}, generations to delete {expected_delete}",
       "consequence": {
         "by": "dry_run",
         "lines": {
-          "true": "Nothing is deleted; the generations that would go are listed.",
-          "false": "The generations beyond the last ones kept are deleted and cannot be rolled back to."
+          "true": "Nothing is deleted; the generations that would go and the current generation are listed, which is what applying needs.",
+          "false": "The generations beyond the newest ones kept are deleted and cannot be rolled back to; the current generation is always kept. ursine applies this only when the current generation and the list to delete match what a preview of it shows now; otherwise it refuses and deletes nothing, so run the preview first."
         }
       },
       "confirm_word": "prunenixhistory",
@@ -819,7 +819,7 @@
             "active",
             "expected"
           ],
-          "default_effect": "None is given, so ursine refuses to apply the prune: preview it first."
+          "default_effect": "No preview value is given: a preview does not need it, but ursine refuses to apply the prune without it, so preview first."
         },
         "expected_delete": {
           "ask": "Which generation numbers did the preview list for deletion, separated by commas?",
@@ -829,7 +829,7 @@
             "deletion",
             "remove"
           ],
-          "default_effect": "None are given, so ursine refuses to apply the prune: preview it first."
+          "default_effect": "No preview list is given: a preview does not need it, but ursine refuses to apply the prune without it, so preview first."
         }
       }
     },
@@ -851,7 +851,7 @@
     },
     "add_apk_repository": {
       "sentence": "Add the Alpine package repository {url} with the tag {tag}",
-      "consequence": "Adds one line to the system's list of Alpine repositories; nothing is installed by it. If the address is already listed, only its tag is changed.",
+      "consequence": "Adds one line to the system's list of Alpine repositories and refreshes the package index afterwards; nothing is installed by it. If the address is already listed, its tag is replaced by the one given, or removed when none is given.",
       "args": {
         "url": {
           "ask": "At which address is the repository?",
@@ -870,13 +870,13 @@
             "tagged",
             "masked"
           ],
-          "default_effect": "The repository is added without a tag, so every package can come from it."
+          "default_effect": "The repository is added without a tag, so every package can come from it; if the address is already listed, its tag is removed."
         }
       }
     },
     "remove_apk_repository": {
       "sentence": "Remove the Alpine package repository {url}",
-      "consequence": "Packages can no longer be installed or updated from it.",
+      "consequence": "Packages can no longer be installed or updated from it; packages already installed from it stay, and the package index is refreshed afterwards.",
       "confirm_word": "removealpinerepo",
       "args": {
         "url": {
@@ -903,7 +903,7 @@
     },
     "remove_apk": {
       "sentence": "Remove the Alpine package {package}",
-      "consequence": "none",
+      "consequence": "Packages that were installed only because it needed them are removed too.",
       "confirm_word": "removealpinepackage",
       "args": {
         "package": {
@@ -924,7 +924,7 @@
     },
     "upgrade_apk_package": {
       "sentence": "Upgrade the Alpine package {package}",
-      "consequence": "none",
+      "consequence": "If the package is not installed yet, it is installed instead.",
       "confirm_word": "upgradealpinepackage",
       "args": {
         "package": {
@@ -938,8 +938,8 @@
         "by": "dry_run",
         "lines": {
           "true": "Nothing is removed; the packages that would go are listed.",
-          "false": "Every installed package whose name matches is removed.",
-          "unset": "Every installed package whose name matches is removed."
+          "false": "Every installed package whose name matches is removed, and so are packages that only they needed.",
+          "unset": "Every installed package whose name matches is removed, and so are packages that only they needed."
         }
       },
       "confirm_word": "removealpinematching",
@@ -1011,7 +1011,7 @@
       }
     },
     "list_flatpak": {
-      "sentence": "The Flatpak applications installed for {system}",
+      "sentence": "The Flatpak applications and runtimes installed for {system}",
       "args": {
         "system": {
           "ask": "For the whole system or for your user only?",
@@ -1325,13 +1325,13 @@
       }
     },
     "flatpak_remove_regex": {
-      "sentence": "Remove the Flatpak applications whose names match the pattern {pattern}, {dry_run}, for {system}",
+      "sentence": "Remove the installed Flatpak applications and runtimes whose id or name matches the pattern {pattern}, {dry_run}, for {system}",
       "consequence": {
         "by": "dry_run",
         "lines": {
-          "true": "Nothing is removed; the applications that would go are listed.",
-          "false": "Every installed application whose name matches is removed.",
-          "unset": "Every installed application whose name matches is removed."
+          "true": "Nothing is removed; the applications and runtimes that would go are listed.",
+          "false": "Every installed application or runtime whose id or name matches is removed.",
+          "unset": "Every installed application or runtime whose id or name matches is removed."
         }
       },
       "confirm_word": "removeflatpakmatching",
@@ -1341,7 +1341,7 @@
         },
         "dry_run": {
           "ask": "Only preview what would happen, or do it for real?",
-          "default_effect": "The matching applications are removed for real, not only listed.",
+          "default_effect": "The matching applications and runtimes are removed for real, not only listed.",
           "values": {
             "true": {
               "label": "as a preview only",
@@ -1385,13 +1385,13 @@
       }
     },
     "flatpak_upgrade_regex": {
-      "sentence": "Update the Flatpak applications whose names match the pattern {pattern}, {dry_run}, for {system}",
+      "sentence": "Update the Flatpak applications and runtimes whose id or name matches the pattern {pattern}, {dry_run}, for {system}",
       "consequence": {
         "by": "dry_run",
         "lines": {
-          "true": "Nothing is updated; the applications that would be updated are listed.",
-          "false": "Every installed application whose name matches is updated.",
-          "unset": "Every installed application whose name matches is updated."
+          "true": "Nothing is updated; the applications and runtimes that would be updated are listed.",
+          "false": "Every installed application or runtime whose id or name matches is updated.",
+          "unset": "Every installed application or runtime whose id or name matches is updated."
         }
       },
       "confirm_word": "upgradeflatpakmatching",
@@ -1401,7 +1401,7 @@
         },
         "dry_run": {
           "ask": "Only preview what would happen, or do it for real?",
-          "default_effect": "The matching applications are updated for real, not only listed.",
+          "default_effect": "The matching applications and runtimes are updated for real, not only listed.",
           "values": {
             "true": {
               "label": "as a preview only",
@@ -1445,8 +1445,8 @@
       }
     },
     "update_flatpak": {
-      "sentence": "Update every Flatpak application for {system}",
-      "consequence": "Every application that has an update is replaced by the newer version.",
+      "sentence": "Update every Flatpak application and runtime for {system}",
+      "consequence": "Every application or runtime that has an update is replaced by the newer version.",
       "confirm_word": "updateflatpaks",
       "args": {
         "system": {
@@ -1592,7 +1592,7 @@
     },
     "add_printer_manual": {
       "sentence": "Add the printer {name} at {uri} with the driver {driver} and the printer description file {ppd}, described as {description}, located at {location}, with the options {options}",
-      "consequence": "none",
+      "consequence": "With no driver and no printer description file, driverless printing is used; ursine refuses a driver and a description file together.",
       "args": {
         "name": {
           "ask": "What is the printer called?",
@@ -1657,7 +1657,7 @@
     },
     "remove_printer": {
       "sentence": "Remove the printer {name}",
-      "consequence": "none",
+      "consequence": "Print jobs still waiting for it may be lost.",
       "confirm_word": "removeprinter",
       "args": {
         "name": {
@@ -1751,7 +1751,7 @@
     },
     "cancel_printer_jobs": {
       "sentence": "Cancel the queued print jobs of the printer {printer}",
-      "consequence": "none",
+      "consequence": "Every waiting job, one that is printing now and the jobs of other users included, is cancelled and cannot be brought back.",
       "confirm_word": "canceljobs",
       "args": {
         "printer": {
@@ -1771,7 +1771,7 @@
     },
     "set_scanner_device": {
       "sentence": "Add or update the scanner {name} at {address} using the protocol {protocol}",
-      "consequence": "none",
+      "consequence": "The scanner configuration file is rewritten: only the manually added scanners and the automatic search setting are kept, and its comments and other options are dropped. The old file is kept as a backup copy.",
       "args": {
         "name": {
           "ask": "What is the scanner called?",
@@ -1815,7 +1815,7 @@
     },
     "remove_scanner_device": {
       "sentence": "Remove the scanner {name}",
-      "consequence": "none",
+      "consequence": "The scanner configuration file is rewritten: only the manually added scanners and the automatic search setting are kept, and its comments and other options are dropped. The old file is kept as a backup copy.",
       "confirm_word": "removescanner",
       "args": {
         "name": {
@@ -1828,8 +1828,8 @@
       "consequence": {
         "by": "enabled",
         "lines": {
-          "true": "Scanners on the network are found automatically.",
-          "false": "Scanners on the network are no longer found automatically; added scanners stay."
+          "true": "Scanners on the network are found automatically. The scanner configuration file is rewritten: only the manually added scanners and the automatic search setting are kept, and its comments and other options are dropped. The old file is kept as a backup copy.",
+          "false": "Scanners on the network are no longer found automatically; added scanners stay. The scanner configuration file is rewritten: only the manually added scanners and the automatic search setting are kept, and its comments and other options are dropped. The old file is kept as a backup copy."
         }
       },
       "args": {
@@ -1862,7 +1862,7 @@
     },
     "set_default_firewall_zone": {
       "sentence": "Make {zone} the default firewall zone",
-      "consequence": "Connections that have no zone of their own follow the rules of this zone.",
+      "consequence": "Connections that have no zone of their own follow the rules of this zone. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "zone": {
           "ask": "Which firewall zone?",
@@ -1875,7 +1875,7 @@
     },
     "add_firewall_service": {
       "sentence": "Allow the service {service} through the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded.",
+      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "zone": {
           "ask": "Which firewall zone?",
@@ -1897,7 +1897,7 @@
     },
     "remove_firewall_service": {
       "sentence": "Close the service {service} in the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded.",
+      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "confirm_word": "closeservice",
       "args": {
         "zone": {
@@ -1920,7 +1920,7 @@
     },
     "add_firewall_port": {
       "sentence": "Allow the port {port} through the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded.",
+      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "zone": {
           "ask": "Which firewall zone?",
@@ -1942,7 +1942,7 @@
     },
     "remove_firewall_port": {
       "sentence": "Close the port {port} in the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded.",
+      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "confirm_word": "closeport",
       "args": {
         "zone": {
@@ -1968,8 +1968,8 @@
       "consequence": {
         "by": "enabled",
         "lines": {
-          "true": "Traffic that is not allowed is rejected again.",
-          "false": "All traffic passes the default zone: the computer is no longer protected by the firewall."
+          "true": "The default zone rejects traffic that is not allowed again, whatever it did before. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+          "false": "The default zone lets all traffic through, so the connections in that zone are no longer protected by the firewall; other zones keep their rules. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped."
         }
       },
       "confirm_word": "firewallswitch",
@@ -1999,7 +1999,7 @@
     },
     "create_firewall_service": {
       "sentence": "Create the firewall service {service} with the ports {ports}",
-      "consequence": "The service is not open in any zone until you add it to one.",
+      "consequence": "The service is not open in any zone until you add it to one. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "service": {
           "ask": "What is the new service called?",
@@ -2022,7 +2022,7 @@
     },
     "delete_firewall_service": {
       "sentence": "Delete the custom firewall service {service}",
-      "consequence": "none",
+      "consequence": "The custom service definition is deleted. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "confirm_word": "deleteservice",
       "args": {
         "service": {
@@ -2036,7 +2036,7 @@
       "args": {}
     },
     "list_services": {
-      "sentence": "The services and whether each one starts at boot",
+      "sentence": "The services, whether each one is running and whether it starts at boot",
       "args": {}
     },
     "service_action": {
@@ -2047,8 +2047,8 @@
           "start": "The service runs until it is stopped or the computer restarts.",
           "stop": "The service stops, and programs that use it may stop working.",
           "restart": "Open connections of this service are dropped.",
-          "enable": "The service is set to start at every boot.",
-          "disable": "The service is set not to start at boot."
+          "enable": "The service is set to start at every boot; the init system may also start it now.",
+          "disable": "The service is set not to start at boot; the init system may also stop it now."
         }
       },
       "args": {
@@ -2177,7 +2177,7 @@
     },
     "partition_create": {
       "sentence": "Create a partition on {device} from {start_mib} to {end_mib} mebibytes",
-      "consequence": "none",
+      "consequence": "The new partition has no filesystem until it is formatted.",
       "confirm_word": "createpartition",
       "args": {
         "device": {
@@ -2242,7 +2242,7 @@
     },
     "mount_disk": {
       "sentence": "Mount {device}",
-      "consequence": "none",
+      "consequence": "It is mounted where its entry in the fstab file says, or else in a new folder under /media/ursine.",
       "args": {
         "device": {
           "ask": "Which device or partition?"
@@ -2251,7 +2251,7 @@
     },
     "unmount_disk": {
       "sentence": "Unmount {device}",
-      "consequence": "Files on it are not reachable until it is mounted again.",
+      "consequence": "Files on it are not reachable until it is mounted again. If a program still uses it, the unmount fails and nothing changes.",
       "confirm_word": "unmountdisk",
       "args": {
         "device": {
@@ -2297,8 +2297,8 @@
       }
     },
     "scan_bluetooth": {
-      "sentence": "Scan for nearby Bluetooth devices, then list the devices",
-      "consequence": "The adapter's search for nearby devices is switched on.",
+      "sentence": "Scan for nearby Bluetooth devices for about 8 seconds, then list the devices",
+      "consequence": "The adapter looks for nearby devices for about 8 seconds, then stops.",
       "args": {}
     },
     "bluetooth_action": {
@@ -2306,7 +2306,7 @@
       "consequence": {
         "by": "op",
         "lines": {
-          "pair": "The device is paired with this computer, which creates a saved link.",
+          "pair": "The device is paired with this computer without a code being asked, which creates a saved link.",
           "connect": "The device is connected until it leaves range or you disconnect it.",
           "disconnect": "The device is disconnected; its pairing stays.",
           "trust": "The device may connect on its own without asking.",
@@ -2372,7 +2372,7 @@
       }
     },
     "get_network": {
-      "sentence": "The network devices, the active connections and the visible Wi-Fi networks",
+      "sentence": "The network devices, the saved and active connections and the visible Wi-Fi networks",
       "args": {}
     },
     "set_wifi_enabled": {
@@ -2410,7 +2410,7 @@
     },
     "connect_wifi": {
       "sentence": "Connect to the Wi-Fi network {ssid} with the password {password}",
-      "consequence": "none",
+      "consequence": "The network is saved on this computer with its password, and it is joined again automatically later.",
       "args": {
         "ssid": {
           "ask": "Which Wi-Fi network? Give its name.",
@@ -2448,7 +2448,7 @@
     },
     "disconnect_network": {
       "sentence": "Disconnect the network device {device}",
-      "consequence": "Network traffic over this device stops.",
+      "consequence": "Network traffic over this device stops, and the device does not connect again by itself until you connect it.",
       "args": {
         "device": {
           "ask": "Which network device?"
@@ -2457,7 +2457,7 @@
     },
     "forget_network": {
       "sentence": "Delete the saved network connection {connection}",
-      "consequence": "The saved Wi-Fi password of this connection is deleted too.",
+      "consequence": "The saved connection is deleted with its saved password, if it has one; if it is connected now, it is disconnected.",
       "confirm_word": "forgetnetwork",
       "args": {
         "connection": {
@@ -2506,8 +2506,8 @@
       "consequence": {
         "by": "method",
         "lines": {
-          "dhcp": "Fixed addresses, gateway and name servers of this connection are cleared, and the connection is reconnected.",
-          "static": "The connection is reconnected with the fixed addresses; it may drop for a moment."
+          "dhcp": "Fixed addresses, gateway and name servers of this connection are cleared. If the connection is active it is reconnected.",
+          "static": "The addresses, gateway and name servers of this connection are replaced by these. If the connection is active it is reconnected and may drop for a moment."
         }
       },
       "confirm_word": "changeaddress",
@@ -2559,7 +2559,7 @@
             "gateway",
             "router"
           ],
-          "default_effect": "No gateway is set."
+          "default_effect": "The connection gets no gateway; one it had is removed."
         },
         "dns": {
           "ask": "The name servers, separated by commas, for example 1.1.1.1, 9.9.9.9",
@@ -2569,12 +2569,12 @@
             "nameservers",
             "name"
           ],
-          "default_effect": "No name server is set."
+          "default_effect": "The connection gets no name servers of its own; ones it had are removed."
         }
       }
     },
     "list_snapshots": {
-      "sentence": "The snapshots of the system",
+      "sentence": "The snapshots that btrbk manages",
       "args": {}
     },
     "stats": {
@@ -2582,12 +2582,12 @@
       "args": {}
     },
     "create_snapshot": {
-      "sentence": "Take a snapshot of the btrbk configuration section {section}",
-      "consequence": "A snapshot takes up disk space as the data changes.",
+      "sentence": "Take a snapshot of the btrbk volume, subvolume or group {section}",
+      "consequence": "A snapshot takes up disk space as the data changes. btrbk may also delete older snapshots that its keeping rules no longer ask for.",
       "args": {
         "section": {
-          "ask": "Which section of the btrbk configuration?",
-          "default_effect": "Every section of the btrbk configuration is snapshotted."
+          "ask": "Which volume, subvolume or group of the btrbk configuration?",
+          "default_effect": "Every subvolume of the btrbk configuration is snapshotted."
         }
       }
     },
@@ -2597,7 +2597,7 @@
         "by": "dry_run",
         "lines": {
           "true": "Nothing is changed; the commands that would run are shown.",
-          "false": "The current content of the target is moved aside to a backup copy and replaced by the snapshot."
+          "false": "The current content of the target is moved aside to a backup named after it with .ursine-backup, and a copy of the snapshot takes its place; the oldest earlier backup is deleted when ursine already keeps its limit of backups."
         }
       },
       "confirm_word": "rollback",
@@ -2654,7 +2654,7 @@
     },
     "set_btrbk_config": {
       "sentence": "Change the btrbk settings {settings}",
-      "consequence": "The setting is written to the btrbk configuration file and applies to every later btrbk run.",
+      "consequence": "Every option that ursine manages in the btrbk configuration file is replaced by exactly the settings given: one that is not given is removed, so btrbk uses its own default for it. Nothing runs now; the settings apply from the next btrbk run, and shorter keeping times can make that run delete older snapshots.",
       "args": {
         "settings": {
           "ask": "Which setting?",
@@ -2679,7 +2679,7 @@
     },
     "delete_snapshots": {
       "sentence": "Delete all snapshots of the source subvolumes {sources}",
-      "consequence": "none",
+      "consequence": "Only the snapshots of the listed source subvolumes are deleted. An empty list means every snapshot of every source subvolume, and a deleted snapshot cannot be brought back.",
       "confirm_word": "deletesnapshots",
       "args": {
         "sources": {
@@ -2696,8 +2696,8 @@
       "consequence": {
         "by": "admin",
         "lines": {
-          "true": "The user joins the administrators' group (wheel) and can administer the computer.",
-          "false": "The user is not added to any administrator group."
+          "true": "The user joins the administrators' group (wheel) and can administer the computer. The account has a home folder and a locked password: nobody can log in as it until a password is set.",
+          "false": "The user is not added to any administrator group. The account has a home folder and a locked password: nobody can log in as it until a password is set."
         }
       },
       "args": {
@@ -2748,8 +2748,8 @@
       "consequence": {
         "by": "remove_files",
         "lines": {
-          "true": "The home folder and the files of this user are deleted.",
-          "false": "The files of this user stay on the disk."
+          "true": "The home folder and the mail of this user are deleted; files the user owns elsewhere stay.",
+          "false": "The home folder and all files of this user stay on the disk."
         }
       },
       "confirm_word": "deleteuser",
@@ -2819,7 +2819,7 @@
     },
     "set_groups": {
       "sentence": "Replace the groups of the user with the number {uid} by {groups}",
-      "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed.",
+      "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed; an empty list removes the user from all of them. You cannot remove your own wheel membership.",
       "args": {
         "uid": {
           "ask": "Which user? Pick one from the list.",
@@ -2852,7 +2852,7 @@
     },
     "set_niri_section": {
       "sentence": "Set the niri configuration section {section} to {value}",
-      "consequence": "The values are written to your niri configuration file.",
+      "consequence": "The values are written to your niri configuration file only after niri accepts the result, and the old file is kept as a backup copy; a running niri normally reloads its configuration file by itself.",
       "args": {
         "section": {
           "ask": "Which section of the configuration?",
@@ -2875,13 +2875,13 @@
       "args": {}
     },
     "theme_apply": {
-      "sentence": "Apply the current desktop theme to every application; the minimize button is {show_minimize}",
+      "sentence": "Apply the current desktop theme to the settings of your applications; the minimize button is {show_minimize}",
       "consequence": {
         "by": "show_minimize",
         "lines": {
-          "true": "Settings files of your applications are rewritten; window title bars get a minimize button.",
-          "false": "Settings files of your applications are rewritten; window title bars get no minimize button.",
-          "unset": "Settings files of your applications are rewritten; window title bars get a minimize button."
+          "true": "Settings files of the installed applications are rewritten with the theme; files you wrote yourself are kept; GTK and KDE title bars get a minimize button.",
+          "false": "Settings files of the installed applications are rewritten with the theme; files you wrote yourself are kept; GTK and KDE title bars get no minimize button.",
+          "unset": "Settings files of the installed applications are rewritten with the theme; files you wrote yourself are kept; GTK and KDE title bars get a minimize button."
         }
       },
       "confirm_word": "applytheme",
@@ -2975,7 +2975,7 @@
     },
     "crontab_set": {
       "sentence": "Replace your crontab with this text: {content}",
-      "consequence": "Every job of your current crontab is replaced; an empty text clears it.",
+      "consequence": "Your previous crontab is saved as a backup copy first. Every job of your current crontab is replaced; an empty text clears it.",
       "confirm_word": "replacecrontab",
       "args": {
         "content": {
@@ -3003,7 +3003,7 @@
     },
     "booster_regenerate": {
       "sentence": "Rebuild the boot image",
-      "consequence": "A faulty boot image can stop the computer from starting.",
+      "consequence": "The boot images of the installed kernels are rebuilt from the current boot image configuration and replace the ones now in use; a faulty one can stop the computer from starting.",
       "confirm_word": "rebuildboot",
       "args": {}
     },
@@ -3100,7 +3100,7 @@
     },
     "apparmor_remove": {
       "sentence": "Unload the AppArmor profiles defined in the file {path}",
-      "consequence": "The programs these profiles confined run without them until the profile is loaded again.",
+      "consequence": "The programs these profiles confined run without them until the profile is loaded again; the profile file itself stays as it is.",
       "args": {
         "path": {
           "ask": "Which profile file?",
@@ -3142,7 +3142,7 @@
     },
     "apparmor_profile_set": {
       "sentence": "Write the AppArmor profile file {path} with the content {content}",
-      "consequence": "The profile file is replaced; the new text is checked for syntax before anything is written.",
+      "consequence": "The profile file is replaced after the new text passes a syntax check, and the old file is saved as a backup copy. The new profile is not loaded until it is loaded or reloaded.",
       "args": {
         "path": {
           "ask": "Which profile file?",
@@ -3171,7 +3171,7 @@
     },
     "apparmor_cleanprof": {
       "sentence": "Clean up the AppArmor profile {name}",
-      "consequence": "Comments in the profile file are deleted.",
+      "consequence": "The profile file is rewritten: its comments are deleted, its rules are reordered and redundant rules are removed. The AppArmor profile folder is copied to a backup first.",
       "confirm_word": "cleanprofile",
       "args": {
         "name": {
@@ -3180,8 +3180,8 @@
       }
     },
     "apparmor_autodep": {
-      "sentence": "Add the linked dependencies to the AppArmor profile file {path}",
-      "consequence": "none",
+      "sentence": "Create or extend the AppArmor profile {path} from the libraries its program uses",
+      "consequence": "The AppArmor profile folder is copied to a backup first.",
       "args": {
         "path": {
           "ask": "Which profile file?",
