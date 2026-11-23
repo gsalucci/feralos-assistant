@@ -15,30 +15,34 @@ g() { printf '%s' "$ARGS" | jq -r "(.$1 // empty) | if type == \"array\" then .[
 # --- disks: a sparse image per fake disk, a table and partitions made by parted ---------------
 # Names: loop1..loop5 stand for sdb, sdc, sdd, sda and nvme1n1 (the kernel names block devices
 # after their driver, so a loop device cannot be called sdb; the runner maps the device names).
+# The variables of these functions have names of their own: POSIX shell has no local scope, and a
+# loop variable called d here once overwrote the device name of the caller.
 nodes() { # make the partition nodes of a loop device appear
-  for d in /sys/block/"$1"/"$1"p*; do
-    [ -e "$d" ] || continue
-    n=$(basename "$d"); [ -e "/dev/$n" ] || mknod "/dev/$n" b $(sed 's/:/ /' "$d/dev")
+  for sd in /sys/block/"$1"/"$1"p*; do
+    [ -e "$sd" ] || continue
+    nn=$(basename "$sd"); [ -e "/dev/$nn" ] || mknod "/dev/$nn" b $(sed 's/:/ /' "$sd/dev")
   done
 }
 disk() { # disk <loop number> <partitions>: a fresh gpt with that many 600 MiB partitions
-  l=/dev/loop$1; img=$LOOPS/disk$1.img
-  umount "${l}"p* 2>/dev/null; losetup -d "$l" 2>/dev/null
-  rm -f "$img"; truncate -s 130G "$img"; losetup -P "$l" "$img" || return 1
-  parted -s "$l" mklabel gpt || return 1
-  i=0; s=1
-  while [ "$i" -lt "$2" ]; do
-    parted -s "$l" mkpart primary "${s}MiB" "$((s + 600))MiB"; s=$((s + 600)); i=$((i + 1))
+  dl=/dev/loop$1; dimg=$LOOPS/disk$1.img
+  umount "${dl}"p* 2>/dev/null; losetup -d "$dl" 2>/dev/null
+  rm -f "$dimg" /dev/loop$1p*   # a node left from an earlier attach has the wrong device number
+  truncate -s 130G "$dimg"; losetup -P "$dl" "$dimg" || return 1
+  parted -s "$dl" mklabel gpt || return 1
+  di=0; ds=1
+  while [ "$di" -lt "$2" ]; do
+    parted -s "$dl" mkpart primary "${ds}MiB" "$((ds + 600))MiB"; ds=$((ds + 600)); di=$((di + 1))
   done
-  partprobe "$l" 2>/dev/null
-  w=0; while [ "$2" -gt 0 ] && [ "$(cat /sys/block/loop$1/loop$1p$2/size 2>/dev/null || echo 0)" = 0 ] && [ $w -lt 100 ]; do sleep 0.1; w=$((w + 1)); done
+  partprobe "$dl" 2>/dev/null
+  dw=0; while [ "$2" -gt 0 ] && [ "$(cat /sys/block/loop$1/loop$1p$2/size 2>/dev/null || echo 0)" = 0 ] && [ $dw -lt 100 ]; do sleep 0.1; dw=$((dw + 1)); done
   nodes "loop$1"
 }
 loopof() { # /dev/loop3p1 or /dev/loop3 -> 3
   basename "$1" | sed -n 's/^loop\([0-9]*\).*/\1/p'
 }
+retry_mkfs() { rn=0; until mkfs.ext4 -q -F "$1" 2>/dev/null || [ $rn -ge 20 ]; do sleep 0.3; rn=$((rn + 1)); done; }   # the partition reports size 0 for a moment after it appears
 disk_parts() { case "$1" in 1) echo 3 ;; 2) echo 1 ;; 3) echo 2 ;; 4) echo 2 ;; 5) echo 3 ;; esac; }
-disk_fresh() { n=$(loopof "$1"); [ -n "$n" ] && disk "$n" "$(disk_parts "$n")"; }
+disk_fresh() { fn=$(loopof "$1"); [ -n "$fn" ] && disk "$fn" "$(disk_parts "$fn")"; }
 
 btrfs_base() {
   mountpoint -q /home && return 0
@@ -84,6 +88,9 @@ base() {
   echo default > /run/openrc/softlevel   # the runlevel OpenRC believes it is in
   getent passwd fxuser >/dev/null || useradd -m -u 1500 fxuser
   rm -f /etc/firewalld/services/.xml /etc/firewalld/services/__not_given__.xml*
+  mkdir -p /usr/share/ppd
+  [ -f /usr/share/ppd/plotter.ppd ] || printf '*PPD-Adobe: "4.3"\n*FormatVersion: "4.3"\n*FileVersion: "1.0"\n*LanguageVersion: English\n*LanguageEncoding: ISOLatin1\n*PCFileName: "x.ppd"\n*Manufacturer: "X"\n*Product: "(X)"\n*ModelName: "X"\n*ShortNickName: "X"\n*NickName: "X"\n*PSVersion: "(3010.000) 0"\n*LanguageLevel: "3"\n*ColorDevice: False\n*DefaultColorSpace: Gray\n*FileSystem: False\n*Throughput: "1"\n*LandscapeOrientation: Plus90\n*TTRasterizer: Type42\n*cupsVersion: 2.4\n*cupsModelNumber: 0\n*cupsManualCopies: True\n*cupsFilter: "application/vnd.cups-raster 0 -"\n*DefaultPageSize: A4\n*PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"\n*DefaultPageRegion: A4\n*PageRegion A4/A4: "<</PageRegion[595 842]>>setpagedevice"\n*DefaultImageableArea: A4\n*ImageableArea A4/A4: "0 0 595 842"\n*DefaultPaperDimension: A4\n*PaperDimension A4/A4: "595 842"\n' > /usr/share/ppd/plotter.ppd
+  [ -f /usr/share/ppd/zebra.ppd ] || cp /usr/share/ppd/plotter.ppd /usr/share/ppd/zebra.ppd
   ensure_printer fixture-printer
   grep -q fixture-printer /etc/cups/printers.conf 2>/dev/null; lpadmin -d fixture-printer 2>/dev/null
   flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
@@ -137,14 +144,14 @@ case "${1:-}" in
       create_firewall_service) [ -n "$(g service)" ] && rm -f "/etc/firewalld/services/$(g service).xml"; firewall-cmd --reload >/dev/null 2>&1 ;;
       forget_network) n=$(g connection); ensure_profile "$n" ethernet ;;
       set_network_connection|set_network_ipv4) n=$(g connection); case "$n" in *vpn*|wg*) ensure_profile "$n" wireguard ;; *Wi-Fi*) ensure_profile "$n" wifi ;; *) ensure_profile "$n" ethernet ;; esac ;;
-      service_action) n=$(g name); [ -n "$n" ] && dummy_service "$n" ;;
+      service_action) n=$(g name); [ -n "$n" ] && dummy_service "$n"; [ "$(g op)" = disable ] && rc-update add "$n" default >/dev/null 2>&1 ;;
       format_disk|mount_disk|unmount_disk|partition_create|partition_delete)
         d=$(g device); l=$(loopof "$d")
         if [ -n "$l" ]; then
           case "$ACT" in
             partition_create) disk "$l" 0 ;;
             partition_delete) disk "$l" 3 ;;
-            *) disk_fresh "$d"; case "$d" in *p[0-9]) mkfs.ext4 -q -F "$d"; [ "$ACT" = unmount_disk ] && { mkdir -p "/media/ursine/$(basename "$d")"; mount "$d" "/media/ursine/$(basename "$d")"; } ;; esac ;;
+            *) disk_fresh "$d"; case "$d" in *p[0-9]) retry_mkfs "$d"; [ "$ACT" = unmount_disk ] && { mkdir -p "/media/ursine/$(basename "$d")"; mount "$d" "/media/ursine/$(basename "$d")"; } ;; esac ;;
           esac
         fi ;;
       delete_snapshot|restore_snapshot) s=$(g snapshot); case "$s" in /.snapshots/*) snap "${s#/.snapshots/}" ;; *) btrfs_base ;; esac; [ "$ACT" = restore_snapshot ] && mkdir -p "$(g target)" ;;

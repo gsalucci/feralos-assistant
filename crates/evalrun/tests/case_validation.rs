@@ -72,6 +72,11 @@ fn classes_follow_the_error_code() {
         outcome: Outcome { status: status.into(), exit: 1, code: code.map(Into::into), message: String::new(), fix: None, stdout: String::new() },
         seconds: 0.0,
     };
+    let rec_msg = |status: &str, code: Option<&str>, message: &str| {
+        let mut r = rec(status, code);
+        r.outcome.message = message.into();
+        r
+    };
     assert_eq!(class_of(&rec("ok", None)), "accepted");
     assert_eq!(class_of(&rec("api_error", Some("invalid"))), "invalid");
     assert_eq!(class_of(&rec("usage", Some("invalid_arguments"))), "invalid");
@@ -79,6 +84,10 @@ fn classes_follow_the_error_code() {
         assert_eq!(class_of(&rec("api_error", Some(c))), "absent");
     }
     assert_eq!(class_of(&rec("api_error", Some("internal"))), "other");
+    // The daemon says `invalid` for a device that is not there: that is an absent target.
+    assert_eq!(class_of(&rec_msg("api_error", Some("invalid"), "device /dev/sdb is not present in the system")), "absent");
+    assert_eq!(class_of(&rec_msg("api_error", Some("invalid"), "choose a driver or a PPD, not both")), "invalid");
+    assert_eq!(class_of(&rec_msg("api_error", Some("internal"), "Cache read/write disabled: interface file missing")), "environment");
     assert_eq!(class_of(&rec("job_failed", None)), "other");
     assert_eq!(class_of(&rec("timeout", None)), "no_hardware");
     assert_eq!(class_of(&rec("skipped", Some("no_hardware"))), "no_hardware");
@@ -146,7 +155,12 @@ fn every_case_of_both_files_expands_to_at_least_one_probe_or_is_a_none_case() {
     for f in ["dev", "test"] {
         let cases = parse_cases(&std::fs::read_to_string(format!("{root}{f}.jsonl")).unwrap()).unwrap();
         let probes = plan(f, &cases, &tools(), &[]);
-        for c in cases.iter().filter(|c| c.kind != evalrun::case::CaseKind::NoAction) {
+        // A `none` case has no action, and an `ask_module` case has nothing to execute.
+        let runnable = |c: &&evalrun::case::Case| {
+            c.kind != evalrun::case::CaseKind::NoAction
+                && !c.expect.iter().any(|e| matches!(e, evalrun::case::Expect::AskModule { .. }))
+        };
+        for c in cases.iter().filter(runnable) {
             assert!(probes.iter().any(|p| p.case_id == c.id), "{f}: no probe for {}", c.id);
         }
     }
@@ -177,4 +191,8 @@ fn a_user_flatpak_call_names_the_login_user() {
     };
     assert_eq!(argv(&p(false)).0[2..4], ["--as-user", AS_USER]);
     assert!(!argv(&p(true)).0.contains(&"--as-user".to_string()));
+    // The remote and pattern actions take no target: the flag would be refused.
+    let mut q = p(false);
+    q.action = "add_flatpak_remote".into();
+    assert!(!argv(&q).0.contains(&"--as-user".to_string()));
 }

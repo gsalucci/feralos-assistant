@@ -1,0 +1,147 @@
+== 1. format_disk ext4: the daemon passes -f to mkfs.ext4
+
+$ ursinectl --json --yes disks format_disk device=/dev/loop3p1 fstype=ext4 confirm_device=/dev/loop3p1
+code: Internal
+error: command failed: /sbin/mke2fs: unrecognized option: f
+Usage: mke2fs [-c|-l filename] [-b block-size] [-C cluster-size]
+	[-i bytes-per-inode] [-I inode-size] [-J journal-options]
+	[-G flex-group-size] [-N number-of-inodes] [-d root-directory|tarball]
+	[-m reserved-blocks-percentage] [-o creator-os]
+	[-g blocks-per-group] [-L volume-label] [-M last-mounted-directory]
+	[-O feature[,...]] [-E extended-option[,...]] [-t fs-type]
+	[-T usage-type ] [-U UUID] [-e errors_behavior][-z undo_file]
+	[-jnqvDFSV] device [blocks-count]
+[exit 1]
+argv: -f /dev/loop3p1
+
+$ /sbin/mkfs.ext4 -f /dev/loop3p1
+/sbin/mkfs.ext4: unrecognized option: f
+Usage: mkfs.ext4 [-c|-l filename] [-b block-size] [-C cluster-size]
+	[-i bytes-per-inode] [-I inode-size] [-J journal-options]
+	[-G flex-group-size] [-N number-of-inodes] [-d root-directory|tarball]
+	[-m reserved-blocks-percentage] [-o creator-os]
+	[-g blocks-per-group] [-L volume-label] [-M last-mounted-directory]
+	[-O feature[,...]] [-E extended-option[,...]] [-t fs-type]
+	[-T usage-type ] [-U UUID] [-e errors_behavior][-z undo_file]
+	[-jnqvDFSV] device [blocks-count]
+[exit 1]
+
+$ /sbin/mkfs.ext4 -q -F /dev/loop3p1
+
+[exit 0]
+
+$ ursinectl --json --yes disks format_disk device=/dev/loop3p1 fstype=vfat confirm_device=/dev/loop3p1
+{"disks":[{"name":"loop0","path":"/dev/loop0","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop1","path":"/dev/loop1","kind":"loop","size":"130G","removable":false,"read_only":false},{"name":"loop1p1","path":"/dev/loop1p1","kind":"part","size":"600M","filesystem":"ext4","uuid":"2056e38e-c171-4231-8d00-acf3605f15ed","removable":false,"read_only":false},{"name":"loop1p2","path":"/dev/loop1p2","kind":"part","size":"600M","removable":false,"read_only":false},{"name":"loop1p3","path":"/dev/loop1p3","kind":"part","size":"600M","removable":false,"read_only":false},{"name":"loop2","path":"/dev/loop2","kind":"loop","size":"130G","removable":false,"read_only":false},{"name":[exit 0]
+
+$ ursinectl --json --yes disks format_disk device=/dev/loop3p1 fstype=xfs confirm_device=/dev/loop3p1
+{"disks":[{"name":"loop0","path":"/dev/loop0","kind":"loop","size":"0B","removable":false,"read_only":false},{"name":"loop1","path":"/dev/loop1","kind":"loop","size":"130G","removable":false,"read_only":false},{"name":"loop1p1","path":"/dev/loop1p1","kind":"part","size":"600M","filesystem":"ext4","uuid":"2056e38e-c171-4231-8d00-acf3605f15ed","removable":false,"read_only":false},{"name":"loop1p2","path":"/dev/loop1p2","kind":"part","size":"600M","removable":false,"read_only":false},{"name":"loop1p3","path":"/dev/loop1p3","kind":"part","size":"600M","removable":false,"read_only":false},{"name":"loop2","path":"/dev/loop2","kind":"loop","size":"130G","removable":false,"read_only":false},{"name":[exit 0]
+
+== 2. niri through ursinectl, with and without --as-user
+
+$ ursinectl --json --yes niri get_niri_config
+{"path":"/root/.config/niri/config.kdl","exists":true,"content":"input {\n}\n","version":"niri 26.04 (unknown commit)","version_parsed":"26.04","version_supported":true,"min_supported":"25.05","values":{"layout_struts":{},"outputs":[],"environment":[],"spawn_at_startup":[],"keybinds":[],"gestures":{"hot_corners":[],"hot_corners_off":false,"dnd_edge_view_scroll":{},"dnd_edge_workspace_switch":{}}}}
+[exit 0]
+
+$ ursinectl --json --yes niri set_niri_section section=layout value={"gaps":12}
+code: Forbidden
+error: not allowed for this principal
+[exit 1]
+
+$ ursinectl --json --yes niri validate_niri_config
+code: Forbidden
+error: not allowed for this principal
+[exit 1]
+
+$ ursinectl --json --yes --as-user fxuser niri set_niri_section section=layout value={"gaps":12}
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+$ ursinectl --json --yes --as-user fxuser niri validate_niri_config
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+$ ursinectl --json --yes --as-user root niri set_niri_section section=layout value={"gaps":12}
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+== 3. set_default_firewall_zone against firewalld 2.5.2
+
+$ ursinectl --json --yes firewall set_default_firewall_zone zone=work
+code: Internal
+error: command failed: usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
+Can't use stand-alone options with other options.
+[exit 1]
+firewall-cmd --set-default-zone=work --permanent
+
+$ /usr/bin/firewall-cmd.real --set-default-zone=work --permanent
+usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
+Can't use stand-alone options with other options.
+[exit 2]
+
+$ /usr/bin/firewall-cmd.real --set-default-zone=work
+success
+[exit 0]
+
+$ /usr/bin/firewall-cmd.real --get-default-zone
+work
+[exit 0]
+
+== 4. services: disable of a service that is not enabled
+
+$ ursinectl --json --yes services service_action name=bluetooth op=disable
+code: Internal
+error: command failed: * rc-update: service `bluetooth' is not in the runlevel `default'
+[exit 1]
+
+== 5. firewall: minecraft is a built-in service
+
+$ sh -c firewall-cmd --permanent --get-services | tr " " "\n" | grep -x minecraft
+minecraft
+[exit 0]
+
+$ ursinectl --json --yes firewall create_firewall_service service=minecraft ports=["25565/tcp"]
+code: Internal
+error: command failed: Error: NAME_CONFLICT: new_service(): 'minecraft'
+[exit 1]
+
+$ ursinectl --json --yes firewall delete_firewall_service service=minecraft
+code: Internal
+error: command failed: Error: BUILTIN_SERVICE: 'minecraft' is built-in service
+[exit 1]
+
+== 6. user Flatpak remotes cannot be changed through ursinectl
+
+$ ursinectl --json --yes packages_flatpak add_flatpak_remote name=testrepo url=https://dl.flathub.org/repo/flathub.flatpakrepo system=false
+code: Invalid
+error: root is not a normal login user
+[exit 1]
+
+$ ursinectl --json --yes --as-user fxuser packages_flatpak add_flatpak_remote name=testrepo url=https://dl.flathub.org/repo/flathub.flatpakrepo system=false
+code: Invalid
+error: as_user is only valid for user-scoped packages_nix, theming, crontab or Flatpak (user installation) actions
+[exit 1]
+
+$ ursinectl --json --yes --as-user fxuser packages_flatpak install_flatpak app_id=org.gnome.Calculator system=false
+Installing runtime/org.freedesktop.Platform.GL.default/x86_64/26.08
+Installing runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra
+Warning: Failed to install org.freedesktop.Platform.GL.default: Not enough disk space to complete this operation
+Installing runtime/org.freedesktop.Platform.codecs-extra/x86_64/26.08-extra
+Warning: Failed to install org.freedesktop.Platform.GL.default: Not enough disk space to complete this operation
+Installing runtime/org.gnome.Calculator.Locale/x86_64/stable
+Installing runtime/org.gnome.Platform.Locale/x86_64/51
+Installing runtime/org.gnome.Platform/x86_64/51
+Error: Failed to install org.gnome.Platform: While pulling runtime/org.gnome.Platform/x86_64[exit 1]
+
+== 7. printers: a driver and a PPD together are refused, one of them is accepted
+
+$ ursinectl --json --yes printers add_printer_manual name=plotter uri=socket://10.0.0.9:9100 driver=drv-plotter ppd=/usr/share/ppd/plotter.ppd description=Plotter location=basement options=["media=A3"]
+code: Invalid
+error: choose a driver or a PPD, not both
+[exit 1]
+
+$ ursinectl --json --yes printers add_printer_manual name=plotter uri=socket://10.0.0.9:9100 driver= ppd=/usr/share/ppd/plotter.ppd description=Plotter location=basement options=["media=A3"]
+{"output":""}
+[exit 0]

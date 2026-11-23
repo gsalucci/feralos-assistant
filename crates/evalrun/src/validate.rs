@@ -252,7 +252,16 @@ pub fn argv(p: &Probe) -> (Vec<String>, Option<String>) {
     let mut v: Vec<String> = vec!["--json".into(), "--yes".into()];
     // A user Flatpak installation belongs to a login user; `ursinectl` is root and says so unless
     // it is told whose installation it works on.
-    if p.module == "packages_flatpak" && p.args.get("system") == Some(&json!(false)) {
+    // Only these actions take a target (`flatpak_allows_as_user` in ursine's dispatch); the
+    // remote and pattern actions do not, and `ursinectl` refuses the flag for them.
+    const TARGETABLE: [&str; 9] = [
+        "list_flatpak", "search_flatpak", "install_flatpak", "get_flatpak_info", "remove_flatpak",
+        "update_flatpak", "update_flatpak_app", "remove_flatpak_orphans", "list_flatpak_updates",
+    ];
+    if p.module == "packages_flatpak"
+        && (TARGETABLE.contains(&p.action.as_str()) || p.action == "list_flatpak_remotes")
+        && p.args.get("system") == Some(&json!(false))
+    {
         v.extend(["--as-user".to_string(), AS_USER.to_string()]);
     }
     v.extend([p.module.clone(), p.action.clone()]);
@@ -335,8 +344,10 @@ pub fn execute(
         None => "none".to_string(),
     };
     let (args, stdin) = argv(p);
-    // `timeout` bounds a hang from outside; exit 124 is its answer.
+    // `timeout` bounds a hang from outside. The signal is KILL, so the tool cannot turn it into an
+    // exit code of its own; `timeout` then ends with 124, with 137, or by the signal itself (GNU re-raises it).
     let spawned = Command::new("timeout")
+        .args(["-s", "KILL"])
         .arg(timeout.as_secs().to_string())
         .arg(ctl)
         .args(&args)
@@ -352,9 +363,9 @@ pub fn execute(
                 let _ = pipe.write_all(text.as_bytes());
             }
             match child.wait_with_output() {
-                Ok(o) if o.status.code() == Some(124) => Outcome {
+                Ok(o) if matches!(o.status.code(), Some(124 | 137) | None) => Outcome {
                     status: "timeout".into(),
-                    exit: 124,
+                    exit: o.status.code().unwrap_or(137),
                     code: None,
                     message: format!("killed after {} s", timeout.as_secs()),
                     fix: None,
@@ -374,16 +385,38 @@ pub fn execute(
     Record { probe, prepare: prepared, ran_args, outcome, seconds: start.elapsed().as_secs_f64() }
 }
 
-/// The class of one record, by the rules of the design document.
+/// Texts of answers that say the target of the call is not in the machine (the daemon answers
+/// some of these with the code `invalid` or `internal`, not `not_found`).
+const ABSENT: [&str; 16] = [
+    "not installed", "No installed refs", "not found", "does not exist", "no such package", "unknown job",
+    "not present", "No Wi-Fi device", "not an active connection", "not managed by btrbk", "is not accessible",
+    "is not configured", "not a valid name", "not in the runlevel", "already exists", "not mounted",
+];
+
+/// Texts of failures that come from what the machine lacks (kernel support, hardware, space), not
+/// from the call.
+const ENVIRONMENT: [&str; 12] = [
+    "Cache read/write disabled", "/sys/kernel/security", "Traceback", "Not enough disk space", "WireGuard",
+    "/lib/modules", "Host is down", "IPP Everywhere", "Resource busy", "unable to find a suitable fs",
+    "not a normal login user", "not allowed for this principal",
+];
+
+/// The class of one record, by the rules of the design document: `accepted`, `invalid` (the daemon
+/// refuses the arguments), `absent` (the target is not in the machine), `environment` (the machine
+/// lacks what the call needs), `no_hardware`, `harness`, or `other` (read by hand).
 pub fn class_of(r: &Record) -> &'static str {
     let o = &r.outcome;
+    let text = format!("{} {}", o.message, o.stdout);
+    let says = |list: &[&str]| list.iter().any(|w| text.contains(w));
     match (o.status.as_str(), o.code.as_deref()) {
         ("ok", _) => "accepted",
-        (_, Some("invalid" | "invalid_arguments")) => "invalid",
-        (_, Some("not_found" | "notfound" | "conflict" | "unavailable")) => "absent",
-        ("skipped", _) => "no_hardware",
-        ("timeout", _) => "no_hardware",
+        ("skipped" | "timeout", _) => "no_hardware",
         ("spawn_failed", _) => "harness",
+        (_, _) if says(&ENVIRONMENT) => "environment",
+        (_, Some("not_found" | "notfound" | "conflict" | "unavailable")) => "absent",
+        (_, Some("invalid")) if says(&ABSENT) => "absent",
+        (_, Some("invalid" | "invalid_arguments")) => "invalid",
+        _ if says(&ABSENT) => "absent",
         _ => "other",
     }
 }
@@ -409,7 +442,7 @@ pub fn read_records(text: &str) -> Result<Vec<Record>, String> {
 const USAGE: &str = "usage:
   evalrun validate plan --tools <tools.json> [--near <nearmiss.json>] --out <plan.jsonl> <cases.jsonl>...
   evalrun validate run --plan <plan.jsonl> --ctl <ursinectl> [--prepare <fixture.sh>] --out <records.jsonl> [--device-map <map.json>] [--hardware <module:action|module:*,...>] [--hardware-timeout <seconds>] [--skip-after <n>] [--only <module,...>] [--timeout <seconds>]
-  evalrun validate report <records.jsonl>...";
+  evalrun validate report [--lines] <records.jsonl>...";
 
 /// Does the call depend on hardware the machine may lack? `short` holds `module:*` or
 /// `module:action`. Such calls get a short time limit, and an action whose calls keep timing out
@@ -457,6 +490,7 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let (mut prepare, mut records_out, mut only, mut timeout) = (None, None, None, 300u64);
     let (mut device_map, mut short, mut short_timeout, mut skip_after) = (None, Vec::new(), 5u64, 3usize);
     let mut files = Vec::new();
+    let mut lines = false;
     let mut it = args.iter().skip(1);
     let sub = args.first().map(String::as_str);
     while let Some(a) = it.next() {
@@ -475,6 +509,7 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             "--skip-after" => skip_after = value("--skip-after")?.parse().map_err(|e| format!("--skip-after: {e}"))?,
             "--only" => only = Some(value("--only")?),
             "--timeout" => timeout = value("--timeout")?.parse().map_err(|e| format!("--timeout: {e}"))?,
+            "--lines" => lines = true,
             f if !f.starts_with("--") => files.push(f.to_string()),
             other => return Err(format!("unknown option {other}\n{USAGE}")),
         }
@@ -528,7 +563,9 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                 }
                 let hw = is_hardware(&short, &p);
                 let key = format!("{}:{}", p.module, p.action);
-                let rec = if hw && timeouts.get(&key).copied().unwrap_or(0) >= skip_after {
+                // Only the answers of the cases are skipped; a call with an argument left out is refused
+                // by the command line at once, so it costs nothing and is always run.
+                let rec = if hw && p.probe == "alt" && timeouts.get(&key).copied().unwrap_or(0) >= skip_after {
                     skipped(&p)
                 } else {
                     let limit = if hw { short_timeout } else { timeout };
@@ -547,6 +584,13 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             let mut records = Vec::new();
             for f in &files {
                 records.extend(read_records(&read(f)?)?);
+            }
+            if lines {
+                for r in &records {
+                    writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}", r.probe.file, r.probe.case_id, r.probe.probe, r.probe.label, r.probe.action, class_of(r))
+                        .map_err(|e| e.to_string())?;
+                }
+                return Ok(());
             }
             for file in ["dev", "test"] {
                 for probe in ["alt", "omit", "placeholder", "near"] {

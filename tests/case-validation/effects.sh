@@ -68,7 +68,7 @@ pre 'rc-update del crond default'; call services service_action name=crond op=en
 chk services services-enable2 "crond in the default runlevel" 'rc-update show default | grep -qw crond'
 
 # snapshots
-sh $F reset snapshots; call snapshots init_btrbk_config
+pre "rm -f /etc/btrbk/btrbk.conf"; call snapshots init_btrbk_config
 chk snapshots snapshots-init "btrbk.conf exists" '[ -s /etc/btrbk/btrbk.conf ]'
 call snapshots set_btrbk_config 'settings={"snapshot_preserve":"24h 14d"}'
 chk snapshots snapshots-set "snapshot_preserve written" 'grep -q "snapshot_preserve .*24h 14d" /etc/btrbk/btrbk.conf'
@@ -80,11 +80,11 @@ prep snapshots restore_snapshot '{"snapshot":"/.snapshots/home.20261101T0300","t
 chk snapshots snapshots-restore-dry "dry run changed nothing at the target" '[ ! -e /mnt/restore-test/.btrfs-restored ]'
 
 # disks (loop devices stand in for sdb, sdc ...)
-prep disks format_disk '{"device":"/dev/loop1p1"}'; call disks format_disk device=/dev/loop1p1 fstype=ext4 confirm_device=/dev/loop1p1
+prep disks format_disk '{"device":"/dev/loop1p1"}'; pre 'wipefs -a /dev/loop1p1'; call disks format_disk device=/dev/loop1p1 fstype=ext4 confirm_device=/dev/loop1p1
 chk disks disks-format-ext4 "loop1p1 holds ext4" '[ "$(blkid -o value -s TYPE /dev/loop1p1)" = ext4 ]'
-prep disks format_disk '{"device":"/dev/loop2p1"}'; call disks format_disk device=/dev/loop2p1 fstype=vfat confirm_device=/dev/loop2p1
+prep disks format_disk '{"device":"/dev/loop2p1"}'; pre 'wipefs -a /dev/loop2p1'; call disks format_disk device=/dev/loop2p1 fstype=vfat confirm_device=/dev/loop2p1
 chk disks disks-format-vfat "loop2p1 holds vfat" '[ "$(blkid -o value -s TYPE /dev/loop2p1)" = vfat ]'
-prep disks format_disk '{"device":"/dev/loop5p2"}'; call disks format_disk device=/dev/loop5p2 fstype=btrfs confirm_device=/dev/loop5p2
+prep disks format_disk '{"device":"/dev/loop5p2"}'; pre 'wipefs -a /dev/loop5p2'; call disks format_disk device=/dev/loop5p2 fstype=btrfs confirm_device=/dev/loop5p2
 chk disks disks-format-btrfs "loop5p2 holds btrfs" '[ "$(blkid -o value -s TYPE /dev/loop5p2)" = btrfs ]'
 prep disks partition_create '{"device":"/dev/loop1"}'; call disks partition_create device=/dev/loop1 start_mib=1 end_mib=20480 confirm_device=/dev/loop1
 chk disks disks-part-create "partition 1 of 20 GiB on loop1" 'parted -s /dev/loop1 unit MiB print | grep -q "^ 1 .*20480MiB"'
@@ -118,13 +118,13 @@ chk config config-switch "bluetooth = false in config.toml" 'grep -Eq "^bluetoot
 pre 'cp /etc/ursine/config.base /etc/ursine/config.toml'; call config set_update_auto manager=apk enabled=false
 chk config config-auto "apk update flag false" 'grep -Eq "apk *= *false" /etc/ursine/config.toml'
 call config set_module_switch module=bluetooth value=auto
-call apparmor apparmor_profile_set path=/etc/apparmor.d/usr.bin.jq 'content=#include <tunables/global>
+pre 'rm -f /etc/apparmor.d/usr.bin.jq'; call apparmor apparmor_profile_set path=/etc/apparmor.d/usr.bin.jq 'content=#include <tunables/global>
 /usr/bin/jq {
   #include <abstractions/base>
 }
 '
 chk apparmor apparmor-set "profile file written" 'grep -q "/usr/bin/jq" /etc/apparmor.d/usr.bin.jq'
-call apparmor apparmor_profile_get path=/etc/apparmor.d/usr.bin.jq
+printf '/usr/bin/jq {\n}\n' > /etc/apparmor.d/usr.bin.jq; call apparmor apparmor_profile_get path=/etc/apparmor.d/usr.bin.jq
 chk apparmor apparmor-get "profile read returns the file" 'grep -q "/usr/bin/jq" /tmp/effect.out'
 call apparmor apparmor_decode hex=2F7573722F62696E2F6A71
 chk apparmor apparmor-decode "decoded to /usr/bin/jq" 'grep -q "/usr/bin/jq" /tmp/effect.out'
@@ -134,7 +134,7 @@ call logs log_search file=messages query=oom limit=20
 chk logs logs-search "matches returned" 'grep -qi oom /tmp/effect.out'
 
 # printers, scanners, network, flatpak
-prep printers add_printer '{"name":"office-laser"}'; call printers add_printer name=office-laser uri=file:/dev/null 'description=HP LaserJet in the office' 'location=second floor'
+pre 'lpadmin -x office-laser'; call printers add_printer_manual name=office-laser uri=socket://127.0.0.1:9100 driver= ppd=/usr/share/ppd/plotter.ppd 'description=HP LaserJet in the office' 'location=second floor' 'options=[]'
 chk printers printers-add "office-laser known to cups with its location" 'lpstat -l -p office-laser | grep -qi "second floor"'
 call printers set_default_printer name=office-laser
 chk printers printers-default "office-laser is the default" 'lpstat -d | grep -q office-laser'
@@ -164,13 +164,56 @@ pre 'nmcli radio wifi on'; call network set_wifi_enabled enabled=false
 chk network network-wifi "radio off" 'nmcli radio wifi | grep -q disabled'
 pre 'nmcli radio wifi off'; call network set_wifi_enabled enabled=true
 chk network network-wifi2 "radio on" 'nmcli radio wifi | grep -q enabled'
-pre 'flatpak remote-delete --system --force flathub'; call flatpak add_flatpak_remote name=flathub url=https://dl.flathub.org/repo/flathub.flatpakrepo system=true
-chk packages_flatpak flatpak-remote "flathub remote present" 'flatpak remotes | grep -q flathub'
-call flatpak remove_flatpak_remote name=flathub system=true
-chk packages_flatpak flatpak-remote-remove "flathub remote gone" '! flatpak remotes | grep -q flathub'
-pre 'su fxuser -c "flatpak remote-delete --user --force testrepo"'; $U --as-user fxuser flatpak add_flatpak_remote name=testrepo url=https://dl.flathub.org/repo/flathub.flatpakrepo system=false >/tmp/effect.out 2>/tmp/effect.err || echo "CALL-FAILED user remote: $(head -c 200 /tmp/effect.err)"
-chk packages_flatpak flatpak-remote-user "user remote present" 'su fxuser -c "flatpak remotes --user" | grep -q testrepo'
-$U --as-user fxuser flatpak remove_flatpak_remote name=testrepo system=false >/tmp/effect.out 2>/tmp/effect.err || echo "CALL-FAILED user remote remove: $(head -c 200 /tmp/effect.err)"
-chk packages_flatpak flatpak-remote-user2 "user remote gone" '! su fxuser -c "flatpak remotes --user" | grep -q testrepo'
+pre 'flatpak remote-delete --system --force effectrepo'; call flatpak add_flatpak_remote name=effectrepo url=https://dl.flathub.org/repo/flathub.flatpakrepo system=true
+chk packages_flatpak flatpak-remote "effectrepo remote present" 'flatpak remotes | grep -q effectrepo'
+call flatpak remove_flatpak_remote name=effectrepo system=true
+chk packages_flatpak flatpak-remote-remove "effectrepo remote gone" '! flatpak remotes | grep -q effectrepo'
 call flatpak list_flatpak_remotes system=true
 chk packages_flatpak flatpak-listremotes "call answered with a remotes list" 'grep -q remotes /tmp/effect.out'
+
+# more checks, so that every module with an observable effect has at least five
+pre 'crontab -r'; call crontab crontab_set 'content=*/10 * * * * /bin/true
+'
+chk crontab crontab-set2 "second crontab content in root crontab" 'crontab -l | grep -q "^\*/10 \* \* \* \* /bin/true"'
+call crontab crontab_get
+chk crontab crontab-get "get returns the installed line" 'grep -q "/bin/true" /tmp/effect.out'
+call crontab crontab_set 'content=30 4 * * 1 /bin/false
+'
+chk crontab crontab-set3 "third crontab content replaces the second" 'crontab -l | grep -q "30 4 \* \* 1 /bin/false" && ! crontab -l | grep -q "/bin/true"'
+call booster booster_config_set 'keys={"modules":"nvme"}'
+chk booster booster-modules "modules: nvme in /etc/booster.yaml" 'grep -q "^modules: nvme" /etc/booster.yaml'
+call booster booster_config_set 'keys={"enable_lvm":"true"}'
+chk booster booster-lvm "enable_lvm in /etc/booster.yaml" 'grep -q "^enable_lvm: true" /etc/booster.yaml'
+pre 'cp /etc/ursine/config.base /etc/ursine/config.toml'; call config set_module_switch module=scanners value=false
+chk config config-switch2 "scanners = false in config.toml" 'grep -Eq "^scanners *= *false" /etc/ursine/config.toml'
+pre 'cp /etc/ursine/config.base /etc/ursine/config.toml'; call config set_module_switch module=printers value=true
+chk config config-switch3 "printers = true in config.toml" 'grep -Eq "^printers *= *true" /etc/ursine/config.toml'
+pre 'cp /etc/ursine/config.base /etc/ursine/config.toml'; call config set_update_auto manager=flatpak enabled=false
+chk config config-auto2 "flatpak update flag false" 'grep -Eq "^flatpak *= *false" /etc/ursine/config.toml'
+call config set_update_auto manager=flatpak enabled=true
+chk config config-auto3 "flatpak update flag true again" 'grep -Eq "^flatpak *= *true" /etc/ursine/config.toml'
+cp /etc/ursine/config.base /etc/ursine/config.toml
+call logs log_read file=messages lines=100 'cursor={"mode":"from","offset":0}'
+chk logs logs-from "from offset 0 returns the first line of the file" 'head -n 1 /var/log/messages | cut -c1-30 | xargs -I{} grep -qF "{}" /tmp/effect.out'
+call logs log_list
+chk logs logs-list "log_list names messages" 'grep -q "messages" /tmp/effect.out'
+call logs log_search file=kern.log query=segfault limit=5
+chk logs logs-search2 "kern.log matches returned" 'grep -qi segfault /tmp/effect.out'
+call apparmor apparmor_decode hex=2F686F6D652F757365722F2E7373682F6B6579
+chk apparmor apparmor-decode2 "decoded to /home/user/.ssh/key" 'grep -q "/home/user/.ssh/key" /tmp/effect.out'
+call apparmor apparmor_easyprof_list what=templates
+chk apparmor apparmor-templates "templates listed" 'grep -qi "template\|user-application\|default" /tmp/effect.out'
+call apparmor apparmor_profile_get path=/etc/apparmor.d/usr.sbin.cupsd
+chk apparmor apparmor-get2 "cupsd profile returned" 'grep -q cupsd /tmp/effect.out'
+call flatpak list_flatpak system=true
+chk packages_flatpak flatpak-list "list answered" 'grep -q "\[" /tmp/effect.out'
+call flatpak search_flatpak query=gimp system=true
+chk packages_flatpak flatpak-search "search answered with a list" 'grep -q "\[" /tmp/effect.out'
+call flatpak add_flatpak_remote name=effectrepo2 url=https://dl.flathub.org/repo/flathub.flatpakrepo system=true
+chk packages_flatpak flatpak-remote2 "second remote present" 'flatpak remotes | grep -q effectrepo2'
+call flatpak remove_flatpak_remote name=effectrepo2 system=true
+chk packages_flatpak flatpak-remote2-remove "second remote gone" '! flatpak remotes | grep -q effectrepo2'
+call system status
+chk system system-status "status names the version of the daemon" 'grep -q 0.48.0 /tmp/effect.out'
+call caps list
+chk capabilities caps-list "capability list holds btrfs and apk" 'grep -q btrfs /tmp/effect.out && grep -q apk /tmp/effect.out'

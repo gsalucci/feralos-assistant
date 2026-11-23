@@ -3,14 +3,8 @@ PASS users users-create-005 tom exists, not in wheel
 PASS users users-delete uid 1004 gone, home removed
 PASS users users-setgroups uid 1001 in docker and plugdev
 PASS users users-setpassword uid 1002 password hash changed
-CALL-FAILED firewall add_firewall_port zone=public port=8080/tcp: code: Internal
-error: command failed: Error: INVALID_NAME: name can't be empty
 PASS firewall firewall-port 8080/tcp open in public
-CALL-FAILED firewall add_firewall_service zone=home service=samba: code: Internal
-error: command failed: Error: INVALID_NAME: name can't be empty
 PASS firewall firewall-service samba in home
-CALL-FAILED firewall create_firewall_service service=myapp ports=["9000/tcp","9001/udp"]: code: Internal
-error: command failed: Error: NAME_CONFLICT: new_service(): 'myapp'
 PASS firewall firewall-create service myapp defined with both ports
 CALL-FAILED firewall set_default_firewall_zone zone=home: code: Internal
 error: command failed: usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
@@ -19,11 +13,7 @@ FAIL firewall firewall-zone default zone is home
 CALL-FAILED firewall set_default_firewall_zone zone=public: code: Internal
 error: command failed: usage: 'firewall-cmd --help' for usage information or see firewall-cmd(1) man page
 Can't use stand-alone options with other options.
-CALL-FAILED firewall remove_firewall_port zone=public port=5353/udp: code: Internal
-error: command failed: Error: INVALID_NAME: name can't be empty
 PASS firewall firewall-removeport 5353/udp closed in public
-CALL-FAILED firewall delete_firewall_service service=myapp: code: Internal
-error: command failed: Error: INVALID_NAME: name can't be empty
 PASS firewall firewall-delete service myapp gone
 PASS packages_apk apk-install jq installed
 PASS packages_apk apk-remove tree removed
@@ -32,54 +22,25 @@ PASS packages_apk apk-addrepo repository line in /etc/apk/repositories
 PASS packages_apk apk-removerepo repository line gone
 PASS packages_apk apk-search search output names ripgrep
 PASS services services-enable chronyd in the default runlevel
-CALL-FAILED services service_action name=chronyd op=disable: code: Internal
-error: command failed: * rc-update: service `chronyd' is not in the runlevel `sysinit'
-FAIL services services-disable chronyd out of the default runlevel
+PASS services services-disable chronyd out of the default runlevel
 PASS services services-start sshd started
 PASS services services-stop sshd stopped
 PASS services services-enable2 crond in the default runlevel
-CALL-FAILED snapshots init_btrbk_config: code: Conflict
-error: btrbk configuration already exists
 PASS snapshots snapshots-init btrbk.conf exists
 PASS snapshots snapshots-set snapshot_preserve written
 PASS snapshots snapshots-create a read-only subvolume appeared under /.snapshots
 PASS snapshots snapshots-delete the snapshot is gone
 PASS snapshots snapshots-restore-dry dry run changed nothing at the target
-mkfs.ext4: Device size reported to be zero.  Invalid partition specified, or
-	partition table wasn't reread after running fdisk, due to
-	a modified partition being busy and in use.  You may need to reboot
-	to re-read your partition table.
-
 CALL-FAILED disks format_disk device=/dev/loop1p1 fstype=ext4 confirm_device=/dev/loop1p1: code: Internal
 error: command failed: /sbin/mkfs.ext4: unrecognized option: f
 Usage: mkfs.ext4 [-c|-l filename] [-b block-size] [-C cluster-size]
 	[-i bytes-per-inode] [-I inode-size] [-J journal-opti
 FAIL disks disks-format-ext4 loop1p1 holds ext4
-mkfs.ext4: Device size reported to be zero.  Invalid partition specified, or
-	partition table wasn't reread after running fdisk, due to
-	a modified partition being busy and in use.  You may need to reboot
-	to re-read your partition table.
-
 PASS disks disks-format-vfat loop2p1 holds vfat
-mkfs.ext4: Device size reported to be zero.  Invalid partition specified, or
-	partition table wasn't reread after running fdisk, due to
-	a modified partition being busy and in use.  You may need to reboot
-	to re-read your partition table.
-
 PASS disks disks-format-btrfs loop5p2 holds btrfs
 PASS disks disks-part-create partition 1 of 20 GiB on loop1
 PASS disks disks-part-delete partition 2 of loop1 gone, 1 and 3 remain
-mkfs.ext4: Device size reported to be zero.  Invalid partition specified, or
-	partition table wasn't reread after running fdisk, due to
-	a modified partition being busy and in use.  You may need to reboot
-	to re-read your partition table.
-
-CALL-FAILED disks mount_disk device=/dev/loop1p1: code: Internal
-error: command failed: mount: /media/ursine/loop1p1: wrong fs type, bad option, bad superblock on /dev/loop1p1, missing codepage or helper program, or other error.
-       dmesg(1) may h
-FAIL disks disks-mount loop1p1 mounted
-CALL-FAILED disks unmount_disk device=/dev/loop1p1: code: Internal
-error: command failed: umount: /dev/loop1p1: not mounted.
+PASS disks disks-mount loop1p1 mounted
 PASS disks disks-unmount loop1p1 not mounted
 PASS crontab crontab-set root crontab holds the line
 PASS crontab crontab-clear root crontab is empty
@@ -102,27 +63,16 @@ CALL-FAILED apparmor apparmor_profile_set path=/etc/apparmor.d/usr.bin.jq conten
   #include <abstractions/base>
 }
 : code: Invalid
-error: profile syntax check failed: Warning: unable to find a suitable fs in /proc/mounts, is it mounted?
-Use --subdomainfs to override.
-PASS apparmor apparmor-set profile file written
+error: cannot open profile /etc/apparmor.d/usr.bin.jq: No such file or directory (os error 2)
+FAIL apparmor apparmor-set profile file written
 PASS apparmor apparmor-get profile read returns the file
 PASS apparmor apparmor-decode decoded to /usr/bin/jq
 PASS logs logs-read 50 lines returned, last line equals the file tail
 PASS logs logs-search matches returned
-CALL-FAILED printers add_printer name=office-laser uri=file:/dev/null description=HP LaserJet in the office location=second floor: code: Invalid
-error: URI must start with ipp://, ipps://, usb://, socket:// or lpd://
-FAIL printers printers-add office-laser known to cups with its location
-CALL-FAILED printers set_default_printer name=office-laser: code: Internal
-error: command failed: lpadmin: The printer or class does not exist.
-FAIL printers printers-default office-laser is the default
-CALL-FAILED printers pause_printer name=office-laser pause=true: code: Internal
-error: command failed: cupsdisable: Operation failed: client-error-not-found
-FAIL printers printers-pause office-laser disabled
-CALL-FAILED printers pause_printer name=office-laser pause=false: code: Internal
-error: command failed: cupsenable: Operation failed: client-error-not-found
+PASS printers printers-add office-laser known to cups with its location
+PASS printers printers-default office-laser is the default
+PASS printers printers-pause office-laser disabled
 PASS printers printers-resume office-laser enabled
-CALL-FAILED printers remove_printer name=office-laser: code: Internal
-error: command failed: lpadmin: The printer or class does not exist.
 PASS printers printers-remove office-laser gone
 PASS scanners scanners-set device in airscan.conf
 PASS scanners scanners-remove device gone from airscan.conf
@@ -134,12 +84,27 @@ PASS network network-ipv4 profile holds 192.168.1.50/24
 PASS network network-dhcp profile method auto
 PASS network network-wifi radio off
 PASS network network-wifi2 radio on
-PASS packages_flatpak flatpak-remote flathub remote present
-PASS packages_flatpak flatpak-remote-remove flathub remote gone
-CALL-FAILED flatpak add_flatpak_remote name=testrepo url=https://dl.flathub.org/repo/flathub.flatpakrepo system=false: code: Invalid
-error: root is not a normal login user
-FAIL packages_flatpak flatpak-remote-user user remote present
-CALL-FAILED flatpak remove_flatpak_remote name=testrepo system=false: code: Invalid
-error: root is not a normal login user
-PASS packages_flatpak flatpak-remote-user2 user remote gone
+PASS packages_flatpak flatpak-remote effectrepo remote present
+PASS packages_flatpak flatpak-remote-remove effectrepo remote gone
 PASS packages_flatpak flatpak-listremotes call answered with a remotes list
+PASS crontab crontab-set2 second crontab content in root crontab
+PASS crontab crontab-get get returns the installed line
+PASS crontab crontab-set3 third crontab content replaces the second
+PASS booster booster-modules modules: nvme in /etc/booster.yaml
+PASS booster booster-lvm enable_lvm in /etc/booster.yaml
+PASS config config-switch2 scanners = false in config.toml
+PASS config config-switch3 printers = true in config.toml
+PASS config config-auto2 flatpak update flag false
+PASS config config-auto3 flatpak update flag true again
+PASS logs logs-from from offset 0 returns the first line of the file
+PASS logs logs-list log_list names messages
+PASS logs logs-search2 kern.log matches returned
+PASS apparmor apparmor-decode2 decoded to /home/user/.ssh/key
+PASS apparmor apparmor-templates templates listed
+PASS apparmor apparmor-get2 cupsd profile returned
+PASS packages_flatpak flatpak-list list answered
+PASS packages_flatpak flatpak-search search answered with a list
+PASS packages_flatpak flatpak-remote2 second remote present
+PASS packages_flatpak flatpak-remote2-remove second remote gone
+PASS system system-status status names the version of the daemon
+PASS capabilities caps-list capability list holds btrfs and apk
