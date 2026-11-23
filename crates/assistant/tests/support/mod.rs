@@ -305,6 +305,7 @@ pub fn answer_for(cat: &Catalog, screen: &Screen, call: &Call) -> String {
                     .as_str()
                     .unwrap()
                     .into(),
+                (Kind::Text, _) if a.multiline => format!("{}\n.", v.as_str().unwrap()),
                 (Kind::Text, _) => v.as_str().unwrap().into(),
                 (Kind::Number { .. }, _) => v.to_string(),
                 (Kind::TextList, _) => v
@@ -325,15 +326,23 @@ pub fn answer_for(cat: &Catalog, screen: &Screen, call: &Call) -> String {
                 other => panic!("no way to answer {other:?}"),
             }
         }
-        Prompt::Ended => panic!("the form ended early: {}", screen.text),
     }
+}
+
+/// Send one answer; an answer of several lines is sent line by line, and the last screen is returned.
+pub fn feed(form: &mut Form<'_>, input: &str, now: u64) -> Screen {
+    let mut last = None;
+    for line in input.split('\n') {
+        last = Some(form.answer(line, now));
+    }
+    last.unwrap()
 }
 
 /// Run the form from its start to the confirming event of this call. Returns every screen and the
 /// call that would run. Fails the test when the form ends some other way.
 pub fn drive(cat: &Catalog, form: &mut Form<'_>, call: &Call) -> (Vec<Screen>, Call) {
     let mut screens = vec![form.start()];
-    for step in 0..60 {
+    for step in 0..80 {
         let last = screens.last().unwrap().clone();
         if let Some(out) = &last.outcome {
             match out {
@@ -345,7 +354,7 @@ pub fn drive(cat: &Catalog, form: &mut Form<'_>, call: &Call) -> (Vec<Screen>, C
             }
         }
         let input = answer_for(cat, &last, call);
-        screens.push(form.answer(&input, step as u64));
+        screens.push(feed(form, &input, step as u64));
     }
     panic!("the form did not finish: {}", screens.last().unwrap().text);
 }

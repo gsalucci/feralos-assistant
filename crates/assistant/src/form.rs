@@ -1,10 +1,19 @@
 //! The guided form: module, then action, then one field at a time. No model, no network.
+//!
+//! It is a way to find an action, not a way around the states of the contract: what is chosen and
+//! typed builds a typed action, a read ends at "would run", a change goes to its bound
+//! confirmation, a destructive change to the typed string. Nothing runs on selecting an action or
+//! on filling its last field. The form never calls ursine; `Outcome::WouldRun` is the call the
+//! caller would send.
 
-use serde_json::Value;
+use serde_json::{json, Value};
+use unicode_security::confusable_detection::skeleton;
 
-use crate::catalog::{Call, Catalog};
-use crate::lists::SystemLists;
-use crate::render::RenderOptions;
+use crate::catalog::{ActionInfo, ArgInfo, Args, Call, Catalog, Kind};
+use crate::confirm::{Confirmation, Verdict, Void};
+use crate::escape::{escape, NonAscii};
+use crate::lists::{ListEntry, SystemLists};
+use crate::render::{ConfirmInputs, RenderOptions};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldOption {
@@ -18,7 +27,7 @@ pub enum Prompt {
     Module { names: Vec<String> },
     /// Numbered actions of one module; `names` are the action names in order.
     Action { module: String, names: Vec<String> },
-    /// One field. `part` is set for the second question of a compound field (`cursor`, `settings`).
+    /// One field. `part` is set for a step of a compound field (`cursor`, `settings`, lines).
     Field {
         action: String,
         arg: String,
@@ -31,17 +40,18 @@ pub enum Prompt {
     Confirm,
     /// The confirmation screen of a destructive change: a string must be typed.
     Typed,
-    /// The request ended; the next answer starts the form again.
-    Ended,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
-    /// The confirming event happened: this is the call ursine would receive.
+    /// The confirming event happened (or a read was complete): this is the call ursine would receive.
     WouldRun(Call),
     Cancelled,
     NotUnderstood,
     NotThis,
+    Rephrase,
+    /// ursine's own type refuses what was built.
+    Refused,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -51,25 +61,696 @@ pub struct Screen {
     pub outcome: Option<Outcome>,
 }
 
+/// Why an answer was not accepted: the text key and its fills.
+struct Reject(&'static str, Vec<(&'static str, String)>);
+
+fn reject(key: &'static str) -> Reject {
+    Reject(key, Vec::new())
+}
+
+/// The step of a field that is being asked.
+#[derive(Debug, Clone, PartialEq)]
+enum Part {
+    Whole,
+    CursorMode,
+    CursorOffset(String),
+    SettingsKey,
+    SettingsValue(String),
+    Lines(Vec<String>),
+}
+
+#[derive(Debug, Clone)]
+struct Fill {
+    action: String,
+    /// Names of the arguments that are asked, in order.
+    asked: Vec<String>,
+    idx: usize,
+    args: Args,
+    part: Part,
+}
+
+enum State {
+    Module,
+    Action(String),
+    Fill(Fill),
+    Confirm(Confirmation),
+}
+
+/// One answer, read.
+enum Read {
+    Value(Value),
+    Skip,
+    Next(Part),
+    Again,
+}
+
 pub struct Form<'a> {
-    _cat: &'a Catalog,
+    cat: &'a Catalog,
+    lists: Box<dyn SystemLists>,
+    opts: RenderOptions,
+    state: State,
+    last_executed: Option<Call>,
+    bad: u32,
+}
+
+fn canonical_number(s: &str) -> Option<u64> {
+    let n: u64 = s.parse().ok()?;
+    (n.to_string() == s).then_some(n)
+}
+
+fn is_word(cat: &Catalog, input: &str, key: &str) -> bool {
+    input.trim().to_lowercase() == cat.say(key, &[])
+}
+
+fn skel(s: &str) -> String {
+    skeleton(s).collect()
 }
 
 impl<'a> Form<'a> {
-    pub fn new(_cat: &'a Catalog, _lists: Box<dyn SystemLists>, _opts: RenderOptions) -> Form<'a> {
-        todo!()
+    pub fn new(cat: &'a Catalog, lists: Box<dyn SystemLists>, opts: RenderOptions) -> Form<'a> {
+        Form {
+            cat,
+            lists,
+            opts,
+            state: State::Module,
+            last_executed: None,
+            bad: 0,
+        }
     }
 
-    pub fn set_lists(&mut self, _lists: Box<dyn SystemLists>) {
-        todo!()
+    pub fn set_lists(&mut self, lists: Box<dyn SystemLists>) {
+        self.lists = lists;
     }
 
     pub fn start(&mut self) -> Screen {
-        todo!()
+        self.state = State::Module;
+        self.bad = 0;
+        self.module_screen(None)
     }
 
-    /// One message of the person; `now` is seconds on a clock the caller owns.
-    pub fn answer(&mut self, _input: &str, _now: u64) -> Screen {
-        todo!()
+    // ---- screens
+
+    fn module_screen(&self, note: Option<String>) -> Screen {
+        let mut lines: Vec<String> = note.into_iter().collect();
+        lines.push(self.cat.say("form_module_prompt", &[]));
+        for (i, m) in self.cat.modules().iter().enumerate() {
+            let label = self
+                .cat
+                .module_labels
+                .get(m)
+                .map_or(m.as_str(), String::as_str);
+            lines.push(format!("{}. {label} ({m})", i + 1));
+        }
+        Screen {
+            text: lines.join("\n"),
+            prompt: Prompt::Module {
+                names: self.cat.modules().to_vec(),
+            },
+            outcome: None,
+        }
     }
+
+    fn actions_of(&self, module: &str) -> Vec<&ActionInfo> {
+        self.cat
+            .actions()
+            .iter()
+            .filter(|a| a.module == module)
+            .collect()
+    }
+
+    fn action_screen(&self, module: &str, note: Option<String>) -> Screen {
+        let mut lines: Vec<String> = note.into_iter().collect();
+        lines.push(self.cat.say("form_action_prompt", &[("module", module)]));
+        let acts = self.actions_of(module);
+        for (i, a) in acts.iter().enumerate() {
+            lines.push(format!(
+                "{}. {}",
+                i + 1,
+                self.cat.render(&Call::new(&a.name), &self.opts)
+            ));
+        }
+        Screen {
+            text: lines.join("\n"),
+            prompt: Prompt::Action {
+                module: module.to_string(),
+                names: acts.iter().map(|a| a.name.clone()).collect(),
+            },
+            outcome: None,
+        }
+    }
+
+    fn ended(&mut self, outcome: Outcome, key: &str) -> Screen {
+        self.state = State::Module;
+        self.bad = 0;
+        let mut s = self.module_screen(Some(self.cat.say(key, &[])));
+        s.outcome = Some(outcome);
+        s
+    }
+
+    fn entries(&self, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
+        self.lists.entries(arg.list.as_deref()?)
+    }
+
+    fn options(&self, fill: &Fill, arg: &ArgInfo) -> Vec<FieldOption> {
+        match (&fill.part, &arg.kind) {
+            (Part::CursorMode, _) => ["end", "before", "from"]
+                .iter()
+                .map(|m| FieldOption {
+                    label: self.cat.say(&format!("cursor_{m}"), &[]),
+                    value: Some(json!(m)),
+                })
+                .collect(),
+            (Part::SettingsKey, Kind::Settings { keys }) => keys
+                .iter()
+                .map(|k| FieldOption {
+                    label: k.clone(),
+                    value: Some(json!(k)),
+                })
+                .collect(),
+            (Part::Whole, Kind::Choice(cs)) => cs
+                .iter()
+                .map(|c| FieldOption {
+                    label: c.label.clone(),
+                    value: Some(c.value.clone()),
+                })
+                .collect(),
+            (
+                Part::Whole,
+                Kind::Text | Kind::TextList | Kind::Number { .. } | Kind::NumberList { .. },
+            ) => self
+                .entries(arg)
+                .map(|es| {
+                    es.into_iter()
+                        .map(|e| FieldOption {
+                            label: escape(&e.name, NonAscii::Always),
+                            value: Some(e.value),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn field_screen(&self, fill: &Fill, note: Option<String>) -> Screen {
+        let a = self.cat.action(&fill.action).expect("action of a fill");
+        let arg = a.arg(&fill.asked[fill.idx]).expect("asked argument");
+        let options = self.options(fill, arg);
+        let mut lines: Vec<String> = note.into_iter().collect();
+        lines.push(match &fill.part {
+            Part::CursorOffset(_) => self.cat.say("cursor_offset_ask", &[]),
+            Part::SettingsValue(k) => self.cat.say("setting_value_ask", &[("key", k)]),
+            _ => arg.ask.clone(),
+        });
+        if arg.secret {
+            lines.push(self.cat.say("hidden_input", &[]));
+        }
+        for (i, o) in options.iter().enumerate() {
+            lines.push(format!("{}. {}", i + 1, o.label));
+        }
+        if matches!(arg.kind, Kind::TextList | Kind::NumberList { .. }) && !options.is_empty() {
+            lines.push(self.cat.say("hint_list", &[]));
+        }
+        if matches!(fill.part, Part::Lines(_)) || (arg.multiline && fill.part == Part::Whole) {
+            lines.push(self.cat.say("hint_lines", &[]));
+        }
+        let optional = !arg.required && fill.part == Part::Whole;
+        if optional {
+            lines.push(self.cat.say(
+                "hint_optional",
+                &[("word", &self.cat.say("word_leave_unset", &[]))],
+            ));
+        }
+        lines.push(self.cat.say("hint_cancel", &[]));
+        let part = match &fill.part {
+            Part::Whole => None,
+            Part::CursorMode => Some("mode".to_string()),
+            Part::CursorOffset(_) => Some("offset".to_string()),
+            Part::SettingsKey => Some("key".to_string()),
+            Part::SettingsValue(_) => Some("value".to_string()),
+            Part::Lines(_) => Some("lines".to_string()),
+        };
+        Screen {
+            text: lines.join("\n"),
+            prompt: Prompt::Field {
+                action: fill.action.clone(),
+                arg: arg.name.clone(),
+                part,
+                options,
+                optional,
+                hidden: arg.secret,
+            },
+            outcome: None,
+        }
+    }
+
+    // ---- answers
+
+    /// One message of the person; `now` is seconds on a clock the caller owns.
+    pub fn answer(&mut self, input: &str, now: u64) -> Screen {
+        if let State::Confirm(conf) = &self.state {
+            // a destructive string is compared first: a name that reads "cancel" can be typed
+            let typed = conf.destructive
+                && self
+                    .cat
+                    .expected_typed(&conf.call)
+                    .is_some_and(|t| t == input);
+            if typed || !is_word(self.cat, input, "word_cancel") {
+                return self.answer_confirm(input, now);
+            }
+        }
+        if is_word(self.cat, input, "word_cancel") {
+            return self.ended(Outcome::Cancelled, "form_cancelled");
+        }
+        if is_word(self.cat, input, "word_guided_form") {
+            let note = Some(self.cat.say("guided_form_here", &[]));
+            return self.reshow(note);
+        }
+        let result = match &self.state {
+            State::Module => self.answer_module(input),
+            State::Action(m) => {
+                let m = m.clone();
+                self.answer_action(&m, input, now)
+            }
+            State::Fill(f) => {
+                let f = f.clone();
+                self.answer_fill(f, input, now)
+            }
+            State::Confirm(_) => unreachable!("handled above"),
+        };
+        match result {
+            Ok(screen) => {
+                self.bad = 0;
+                screen
+            }
+            Err(r) => {
+                self.bad += 1;
+                if self.bad >= 2 {
+                    return self.ended(Outcome::NotUnderstood, "form_not_understood");
+                }
+                let note = Some(
+                    self.cat.say(
+                        "not_accepted",
+                        &[(
+                            "reason",
+                            &self.cat.say(
+                                r.0,
+                                &r.1.iter()
+                                    .map(|(k, v)| (*k, v.as_str()))
+                                    .collect::<Vec<_>>(),
+                            ),
+                        )],
+                    ),
+                );
+                self.reshow(note)
+            }
+        }
+    }
+
+    /// The screen of the present state again, with a line above it.
+    fn reshow(&self, note: Option<String>) -> Screen {
+        match &self.state {
+            State::Module => self.module_screen(note),
+            State::Action(m) => self.action_screen(m, note),
+            State::Fill(f) => self.field_screen(f, note),
+            State::Confirm(_) => unreachable!("a confirmation is not shown again"),
+        }
+    }
+
+    fn answer_module(&mut self, input: &str) -> Result<Screen, Reject> {
+        let mods = self.cat.modules();
+        let t = input.trim();
+        let pick = canonical_number(t)
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|i| mods.get(i))
+            .or_else(|| {
+                mods.iter().find(|m| {
+                    m.eq_ignore_ascii_case(t)
+                        || self
+                            .cat
+                            .module_labels
+                            .get(*m)
+                            .is_some_and(|l| l.eq_ignore_ascii_case(t))
+                })
+            });
+        match pick.cloned() {
+            Some(m) => {
+                self.state = State::Action(m.clone());
+                Ok(self.action_screen(&m, None))
+            }
+            None => Err(reject("reason_module")),
+        }
+    }
+
+    fn answer_action(&mut self, module: &str, input: &str, now: u64) -> Result<Screen, Reject> {
+        let acts = self.actions_of(module);
+        let t = input.trim();
+        let pick = canonical_number(t)
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|i| acts.get(i).copied())
+            .or_else(|| {
+                acts.iter()
+                    .copied()
+                    .find(|a| a.name.eq_ignore_ascii_case(t))
+            });
+        let Some(a) = pick else {
+            return Err(reject("reason_action"));
+        };
+        let fill = Fill {
+            action: a.name.clone(),
+            asked: a
+                .args
+                .iter()
+                .filter(|x| x.derived_from.is_none())
+                .map(|x| x.name.clone())
+                .collect(),
+            idx: 0,
+            args: Args::new(),
+            part: Part::Whole,
+        };
+        Ok(self.advance(fill, now))
+    }
+
+    /// Ask the next field, or finish when none is left.
+    fn advance(&mut self, mut fill: Fill, now: u64) -> Screen {
+        let a = self.cat.action(&fill.action).expect("action");
+        if fill.idx >= fill.asked.len() {
+            return self.finish(&fill, now);
+        }
+        let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
+        fill.part = match &arg.kind {
+            Kind::Cursor => Part::CursorMode,
+            Kind::Settings { .. } => Part::SettingsKey,
+            _ => Part::Whole,
+        };
+        let screen = self.field_screen(&fill, None);
+        self.state = State::Fill(fill);
+        screen
+    }
+
+    fn answer_fill(&mut self, mut fill: Fill, input: &str, now: u64) -> Result<Screen, Reject> {
+        let cat = self.cat;
+        let a = cat.action(&fill.action).expect("action");
+        let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
+        match self.read(&fill, arg, input) {
+            Err(r) => Err(r),
+            Ok(Read::Again) => {
+                if let Part::Lines(lines) = &mut fill.part {
+                    lines.push(input.to_string());
+                } else {
+                    fill.part = Part::Lines(vec![input.to_string()]);
+                }
+                let screen = Screen {
+                    text: cat.say("hint_lines", &[]),
+                    prompt: self.field_screen(&fill, None).prompt,
+                    outcome: None,
+                };
+                self.state = State::Fill(fill);
+                Ok(screen)
+            }
+            Ok(Read::Next(part)) => {
+                fill.part = part;
+                let screen = self.field_screen(&fill, None);
+                self.state = State::Fill(fill);
+                Ok(screen)
+            }
+            Ok(Read::Skip) => {
+                fill.idx += 1;
+                Ok(self.advance(fill, now))
+            }
+            Ok(Read::Value(v)) => {
+                fill.args.insert(arg.name.clone(), v);
+                fill.idx += 1;
+                Ok(self.advance(fill, now))
+            }
+        }
+    }
+
+    fn read(&self, fill: &Fill, arg: &ArgInfo, input: &str) -> Result<Read, Reject> {
+        let cat = self.cat;
+        let trimmed = input.trim();
+        match &fill.part {
+            Part::CursorMode => {
+                let options = self.options(fill, arg);
+                let o = pick_option(&options, trimmed, |o| o.label.to_lowercase())
+                    .ok_or_else(|| reject("reason_choice"))?;
+                return Ok(match o.value.as_ref().and_then(Value::as_str) {
+                    Some("end") => Read::Value(json!({"mode": "end"})),
+                    Some(m) => Read::Next(Part::CursorOffset(m.to_string())),
+                    None => unreachable!("cursor options carry their mode"),
+                });
+            }
+            Part::CursorOffset(mode) => {
+                let n = canonical_number(trimmed).ok_or_else(|| reject("reason_number"))?;
+                return Ok(Read::Value(json!({"mode": mode, "offset": n})));
+            }
+            Part::SettingsKey => {
+                let options = self.options(fill, arg);
+                let o = pick_option(&options, trimmed, |o| o.label.to_lowercase())
+                    .ok_or_else(|| reject("reason_choice"))?;
+                return Ok(Read::Next(Part::SettingsValue(o.label.clone())));
+            }
+            Part::SettingsValue(key) => {
+                if trimmed.is_empty() {
+                    return Err(reject("reason_empty"));
+                }
+                return Ok(Read::Value(json!({ key.as_str(): input })));
+            }
+            Part::Lines(lines) => {
+                if input == "." {
+                    return Ok(Read::Value(json!(lines.join("\n"))));
+                }
+                return Ok(Read::Again);
+            }
+            Part::Whole => {}
+        }
+        if !arg.required && is_word(cat, input, "word_leave_unset") {
+            return Ok(Read::Skip);
+        }
+        match &arg.kind {
+            Kind::Text if arg.multiline => {
+                if input == "." {
+                    if arg.allow_empty {
+                        return Ok(Read::Value(json!("")));
+                    }
+                    return Err(reject("reason_empty"));
+                }
+                Ok(Read::Again)
+            }
+            Kind::Text => {
+                if let Some(es) = self.entries(arg) {
+                    return resolve_listed(&es, trimmed).map(Read::Value);
+                }
+                if input.trim().is_empty() && !(arg.allow_empty && input.is_empty()) {
+                    return Err(reject("reason_empty"));
+                }
+                Ok(Read::Value(json!(input)))
+            }
+            Kind::TextList => {
+                if trimmed.is_empty() {
+                    return if arg.allow_empty {
+                        Ok(Read::Value(json!([])))
+                    } else {
+                        Err(reject("reason_empty"))
+                    };
+                }
+                let es = self.entries(arg);
+                let mut out = Vec::new();
+                for item in input.split(',') {
+                    let item = item.trim();
+                    out.push(match &es {
+                        Some(es) => resolve_listed(es, item)?,
+                        None if item.is_empty() => return Err(reject("reason_empty")),
+                        None => json!(item),
+                    });
+                }
+                Ok(Read::Value(Value::Array(out)))
+            }
+            Kind::Number { min, max } => {
+                if let Some(es) = self.entries(arg) {
+                    return resolve_listed(&es, trimmed).map(Read::Value);
+                }
+                read_number(trimmed, *min, *max).map(|n| Read::Value(json!(n)))
+            }
+            Kind::NumberList { min, max } => {
+                if trimmed.is_empty() {
+                    return if arg.allow_empty {
+                        Ok(Read::Value(json!([])))
+                    } else {
+                        Err(reject("reason_empty"))
+                    };
+                }
+                let mut out = Vec::new();
+                for item in input.split(',') {
+                    out.push(json!(read_number(item.trim(), *min, *max)?));
+                }
+                Ok(Read::Value(Value::Array(out)))
+            }
+            Kind::Choice(_) => {
+                let options = self.options(fill, arg);
+                let o = pick_option(&options, trimmed, |o| o.label.to_lowercase())
+                    .ok_or_else(|| reject("reason_choice"))?;
+                Ok(Read::Value(
+                    o.value.clone().expect("choices carry their value"),
+                ))
+            }
+            Kind::Json => {
+                if trimmed.is_empty() {
+                    return Err(reject("reason_empty"));
+                }
+                serde_json::from_str(trimmed)
+                    .map(Read::Value)
+                    .map_err(|_| reject("reason_json"))
+            }
+            Kind::Settings { .. } | Kind::Cursor => {
+                unreachable!("compound fields are read part by part")
+            }
+        }
+    }
+
+    fn finish(&mut self, fill: &Fill, now: u64) -> Screen {
+        let cat = self.cat;
+        let call = cat.complete(&Call {
+            action: fill.action.clone(),
+            args: fill.args.clone(),
+        });
+        let a = cat.action(&call.action).expect("action");
+        if let Err(why) = call.to_action() {
+            let mut s = self.ended(Outcome::Refused, "refused");
+            s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
+            return s;
+        }
+        if a.read_only {
+            return self.would_run(call);
+        }
+        let repeat = self.last_executed.as_ref() == Some(&call);
+        let inputs = ConfirmInputs {
+            opts: self.opts,
+            lists: &*self.lists,
+            repeat,
+        };
+        let conf = Confirmation::open(cat, &call, &inputs, now);
+        let text = format!(
+            "{}\n{}\n{}",
+            cat.say("confirm_intro", &[]),
+            conf.text,
+            cat.say(
+                if a.destructive {
+                    "confirm_options_typed"
+                } else {
+                    "confirm_options"
+                },
+                &[]
+            )
+        );
+        self.state = State::Confirm(conf);
+        Screen {
+            text,
+            prompt: if a.destructive {
+                Prompt::Typed
+            } else {
+                Prompt::Confirm
+            },
+            outcome: None,
+        }
+    }
+
+    fn would_run(&mut self, call: Call) -> Screen {
+        self.state = State::Module;
+        self.bad = 0;
+        let text = format!(
+            "{}\n{}\n{}",
+            self.cat.say("would_run", &[]),
+            self.cat.audit_line(&call, &self.opts),
+            self.cat.masked_json(&call)
+        );
+        Screen {
+            text,
+            prompt: Prompt::Module {
+                names: self.cat.modules().to_vec(),
+            },
+            outcome: Some(Outcome::WouldRun(call)),
+        }
+    }
+
+    fn answer_confirm(&mut self, input: &str, now: u64) -> Screen {
+        let State::Confirm(conf) = std::mem::replace(&mut self.state, State::Module) else {
+            unreachable!()
+        };
+        let repeat = self.last_executed.as_ref() == Some(&conf.call);
+        let inputs = ConfirmInputs {
+            opts: self.opts,
+            lists: &*self.lists,
+            repeat,
+        };
+        match conf.answer(self.cat, input, &inputs, now) {
+            Verdict::Run(call) => {
+                self.last_executed = Some(call.clone());
+                self.would_run(call)
+            }
+            Verdict::NotThis => self.ended(Outcome::NotThis, "not_this"),
+            Verdict::Rephrase => self.ended(Outcome::Rephrase, "rephrase_msg"),
+            Verdict::Void(v) => {
+                let key = match v {
+                    Void::Expired => "void_expired",
+                    Void::TextChanged => "void_changed",
+                    Void::OtherMessage => "void_other",
+                    Void::WrongString => "void_string",
+                };
+                self.bad = 0;
+                self.module_screen(Some(self.cat.say(key, &[])))
+            }
+        }
+    }
+}
+
+fn read_number(t: &str, min: u64, max: u64) -> Result<u64, Reject> {
+    let n = canonical_number(t).ok_or_else(|| reject("reason_number"))?;
+    if n < min || n > max {
+        return Err(Reject(
+            "reason_range",
+            vec![("min", min.to_string()), ("max", max.to_string())],
+        ));
+    }
+    Ok(n)
+}
+
+/// A number picks the item of that place; otherwise the words of the item, case-insensitive.
+fn pick_option<'o>(
+    options: &'o [FieldOption],
+    t: &str,
+    words: impl Fn(&FieldOption) -> String,
+) -> Option<&'o FieldOption> {
+    if let Some(n) = canonical_number(t) {
+        return usize::try_from(n)
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|i| options.get(i));
+    }
+    let want = t.to_lowercase();
+    options.iter().find(|o| words(o) == want)
+}
+
+/// A value from a system list: its number, or a name equal to a listed name by code point. A name
+/// that only looks like a listed one, or that two listed names look like, is never taken.
+fn resolve_listed(entries: &[ListEntry], t: &str) -> Result<Value, Reject> {
+    if let Some(n) = canonical_number(t) {
+        return usize::try_from(n)
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|i| entries.get(i))
+            .map(|e| e.value.clone())
+            .ok_or_else(|| reject("reason_not_listed"));
+    }
+    let same_look = entries.iter().filter(|e| skel(&e.name) == skel(t)).count();
+    if same_look >= 2 {
+        return Err(reject("reason_not_listed"));
+    }
+    entries
+        .iter()
+        .find(|e| e.name == t)
+        .map(|e| e.value.clone())
+        .ok_or_else(|| reject("reason_not_listed"))
 }

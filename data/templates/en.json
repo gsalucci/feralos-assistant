@@ -2839,7 +2839,7 @@
       }
     },
     "get_niri_config": {
-      "sentence": "The niri configuration as a form",
+      "sentence": "The niri configuration, as typed settings",
       "args": {}
     },
     "validate_niri_config": {

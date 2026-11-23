@@ -24,7 +24,27 @@
     },
     "set_module_switch": {
       "args": {
-        "module": {},
+        "module": {
+          "choices": [
+            "packages_nix",
+            "packages_apk",
+            "packages_flatpak",
+            "printers",
+            "scanners",
+            "firewall",
+            "services",
+            "disks",
+            "bluetooth",
+            "network",
+            "snapshots",
+            "users",
+            "niri",
+            "theming",
+            "crontab",
+            "booster",
+            "apparmor"
+          ]
+        },
         "value": {}
       },
       "readback": {
@@ -1092,7 +1112,7 @@
         }
       },
       "readback": {
-        "action": "list_groups",
+        "action": "list_users",
         "args": {}
       }
     },

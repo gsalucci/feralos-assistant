@@ -667,3 +667,95 @@ fn every_destructive_confirmation_screen_shows_what_to_type() {
         }
     }
 }
+
+/// The plan's named test: a free-text value with a Cyrillic а shows escaped on a Latin-language
+/// system, and plain on a Cyrillic-language one only when the whole value is Cyrillic.
+#[test]
+fn a_free_text_value_with_a_cyrillic_letter_shows_escaped_on_a_latin_system() {
+    let c = cat();
+    let call = Call::new("install_apk").with("package", json!("b\u{430}sh"));
+    assert_eq!(
+        c.render(&call, &latin()),
+        "Install the Alpine package \u{2039}b\\u{430}sh\u{203A}"
+    );
+    // the free-text argument of an action that has no list: the usual-script rule decides
+    let call = Call::new("create_user")
+        .with("name", json!("bob"))
+        .with("fullname", json!("\u{411}\u{43E}\u{431}"))
+        .with("admin", json!(false));
+    let cyr = RenderOptions {
+        usual_script: Script::Cyrillic,
+    };
+    assert!(
+        c.render(&call, &cyr)
+            .contains("\u{2039}\u{411}\u{43E}\u{431}\u{203A}"),
+        "{}",
+        c.render(&call, &cyr)
+    );
+    assert!(
+        c.render(&call, &latin())
+            .contains("\\u{411}\\u{43E}\\u{431}"),
+        "{}",
+        c.render(&call, &latin())
+    );
+    let mixed = Call::new("create_user")
+        .with("name", json!("bob"))
+        .with("fullname", json!("B\u{43E}b"))
+        .with("admin", json!(false));
+    assert!(
+        c.render(&mixed, &cyr).contains("B\\u{43E}b"),
+        "{}",
+        c.render(&mixed, &cyr)
+    );
+}
+
+/// Options with unfilled slots: any subset of the arguments, required ones included, parses back
+/// to the filled values and the names of the unfilled slots.
+#[test]
+fn a_sentence_with_unfilled_slots_parses_back_to_the_filled_values_and_the_unfilled_names() {
+    let c = cat();
+    let mut rng = Rng(7);
+    for a in c.actions() {
+        for _ in 0..60 {
+            let full = random_call(&mut rng, a);
+            let mut call = Call::new(&a.name);
+            for (k, v) in &full.args {
+                if rng.below(2) == 0 {
+                    call.args.insert(k.clone(), v.clone());
+                }
+            }
+            let s = c.render(&call, &latin());
+            let p = c
+                .parse(&s)
+                .unwrap_or_else(|e| panic!("{}: {e}\n{s}", a.name));
+            assert_eq!(p.args, c.visible(&call).args, "{s}");
+            let shown: BTreeSet<String> = p
+                .args
+                .keys()
+                .cloned()
+                .chain(p.hidden.iter().cloned())
+                .chain(p.unset.iter().cloned())
+                .collect();
+            let slots: BTreeSet<String> = a
+                .args
+                .iter()
+                .filter(|x| x.derived_from.is_none())
+                .map(|x| x.name.clone())
+                .collect();
+            assert_eq!(shown, slots, "{s}");
+            for name in &p.unset {
+                assert!(!call.args.contains_key(name), "{s}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_showing_line_is_the_sentence_after_the_word() {
+    let c = cat();
+    let call = Call::new("list_disks");
+    assert_eq!(
+        c.showing_line(&call, &latin()),
+        format!("Showing: {}", c.render(&call, &latin()))
+    );
+}

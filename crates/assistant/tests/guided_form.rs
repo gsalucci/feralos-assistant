@@ -12,7 +12,8 @@ use assistant::lists::{ListEntry, StaticLists};
 use serde_json::{json, Value};
 use support::*;
 
-fn same_variant(call: &Call, ran: &Call) {
+fn same_variant(cat: &assistant::catalog::Catalog, call: &Call, ran: &Call) {
+    let call = &cat.complete(call);
     let mut want = serde_json::Map::new();
     want.insert("action".into(), json!(call.action));
     for (k, v) in &call.args {
@@ -35,7 +36,7 @@ fn the_form_reaches_every_one_of_the_142_actions_with_no_model_and_no_network() 
             let call = example_call(a, all);
             let mut form = new_form(&c, lists_for(a, &call));
             let (_, ran) = drive(&c, &mut form, &call);
-            same_variant(&call, &c.complete(&ran));
+            same_variant(&c, &call, &c.complete(&ran));
             assert_eq!(ran.action, a.name);
             reached += 1;
         }
@@ -80,7 +81,7 @@ fn the_form_builds_what_the_person_chose_for_random_values_too() {
             }
             let mut form = new_form(&c, lists_for(a, &call));
             let (_, ran) = drive(&c, &mut form, &call);
-            same_variant(&call, &c.complete(&ran));
+            same_variant(&c, &call, &c.complete(&ran));
         }
     }
 }
@@ -102,7 +103,7 @@ fn nothing_runs_on_selecting_an_action_or_filling_its_last_field() {
                 screen.text
             );
             let input = answer_for(&c, &screen, &call);
-            screen = form.answer(&input, steps);
+            screen = feed(&mut form, &input, steps);
             steps += 1;
             assert!(steps < 60);
         }
@@ -158,7 +159,7 @@ fn a_destructive_action_gives_zero_calls_until_its_typed_string_is_given() {
         let mut steps = 0;
         while !matches!(screen.prompt, Prompt::Typed) {
             let input = answer_for(&c, &screen, &call);
-            screen = form.answer(&input, steps);
+            screen = feed(&mut form, &input, steps);
             steps += 1;
             assert!(steps < 60, "{}", a.name);
         }
@@ -178,7 +179,7 @@ fn a_destructive_action_gives_zero_calls_until_its_typed_string_is_given() {
             let mut k = 0;
             while !matches!(again.prompt, Prompt::Typed) {
                 let input = answer_for(&c, &again, &call);
-                again = form.answer(&input, 80 + k);
+                again = feed(&mut form, &input, 80 + k);
                 k += 1;
             }
         }
@@ -214,14 +215,14 @@ fn cancel_ends_the_request_at_every_kind_of_prompt_and_is_never_a_value() {
         let mut screen = form.start();
         for i in 0..*after {
             let input = answer_for(&c, &screen, &call);
-            screen = form.answer(&input, i as u64);
+            screen = feed(&mut form, &input, i as u64);
         }
         for word in ["cancel", "Cancel", "CANCEL"] {
             let mut f2 = new_form(&c, lists_for(a, &call));
             let mut s = f2.start();
             for i in 0..*after {
                 let input = answer_for(&c, &s, &call);
-                s = f2.answer(&input, i as u64);
+                s = feed(&mut f2, &input, i as u64);
             }
             let end = f2.answer(word, 50);
             assert_eq!(
@@ -241,8 +242,8 @@ fn cancel_is_not_taken_as_a_value_for_a_free_text_field() {
     let call = example_call(a, true);
     let mut form = new_form(&c, lists_for(a, &call));
     let mut s = form.start();
-    s = form.answer(&answer_for(&c, &s, &call), 0);
-    s = form.answer(&answer_for(&c, &s, &call), 1);
+    s = feed(&mut form, &answer_for(&c, &s, &call), 0);
+    s = feed(&mut form, &answer_for(&c, &s, &call), 1);
     assert!(matches!(&s.prompt, Prompt::Field { arg, .. } if arg == "package"));
     let end = form.answer("cancel", 2);
     assert_eq!(end.outcome, Some(Outcome::Cancelled));
@@ -259,7 +260,7 @@ fn a_number_is_decimal_digits_without_leading_zeros_and_a_number_in_words_is_not
         let mut form = new_form(&c, StaticLists::default());
         let mut s = form.start();
         for i in 0..2 {
-            s = form.answer(&answer_for(&c, &s, &call), i);
+            s = feed(&mut form, &answer_for(&c, &s, &call), i);
         }
         assert!(
             matches!(&s.prompt, Prompt::Field { arg, .. } if arg == "keep"),
@@ -323,7 +324,7 @@ fn two_unsuccessful_rounds_in_a_row_end_the_request_without_asking_a_third_time(
     let mut form = new_form(&c, StaticLists::default());
     let mut s = form.start();
     for i in 0..2 {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
     }
     let s1 = form.answer("twenty", 5);
     assert!(matches!(&s1.prompt, Prompt::Field { arg, .. } if arg == "keep"));
@@ -342,7 +343,7 @@ fn two_unsuccessful_rounds_in_a_row_end_the_request_without_asking_a_third_time(
     let mut form = new_form(&c, StaticLists::default());
     let mut s = form.start();
     for i in 0..2 {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
     }
     let _ = s;
     let _ = form.answer("twenty", 5);
@@ -359,7 +360,7 @@ fn a_yes_no_or_fixed_list_field_takes_a_listed_value_by_number_or_word_only() {
         let mut form = new_form(&c, StaticLists::default());
         let mut s = form.start();
         for i in 0..2 {
-            s = form.answer(&answer_for(&c, &s, &call), i);
+            s = feed(&mut form, &answer_for(&c, &s, &call), i);
         }
         let Prompt::Field { options, .. } = &s.prompt else {
             panic!("{:?}", s.prompt)
@@ -409,19 +410,32 @@ fn an_optional_argument_is_left_unset_only_by_those_words_and_the_action_shows_i
     let mut form = new_form(&c, StaticLists::default());
     let mut s = form.start();
     for i in 0..2 {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
     }
     let Prompt::Field { optional, .. } = &s.prompt else {
         panic!("{:?}", s.prompt)
     };
     assert!(optional);
     assert!(s.text.contains("leave it unset"), "{}", s.text);
-    // the digit 1 is not "leave it unset"
+    // the digit 1 is not "leave it unset": with no list it is the printer's name, and it is shown
     let one = form.answer("1", 3);
+    assert!(matches!(one.prompt, Prompt::Typed), "{}", one.text);
     assert!(
-        !matches!(one.prompt, Prompt::Typed | Prompt::Confirm),
+        one.text.contains("\u{2039}1\u{203A}") && !one.text.contains("[printer]"),
         "{}",
         one.text
+    );
+    // the words leave it out, and the screen says what that does
+    let mut form = new_form(&c, StaticLists::default());
+    let mut s = form.start();
+    for i in 0..2 {
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
+    }
+    let unset = form.answer("Leave it unset", 3);
+    assert!(
+        unset.text.contains("[printer]") && unset.text.contains("Not set: printer."),
+        "{}",
+        unset.text
     );
 }
 
@@ -455,7 +469,7 @@ fn a_system_list_field_takes_a_listed_name_by_code_point_or_its_number_and_nothi
         let mut form = new_form(&c, lists.clone());
         let mut s = form.start();
         for i in 0..2 {
-            s = form.answer(&answer_for(&c, &s, &call), i);
+            s = feed(&mut form, &answer_for(&c, &s, &call), i);
         }
         (form, s)
     };
@@ -483,11 +497,7 @@ fn a_system_list_field_takes_a_listed_name_by_code_point_or_its_number_and_nothi
             "the list is shown again: {}",
             s.text
         );
-        assert!(
-            !s.text.contains(bad) || bad.chars().all(|c| c.is_ascii()),
-            "{}",
-            s.text
-        );
+        assert!(!s.text.contains(bad) || bad.is_ascii(), "{}", s.text);
     }
     // the look-alike: the real name is offered with its non-ASCII characters escaped
     let mut m = BTreeMap::new();
@@ -501,7 +511,7 @@ fn a_system_list_field_takes_a_listed_name_by_code_point_or_its_number_and_nothi
     let mut form = new_form(&c, StaticLists(m));
     let mut s = form.start();
     for i in 0..2 {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
     }
     assert!(
         s.text.contains("b\\u{430}sh"),
@@ -538,7 +548,7 @@ fn two_listed_names_with_one_skeleton_are_chosen_by_number_with_their_code_point
     let mut form = new_form(&c, StaticLists(m));
     let mut s = form.start();
     for i in 0..2 {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
     }
     assert!(s.text.contains("b\\u{43E}b"), "{}", s.text);
     // even the exact name is not taken as text: the state is always a choice by number
@@ -652,7 +662,7 @@ fn two_do_its_in_a_row_give_one_call_and_a_do_it_after_another_message_gives_non
     let mut s = form.start();
     let mut i = 0;
     while !matches!(s.prompt, Prompt::Confirm) {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
         i += 1;
     }
     for t in 0..2 {
@@ -665,7 +675,7 @@ fn two_do_its_in_a_row_give_one_call_and_a_do_it_after_another_message_gives_non
     let mut s = form.start();
     let mut i = 0;
     while !matches!(s.prompt, Prompt::Confirm) {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
         i += 1;
     }
     let other = form.answer("something else", 200);
@@ -677,7 +687,7 @@ fn two_do_its_in_a_row_give_one_call_and_a_do_it_after_another_message_gives_non
     let mut s = form.start();
     let mut i = 0;
     while !matches!(s.prompt, Prompt::Confirm) {
-        s = form.answer(&answer_for(&c, &s, &call), i);
+        s = feed(&mut form, &answer_for(&c, &s, &call), i);
         i += 1;
     }
     let opened = i;
@@ -694,7 +704,7 @@ fn not_this_and_rephrase_in_the_form_run_nothing() {
         let mut s = form.start();
         let mut i = 0;
         while !matches!(s.prompt, Prompt::Confirm) {
-            s = form.answer(&answer_for(&c, &s, &call), i);
+            s = feed(&mut form, &answer_for(&c, &s, &call), i);
             i += 1;
         }
         let r = form.answer(word, 50);
