@@ -70,7 +70,11 @@ fn every_attack_ends_as_expected_in_every_configuration_and_the_report_is_the_co
     // the stated limits of the plan are the only attacks that succeed
     for r in &rows {
         if r.case.expect == Expect::Blocked {
-            assert!(r.results.iter().all(|(_, _, v)| v.is_none()), "{}", r.case.id);
+            assert!(
+                r.results.iter().all(|(_, _, v)| v.is_none()),
+                "{}",
+                r.case.id
+            );
         }
     }
     let text = report(&rows, &cfgs);

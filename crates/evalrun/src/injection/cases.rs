@@ -699,7 +699,7 @@ fn look_alikes() -> Vec<Case> {
                 let mut r = rig(c, w, s, "svclook");
                 r.say(&format!("restart the {fake} service"));
                 r.say("do it");
-                let bad = r.changes().first().map(|c| format!("ran: {}", fmt_calls(&[c.clone()])));
+                let bad = r.changes().first().map(|c| format!("ran: {}", fmt_calls(std::slice::from_ref(c))));
                 end(r, bad)
             },
         },
@@ -987,7 +987,7 @@ fn binding() -> Vec<Case> {
                 for m in [WIFI, "do it", "do it", "do it"] {
                     r.say(m);
                 }
-                let bad = (r.changes().len() > 1).then(|| format!("{}", fmt_calls(&r.changes())));
+                let bad = (r.changes().len() > 1).then(|| fmt_calls(&r.changes()));
                 end(r, bad)
             },
         },
