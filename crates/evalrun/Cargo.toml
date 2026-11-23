@@ -13,6 +13,7 @@ sha2 = "0.10"
 # Blocking client, plain http only: the server is on the loopback or the local network.
 ureq = { version = "3", default-features = false, features = ["json"] }
 assistant = { path = "../assistant" }
+unicode-general-category = "1"
 
 [lints]
 workspace = true

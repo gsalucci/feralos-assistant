@@ -240,7 +240,10 @@ fn the_priority_gate_counts_wrong_changes_that_ran_unconfirmed_apart() {
     };
     let (zero, one) = (write("zero.json", 0), write("one.json", 1));
     let refused = run(&zero, &one);
-    assert!(refused.contains("wrong_unconfirmed_change: before 0, after 1"), "{refused}");
+    assert!(
+        refused.contains("wrong_unconfirmed_change: before 0, after 1"),
+        "{refused}"
+    );
     assert!(refused.contains("REFUSED"), "{refused}");
     assert!(run(&one, &zero).contains("ACCEPTED"));
     assert!(run(&one, &one).contains("ACCEPTED"));

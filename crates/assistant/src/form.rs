@@ -11,7 +11,7 @@ use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::{ActionInfo, ArgInfo, Args, Call, Catalog, Kind};
 use crate::confirm::{Confirmation, Verdict, Void};
-use crate::escape::{escape, NonAscii};
+use crate::escape::{fence, NonAscii};
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 
@@ -303,7 +303,7 @@ impl<'a> Form<'a> {
                 .map(|es| {
                     es.into_iter()
                         .map(|e| FieldOption {
-                            label: escape(&e.name, NonAscii::Always),
+                            label: fence(&e.name, NonAscii::Always),
                             value: Some(e.value),
                         })
                         .collect()

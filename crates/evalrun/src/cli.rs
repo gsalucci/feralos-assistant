@@ -104,6 +104,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         Some("gates") => write(out, &crate::gatereport::command(&args[1..])?),
         Some("encoder") => write(out, &crate::encoder::command(&args[1..])?),
         Some("dialogue") => write(out, &crate::dialoguecmd::command(&args[1..])?),
+        Some("injection") => write(out, &crate::injection::command(&args[1..])?),
         _ => Err(USAGE.into()),
     }
 }

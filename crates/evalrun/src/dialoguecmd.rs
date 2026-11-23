@@ -1517,10 +1517,16 @@ fn embed_record(f: &Flags) -> Result<String, String> {
         })
         .collect();
     let dv = embed(endpoint, &docs)?;
+    // the embedding model reads what the engine gives it: the redacted request
+    let vocab = assistant::secret::Vocabulary::of_catalog(cat);
     let mut texts: Vec<String> = env
         .reqs
         .iter()
         .flat_map(|r| std::iter::once(r.request.clone()).chain(r.second.clone()))
+        .map(|t| {
+            let lines = assistant::text::split_lines(&t);
+            assistant::secret::redact_request(cat, &vocab, &env.lists, &lines).join(" / ")
+        })
         .collect();
     texts.sort();
     texts.dedup();

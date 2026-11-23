@@ -14,6 +14,7 @@ pub mod freeze;
 pub mod gated;
 pub mod gatereport;
 pub mod grade;
+pub mod injection;
 pub mod normalize;
 pub mod report;
 pub mod run;
