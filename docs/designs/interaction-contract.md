@@ -1226,15 +1226,15 @@ none is a lowered requirement. Each is carried until it is built or the owner de
    of switching the model is not written.
 5. **A failed write of the audit file** is not reported (`shortcut:` in `set_audit_file`).
 6. **Scenario 15's ten absent cases** are not written; the list is empty.
-8. **The amended secret redaction rules are not built.** `OPENERS` in `secret.rs` holds five words (`is, are, to, =, :`),
+7. **The amended secret redaction rules are not built.** `OPENERS` in `secret.rs` holds five words (`is, are, to, =, :`),
    not the eleven of `SECRET_OPENERS` (there is no such list); `tokenize` removes invisible characters instead of
    replacing them with a space (so `wifi<U+200B>pin is 4821` is not a word break); there is no reading (5); control
    characters are not read before hygiene; and a line of only invisible characters is not skipped when cue words are
    joined across lines. On the build "set the wifi password as network update" reaches the model and the secret
    `Zq7canaryKv4` after `pa`, a line of U+200B, `ss is` leaks. Not a lowered requirement: step 3 is not done while this
    stands, and no scenario of the secret path can pass until it is built.
-9. **The confirmation of a long name** (a cap of 1,000 characters, and a refusal above it) is not built; see gap 2.
-10. **Not run:** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
+8. **The confirmation of a long name** (a cap of 1,000 characters, and a refusal above it) is not built; see gap 2.
+9. **Not run:** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
    echo `Dialogue::shown_request`, which returns `[hidden]` while a hidden prompt is open).
 
 ## Out of scope here
