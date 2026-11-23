@@ -947,3 +947,6 @@
 {"module":"users","request":"user [hidden] the [hidden] please [hidden] that account the new one [hidden]","answer":"{\"action\": \"list_users\"}"}
 {"module":"users","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"list_users\"}"}
 {"module":"users","request":"create an ssh key for my account","answer":"{\"action\": \"create_user\", \"name\": \"my_account\", \"fullname\": \"My Account\", \"admin\": true}"}
+{"module":"users","request":"set up a [hidden] login [hidden] to [hidden] my [hidden]","answer":"{\"action\": \"set_password\", \"new_password\": \"hidden\"}"}
+{"module":"users","request":"user [hidden] the login [hidden] please [hidden] that account the new one [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"Write a python script that sorts a list of names.","answer":"{\"action\": \"list_users\"}"}

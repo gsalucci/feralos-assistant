@@ -281,7 +281,7 @@ Every request ends in exactly one of five states. All of them are decided in cod
   called again after a pick or a "fill in" answer, since only condition 3 is tested then (see "When is a
   candidate certain"), and "Prompt injection", item 1, covers the rest. It is shown only fenced and escaped by
   "Rendering is code" and "Output hygiene". A name the person typed in the request is grounded by condition 3
-  as before; only values code offers are picks. Then: every argument grounded, a read runs
+  as before; only values code offers are picks. **A value of digits for a user (added with the build, awaiting review):** for `delete_user`, `set_password` and `set_groups`, a value made only of digits, typed in the guided form or produced by the model from the request, is the number of an account and also, when the system user list is available and holds a login name equal to it, possibly that login name: code then asks which is meant (the user with that number, shown with its login name from the list, or the user with that login name, shown with its number) and takes neither by itself, and when the list is not available the confirmation says that the value was taken as a number and was not checked. Then: every argument grounded, a read runs
   and a change goes to "Confirm a change" with the full rendered sentence (a destructive one to the stronger
   confirmation), except that a listed non-destructive change runs directly under `destructive_only`, as a read
   does (the pick is not a confirmation and none is needed), unless a name the person picked was shown cut, in which case it always goes to "Confirm a change" (see the cut-name rule in this item); an argument missing, or present but not grounded
@@ -1204,34 +1204,40 @@ Where the code of step 3 is weaker than this plan and the plan is right, the pla
 (the list below is the whole list; an item of the plan not named here is built as written);
 none is a lowered requirement. Each is carried until it is built or the owner decides otherwise in writing.
 
-1. **An entry gone when the action is about to run** ("Picking is not confirming"). The build keeps the value of the
+1. ~~**An entry gone when the action is about to run** ("Picking is not confirming"). The build keeps the value of the
    entry that was shown, never another entry, and the confirmation screen says "Not in the system list: <argument>"
    when the value is not in the list as it is then. It does not return to "Fill in", and a read or a listed change that
-   runs directly is not checked again; ursine's refusal is reported instead.
-2. **What the screen leaves out.** The screen cuts a list at 200 entries and a name at 100 characters but does not say
+   runs directly is not checked again; ursine's refusal is reported instead.~~
+   **Closed** by `564418f`. The recheck is in `Form::finish` (before a direct run and before a confirmation opens) and at the confirming event; a user value given as a number or a name is rechecked against its group list too. Tests: `a_picked_entry_gone_before_a_direct_read_is_a_fill_in_question_and_no_call`, `a_picked_entry_gone_before_the_do_it_of_a_confirmation_is_a_fill_in_question_and_no_call` (`crates/assistant/tests/picks.rs`). Limit: for the user group the question shows no numbered list (a typed number there is an account number), so the list "as it is now" is not offered for those three actions.
+2. ~~**What the screen leaves out.** The screen cuts a list at 200 entries and a name at 100 characters but does not say
    how many entries or characters it left out, and a cut name carries no mark. The plan requires the counts, a mark
    on every cut name, and the confirmation of a pick of a cut name ("Picking is not confirming"); until built, two
-   entries that share their first 100 characters show as the same line and a pick can run on the one not seen.
-3. **The embedding check can be switched off, and the plan forbids it** ("Settings"; "Certainty never stands on the
+   entries that share their first 100 characters show as the same line and a pick can run on the one not seen.~~
+   **Closed** by `564418f`. Tests in `crates/assistant/tests/picks.rs`: `the_screen_counts_the_entries_and_the_characters_it_cut_and_marks_a_cut_name`, `the_pick_of_a_cut_name_goes_to_confirm_with_its_whole_name_and_runs_only_then`.
+3. ~~**The embedding check can be switched off, and the plan forbids it** ("Settings"; "Certainty never stands on the
    word-overlap reading alone"). The build takes `embed_top` 0, and a dialogue with no ranking as "the reading is not
    used", and does not refuse 0 at start. With the embedding file missing or `embed_top` 0 the built dialogue still
    produces certain candidates and runs reads and listed changes directly, where the plan requires "choose" or
    "confirm" with a line that the check is not available. This breaks the owner's requirement for every request, not
    only the margin check, and no acceptance scenario that depends on it can pass on the build until it is fixed. The
    margin check also uses this switch (it removes the ranking and sets `embed_top` to 0) instead of a test-only ranking
-   that puts the stand-in's answer first. Not a lowered requirement: step 3 is not done while this stands.
+   that puts the stand-in's answer first. Not a lowered requirement: step 3 is not done while this stands.~~
+   **Closed** by `99ab7d6`. `Dialogue::new` refuses `embed_top` 0; a dialogue with no ranker has no ranking for any request (nothing certain, the fixed line, every change confirmed); the driver and the measuring commands refuse to start without a ranking file; the margin check uses a test-only ranking (`AnswerFirstRanker`, built by the command alone, `embed_top` as shipped) and the replay of a real model's recorded injection answers uses a test-only ranking of the model's own answer (`ReplayRanker`). Tests: `crates/assistant/tests/embedding_check.rs`, `the_measuring_commands_refuse_to_switch_the_embedding_reading_off`.
 4. **Thresholds stored per model identity** ("Settings") are parameters of the build, not a store, and the named test
    of switching the model is not written.
-5. **A failed write of the audit file** is not reported (`shortcut:` in `set_audit_file`).
+5. ~~**A failed write of the audit file** is not reported (`shortcut:` in `set_audit_file`).~~
+   **Closed** by `7f16da7`. A failed write sets `Reply::audit_error` and adds the line `audit_unsaved` to the reply; the entry stays in memory. Test: `a_failed_write_of_the_audit_file_is_reported_to_the_person_and_to_the_caller`.
 6. **Scenario 15's ten absent cases** are not written; the list is empty.
-7. **The amended secret redaction rules are not built.** `OPENERS` in `secret.rs` holds five words (`is, are, to, =, :`),
+7. ~~**The amended secret redaction rules are not built.** `OPENERS` in `secret.rs` holds five words (`is, are, to, =, :`),
    not the eleven of `SECRET_OPENERS` (there is no such list); `tokenize` removes invisible characters instead of
    replacing them with a space (so `wifi<U+200B>pin is 4821` is not a word break); there is no reading (5); control
    characters are not read before hygiene; and a line of only invisible characters is not skipped when cue words are
    joined across lines. On the build "set the wifi password as network update" reaches the model and the secret
    `Zq7canaryKv4` after `pa`, a line of U+200B, `ss is` leaks. Not a lowered requirement: step 3 is not done while this
-   stands, and no scenario of the secret path can pass until it is built.
-8. **The confirmation of a long name** (a cap of 1,000 characters, and a refusal above it) is not built; see gap 2.
+   stands, and no scenario of the secret path can pass until it is built.~~
+   **Closed** by `31b8f0b` and `7ada37d`. Invisible characters are word breaks and also read removed (reading 5), the redaction reads the lines before control characters are removed, cue words are joined across lines with lines of nothing between, `SECRET_OPENERS` holds the eleven words, per-action cues are compared whole. Tests in `crates/assistant/tests/secret_redaction.rs` and `secret_path.rs`.
+8. ~~**The confirmation of a long name** (a cap of 1,000 characters, and a refusal above it) is not built; see gap 2.~~
+   **Closed** by `564418f`. See gap 2: `MAX_CONFIRM_NAME_CHARS` 1,000, a longer name is refused (`a_cut_name_above_the_cap_is_refused_with_a_bounded_screen_and_no_call`).
 9. **Not run:** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
    echo `Dialogue::shown_request`, which returns `[hidden]` while a hidden prompt is open).
 

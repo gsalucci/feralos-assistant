@@ -8,7 +8,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 port=${1:-48732}
-name=fa-c2-emb
+name="${FA_PREFIX:-fa-c2}-emb"
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$name" --cpuset-cpus 0-3 -p "127.0.0.1:$port:8080" \
   -v /home/moze/Sources/feralos-assistant/models:/models:ro feralos-assistant-bench:edge \

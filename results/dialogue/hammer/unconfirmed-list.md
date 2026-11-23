@@ -2,7 +2,7 @@
 
 Rule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least 60 distinct certain wordings, at least 10 of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file (0 entries). Wordings are counted after the normalisation of the plan.
 
-non-destructive actions, reads and changes (reads: 50, changes: 44): 94 (the destructive set holds 48 actions); observed as certain at least once: 58; qualify: 0
+non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 58; qualify: 0
 
 What the best action reached, to show how far the rule is from the data: Some((5, "bluetooth_action"))
 
@@ -46,7 +46,8 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | printers | set_default_printer | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | printers | set_printer_options | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | pause_printer | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
-| scanners | get_scanner_config | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
+| scanners | list_scanners | 0 / 0 / 0 | 50 / 10 / 10 | 0 | 0 | 0 | 0 | 0 | no |
+| scanners | get_scanner_config | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | scanners | set_scanner_device | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | scanners | set_scanner_discovery | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | firewall | get_firewall | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
@@ -122,7 +123,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | packages_flatpak | 0 / 0 | 0 / 0 |
 | packages_nix | 11 / 1 | 7 / 0 |
 | printers | 4 / 0 | 2 / 0 |
-| scanners | 3 / 0 | 1 / 0 |
+| scanners | 2 / 0 | 0 / 0 |
 | services | 4 / 1 | 1 / 0 |
 | snapshots | 5 / 0 | 3 / 0 |
 | system | 3 / 1 | 0 / 0 |
