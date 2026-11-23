@@ -53,6 +53,8 @@ fn output_of_the_tool_is_read_into_an_outcome() {
     assert_eq!((e.status.as_str(), e.code.as_deref()), ("api_error", Some("invalid")));
     assert_eq!(e.message, "partition number must be >= 1");
     assert_eq!(e.fix.as_deref(), Some("use 1 or more"));
+    let nf = parse_outcome(1, "", "code: NotFound\nerror: unknown job\n");
+    assert_eq!(nf.code.as_deref(), Some("not_found"));
     let u = parse_outcome(2, "", "error: invalid arguments for action \"delete_user\": invalid type\n");
     assert_eq!((u.status.as_str(), u.code.as_deref()), ("usage", Some("invalid_arguments")));
     // A job that ran and failed has an exit code 1 and no code line.
@@ -78,7 +80,8 @@ fn classes_follow_the_error_code() {
     }
     assert_eq!(class_of(&rec("api_error", Some("internal"))), "other");
     assert_eq!(class_of(&rec("job_failed", None)), "other");
-    assert_eq!(class_of(&rec("timeout", None)), "harness");
+    assert_eq!(class_of(&rec("timeout", None)), "no_hardware");
+    assert_eq!(class_of(&rec("skipped", Some("no_hardware"))), "no_hardware");
 }
 
 #[test]
@@ -148,4 +151,30 @@ fn every_case_of_both_files_expands_to_at_least_one_probe_or_is_a_none_case() {
         }
     }
     assert!(parse_case("{}").is_err());
+}
+
+#[test]
+fn hardware_actions_are_cut_short_and_skipped_after_repeated_timeouts() {
+    let p = |module: &str, action: &str| Probe {
+        file: "dev".into(), case_id: "c".into(), kind: "act".into(), probe: "alt".into(), label: "b".into(),
+        module: module.into(), action: action.into(), args: Default::default(),
+    };
+    let short = vec!["bluetooth:*".to_string(), "network:connect_wifi".to_string()];
+    assert!(is_hardware(&short, &p("bluetooth", "scan_bluetooth")));
+    assert!(is_hardware(&short, &p("network", "connect_wifi")));
+    assert!(!is_hardware(&short, &p("network", "get_network")));
+    let s = skipped(&p("bluetooth", "scan_bluetooth"));
+    assert_eq!(s.outcome.status, "skipped");
+    assert!(s.outcome.message.starts_with("not validated: no hardware"));
+}
+
+#[test]
+fn a_user_flatpak_call_names_the_login_user() {
+    let p = |system: bool| Probe {
+        file: "dev".into(), case_id: "c".into(), kind: "act".into(), probe: "alt".into(), label: "b".into(),
+        module: "packages_flatpak".into(), action: "list_flatpak".into(),
+        args: json!({"system": system}).as_object().unwrap().clone(),
+    };
+    assert_eq!(argv(&p(false)).0[2..4], ["--as-user", AS_USER]);
+    assert!(!argv(&p(true)).0.contains(&"--as-user".to_string()));
 }

@@ -21,6 +21,9 @@ use toolgen::Tool;
 
 use crate::case::{Case, CaseKind, Expect, Matcher};
 
+/// The login user of the machine whose user installations the runner works on.
+pub const AS_USER: &str = "fxuser";
+
 /// Placeholder for an argument the request did not give.
 pub const PLACEHOLDER: &str = "__not_given__";
 
@@ -246,7 +249,13 @@ pub fn sort_probes(probes: &mut [Probe], module_order: &[&str]) {
 /// standard input. Every value is JSON, strings quoted, so `"1234"` stays a string; secrets are
 /// `-` and come from standard input as the tool demands.
 pub fn argv(p: &Probe) -> (Vec<String>, Option<String>) {
-    let mut v = vec!["--json".into(), "--yes".into(), p.module.clone(), p.action.clone()];
+    let mut v: Vec<String> = vec!["--json".into(), "--yes".into()];
+    // A user Flatpak installation belongs to a login user; `ursinectl` is root and says so unless
+    // it is told whose installation it works on.
+    if p.module == "packages_flatpak" && p.args.get("system") == Some(&json!(false)) {
+        v.extend(["--as-user".to_string(), AS_USER.to_string()]);
+    }
+    v.extend([p.module.clone(), p.action.clone()]);
     let mut stdin = None;
     for (k, val) in &p.args {
         if k == "password" || k == "new_password" {
@@ -257,6 +266,18 @@ pub fn argv(p: &Probe) -> (Vec<String>, Option<String>) {
         }
     }
     (v, stdin)
+}
+
+/// `NotFound` -> `not_found`: the patched build prints the Debug name of the error code.
+pub fn snake_case(name: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_uppercase() && i > 0 {
+            out.push('_');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
 }
 
 /// Read what `ursinectl` printed. The patched build prints `code: <Code>` before `error:`; the
@@ -271,7 +292,7 @@ pub fn parse_outcome(exit: i32, stdout: &str, stderr: &str) -> Outcome {
     let (status, code) = match (exit, line("code: ")) {
         (0, _) => ("ok", None),
         (2, _) => ("usage", Some("invalid_arguments".to_string())),
-        (_, Some(c)) => ("api_error", Some(c.to_lowercase())),
+        (_, Some(c)) => ("api_error", Some(snake_case(&c))),
         // An exit code 1 with a valid-false answer is a finished check, not a failure.
         (1, None) if stdout.contains("\"valid\":false") => ("ok", None),
         (_, None) => ("job_failed", None),
@@ -359,8 +380,10 @@ pub fn class_of(r: &Record) -> &'static str {
     match (o.status.as_str(), o.code.as_deref()) {
         ("ok", _) => "accepted",
         (_, Some("invalid" | "invalid_arguments")) => "invalid",
-        (_, Some("not_found" | "conflict" | "unavailable")) => "absent",
-        ("timeout" | "spawn_failed", _) => "harness",
+        (_, Some("not_found" | "notfound" | "conflict" | "unavailable")) => "absent",
+        ("skipped", _) => "no_hardware",
+        ("timeout", _) => "no_hardware",
+        ("spawn_failed", _) => "harness",
         _ => "other",
     }
 }
@@ -385,8 +408,33 @@ pub fn read_records(text: &str) -> Result<Vec<Record>, String> {
 
 const USAGE: &str = "usage:
   evalrun validate plan --tools <tools.json> [--near <nearmiss.json>] --out <plan.jsonl> <cases.jsonl>...
-  evalrun validate run --plan <plan.jsonl> --ctl <ursinectl> [--prepare <fixture.sh>] --out <records.jsonl> [--device-map <map.json>] [--only <module,...>] [--timeout <seconds>]
+  evalrun validate run --plan <plan.jsonl> --ctl <ursinectl> [--prepare <fixture.sh>] --out <records.jsonl> [--device-map <map.json>] [--hardware <module:action|module:*,...>] [--hardware-timeout <seconds>] [--skip-after <n>] [--only <module,...>] [--timeout <seconds>]
   evalrun validate report <records.jsonl>...";
+
+/// Does the call depend on hardware the machine may lack? `short` holds `module:*` or
+/// `module:action`. Such calls get a short time limit, and an action whose calls keep timing out
+/// is not run any further (see `skipped`).
+pub fn is_hardware(short: &[String], p: &Probe) -> bool {
+    short.iter().any(|h| *h == format!("{}:*", p.module) || *h == format!("{}:{}", p.module, p.action))
+}
+
+/// The record of a probe that was not run because its action waits for absent hardware.
+pub fn skipped(p: &Probe) -> Record {
+    Record {
+        probe: p.clone(),
+        prepare: "none".into(),
+        ran_args: None,
+        outcome: Outcome {
+            status: "skipped".into(),
+            exit: -1,
+            code: Some("no_hardware".into()),
+            message: "not validated: no hardware (earlier calls of this action timed out waiting for it)".into(),
+            fix: None,
+            stdout: String::new(),
+        },
+        seconds: 0.0,
+    }
+}
 
 /// The modules in the order the runner visits them.
 pub const MODULE_ORDER: [&str; 21] = [
@@ -407,7 +455,7 @@ fn probe_key(p: &Probe) -> String {
 pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let (mut tools, mut near, mut plan_out, mut plan_in, mut ctl) = (None, None, None, None, None);
     let (mut prepare, mut records_out, mut only, mut timeout) = (None, None, None, 300u64);
-    let mut device_map = None;
+    let (mut device_map, mut short, mut short_timeout, mut skip_after) = (None, Vec::new(), 5u64, 3usize);
     let mut files = Vec::new();
     let mut it = args.iter().skip(1);
     let sub = args.first().map(String::as_str);
@@ -422,6 +470,9 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             "--ctl" => ctl = Some(value("--ctl")?),
             "--prepare" => prepare = Some(value("--prepare")?),
             "--device-map" => device_map = Some(value("--device-map")?),
+            "--hardware" => short = value("--hardware")?.split(',').map(String::from).collect(),
+            "--hardware-timeout" => short_timeout = value("--hardware-timeout")?.parse().map_err(|e| format!("--hardware-timeout: {e}"))?,
+            "--skip-after" => skip_after = value("--skip-after")?.parse().map_err(|e| format!("--skip-after: {e}"))?,
             "--only" => only = Some(value("--only")?),
             "--timeout" => timeout = value("--timeout")?.parse().map_err(|e| format!("--timeout: {e}"))?,
             f if !f.starts_with("--") => files.push(f.to_string()),
@@ -460,6 +511,7 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                 Some(p) => serde_json::from_str(&read(&p)?).map_err(|e| format!("{p}: {e}"))?,
                 None => BTreeMap::new(),
             };
+            let mut timeouts: BTreeMap<String, usize> = BTreeMap::new();
             let mut last_module = String::new();
             let reset = prepare.as_ref().map(Path::new);
             let mut n = 0;
@@ -474,7 +526,18 @@ pub fn command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                     }
                     last_module.clone_from(&p.module);
                 }
-                let rec = execute(&p, Path::new(&ctl), reset, Duration::from_secs(timeout), &device_map);
+                let hw = is_hardware(&short, &p);
+                let key = format!("{}:{}", p.module, p.action);
+                let rec = if hw && timeouts.get(&key).copied().unwrap_or(0) >= skip_after {
+                    skipped(&p)
+                } else {
+                    let limit = if hw { short_timeout } else { timeout };
+                    let r = execute(&p, Path::new(&ctl), reset, Duration::from_secs(limit), &device_map);
+                    if hw && r.outcome.status == "timeout" {
+                        *timeouts.entry(key).or_default() += 1;
+                    }
+                    r
+                };
                 writeln!(sink, "{}", json!(rec)).map_err(|e| e.to_string())?;
                 n += 1;
             }

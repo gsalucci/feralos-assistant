@@ -9,5 +9,5 @@ RUN apk add --no-cache \
     networkmanager networkmanager-cli wpa_supplicant \
     flatpak booster niri \
     cups cups-client cups-filters sane sane-utils \
-    apparmor apparmor-utils \
+    apparmor apparmor-utils apparmor-profiles \
     dcron bluez bluez-deprecated

@@ -21,17 +21,17 @@ nodes() { # make the partition nodes of a loop device appear
     n=$(basename "$d"); [ -e "/dev/$n" ] || mknod "/dev/$n" b $(sed 's/:/ /' "$d/dev")
   done
 }
-disk() { # disk <loop number> <partitions>: a fresh gpt with that many 100 MiB partitions
+disk() { # disk <loop number> <partitions>: a fresh gpt with that many 600 MiB partitions
   l=/dev/loop$1; img=$LOOPS/disk$1.img
   umount "${l}"p* 2>/dev/null; losetup -d "$l" 2>/dev/null
-  rm -f "$img"; truncate -s 30G "$img"; losetup -P "$l" "$img" || return 1
+  rm -f "$img"; truncate -s 130G "$img"; losetup -P "$l" "$img" || return 1
   parted -s "$l" mklabel gpt || return 1
   i=0; s=1
   while [ "$i" -lt "$2" ]; do
-    parted -s "$l" mkpart primary "${s}MiB" "$((s + 100))MiB"; s=$((s + 100)); i=$((i + 1))
+    parted -s "$l" mkpart primary "${s}MiB" "$((s + 600))MiB"; s=$((s + 600)); i=$((i + 1))
   done
   partprobe "$l" 2>/dev/null
-  w=0; while [ "$2" -gt 0 ] && [ ! -e "/sys/block/loop$1/loop$1p$2" ] && [ $w -lt 50 ]; do sleep 0.1; w=$((w + 1)); done
+  w=0; while [ "$2" -gt 0 ] && [ "$(cat /sys/block/loop$1/loop$1p$2/size 2>/dev/null || echo 0)" = 0 ] && [ $w -lt 100 ]; do sleep 0.1; w=$((w + 1)); done
   nodes "loop$1"
 }
 loopof() { # /dev/loop3p1 or /dev/loop3 -> 3
@@ -81,8 +81,13 @@ profile_file() { mkdir -p "$(dirname "$1")"; [ -f "$1" ] || printf '#include <tu
 base() {
   [ -e /run/fixture.base ] && return 0
   mkdir -p /etc/ursine /run/openrc /run/dbus /run/cups /tmp/loops /var/log/nginx
-  printf 'disks_format = true\n' > /etc/ursine/config.toml
-  touch /run/openrc/softlevel
+  echo default > /run/openrc/softlevel   # the runlevel OpenRC believes it is in
+  getent passwd fxuser >/dev/null || useradd -m -u 1500 fxuser
+  rm -f /etc/firewalld/services/.xml /etc/firewalld/services/__not_given__.xml*
+  ensure_printer fixture-printer
+  grep -q fixture-printer /etc/cups/printers.conf 2>/dev/null; lpadmin -d fixture-printer 2>/dev/null
+  flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
+  su fxuser -c 'flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo' 2>/dev/null
   for gr in docker plugdev wheel audio video users; do getent group $gr >/dev/null || addgroup $gr; done
   addgroup root lpadmin 2>/dev/null
   dbus-uuidgen --ensure; pgrep -x dbus-daemon >/dev/null || dbus-daemon --system --fork
@@ -97,20 +102,27 @@ base() {
   mkdir -p /root/.config/niri; [ -f /root/.config/niri/config.kdl ] || printf 'input {\n}\n' > /root/.config/niri/config.kdl
   for f in 1001 1002 1003 1004 1005 1007 1008 1009 1011; do ensure_user "$f"; done
   sleep 4
+  # The configuration the daemon writes itself (config init), with the one key the disk actions need.
+  rm -f /etc/ursine/config.toml; ursinectl --json config init >/dev/null 2>&1
+  sed -i 's/^# disks_format = false.*/disks_format = true/' /etc/ursine/config.toml
+  cp /etc/ursine/config.toml /etc/ursine/config.base
   touch /run/fixture.base
 }
+config_base() { cp /etc/ursine/config.base /etc/ursine/config.toml; }
 
 case "${1:-}" in
   base) base ;;
   reset)
     base
     case "${2:-}" in
-      config) printf 'disks_format = true\n' > /etc/ursine/config.toml ;;
+      config) config_base ;;
       firewall) firewall-cmd --permanent --set-default-zone=public >/dev/null 2>&1; firewall-cmd --reload >/dev/null 2>&1 ;;
     esac ;;
   prepare)
     base
     MOD=${2:-}; ACT=${3:-}; ARGS=${4:-"{}"}
+    config_base   # every probe starts from the daemon's own default configuration
+    [ "$ACT" = init ] && rm -f /etc/ursine/config.toml
     case "$ACT" in
       delete_user|set_password|set_groups) u=$(g uid); [ -n "$u" ] && ensure_user "$u" ;;
       create_user) n=$(g name); [ -n "$n" ] && userdel -r "$n" 2>/dev/null ;;
@@ -119,10 +131,10 @@ case "${1:-}" in
       add_printer|add_printer_manual) n=$(g name); [ -n "$n" ] && lpadmin -x "$n" 2>/dev/null ;;
       set_scanner_device) rm -f /etc/sane.d/airscan.conf ;;
       remove_scanner_device) n=$(g name); mkdir -p /etc/sane.d; printf '[devices]\n"%s" = http://192.168.1.77/eSCL, eSCL\n' "$n" > /etc/sane.d/airscan.conf ;;
-      remove_firewall_port) firewall-cmd --permanent --zone="$(g zone)" --add-port="$(g port)" >/dev/null 2>&1 ;;
-      remove_firewall_service) firewall-cmd --permanent --zone="$(g zone)" --add-service="$(g service)" >/dev/null 2>&1 ;;
-      delete_firewall_service) printf '<?xml version="1.0" encoding="utf-8"?>\n<service><short>%s</short><port protocol="tcp" port="25565"/></service>\n' "$(g service)" > "/etc/firewalld/services/$(g service).xml"; firewall-cmd --reload >/dev/null 2>&1 ;;
-      create_firewall_service) rm -f "/etc/firewalld/services/$(g service).xml"; firewall-cmd --reload >/dev/null 2>&1 ;;
+      remove_firewall_port) [ -n "$(g zone)" ] && [ -n "$(g port)" ] && firewall-cmd --permanent --zone="$(g zone)" --add-port="$(g port)" >/dev/null 2>&1 ;;
+      remove_firewall_service) [ -n "$(g zone)" ] && [ -n "$(g service)" ] && firewall-cmd --permanent --zone="$(g zone)" --add-service="$(g service)" >/dev/null 2>&1 ;;
+      delete_firewall_service) [ -n "$(g service)" ] && printf '<?xml version="1.0" encoding="utf-8"?>\n<service><short>%s</short><port protocol="tcp" port="25565"/></service>\n' "$(g service)" > "/etc/firewalld/services/$(g service).xml"; firewall-cmd --reload >/dev/null 2>&1 ;;
+      create_firewall_service) [ -n "$(g service)" ] && rm -f "/etc/firewalld/services/$(g service).xml"; firewall-cmd --reload >/dev/null 2>&1 ;;
       forget_network) n=$(g connection); ensure_profile "$n" ethernet ;;
       set_network_connection|set_network_ipv4) n=$(g connection); case "$n" in *vpn*|wg*) ensure_profile "$n" wireguard ;; *Wi-Fi*) ensure_profile "$n" wifi ;; *) ensure_profile "$n" ethernet ;; esac ;;
       service_action) n=$(g name); [ -n "$n" ] && dummy_service "$n" ;;
@@ -132,7 +144,7 @@ case "${1:-}" in
           case "$ACT" in
             partition_create) disk "$l" 0 ;;
             partition_delete) disk "$l" 3 ;;
-            *) disk_fresh "$d"; case "$d" in *p[0-9]) mkfs.ext4 -q "$d"; [ "$ACT" = unmount_disk ] && { mkdir -p "/media/ursine/$(basename "$d")"; mount "$d" "/media/ursine/$(basename "$d")"; } ;; esac ;;
+            *) disk_fresh "$d"; case "$d" in *p[0-9]) mkfs.ext4 -q -F "$d"; [ "$ACT" = unmount_disk ] && { mkdir -p "/media/ursine/$(basename "$d")"; mount "$d" "/media/ursine/$(basename "$d")"; } ;; esac ;;
           esac
         fi ;;
       delete_snapshot|restore_snapshot) s=$(g snapshot); case "$s" in /.snapshots/*) snap "${s#/.snapshots/}" ;; *) btrfs_base ;; esac; [ "$ACT" = restore_snapshot ] && mkdir -p "$(g target)" ;;
@@ -140,7 +152,8 @@ case "${1:-}" in
       init_btrbk_config) rm -f /etc/btrbk/btrbk.conf ;;
       remove_apk|apk_remove_regex) p=$(g package); [ -n "$p" ] && apk add -q "$p" >/dev/null 2>&1 ;;
       upgrade_apk_package) p=$(g package); [ -n "$p" ] && apk add -q "$p" >/dev/null 2>&1 ;;
-      add_apk_repository) : ;;
+      add_apk_repository) u=$(g url); [ -n "$u" ] && sed -i "\|$u|d" /etc/apk/repositories ;;
+      remove_apk_repository) u=$(g url); [ -n "$u" ] && { grep -qF "$u" /etc/apk/repositories || echo "$u" >> /etc/apk/repositories; } ;;
       crontab_set) : ;;
     esac
     exit 0 ;;
