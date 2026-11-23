@@ -1,6 +1,8 @@
 # `chpasswd` is called without `-e`: `create_user` sets the password "!" and `set_password` sets one nobody can type
 
-Kind: defect. ursine tag: v0.48.0.
+Kind: security defect. ursine tag: v0.48.0.
+
+**Report this one privately to ursine's owner, not as a public issue**: every account created through `create_user` has the known password `!`, and with `admin=true` that account is an administrator. Use https://github.com/skea999/ursine/security/advisories/new or contact the owner directly.
 
 Both actions write the shadow password field through `replace_password_field`. Its comment says it uses `chpasswd -e` (the password is already hashed), but it passes no arguments ([`src/ursine-core/src/modules/users/accounts.rs:152`](https://github.com/skea999/ursine/blob/v0.48.0/src/ursine-core/src/modules/users/accounts.rs#L152)), so `chpasswd` takes the given text as a plain password and hashes it again.
 
