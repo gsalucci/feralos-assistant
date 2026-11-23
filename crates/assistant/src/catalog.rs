@@ -182,8 +182,9 @@ pub struct Catalog {
     pub ui: BTreeMap<String, String>,
     pub(crate) actions: Vec<ActionInfo>,
     pub(crate) modules: Vec<String>,
-    /// Skeleton to action and sentence (0 is `segments`, n is `alt[n - 1]`).
-    pub(crate) skeletons: HashMap<String, (usize, usize)>,
+    /// Skeleton to action and sentence (0 is `segments`, n is `alt[n - 1]`); `None` when two
+    /// sentences share the skeleton, which the skeletons rule reports.
+    pub(crate) skeletons: HashMap<String, Option<(usize, usize)>>,
 }
 
 const TOOLS: &str = include_str!("../../../data/tools.json");
@@ -605,11 +606,15 @@ impl Catalog {
             modules,
             skeletons: HashMap::new(),
         };
-        let mut index: HashMap<String, (usize, usize)> = HashMap::new();
+        let mut index: HashMap<String, Option<(usize, usize)>> = HashMap::new();
         for (i, a) in cat.actions.iter().enumerate() {
-            index.insert(skeleton_of(&a.segments), (i, 0));
-            for (n, (_, segs)) in a.alt.iter().enumerate() {
-                index.insert(skeleton_of(segs), (i, n + 1));
+            let sentences = std::iter::once(&a.segments).chain(a.alt.iter().map(|(_, s)| s));
+            for (n, segs) in sentences.enumerate() {
+                // a shared skeleton parses back to no sentence, never to whichever one came last
+                index
+                    .entry(skeleton_of(segs))
+                    .and_modify(|e| *e = None)
+                    .or_insert(Some((i, n)));
             }
         }
         cat.skeletons = index;

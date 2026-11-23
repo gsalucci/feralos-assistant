@@ -639,6 +639,12 @@ fn an_alternative_sentence_sharing_a_skeleton_is_reported() {
     let (tools, structure, mut lang) = raw();
     lang["actions"]["set_groups"]["sentence_by"]["uid"] =
         Value::String("Delete the user with the number {uid} {groups}".into());
-    let found = rule("skeletons")(&build(&tools, &structure, &lang));
+    let c = build(&tools, &structure, &lang);
+    let found = rule("skeletons")(&c);
     assert!(found.iter().any(|f| f.contains("skeleton")), "{found:?}");
+    // and the shared sentence parses back to neither action
+    let err = c
+        .parse("Delete the user with the number \u{2039}5\u{203A} \u{2039}x\u{203A}")
+        .unwrap_err();
+    assert!(err.contains("more than one sentence"), "{err}");
 }

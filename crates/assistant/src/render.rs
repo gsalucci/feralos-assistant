@@ -328,10 +328,12 @@ impl Catalog {
                 other => skeleton.push(other),
             }
         }
-        let (idx, variant) = *self
+        let (idx, variant) = self
             .skeletons
             .get(&skeleton)
-            .ok_or_else(|| format!("no action has the skeleton {skeleton:?}"))?;
+            .copied()
+            .ok_or_else(|| format!("no action has the skeleton {skeleton:?}"))?
+            .ok_or_else(|| format!("more than one sentence has the skeleton {skeleton:?}"))?;
         let a = &self.actions[idx];
         let slots: Vec<&String> = variant
             .checked_sub(1)
