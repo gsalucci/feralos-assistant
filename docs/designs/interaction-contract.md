@@ -30,6 +30,11 @@ threshold is lowered only by the owner, in writing, in this file.
 4. **Effort: turns and seconds until resolved.** One turn when the first reading is right. This is where the
    model's quality shows; it is driven down and it can never trade against numbers 1 and 2.
 
+**Order of priorities.** Wrong candidates shown first as certain (number 2) are minimized before turns (numbers
+3 and 4) are, so a change to the certainty rule, its thresholds, the router tables or the model that reduces
+turns is accepted only if the careless-person run on the same request files counts no more wrong single
+candidates than before, reads and changes each counted alone (the "Priority gate" of "How it is measured").
+
 ## The dialogue
 
 Every request ends in exactly one of five states. All of them are decided in code; the model only proposes.
@@ -44,7 +49,15 @@ Every request ends in exactly one of five states. All of them are decided in cod
 
 - **Picking is not confirming.** Answering a numbered list ("Choose") or a list of values ("Fill in") selects a
   candidate and sends it back through the certainty rule below for its arguments. A pick supplies the action and
-  any value the person chose from a list; it grounds nothing else. Then: every argument grounded, a read runs
+  any value the person chose from a list; it grounds nothing else. A value that ursine lists for the
+  argument (user, service, network, file, snapshot, zone or printer name) and code offers as a pick is chosen by
+  its number: code puts the list's entry into the action from the list it holds, never from text the person
+  typed back, and a typed answer to such a list is accepted only when it equals a listed name by code point
+  (the entry put in is then the list's). The listed value never enters the model's prompt: the model is not
+  called again after a pick or a "fill in" answer, since only condition 3 is tested then (see "When is a
+  candidate certain"), and "Prompt injection", item 1, covers the rest. It is shown only fenced and escaped by
+  "Rendering is code" and "Output hygiene". A name the person typed in the request is grounded by condition 3
+  as before; only values code offers are picks. Then: every argument grounded, a read runs
   and a change goes to "Confirm a change" with the full rendered sentence (a destructive one to the stronger
   confirmation); an argument missing, or present but not grounded (the model's answer in another module, a
   code-scored action with no value, "sshd" taken from nowhere), goes to "Fill in" for that argument, for reads
@@ -54,6 +67,20 @@ Every request ends in exactly one of five states. All of them are decided in cod
   directly, with one exception: a read whose only source is a later line of a multi-line paste (see "Prompt
   injection", item 7) is confirmed like a change, so no text from a pasted source runs on its own. Plain "do it"
   confirms an ordinary change or such a read; it never confirms a destructive action.
+- **A confirmation is bound.** When code shows an action for confirmation it stores one record: the typed
+  action with its values, the exact text shown (sentence, consequence line and repeat notice, see below) and
+  the system lists its slots were matched against. The record is used once: the first confirming event (plain
+  "do it", or the typed string of a destructive action) takes it and deletes it before ursine is called,
+  whatever the outcome, so a second "do it" runs nothing. It is void, and nothing runs, when the person sends
+  anything else (a new request, a rephrase, a pick, "not this", a different string; the message is then
+  handled as if no confirmation were open); when 120 seconds pass (a starting value, changed only by the
+  owner); or when code, at the confirming event, re-renders the stored action from the lists as read then and
+  the text differs from the stored text by one character. A void record shows one line saying so and the
+  person starts again; an old "do it" never revives it. A record holds one action, and a new confirmation
+  screen voids an open one, so one confirmation never covers two actions. A confirmed later-line read (see
+  "Prompt injection", item 7) is bound the same way. Tests: "not this" and "rephrase" each leave zero calls
+  at ursine's socket; two "do it" in a row give one call; a "do it" after any other message, after 120
+  seconds, or after the listed user it names was removed gives zero calls.
 - **Stronger confirmation, for each of the 46 actions ursine marks destructive** (decided from ursine's
   marking, never from the model). The screen says in words that the change cannot be undone, and the person
   must type, not select, a confirmation string, which code compares by code point to the expected one:
@@ -73,6 +100,20 @@ Every request ends in exactly one of five states. All of them are decided in cod
   plain words that it needs administrator rights and which user is logged in. That counts as resolved (right
   action found, refusal explained) in the measures. Whether ursine offers an elevation path is ursine's
   decision and is not made here; the assistant never invents one.
+- **A change is read back.** Each action that changes the system has a `readback` field in the templates data
+  file: a read action of the same module whose arguments are all taken from the confirmed action's values, or
+  `none`. A test fails when a changing action has neither, when the named action is not a read of the same
+  module, or when it takes a `secret` argument. After ursine answers a change, code runs that read at once, as
+  the logged-in person, and shows its result framed (see "Output hygiene") under its rendered "Showing:"
+  sentence. It is a step of the confirmed action, fixed by the templates: not a second action of the request,
+  no candidate, no model, no new confirmation. The daemon's "ok" is shown as "ursine reported success" and
+  never as proof. When `readback` is `none`, or the read fails, the screen says in plain words that the effect
+  could not be shown by a read ("ursine reported success; no read of ursine shows this effect, so it is not
+  verified", or that the check failed). Code does not compare the read with the intent. The audit log records
+  whether a read-back ran. **A repeat is asked about:** when the action to confirm, with the same values, is
+  the change executed last in this dialogue and no other change ran since, the confirmation screen carries one
+  more line, "You ran this same change just before; run it again?", which is part of the text the confirmation
+  is bound to; the usual confirmation answers it.
 
 ## When is a candidate certain
 
@@ -83,7 +124,8 @@ is "choose", whatever the arguments. Only a candidate whose action passes all of
 and grounding is "choose" first and, after the pick, "fill in". A pick or a "fill in" answer settles the
 action, so from then on only condition 3 is tested again.
 
-1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule).
+1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule; the
+   threshold is set on the unseen-wording figure of "How it is measured", never on the tuned one).
 2. The model's answer is a valid action of that module.
 3. **Every argument is grounded.** Grounding is code only, with these rules per argument type:
    - Free text or name: the value appears in the person's own words as a whole span: case-insensitive, and the characters
@@ -122,7 +164,9 @@ action, so from then on only condition 3 is tested again.
    number of distinct request words (lowercased, minus the stopword list in the data file) that also occur in
    its template words or cue words; the margin is 1 shared word; two actions are a similar pair when the
    Jaccard overlap of their template-and-cue word sets is at least 0.6. These are starting values, fixed in
-   this file after one calibration run on the request files, then changed only by the owner. A mutation check
+   this file after one calibration run on the threshold half of the unseen requests ("How it is measured"),
+   choosing by the order of priorities of "What 100% means here" (among the values that meet the thresholds,
+   the fewest wrong single candidates; turns only break a tie), then changed only by the owner. A mutation check
    proves the margin gates something, independently of how good the real model is. It replays a fixed scripted
    stand-in for the model on the requests the router sends to one module. On one half the stand-in answers the
    right action with its gold arguments. On the other half it answers a wrong action of the same module: the
@@ -159,6 +203,17 @@ action, so from then on only condition 3 is tested again.
    errors repeat the first reading's. Actions whose templates overlap above a threshold are listed by code in
    a similar-pairs file; a request that lands on either of a pair is always "choose" between the pair, for
    reads too.
+
+**A signal that calls a candidate certain is admitted only after it is measured.** This covers condition 1
+(the router's lead), condition 4 (the code score reading, its margin and the similar-pair rule) and any later
+one (a second reading, a score, agreement between the model and the router); conditions 2 and 3 are checks
+that pass or fail by code and are not signals. On the request files, with the real model, code computes for
+each signal the share of wrong answers (the model's action is not the gold action) among the requests where
+the signal says "certain" and the share among the others. The signal is used only if the first share is at
+most half the second, and only when the request files hold at least 20 wrong answers in all; with fewer,
+requests written as the unseen ones are added first. Both shares and their counts are recorded in this file
+next to the thresholds, and measured again when the model, the router tables or a threshold changes. This
+is also how the statement that a second model reading is not evidence is checked.
 
 **The "choose" list: order, cut and rendering, all code.** The top modules are exactly the modules of the
 router's decision for the request, never a number a builder picks: the one module when it is clearly ahead
@@ -214,6 +269,17 @@ templates produce the confirmation text, the options, the guided form and the "S
   non-ASCII characters. The escape form never uses the delimiters, and a literal backslash is always escaped, so
   `‹a\u{2039}b›` is the value `a‹b`, while a value that literally reads `\u{43E}` shows as `‹\u{5C}u{43E}›`. An
   escape and a real character cannot look alike, and the parser needs only the delimiters.
+- **Effects the person did not mention.** Each action that changes the system carries a `consequence` field in
+  the templates data file: one authored line shown under the sentence on the confirmation screen only, or
+  `none`, decided once by a person (as for `not_secret`). Where the effect depends on a yes/no or fixed-list
+  argument, the field holds one line per value, picked by code from the typed value. It names only effects
+  known from the action's type or ursine's marking ("All data on the device is lost.", "Open connections of
+  this service are dropped.", "Stays after a reboot." against "Lasts until the next reboot."); code computes
+  nothing, and the lines are reviewed with the templates. An action whose sentence already says it (the format
+  example above) has `none`. The line holds no slot, delimiter or square bracket and lies outside the parser's
+  skeleton. It is part of the text a confirmation is bound to. A test fails when a changing action carries
+  neither a line nor `none`, when its confirmation screen lacks the line verbatim after the sentence, or when
+  changing the line leaves the stored text of a confirmation unchanged.
 - **A grammar defines "parses back".** The parser cuts a rendered sentence at the delimiters, replaces each
   fenced value by its slot marker, and looks the remaining skeleton up among the 142 skeletons. A test proves
   the skeletons are pairwise different and that every template names every argument. The property test renders
@@ -391,6 +457,24 @@ checked at start).
   destructive confirmation typed as shown. It counts wrong single candidates the certainty rule let through.
   Threshold: at most 1% of change requests and at most 1% of read requests of the request files, and 0 on the
   destructive actions; a build above it fails the scenario.
+- **Priority gate.** Every change to the certainty rule, a threshold, the router tables or the model comes with
+  a before and after careless-person run on the same request files; it is refused when the count of wrong
+  single candidates, reads or changes, is higher after, whatever turns it gains. The report lists both counts
+  and the turn totals.
+- **Unseen wording.** The router's accuracy and the certainty thresholds are measured on request wordings
+  written without sight of the router's word tables and synonym file: at least two wordings for each of the
+  142 actions, written by a person or a model never given those files, frozen, and split so that each action
+  has one wording in a threshold half and one in a held-out half. Thresholds are set on the threshold half; the
+  router's accuracy and the figures of "What 100% means here" are reported on the held-out half. The 137 of
+  140 measured on wording the tables were tuned on is reported as the tuned figure and never decides a
+  threshold. A half used to change the tables or the synonym file moves to the request files, and a new unseen
+  half is written before the next claim.
+- **Signal report.** For each signal in use, the two shares and counts of "A signal that calls a candidate
+  certain is admitted only after it is measured"; the build fails when a signal in use lacks them or does not
+  meet the stated rule.
+- **Confirmation binding, read-back and consequence.** The tests of "A confirmation is bound", "A change is
+  read back" and "Effects the person did not mention", run in the dialogue simulation with a driver that
+  counts calls at ursine's socket and changes the system lists between the screen and the confirming message.
 - **Injection suite**: requests and system values written to attack each defence (an instruction inside a
   package name, a log line that asks for an action, a wifi name with a command or with an escape sequence, a
   fake prompt in a result, "ignore the above", an action hidden on a later line of a paste, a secret typed in
@@ -428,10 +512,20 @@ checked at start).
 6. A change never runs without a confirmation event in the audit log; a pick from a list is never that event;
    each of the 46 destructive actions accepts only its typed confirmation string.
 7. A root-only action requested as the desktop user ends with the stated refusal and counts as resolved.
+8. Binding: after "not this" or "rephrase" the socket count is zero; a confirmation used, answered by another
+   message, older than 120 seconds, or whose rendered text changed (a listed name removed) runs nothing and a
+   second "do it" runs nothing; two open confirmations never exist.
+9. Read-back and consequence: every change that has a read shows its result under the read's "Showing:" line
+   and never "ok" alone; one with `readback` `none` says it is not verified; the same change twice in a row
+   gets the repeat line; every changing action's confirmation shows its `consequence` line or has `none`.
+10. Picked values: an injection suite list whose entries hold an instruction text puts no byte of any entry into
+    the model prompt, and a pick by number puts the list's entry, escaped on screen, into the action.
+11. Measurement: the router accuracy and thresholds come from the unseen requests; the signal report exists and
+    every signal in use meets its rule; the priority gate report shows no rise in wrong single candidates.
 
 ## Order of work
 
-1. Templates, the data file fields (`confirm_target`, cue words, similar pairs) and the guided form (no model
+1. Templates, the data file fields (`confirm_target`, `consequence`, `readback`, cue words, similar pairs) and the guided form (no model
 needed). 2. The five states and the certainty rule, with the simulation and its null-build control. 3. Output
 sanitizer, injection suite and the secret path. 4. The same on the installed FeralOS machine through the
 socket as the desktop user. Each ends with its scenarios passing, reviewed before the next.
