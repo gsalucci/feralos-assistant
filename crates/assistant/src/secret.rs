@@ -2,8 +2,8 @@
 //! embedding model, a log or a screen reads it. What may be kept is a closed vocabulary computed
 //! from the templates data; everything else on a line that holds a secret cue word is replaced.
 //!
-//! The cue test is made on a folded form of each word (compatibility folding, invisible characters
-//! and combining marks removed, look-alike characters mapped to their skeleton, the reversed word
+//! The cue test is made on a folded form of each word (compatibility folding, combining marks
+//! removed, every other invisible character a word break and also read removed, look-alike characters mapped to their skeleton, the reversed word
 //! when the line holds a direction override, letters spaced one by one joined), because a secret
 //! must not leave through a cue word that the reader still reads but the stem list does not.
 //! What is kept is never copied from the input: only the vocabulary word itself.
@@ -16,12 +16,10 @@ use unicode_script::{Script, UnicodeScript};
 use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::Catalog;
-use crate::rules::stem_hit;
+use crate::rules::{stem_hit, SECRET_OPENERS};
 
 /// The words that link a value to its name; always part of the vocabulary and never content.
 pub const LINKING: &[&str] = &["is", "are", "to", "for", "my", "that"];
-/// What opens the value position after a cue word.
-const OPENERS: &[&str] = &["is", "are", "to", "=", ":"];
 pub const HIDDEN: &str = "[hidden]";
 
 /// The closed vocabulary a redacted request may keep.
@@ -36,7 +34,8 @@ pub struct Vocabulary {
 }
 
 fn words_of(s: &str) -> Vec<String> {
-    tokenize(s)
+    read_line(s)
+        .r
         .into_iter()
         .filter(|t| !t.sym)
         .map(|t| t.text)
@@ -109,7 +108,7 @@ pub struct Redaction {
 
 #[derive(Debug, Clone)]
 struct Tok {
-    /// Lowercase, folded for compatibility, invisible characters removed.
+    /// Lowercase, folded for compatibility, marks removed.
     text: String,
     /// `=` or `:`.
     sym: bool,
@@ -118,16 +117,40 @@ struct Tok {
     starts: Vec<usize>,
     /// The line holds a direction override: its words are also read backwards.
     bidi: bool,
+    /// The characters of the folded line this word covers, `lo..hi`, so that a word found by
+    /// reading (5) marks the words of the other reading it overlaps.
+    lo: usize,
+    hi: usize,
 }
 
-fn invisible(c: char) -> bool {
-    matches!(
-        get_general_category(c),
-        GeneralCategory::Format
-            | GeneralCategory::NonspacingMark
-            | GeneralCategory::EnclosingMark
-            | GeneralCategory::Control
-    )
+/// A character of a folded line: `inv` is an invisible one (a format or control character).
+#[derive(Debug, Clone, Copy)]
+struct Ch {
+    c: char,
+    inv: bool,
+}
+
+/// Steps (a) and (b) of the fold: compatibility folding, then every combining mark removed. An
+/// invisible character (zero-width, format, direction or control) stays, flagged: reading (1)
+/// replaces it by a space, reading (5) removes it.
+fn fold_line(line: &str) -> Vec<Ch> {
+    line.nfkd()
+        .filter(|c| {
+            !matches!(
+                get_general_category(*c),
+                GeneralCategory::NonspacingMark
+                    | GeneralCategory::EnclosingMark
+                    | GeneralCategory::SpacingMark
+            )
+        })
+        .map(|c| Ch {
+            c,
+            inv: matches!(
+                get_general_category(c),
+                GeneralCategory::Format | GeneralCategory::Control
+            ),
+        })
+        .collect()
 }
 
 /// Letters the confusable table leaves alone that read as a Latin letter: Greek, hooked and
@@ -165,46 +188,77 @@ fn is_bidi(c: char) -> bool {
     matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
-/// Words (runs of letters and digits, lowercased) and the symbols `=` and `:`; everything else
-/// separates. Letters spaced one by one (three or more) are joined into one word.
-fn tokenize(line: &str) -> Vec<Tok> {
-    let bidi = line.chars().any(is_bidi);
+fn invisible_mark(c: char) -> bool {
+    matches!(
+        get_general_category(c),
+        GeneralCategory::Format
+            | GeneralCategory::NonspacingMark
+            | GeneralCategory::EnclosingMark
+            | GeneralCategory::SpacingMark
+            | GeneralCategory::Control
+    )
+}
+
+/// Words (runs of letters and digits, case boundaries marked before any letter is lowercased)
+/// and the symbols `=` and `:`; everything else separates. An invisible character separates
+/// too (`skip_inv` false, reading (1)) or is not there at all (`skip_inv` true, reading (5)).
+/// Letters spaced one by one (three or more) are joined into one word.
+fn tokenize(chs: &[Ch], bidi: bool, skip_inv: bool) -> Vec<Tok> {
     let mut out: Vec<Tok> = Vec::new();
     let mut cur = String::new();
     let mut starts = vec![0usize];
     let mut prev_lower = false;
-    let flush = |cur: &mut String, starts: &mut Vec<usize>, out: &mut Vec<Tok>| {
+    let (mut lo, mut hi) = (0usize, 0usize);
+    let flush = |cur: &mut String,
+                 starts: &mut Vec<usize>,
+                 out: &mut Vec<Tok>,
+                 lo: usize,
+                 hi: usize| {
         if !cur.is_empty() {
             out.push(Tok {
                 text: std::mem::take(cur),
                 sym: false,
                 starts: std::mem::replace(starts, vec![0]),
                 bidi,
+                lo,
+                hi,
             });
         }
     };
-    for c in line.nfkd().filter(|c| !invisible(*c)) {
-        if c.is_alphanumeric() {
+    for (i, ch) in chs.iter().enumerate() {
+        let c = ch.c;
+        if ch.inv {
+            if !skip_inv {
+                flush(&mut cur, &mut starts, &mut out, lo, hi);
+                prev_lower = false;
+            }
+        } else if c.is_alphanumeric() {
+            if cur.is_empty() {
+                lo = i;
+            }
             if c.is_uppercase() && prev_lower {
                 starts.push(cur.chars().count());
             }
             prev_lower = c.is_lowercase();
             cur.extend(c.to_lowercase());
+            hi = i + 1;
         } else if c == '=' || c == ':' {
-            flush(&mut cur, &mut starts, &mut out);
+            flush(&mut cur, &mut starts, &mut out, lo, hi);
             prev_lower = false;
             out.push(Tok {
                 text: c.to_string(),
                 sym: true,
                 starts: vec![0],
                 bidi,
+                lo: i,
+                hi: i + 1,
             });
         } else {
-            flush(&mut cur, &mut starts, &mut out);
+            flush(&mut cur, &mut starts, &mut out, lo, hi);
             prev_lower = false;
         }
     }
-    flush(&mut cur, &mut starts, &mut out);
+    flush(&mut cur, &mut starts, &mut out, lo, hi);
     // join runs of three or more one-character words
     let mut joined: Vec<Tok> = Vec::new();
     let mut i = 0;
@@ -221,6 +275,8 @@ fn tokenize(line: &str) -> Vec<Tok> {
                     sym: false,
                     starts: vec![0],
                     bidi,
+                    lo: out[i].lo,
+                    hi: out[j - 1].hi,
                 });
                 i = j;
                 continue;
@@ -230,6 +286,28 @@ fn tokenize(line: &str) -> Vec<Tok> {
         i += 1;
     }
     joined
+}
+
+/// One line read both ways of the fold: `r` replaces an invisible character by a space (the
+/// reading the redaction is made on), `d` removes it (reading (5)). Without an invisible
+/// character the two are equal, so `d` is then not read separately.
+struct Line {
+    r: Vec<Tok>,
+    d: Vec<Tok>,
+    has_inv: bool,
+}
+
+fn read_line(line: &str) -> Line {
+    let bidi = line.chars().any(is_bidi);
+    let chs = fold_line(line);
+    let r = tokenize(&chs, bidi, false);
+    let has_inv = chs.iter().any(|c| c.inv);
+    let d = if has_inv {
+        tokenize(&chs, bidi, true)
+    } else {
+        r.clone()
+    };
+    Line { r, d, has_inv }
 }
 
 /// Latin letters outside ASCII that survive folding stand for every ASCII letter (a word is only
@@ -268,42 +346,78 @@ fn product(parts: &[Vec<String>]) -> Vec<Vec<String>> {
     })
 }
 
-/// Which words of each line are cue words. A word broken by a line break (`pa` and `ss` on two
-/// lines, `k`, `e`, `y` on three) is read joined: the pieces on each line are marked.
-fn cue_marks(toks: &[Vec<Tok>], vocab: &Vocabulary) -> Vec<Vec<bool>> {
-    let mut marks: Vec<Vec<bool>> = toks
-        .iter()
-        .map(|t| t.iter().map(|x| cue_tok(x, vocab)).collect())
-        .collect();
-    for i in 0..toks.len() {
-        let Some(last) = toks[i].last().filter(|t| !t.sym) else {
-            continue;
-        };
-        let mut text = last.text.clone();
-        let mut pieces = vec![(i, toks[i].len() - 1)];
-        let mut j = i + 1;
-        // shortcut: a word broken over at most eight lines, upgrade when a longer break is seen
-        while j < toks.len() && pieces.len() < 8 {
-            let Some(first) = toks[j].first().filter(|t| !t.sym) else {
-                break;
-            };
-            text.push_str(&first.text);
-            pieces.push((j, 0));
-            let joined = Tok {
-                text: text.clone(),
-                sym: false,
-                starts: vec![0],
-                bidi: last.bidi,
-            };
-            if cue_tok(&joined, vocab) {
-                for &(l, k) in &pieces {
-                    marks[l][k] = true;
+/// Mark the words of `line` (the replace reading) that the word `t` of either reading overlaps.
+fn mark_overlap(marks: &mut [bool], rtoks: &[Tok], t: &Tok) {
+    for (k, x) in rtoks.iter().enumerate() {
+        if x.lo < t.hi && x.hi > t.lo {
+            marks[k] = true;
+        }
+    }
+}
+
+/// Which words of each line (read the replace way) are cue words. A word broken by a line break
+/// (`pa` and `ss` on two lines, `k`, `e`, `y` on three) is read joined, in each way of the fold
+/// on its own, and every piece is marked; a line that holds no letter and no digit is skipped.
+fn cue_marks(lines: &[Line], vocab: &Vocabulary) -> Vec<Vec<bool>> {
+    let mut marks: Vec<Vec<bool>> = lines.iter().map(|l| vec![false; l.r.len()]).collect();
+    for (li, l) in lines.iter().enumerate() {
+        for t in &l.r {
+            if cue_tok(t, vocab) {
+                mark_overlap(&mut marks[li], &l.r, t);
+            }
+        }
+        if l.has_inv {
+            for t in &l.d {
+                if cue_tok(t, vocab) {
+                    mark_overlap(&mut marks[li], &l.r, t);
                 }
             }
-            if toks[j].len() != 1 {
-                break;
+        }
+    }
+    for reading_d in [false, true] {
+        let ways: Vec<&Vec<Tok>> = lines
+            .iter()
+            .map(|l| if reading_d { &l.d } else { &l.r })
+            .collect();
+        if reading_d && !lines.iter().any(|l| l.has_inv) {
+            break;
+        }
+        for i in 0..ways.len() {
+            let Some(last) = ways[i].last().filter(|t| !t.sym) else {
+                continue;
+            };
+            let mut text = last.text.clone();
+            let mut pieces: Vec<(usize, &Tok)> = vec![(i, last)];
+            let mut j = i + 1;
+            // shortcut: a word broken over at most eight pieces, upgrade when a longer break is seen
+            while j < ways.len() && pieces.len() < 8 {
+                if ways[j].iter().all(|t| t.sym) {
+                    j += 1; // no letter and no digit: skipped, neither a piece nor a stop
+                    continue;
+                }
+                let Some(first) = ways[j].first().filter(|t| !t.sym) else {
+                    break;
+                };
+                text.push_str(&first.text);
+                pieces.push((j, first));
+                let joined = Tok {
+                    text: text.clone(),
+                    sym: false,
+                    starts: vec![0],
+                    bidi: last.bidi,
+                    lo: 0,
+                    hi: 0,
+                };
+                if cue_tok(&joined, vocab) {
+                    for &(l, p) in &pieces {
+                        mark_overlap(&mut marks[l], &lines[l].r, p);
+                    }
+                }
+                if ways[j].len() != 1 {
+                    break;
+                }
+                j += 1;
             }
-            j += 1;
         }
     }
     marks
@@ -325,7 +439,7 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
         let s: String = s.chars().map(look_alike).collect();
         // the skeleton of a letter with a hook or accent is the letter plus a combining mark
         skeleton(&s)
-            .filter(|c| !invisible(*c))
+            .filter(|c| !invisible_mark(*c))
             .collect::<String>()
             .to_lowercase()
     };
@@ -347,22 +461,31 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
 }
 
 /// Is this word a secret cue word: it holds one of the stems, equals `pw`, or is a per-action cue
-/// of the templates (after folding).
+/// of the templates (after folding), read as written or with its invisible characters removed.
 pub fn is_cue_word(word: &str, vocab: &Vocabulary) -> bool {
-    tokenize(word).iter().any(|t| cue_tok(t, vocab))
+    let l = read_line(word);
+    l.r.iter().chain(l.d.iter()).any(|t| cue_tok(t, vocab))
 }
 
-/// Does any line hold a secret cue word.
+fn read_lines(lines: &[String]) -> Vec<Line> {
+    lines.iter().map(|l| read_line(l)).collect()
+}
+
+/// Does any line hold a secret cue word. The lines are those of step (b) of input hygiene (the
+/// raw message split at line breaks, control characters still in place).
 pub fn has_cue(lines: &[String], vocab: &Vocabulary) -> bool {
-    let toks: Vec<Vec<Tok>> = lines.iter().map(|l| tokenize(l)).collect();
-    cue_marks(&toks, vocab).iter().flatten().any(|&m| m)
+    cue_marks(&read_lines(lines), vocab)
+        .iter()
+        .flatten()
+        .any(|&m| m)
 }
 
-/// The redacted request: the rules of item 5, in order, per word or symbol.
-/// `names` are the names code matched in this request against the system lists.
+/// The redacted request: the rules of item 5, in order, per word or symbol. `lines` are the lines
+/// of step (b), before control characters are removed. `names` are the names code matched in
+/// this request against the system lists.
 pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redaction {
-    let toks: Vec<Vec<Tok>> = lines.iter().map(|l| tokenize(l)).collect();
-    let marks = cue_marks(&toks, vocab);
+    let read = read_lines(lines);
+    let marks = cue_marks(&read, vocab);
     let cue_line: Vec<bool> = marks.iter().map(|m| m.contains(&true)).collect();
     if !cue_line.iter().any(|&c| c) {
         return Redaction {
@@ -373,18 +496,18 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
     let local: BTreeSet<String> = names.iter().flat_map(|n| words_of(n)).collect();
     let in_vocab =
         |w: &str| vocab.words.contains(w) || vocab.plain.contains(w) || local.contains(w);
+    let opener = |t: &Tok| SECRET_OPENERS.contains(&t.text.as_str());
     let mut carry = false;
     let mut out = Vec::new();
-    for (i, t) in toks.iter().enumerate() {
+    for (i, l) in read.iter().enumerate() {
+        let t = &l.r;
         let mut value_start = t.len();
         if cue_line[i] {
             carry = false;
             let first_cue = marks[i].iter().position(|&m| m).unwrap_or(0);
-            if let Some(o) =
-                (first_cue + 1..t.len()).find(|&j| OPENERS.contains(&t[j].text.as_str()))
-            {
+            if let Some(o) = (first_cue + 1..t.len()).find(|&j| opener(&t[j])) {
                 let mut e = o;
-                while e + 1 < t.len() && OPENERS.contains(&t[e + 1].text.as_str()) {
+                while e + 1 < t.len() && opener(&t[e + 1]) {
                     e += 1;
                 }
                 value_start = e + 1;
@@ -415,22 +538,41 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
     }
 }
 
-/// The request as everything after the person sees it: redacted when a line holds a cue word,
-/// with the names the system lists that the lines say kept. One function for the dialogue, the
-/// measurements and the tests, so that all of them key on the same text.
-pub fn redact_request(
+/// A message as everything after the person sees it: the lines the dialogue works on (step (c)
+/// of input hygiene applied, empty lines gone) and, line for line, what the model, the embedding
+/// model, the logs and the screens receive of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Message {
+    pub lines: Vec<String>,
+    pub redacted: Vec<String>,
+}
+
+/// One function for the dialogue, the measurements and the tests, so that all of them key on the
+/// same text. The redaction reads the lines of step (b), before control characters are removed;
+/// the names the system lists that the lines say are kept.
+pub fn redact_message(
     cat: &Catalog,
     vocab: &Vocabulary,
     lists: &dyn crate::lists::SystemLists,
-    lines: &[String],
-) -> Vec<String> {
-    if !has_cue(lines, vocab) {
-        return lines.to_vec();
+    raw: &str,
+) -> Message {
+    let raw_lines = crate::text::raw_lines(raw);
+    let clean: Vec<String> = raw_lines
+        .iter()
+        .map(|l| crate::text::clean_line(l))
+        .collect();
+    let keep: Vec<usize> = (0..clean.len()).filter(|&i| !clean[i].is_empty()).collect();
+    let lines: Vec<String> = keep.iter().map(|&i| clean[i].clone()).collect();
+    if !has_cue(&raw_lines, vocab) {
+        return Message {
+            redacted: lines.clone(),
+            lines,
+        };
     }
     let mut names = Vec::new();
     for key in cat.list_keys() {
         for e in lists.entries(&key).unwrap_or_default() {
-            if lines
+            if clean
                 .iter()
                 .any(|l| !crate::text::spans(l, &e.name).is_empty())
             {
@@ -438,5 +580,9 @@ pub fn redact_request(
             }
         }
     }
-    redact(lines, vocab, &names).lines
+    let all = redact(&raw_lines, vocab, &names).lines;
+    Message {
+        redacted: keep.iter().map(|&i| all[i].clone()).collect(),
+        lines,
+    }
 }

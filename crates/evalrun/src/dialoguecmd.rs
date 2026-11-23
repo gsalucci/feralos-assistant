@@ -460,8 +460,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
     // on its original text would never be asked for: those requests are left out of this control
     let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
     let redacted_away = |text: &str| {
-        let lines = assistant::text::split_lines(text);
-        assistant::secret::has_cue(&lines, &vocab)
+        assistant::secret::has_cue(&assistant::text::raw_lines(text), &vocab)
     };
     for r in &env.reqs {
         let Gold::Act(alts) = &r.gold else { continue };
@@ -1524,8 +1523,9 @@ fn embed_record(f: &Flags) -> Result<String, String> {
         .iter()
         .flat_map(|r| std::iter::once(r.request.clone()).chain(r.second.clone()))
         .map(|t| {
-            let lines = assistant::text::split_lines(&t);
-            assistant::secret::redact_request(cat, &vocab, &env.lists, &lines).join(" / ")
+            assistant::secret::redact_message(cat, &vocab, &env.lists, &t)
+                .redacted
+                .join(" / ")
         })
         .collect();
     texts.sort();
@@ -1576,10 +1576,9 @@ fn redaction_census(f: &Flags) -> Result<String, String> {
     for r in &env.reqs {
         for text in std::iter::once(&r.request).chain(r.second.iter()) {
             total += 1;
-            let lines = assistant::text::split_lines(text);
-            let red = assistant::secret::redact_request(&env.cat, &vocab, &env.lists, &lines);
-            if red != lines {
-                changed.push((text.clone(), red.join(" / ")));
+            let m = assistant::secret::redact_message(&env.cat, &vocab, &env.lists, text);
+            if m.redacted != m.lines {
+                changed.push((text.clone(), m.redacted.join(" / ")));
             }
         }
     }

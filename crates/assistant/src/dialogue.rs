@@ -21,7 +21,6 @@ use crate::ground::{evaluate, Eval};
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
-use crate::text::split_lines;
 
 /// What the model proposed for one request in one module.
 #[derive(Debug, Clone, PartialEq)]
@@ -410,12 +409,13 @@ impl<'a> Dialogue<'a> {
         if matches!(self.mode, Mode::Fill { .. }) && self.form.asking_secret() {
             return crate::secret::HIDDEN.to_string();
         }
-        self.redact_lines(&split_lines(raw)).join(" / ")
+        self.redact_message(raw).redacted.join(" / ")
     }
 
-    /// Redact the lines of one request: the names the system lists that the lines say are kept.
-    fn redact_lines(&self, lines: &[String]) -> Vec<String> {
-        crate::secret::redact_request(self.cat, &self.vocab, &self.lists, lines)
+    /// The lines of one request and what the model, the logs and the screen receive of them: the
+    /// names the system lists that the lines say are kept.
+    fn redact_message(&self, raw: &str) -> crate::secret::Message {
+        crate::secret::redact_message(self.cat, &self.vocab, &self.lists, raw)
     }
 
     /// The embedding model's identity, part of the identity of the list in force.
@@ -932,8 +932,10 @@ impl<'a> Dialogue<'a> {
         self.now = now;
         self.refresh_list();
         self.check_unavailable = false;
-        let lines = split_lines(raw);
-        let red = self.redact_lines(&lines);
+        let crate::secret::Message {
+            lines,
+            redacted: red,
+        } = self.redact_message(raw);
         self.cur_request = red.join(" / ");
         let cut = raw.chars().count() > crate::text::MAX_CHARS;
         let mut r = self.request_lines(&lines, &red, now);

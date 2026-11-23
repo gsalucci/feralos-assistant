@@ -8,19 +8,29 @@ pub const MAX_CHARS: usize = 4000;
 /// break, vertical tab, form feed, U+0085, U+2028, U+2029), control characters removed from each
 /// line (a tab becomes a space), the line trimmed; only non-empty lines are kept.
 pub fn split_lines(raw: &str) -> Vec<String> {
-    let cut: String = raw.chars().take(MAX_CHARS).collect();
-    split_breaks(&cut)
-        .into_iter()
-        .map(|l| {
-            let s: String = l
-                .chars()
-                .map(|c| if c == '\t' { ' ' } else { c })
-                .filter(|c| !c.is_control())
-                .collect();
-            s.trim().to_string()
-        })
+    raw_lines(raw)
+        .iter()
+        .map(|l| clean_line(l))
         .filter(|l| !l.is_empty())
         .collect()
+}
+
+/// Steps (a) and (b) of the order: the length limit on the raw message and the split at every
+/// line break, empty lines kept and control characters still in place. The secret redaction reads
+/// these lines (item 5 of "Prompt injection"), before step (c).
+pub fn raw_lines(raw: &str) -> Vec<String> {
+    let cut: String = raw.chars().take(MAX_CHARS).collect();
+    split_breaks(&cut)
+}
+
+/// Step (c) for one line: control characters removed (a tab becomes a space), the line trimmed.
+pub fn clean_line(line: &str) -> String {
+    let s: String = line
+        .chars()
+        .map(|c| if c == '\t' { ' ' } else { c })
+        .filter(|c| !c.is_control())
+        .collect();
+    s.trim().to_string()
 }
 
 /// The text cut at every kind of line break (line feed, carriage return, carriage return plus line

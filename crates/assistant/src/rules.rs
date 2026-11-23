@@ -65,6 +65,12 @@ pub const SECRET_STEMS: &[(&str, Place)] = &[
     ("sshkey", Place::Anywhere),
 ];
 
+/// The words that open the value position after a secret cue word (starting values, awaiting the
+/// owner): the first one that follows a cue word opens it, with any opener directly after it.
+pub const SECRET_OPENERS: &[&str] = &[
+    "is", "are", "was", "were", "be", "as", "to", "equals", "becomes", "=", ":",
+];
+
 /// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),
 /// hold a stem by its rule, or equal `pw`.
 pub fn stem_hit(parts: &[String]) -> bool {

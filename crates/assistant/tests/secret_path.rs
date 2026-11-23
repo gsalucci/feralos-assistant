@@ -357,3 +357,49 @@ fn the_repeat_memory_holds_no_secret_value_and_a_second_password_change_is_a_rep
     assert!(!r.everything().contains("Uu8otherPw5"));
     let _ = std::fs::remove_dir_all(&r.dir);
 }
+
+/// The requests of the amended item 5 (gap 7): control characters read before hygiene, invisible
+/// characters as word breaks, a cue word broken across lines with lines of nothing between.
+fn amended_requests() -> Vec<String> {
+    let c = CANARY;
+    vec![
+        format!("set my\u{1b}pin to {c}"),
+        format!("my\u{1}pin is {c}"),
+        format!("pa\u{1}ss is {c}"),
+        format!("my p\u{200B}a\nss is {c}"),
+        format!("pa\n\u{200B}\nss is {c}"),
+        format!("pa\n\u{1}\nss is {c}"),
+        format!("pa\n\u{0301}\nss is {c}"),
+        format!("pa\n\n\nss is {c}"),
+        format!("k\ne\ny is {c}"),
+        format!("wifi\u{200B}pin is {c}"),
+        format!("set the wifi password as {c} {c}"),
+        format!("set the wifi password be {c}"),
+        format!("the wifi password equals {c}"),
+        format!("the wifi password becomes {c}"),
+    ]
+}
+
+#[test]
+fn the_canary_is_found_nowhere_for_the_amended_requests_of_item_5() {
+    for (pi, policy) in [ConfirmPolicy::DestructiveOnly, ConfirmPolicy::EveryChange]
+        .into_iter()
+        .enumerate()
+    {
+        for (i, req) in amended_requests().iter().enumerate() {
+            let mut r = rig(&format!("amended{pi}-{i}"), policy);
+            let shown = r.d.shown_request(req);
+            assert!(!shown.contains(CANARY), "{req:?} is shown as {shown:?}");
+            r.say(req, 1);
+            for (k, ans) in ["1", "do it", "cancel"].into_iter().enumerate() {
+                r.say(ans, 2 + k as u64);
+            }
+            let all = r.everything();
+            assert!(
+                !all.contains(CANARY),
+                "policy {policy:?}, request {req:?} leaked the canary:\n{all}"
+            );
+            let _ = std::fs::remove_dir_all(&r.dir);
+        }
+    }
+}

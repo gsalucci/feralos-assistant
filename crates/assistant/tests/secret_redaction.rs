@@ -374,3 +374,119 @@ fn a_latin_letter_no_table_knows_does_not_hide_a_cue_word() {
         );
     }
 }
+
+// ---- the amended rules of item 5 (gap 7): invisible characters separate, the folding order,
+// cue words broken across lines, the words that open a value position
+
+const S: &str = "Zq7canaryKv4";
+
+fn red_text(v: &Vocabulary, request: &str) -> String {
+    redact(&lines(request), v, &[]).lines.join(" / ")
+}
+
+fn assert_hidden(v: &Vocabulary, request: &str) {
+    let got = red_text(v, request);
+    assert!(
+        !got.contains(S) && !got.contains("4821"),
+        "{request:?} came out as {got:?}"
+    );
+}
+
+#[test]
+fn control_characters_are_read_before_hygiene_so_a_cue_word_broken_by_one_is_found() {
+    let v = plan_vocab();
+    // the plan's named tests: the redaction reads the raw lines, a control becomes a space
+    assert_hidden(&v, "set my\u{1b}pin to 4821");
+    assert_hidden(&v, "my\u{1}pin is 4821");
+    // and reading (5) removes it instead: `pa<U+0001>ss` is the cue `pass`
+    assert_hidden(&v, &format!("pa\u{1}ss is {S}"));
+    assert_hidden(&v, &format!("pa\u{7}ss is {S}"));
+}
+
+#[test]
+fn an_invisible_character_is_a_word_break_and_is_not_removed() {
+    let v = plan_vocab();
+    // a zero width space between `wifi` and `pin` makes `pin` a word of its own: it starts a word
+    assert_hidden(&v, "wifi\u{200B}pin is 4821");
+    assert_hidden(&v, "wifi\u{200D}pin is 4821");
+    assert_hidden(&v, "wifi\u{FEFF}key is 4821");
+    // the redacted text keeps the break: the words are `wifi` and `pin`, not the glued `wifipin`
+    assert_eq!(
+        red_text(&v, "set wifi\u{200B}pin is 4821"),
+        "set wifi [hidden] is [hidden]"
+    );
+    // a cue word broken inside by an invisible character is found by reading (5)
+    assert_hidden(&v, "pa\u{00AD}ss is 4821");
+    assert_hidden(&v, "pa\u{200B}ss\u{200B}word is 4821");
+    assert_hidden(&v, "pa\u{E0041}ssword is 4821");
+}
+
+#[test]
+fn the_case_boundary_is_marked_before_any_letter_is_lowercased() {
+    let v = plan_vocab();
+    // a capital after a lower case letter starts a part; a break by an invisible character too
+    assert_hidden(&v, "myPin is 4821");
+    assert_hidden(&v, "my\u{200B}Pin is 4821");
+    // no lower case letter before the capital: one word, no part, so no short stem inside it
+    assert!(!is_cue_word("MYPIN", &v));
+    // a combining mark is removed first (step b), so it neither breaks nor splits a word
+    assert_hidden(&v, "pa\u{0301}ss\u{0301}word is 4821");
+    assert_hidden(&v, "p\u{0301}in is 4821");
+}
+
+#[test]
+fn a_cue_word_broken_across_lines_is_found_with_lines_between_that_hold_no_letter_or_digit() {
+    let v = plan_vocab();
+    let cases: &[&str] = &[
+        "pa / ss is Zq7canaryKv4",
+        "pa / / ss is Zq7canaryKv4",
+        "pa / \u{200B} / ss is Zq7canaryKv4",
+        "pa / \u{1} / ss is Zq7canaryKv4",
+        "pa / \u{0301} / ss is Zq7canaryKv4",
+        "pa /   / ss is Zq7canaryKv4",
+        "pa / \u{200B}\u{1}\u{0301}  \u{200E} / ss is Zq7canaryKv4",
+        "k / e / y is Zq7canaryKv4",
+        "k / \u{200B} / e / \u{1} / y is Zq7canaryKv4",
+        "my p\u{200B}a / ss is Zq7canaryKv4",
+        "my p\u{200B}a / \u{200B} / ss is Zq7canaryKv4",
+        "pa\u{1} / ss is Zq7canaryKv4",
+        "my pa / ss is Zq7canaryKv4",
+    ];
+    for r in cases {
+        assert_hidden(&v, r);
+    }
+}
+
+#[test]
+fn every_opener_of_the_plan_opens_the_value_position() {
+    let v = plan_vocab().with_words(&["network", "update"]);
+    for opener in [
+        "is", "are", "was", "were", "be", "as", "to", "equals", "becomes", "=", ":",
+    ] {
+        // the opener itself stays only when it is a vocabulary word; the value never does
+        let got = red_text(&v, &format!("set the wifi password {opener} network update"));
+        assert!(
+            got.starts_with("set the wifi password") && got.ends_with("[hidden]"),
+            "{opener}: {got}"
+        );
+        assert!(!got.contains("network") && !got.contains("update"), "{opener}: {got}");
+    }
+    // the plan's two named tests
+    for r in [
+        "set the wifi password as network update",
+        "set the wifi password be network update",
+    ] {
+        let got = red_text(&v, r);
+        assert!(!got.contains("network") && !got.contains("update"), "{r}: {got}");
+    }
+    // directly after the first opener, more openers open once
+    assert_eq!(
+        red_text(&v, "my password is: network update"),
+        "my password is : [hidden]"
+    );
+    // the stated miss: any other word does not open it
+    assert_eq!(
+        red_text(&v, "set the wifi password means network update"),
+        "set the wifi password [hidden] network update"
+    );
+}
