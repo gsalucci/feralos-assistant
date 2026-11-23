@@ -97,23 +97,35 @@ Every request ends in exactly one of five states. All of them are decided in cod
   list alone. It needs no model, so every one of the 142 actions can be selected when understanding fails.
   **It is a way to find an action, not a way around the states.** What the person selects and types in it
   builds a typed action like any other candidate, and that action goes through the same states: a read runs
-  (the person's typed fields are their own words, grounded by being typed; a field of a fixed list is
-  picked, a secret goes to the hidden prompt), a change goes to "Confirm a change" with the full rendered
+  (a typed free-text field is the person's own words, grounded by being typed; an argument whose values
+  come from a system list is grounded only as "Look-alike characters" says, by a pick from the list code
+  shows or a typed name equal to a listed name by code point, and any other typed text there is an
+  unsuccessful round with the list shown again; a field of a fixed list is picked; a secret goes to the
+  hidden prompt), a change goes to "Confirm a change" with the full rendered
   sentence and its binding, a destructive one to the typed confirmation string. Nothing runs on selecting an
   action or on filling its last field. Test: a destructive action reached through the guided form gives zero
   calls at ursine's socket until its typed string is given.
 - **The dialogue always ends.** A round is one screen of "Choose", "Fill in" or a request to rephrase that the
-  person's next message does not settle (a pick that is not an option, a typed answer that is not a listed
-  name for a list of system values, "none of these", a rephrase that again ends in "Choose" or "Fill in"
+  person's next message does not settle (a pick that is not an option, a typed answer that the argument asked does not accept
+  (see below), "none of these", a rephrase that again ends in "Choose" or "Fill in"
   for the same missing thing); the count is of consecutive rounds of one request and starts again with a
   new request. After two unsuccessful rounds the assistant offers the guided form instead of asking again.
-  Every "Fill in" screen also carries "cancel" and "guided form" as options: the message `cancel` (alone,
-  any case) or the number of that option ends the request with nothing run and is never taken as a value,
-  even for a free-text argument; any other free text for a free-text argument is the value, grounded by
-  being typed, and a change still shows it on the confirmation screen. An answer to a list of system
-  values that is not a listed name by code point is one unsuccessful round and the list is shown again once.
+  Every "Fill in" screen also carries "cancel" and "guided form" as two options that are never numbered
+  and are chosen only by their words: the message `cancel` (alone, any case) ends the request with nothing
+  run and is never taken as a value, even for a free-text argument, and the message `guided form` (alone, any
+  case) opens the guided form. Digits on a "Fill in" screen are never an option: where the screen lists
+  values, they are numbered from 1 and a number picks that listed value; where it lists none, a number is
+  a candidate value for a number argument, so 2 can be the lines. A typed answer is read by the type of
+  the argument asked: free text is the value, grounded by being typed, and a change still shows it on the
+  confirmation screen; a number is the value when it is decimal digits without leading zeros and a valid
+  value for the argument, and a number in words is not; a yes/no or fixed-list argument takes only a
+  listed value by its number or its word, case-insensitive ("sure" is not "yes"); a system list takes a
+  listed name by code point or its number. Any other answer is one unsuccessful round, and the same
+  question is shown again once with one plain line saying what was not accepted.
   Test: "remove package" then "never mind" and then another unlisted name ends in the guided form offer
-  with nothing run, and `cancel` at any "Fill in" ends the request with zero calls.
+  with nothing run, and `cancel` at any "Fill in" ends the request with zero calls. Test: "show the journal of sshd2
+  service" asks for lines, and the answers 2 and 1 are each taken as the lines value; "twenty" and "sure"
+  are each one unsuccessful round, and the third in a row offers the guided form.
 - **Rights.** The assistant acts as the logged-in person through ursine's socket, never as root. An action
   whose rights the person lacks is still selected and rendered; ursine refuses it, and the assistant says in
   plain words that it needs administrator rights and which user is logged in. That counts as resolved (right
