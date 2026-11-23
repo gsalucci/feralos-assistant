@@ -1,7 +1,7 @@
 # `complete-security-config` post-install inserts the audit watches again on every run
 
 Kind: defect. Package source: `skea999/feralos-aports`, commit a92ed69 (found while reviewing FeralOS e2ecda9).
-Status: open at a92ed69 (2026-11-23), not filed.
+Status: open at a92ed69 (2026-11-23). Filed as issue 2 on `skea999/feralos-aports` (open, no comment). The only later change in that repository, e05c36e, adds `niri-base-config` and edits `wayle-config`, not this package.
 
 The post-install script of `complete-security-config` adds the sudo, doas and secure shell watches to `/etc/audit/audit.rules` and is meant to be idempotent ("a watch line already present in the file is never inserted twice", [`post-install:5`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/complete-security-config/complete-security-config.post-install#L5)). Its presence test is `grep -qF "$line" "$rules"` ([`post-install:22`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/complete-security-config/complete-security-config.post-install#L22)) and every `$line` starts with `-w`. BusyBox `grep`, which Alpine uses, reads the pattern `-w /etc/ssh/ ...` as options and fails with "unrecognized option" (exit status 2), so the test never succeeds and the line is added on every run. The script runs on every install and upgrade of the package.
 

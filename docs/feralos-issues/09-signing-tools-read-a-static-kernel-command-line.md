@@ -1,7 +1,7 @@
 # The boot hook assembles the kernel command line live, but the signing tools and the installer read the static file, and the upgrade trigger does not refresh it
 
 Kind: defect. FeralOS source: branch `develop`, commit e2ecda9. Package source: `skea999/feralos-aports`, commit a92ed69.
-Status: open at e2ecda9 (2026-11-23), not filed.
+Status: open at e2ecda9 (2026-11-23). Filed as issue 9 on `skea999/feralos` (open, no comment).
 
 After the security split, kernel parameters come from fragments in `/etc/kernel/cmdline.d/` (`00-base.conf` from the installer, `40-apparmor.conf` from `base-security-config`, `50-hardening.conf` from `hardening-config`, `99-debug.conf`). `assemble-cmdline` joins them and prints the result to standard output only ([`assemble-cmdline` APKBUILD:5](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/assemble-cmdline/APKBUILD#L5)). Consumers disagree on where the command line comes from:
 

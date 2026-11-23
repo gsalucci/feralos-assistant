@@ -1,7 +1,7 @@
 # The `cmdline.d` triggers of `base-security-config` and `hardening-config` name a file, and an apk trigger on a file path does not fire
 
 Kind: defect. Package source: `skea999/feralos-aports`, commit a92ed69 (found while reviewing FeralOS e2ecda9).
-Status: open at a92ed69 (2026-11-23), not filed. Settled by an experiment with apk-tools 2.14.13 (Alpine 3.22); not tested with apk-tools 3.
+Status: open at a92ed69 (2026-11-23). Settled by an experiment with apk-tools 2.14.13 (Alpine 3.22); not tested with apk-tools 3. Filed as issue 1 on `skea999/feralos-aports` (open, no comment).
 
 `base-security-config` declares `triggers="$pkgname.trigger=/etc/kernel/cmdline.d/40-apparmor.conf"` ([`base-security-config/APKBUILD:25`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/base-security-config/APKBUILD#L25)) and `hardening-config` declares the same with `/etc/kernel/cmdline.d/50-hardening.conf` ([`hardening-config/APKBUILD:35`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/hardening-config/APKBUILD#L35)). The trigger script says it "watches /etc/kernel/cmdline.d" ([`base-security-config.trigger:4`](https://github.com/skea999/feralos-aports/blob/a92ed698ddf27d565c877160c49f5aa2b4c7006d/src/base-security-config/base-security-config.trigger#L4)). An apk trigger path is compared with the directories that a transaction changed, not with file names.
 

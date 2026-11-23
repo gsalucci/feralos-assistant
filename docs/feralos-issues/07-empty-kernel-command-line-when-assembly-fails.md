@@ -1,7 +1,7 @@
 # With errors ignored, a failing `assemble-cmdline` leaves an empty kernel command line file and no boot image is built
 
 Kind: defect. FeralOS source: branch `develop`, commit e2ecda9.
-Status: open at e2ecda9 (2026-11-23), not filed.
+Status: open at e2ecda9 (2026-11-23). Filed as issue 10 on `skea999/feralos` (open, no comment).
 
 `SetupBoot` writes the kernel command line with `/usr/sbin/assemble-cmdline > /etc/kernel/cmdline` ([`boot.go:48`](https://github.com/skea999/feralos/blob/e2ecda95247be3400918f141b6f2593ac4ee7bb0/src/chrootPhase/internal/boot.go#L48)). The shell truncates `/etc/kernel/cmdline` before the program starts, so a missing or failing program leaves an empty file. Two guards follow and both run through the retrying command runner:
 

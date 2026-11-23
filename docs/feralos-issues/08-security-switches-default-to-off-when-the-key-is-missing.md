@@ -1,7 +1,7 @@
 # `enableBaseSecurity` and `enableCompleteSecurity` are documented as default true but are false when the key is missing
 
 Kind: behaviour. FeralOS source: branch `develop`, commit e2ecda9.
-Status: open at e2ecda9 (2026-11-23), not filed.
+Status: open at e2ecda9 (2026-11-23). Filed as issue 8 on `skea999/feralos` (open, no comment).
 
 The split of the security stack into three switches (architecture decision record `docs/adr/ADR-014-security-variables.md`) sets the defaults `enableBaseSecurity: true`, `enableCompleteSecurity: true`, `enableHardening: false`. The defaults exist only in documents and in the template file:
 
