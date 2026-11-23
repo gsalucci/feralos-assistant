@@ -88,9 +88,12 @@ A single candidate is certain only when all of these hold; otherwise the state i
      "bob-smith" nor "bob.smith", "network" is not grounded by "network-manager", while "bob," and "bob." at the
      end of a sentence are (the existing span check, extended from required arguments to all of them), or is picked by the person from a list code produced. A name taken
      from the system must equal a listed name by code point (see "Look-alike characters").
-   - Number: the value, written in decimal digits without leading zeros, is the same as one whole run of digits in the
-     request, which must also pass the position rule below (a run is the maximal sequence of digits, so 10 is not grounded by "100" and "show the last 100
-     log lines" with a model value of 10 is "Fill in"). A number written in words is not grounded.
+   - Number: the value, written in decimal digits without leading zeros, equals a number token of the
+     request, which must also pass the position rule below. A number token is a maximal run of digits whose
+     neighbours on both sides are the start or end of the line or a character that cannot continue a name (the
+     name rule above), so 10 is not grounded by "100", and "sshd2", "wlan0" and "5.10" hold no number: "show
+     the journal of sshd2 service" with lines=2, and "show the last 100 log lines" with a model value of 10,
+     are "Fill in". A number written in words is not grounded.
    - **Position.** One span grounds at most one argument of an action. Where an action has two or more
      arguments of the same type (two numbers, two names), each such argument has a cue list in the templates
      data file (`lines`, `minutes`, `from`, `to`), and its value is grounded only by a span with one of its own
@@ -168,9 +171,9 @@ messages, names from scans and lists.
 
 ## Look-alike characters
 
-- **A name from the system equals a listed name by code point or is not grounded.** A request value that is
-  not equal to a listed name but equals one after folding visually confusable characters (the Unicode
-  confusables skeleton) is not accepted; code offers the real listed name or names, shown with their
+- **An argument whose values come from a system list (package, user, device, network) is grounded only by a
+  code point match with a listed name.** A request value that is not equal to a listed name but equals one
+  after folding visually confusable characters (the Unicode confusables skeleton) is not accepted; code offers the real listed name or names, shown with their
   non-ASCII characters escaped ("‹b\u{43E}b›").
 - When two listed names share a skeleton (a user `bob` and a user with a Cyrillic `о`), the state is always
   "choose", every candidate is displayed with its code points, and the typed-again string of a destructive
@@ -179,9 +182,11 @@ messages, names from scans and lists.
 - **Usual script** is set by code from one source: the script of the system's configured language (Latin when
   unset), never inferred from the request. A free-text value is shown with a non-ASCII character escaped in the
   confirmation when that character's Unicode script is not the usual script (Common and Inherited characters
-  excepted), and so is every non-ASCII character of a value that mixes two or more scripts. Test: "remove the
-  package bash" with a Cyrillic а is grounded and shows `‹b\u{430}sh›` in a Latin-language system, and shows
-  plain in a Cyrillic-language one only when the whole value is Cyrillic.
+  excepted), and so is every non-ASCII character of a value that mixes two or more scripts. Tests: "remove the
+  package bash" with a Cyrillic а, the installed packages holding `bash`, is not grounded and code offers
+  the real `bash`; "set the hostname to bash" with a Cyrillic а (free text, no list) is grounded and shows
+  `‹b\u{430}sh›` in a Latin-language system, and shows plain in a Cyrillic-language one only when the whole
+  value is Cyrillic.
 
 ## Prompt injection
 
@@ -208,17 +213,22 @@ Defences, each one a property of the code, each with a test:
    `wifi-password` hold the words `wifi` and `password`) and is a cue word when, ignoring case, it equals one of
    `pass, password, passwd, passphrase, passcode, key, token, secret, psk, pin, credential`, or one of them
    with a plural `s`, or a per-action cue from the templates data file. Over-matching ("pin" in "pin the
-   window") only costs a question and is accepted; a miss leaks. Such a line is replaced as a whole, the secret
-   being possible before the cue, after it, or around it: by the cue words found on it followed by one
-   `[hidden]` ("set the wifi passphrase to correct horse battery staple" becomes "passphrase [hidden]";
-   "my password is hunter2" and "hunter2 is my wifi password" both become "password [hidden]"). When nothing
-   but linking words and punctuation (`is, are, to, =, :`) follows the last cue word on the line, the next
-   non-empty line is replaced by `[hidden]` too ("my wifi password is:" then "hunter2"). The extent is
-   deliberately the whole line, because a secret has no detectable end or start; the rest of that line is
-   lost and the assistant asks for it again. It then says the secret is asked for privately. Tests, one
+   window") only costs a question and is accepted; a miss leaks. On such a line code keeps only words that cannot be the secret by construction: the cue words, the first word
+   of each action template (the verbs: set, change, create), the stopwords and linking words (`is, are, to, for, my,
+   =, :`), and names that code itself matched against the system lists (a user, a network, a device). Every other
+   word, before the cue, after it or around it, is replaced, and a run of replaced words becomes one `[hidden]`.
+   "set the wifi passphrase to correct horse battery staple" becomes "set wifi passphrase to [hidden]"; "set passwd
+   for bob to hunter2" becomes "set passwd for bob to [hidden]", so the model still sees the action and the target;
+   "hunter2 is my wifi password" becomes "[hidden] is my wifi password". When nothing but linking words and
+   punctuation follows the last cue word on the line, the next non-empty line is replaced by `[hidden]` too ("my
+   wifi password is:" then "hunter2"). **Grounding reads the person's original line in code**, never the redacted
+   text, so "bob" is grounded and nothing is lost; the redacted text is only what the model and the log receive.
+   A secret argument is never grounded from the request at all: it is always asked in the hidden prompt, so a
+   secret in the request is never used and the best path stays at the two-turn figure. Tests, one
    per example above and per variant: "hunter2 is my wifi password", "my wifi password is:" then "hunter2",
-   "my passwords are hunter2 and swordfish", "set passwd for bob to hunter2", "the passcode is 4821",
-   "wifi_password hunter2"; each checks the model prompt and the log for the absence of every secret word. Stated limit: a secret typed with no cue word
+   "my passwords are hunter2 and swordfish", "set passwd for bob to hunter2" (the model prompt holds "bob" and the
+   action is proposed), "the passcode is 4821", "wifi_password hunter2"; each checks the model prompt and the log
+   for the absence of every secret word. Stated limit: a secret typed with no cue word
    cannot be recognised; the log keeps the redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. A rate limit on changes.
 7. **Input hygiene.** A length limit; control characters removed. A multi-line paste is handled line by line:
