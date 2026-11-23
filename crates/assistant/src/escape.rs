@@ -29,12 +29,26 @@ fn always_escaped(c: char) -> bool {
         || c == CLOSE
         || c == '\\'
         || c.is_control()
-        || matches!(
-            get_general_category(c),
-            GeneralCategory::Format
-                | GeneralCategory::LineSeparator
-                | GeneralCategory::ParagraphSeparator
-        )
+        || (c != ' ' && invisible_or_unprintable(c))
+}
+
+/// Characters that show as nothing, or as a look-alike of another character, even though they
+/// are not control characters: format characters, separators (no-break space and the other
+/// spaces), combining marks (the combining grapheme joiner, variation selectors), unassigned and
+/// private-use code points, and the blank fillers that carry no general category of their own.
+fn invisible_or_unprintable(c: char) -> bool {
+    matches!(
+        get_general_category(c),
+        GeneralCategory::Format
+            | GeneralCategory::LineSeparator
+            | GeneralCategory::ParagraphSeparator
+            | GeneralCategory::SpaceSeparator
+            | GeneralCategory::NonspacingMark
+            | GeneralCategory::EnclosingMark
+            | GeneralCategory::PrivateUse
+            | GeneralCategory::Unassigned
+            | GeneralCategory::Surrogate
+    ) || matches!(c, '\u{115F}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{FFA0}')
 }
 
 fn is_neutral(s: Script) -> bool {

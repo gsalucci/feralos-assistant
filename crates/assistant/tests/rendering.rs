@@ -52,6 +52,31 @@ fn escapes_are_uppercase_hex_without_padding_and_cover_the_listed_classes() {
 }
 
 #[test]
+fn invisible_characters_are_always_escaped_in_every_mode() {
+    for (c, hex) in [
+        ('\u{34F}', "34F"),
+        ('\u{FE0F}', "FE0F"),
+        ('\u{E0100}', "E0100"),
+        ('\u{A0}', "A0"),
+        ('\u{2003}', "2003"),
+        ('\u{3000}', "3000"),
+        ('\u{3164}', "3164"),
+        ('\u{2800}', "2800"),
+        ('\u{E000}', "E000"),
+        ('\u{378}', "378"),
+    ] {
+        let v = format!("a{c}b");
+        for mode in [NonAscii::Never, NonAscii::Always] {
+            let e = escape(&v, mode);
+            assert_eq!(e, format!("a\\u{{{hex}}}b"), "{hex} in {mode:?}");
+            assert_ne!(e, "ab");
+            assert_eq!(unescape(&e).unwrap(), v);
+        }
+    }
+    assert_eq!(escape("a b", NonAscii::Never), "a b");
+}
+
+#[test]
 fn unescape_inverts_escape_for_every_adversarial_value() {
     for v in ADVERSARIAL {
         for mode in [
