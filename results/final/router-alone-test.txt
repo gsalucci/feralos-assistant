@@ -1,0 +1,4 @@
+router text full, threshold 4.5, ask rule group(0.7,1)
+all            act 370: right 306 other module 19 declined 44 asked 1 | none 100: declined 73 kept 24 asked 3 | ambiguous (parameter) 102: right 95 | ask-module 24: right 12 | decisions right 486
+fit half       act 183: right 157 other module 7 declined 18 asked 1 | none 50: declined 38 kept 10 asked 2 | ambiguous (parameter) 53: right 50 | ask-module 12: right 6 | decisions right 251
+held-out half  act 187: right 149 other module 12 declined 26 asked 0 | none 50: declined 35 kept 14 asked 1 | ambiguous (parameter) 49: right 45 | ask-module 12: right 6 | decisions right 235
