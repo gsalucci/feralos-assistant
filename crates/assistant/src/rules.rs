@@ -165,12 +165,21 @@ fn slots(cat: &Catalog) -> Vec<String> {
 }
 
 fn skeletons(cat: &Catalog) -> Vec<String> {
-    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    // every sentence of every action: the main one and each alternative, because the sentence
+    // shown must parse back to the action that showed it
+    let mut seen: BTreeMap<String, String> = BTreeMap::new();
     let mut out = Vec::new();
     for a in cat.actions() {
-        let sk = cat.skeleton(&a.name);
-        if let Some(other) = seen.insert(sk.clone(), &a.name) {
-            out.push(format!("{other} and {} share the skeleton {sk:?}", a.name));
+        let all = std::iter::once((a.name.clone(), &a.segments)).chain(
+            a.alt
+                .iter()
+                .map(|(k, segs)| (format!("{} (sentence_by {k})", a.name), segs)),
+        );
+        for (label, segs) in all {
+            let sk = crate::catalog::skeleton_of(segs);
+            if let Some(other) = seen.insert(sk.clone(), label.clone()) {
+                out.push(format!("{other} and {label} share the skeleton {sk:?}"));
+            }
         }
     }
     out

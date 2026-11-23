@@ -632,3 +632,13 @@ fn every_parameter_of_the_143_actions_has_a_validity_decision() {
         }
     }
 }
+
+/// An alternative sentence that shares its skeleton with another action's sentence is reported.
+#[test]
+fn an_alternative_sentence_sharing_a_skeleton_is_reported() {
+    let (tools, structure, mut lang) = raw();
+    lang["actions"]["set_groups"]["sentence_by"]["uid"] =
+        Value::String("Delete the user with the number {uid} {groups}".into());
+    let found = rule("skeletons")(&build(&tools, &structure, &lang));
+    assert!(found.iter().any(|f| f.contains("skeleton")), "{found:?}");
+}
