@@ -765,6 +765,9 @@ pub struct Totals {
     pub wrong_read: u32,
     pub wrong_change: u32,
     pub wrong_destructive: u32,
+    /// Wrong single candidates of changes that ran without the person (first state `RunChange`),
+    /// for requests whose action exists and for requests no action serves, counted apart.
+    pub wrong_unconfirmed_change: u32,
     pub wrong_arguments: u32,
     /// The same for requests no action serves, or that ask for a value or a module.
     pub unserved_certain_read: u32,
@@ -803,6 +806,9 @@ pub fn totals(cat: &Catalog, outs: &[&Outcome]) -> Totals {
             if o.resolved {
                 t.declined_ok += 1;
             }
+        }
+        if o.first == Tag::RunChange && o.wrong_certain.is_some() {
+            t.wrong_unconfirmed_change += 1;
         }
         match (o.gold_kind, o.wrong_certain, o.certain_class) {
             ("act", Some(w), Some(c)) => {

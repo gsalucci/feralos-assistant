@@ -275,3 +275,29 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
         cue_found: true,
     }
 }
+
+/// The request as everything after the person sees it: redacted when a line holds a cue word,
+/// with the names the system lists that the lines say kept. One function for the dialogue, the
+/// measurements and the tests, so that all of them key on the same text.
+pub fn redact_request(
+    cat: &Catalog,
+    vocab: &Vocabulary,
+    lists: &dyn crate::lists::SystemLists,
+    lines: &[String],
+) -> Vec<String> {
+    if !has_cue(lines, vocab) {
+        return lines.to_vec();
+    }
+    let mut names = Vec::new();
+    for key in cat.list_keys() {
+        for e in lists.entries(&key).unwrap_or_default() {
+            if lines
+                .iter()
+                .any(|l| !crate::text::spans(l, &e.name).is_empty())
+            {
+                names.push(e.name);
+            }
+        }
+    }
+    redact(lines, vocab, &names).lines
+}

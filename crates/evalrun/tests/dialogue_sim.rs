@@ -218,3 +218,31 @@ fn the_list_command_gives_the_same_output_twice_and_records_the_identity_it_was_
         assistant::dialogue::identity_parts(&p, "n")
     );
 }
+
+#[test]
+fn the_priority_gate_counts_wrong_changes_that_ran_unconfirmed_apart() {
+    let dir = std::env::temp_dir().join(format!("fa-c3-gate-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, unconfirmed: u32| {
+        let p = dir.join(name);
+        std::fs::write(
+            &p,
+            serde_json::json!({"careless": {"wrong_read": 1, "wrong_change": 2, "wrong_destructive": 0,
+                "wrong_unconfirmed_change": unconfirmed, "unserved_certain_read": 0,
+                "unserved_certain_change": 0}})
+            .to_string(),
+        )
+        .unwrap();
+        p.to_str().unwrap().to_string()
+    };
+    let run = |a: &str, b: &str| {
+        evalrun::dialoguecmd::command(&["gate".to_string(), a.to_string(), b.to_string()]).unwrap()
+    };
+    let (zero, one) = (write("zero.json", 0), write("one.json", 1));
+    let refused = run(&zero, &one);
+    assert!(refused.contains("wrong_unconfirmed_change: before 0, after 1"), "{refused}");
+    assert!(refused.contains("REFUSED"), "{refused}");
+    assert!(run(&one, &zero).contains("ACCEPTED"));
+    assert!(run(&one, &one).contains("ACCEPTED"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

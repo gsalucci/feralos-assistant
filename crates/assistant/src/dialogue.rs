@@ -128,7 +128,7 @@ pub enum Decline {
     /// The plan: no candidate at all, out of scope.
     OutOfScope,
     /// A choice among the code-scored actions of the two best modules, never certain, the model
-    /// not asked; out of scope only when even the best score is under 1.0 (the ask rule's floor).
+    /// not asked; out of scope only when even the best score is under `Params::oos_floor` (3.0).
     Choose,
 }
 
@@ -415,21 +415,7 @@ impl<'a> Dialogue<'a> {
 
     /// Redact the lines of one request: the names the system lists that the lines say are kept.
     fn redact_lines(&self, lines: &[String]) -> Vec<String> {
-        if !crate::secret::has_cue(lines, &self.vocab) {
-            return lines.to_vec();
-        }
-        let mut names = Vec::new();
-        for key in self.cat.list_keys() {
-            for e in self.lists.entries(&key).unwrap_or_default() {
-                if lines
-                    .iter()
-                    .any(|l| !crate::text::spans(l, &e.name).is_empty())
-                {
-                    names.push(e.name);
-                }
-            }
-        }
-        crate::secret::redact(lines, &self.vocab, &names).lines
+        crate::secret::redact_request(self.cat, &self.vocab, &self.lists, lines)
     }
 
     /// The embedding model's identity, part of the identity of the list in force.

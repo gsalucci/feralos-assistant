@@ -201,6 +201,7 @@ pub fn command(args: &[String]) -> Result<String, String> {
         Some("build-fixture") => build_fixture(&f),
         Some("embed-recall") => embed_recall(&f),
         Some("unconfirmed-list") => unconfirmed_list(&f),
+        Some("redaction-census") => redaction_census(&f),
         _ => Err(
             "usage: evalrun dialogue import-unseen|sim|margin-control|signals|router|gate".into(),
         ),
@@ -288,7 +289,7 @@ fn sim(f: &Flags) -> Result<String, String> {
         }
         let t = totals(&env.cat, &outs.iter().collect::<Vec<_>>());
         json_out[name] = json!({
-            "wrong_read": t.wrong_read, "wrong_change": t.wrong_change, "wrong_destructive": t.wrong_destructive,
+            "wrong_read": t.wrong_read, "wrong_change": t.wrong_change, "wrong_destructive": t.wrong_destructive, "wrong_unconfirmed_change": t.wrong_unconfirmed_change,
             "unserved_certain_read": t.unserved_certain_read, "unserved_certain_change": t.unserved_certain_change,
             "turns_resolved": t.turns_resolved, "resolved_no_form": t.resolved_no_form, "resolved_two_turns": t.resolved_two_turns,
             "act": t.act, "turns_all_act": t.turns_all_act, "act_read": t.act_read, "act_change": t.act_change, "act_destructive": t.act_destructive,
@@ -343,6 +344,7 @@ fn gate(f: &Flags) -> Result<String, String> {
         "wrong_read",
         "wrong_change",
         "wrong_destructive",
+        "wrong_unconfirmed_change",
         "unserved_certain_read",
         "unserved_certain_change",
     ] {
@@ -454,8 +456,18 @@ fn margin_control(f: &Flags) -> Result<String, String> {
     let sc = Scorer::new(cat);
     let descs = router::descriptions(router::STEP1, &env.tools);
     let mut items: Vec<Item> = Vec::new();
+    // a request that holds a secret cue word reaches the model redacted, so a scripted answer keyed
+    // on its original text would never be asked for: those requests are left out of this control
+    let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
+    let redacted_away = |text: &str| {
+        let lines = assistant::text::split_lines(text);
+        assistant::secret::has_cue(&lines, &vocab)
+    };
     for r in &env.reqs {
         let Gold::Act(alts) = &r.gold else { continue };
+        if redacted_away(&r.request) {
+            continue;
+        }
         let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
         let Route::Module(m, _) = router::decide(
             &ranked,
@@ -1235,7 +1247,7 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
                 "model_answers": f.get("answers").unwrap_or(""),
                 "rule": rule,
                 "identity": {
-                    "running": assistant::dialogue::identity_parts(&env.params, f.get("model-identity").unwrap_or("")),
+                    "running": assistant::dialogue::identity_parts_full(&env.params, f.get("model-identity").unwrap_or(""), f.get("embedding-identity").unwrap_or("")),
                     "admission": {"request_files": admission_hash(&["data/cases/dev.jsonl", "data/unseen/wordings.jsonl", "data/unseen/split.tsv"]), "source_files": admission_hash(&["crates/evalrun/src/dialogue.rs", "crates/evalrun/src/dialoguecmd.rs"])},
                 },
             },
@@ -1542,4 +1554,35 @@ fn admission_hash(files: &[&str]) -> String {
         h.update([0]);
     }
     format!("{:x}", h.finalize())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Step 3: what the redaction does to the request files
+
+/// The requests of the sets whose text the model receives changed (a line holds a cue word).
+/// Recorded model answers are keyed by the text the model received, so these are the requests
+/// whose answers must be recorded again.
+fn redaction_census(f: &Flags) -> Result<String, String> {
+    let env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
+    let mut changed = Vec::new();
+    let mut total = 0;
+    for r in &env.reqs {
+        for text in std::iter::once(&r.request).chain(r.second.iter()) {
+            total += 1;
+            let lines = assistant::text::split_lines(text);
+            let red = assistant::secret::redact_request(&env.cat, &vocab, &env.lists, &lines);
+            if red != lines {
+                changed.push((text.clone(), red.join(" / ")));
+            }
+        }
+    }
+    let mut out = format!(
+        "{} of {total} request texts change under redaction\n\n| request | what the model receives |\n|---|---|\n",
+        changed.len()
+    );
+    for (a, b) in &changed {
+        out.push_str(&format!("| {a} | {b} |\n"));
+    }
+    Ok(out)
 }
