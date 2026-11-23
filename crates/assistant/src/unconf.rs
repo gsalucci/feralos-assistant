@@ -46,6 +46,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
     m.insert(
         "program".to_string(),
         hash(&[
+            include_str!("../../../data/paste-markers.json"),
             include_str!("catalog.rs"),
             include_str!("choose.rs"),
             include_str!("cli.rs"),
@@ -178,6 +179,16 @@ pub fn append_removal(
     std::fs::rename(&tmp, p).map_err(|e| e.to_string())
 }
 
+/// Characters that print as nothing (zero-width, byte-order mark, direction marks, soft hyphen): a
+/// line that starts with one is still the line it looks like.
+fn hidden(c: char) -> bool {
+    use unicode_general_category::{get_general_category, GeneralCategory};
+    matches!(
+        get_general_category(c),
+        GeneralCategory::Format | GeneralCategory::Control
+    ) && !c.is_whitespace()
+}
+
 /// The paste markers of `data/paste-markers.json`.
 pub struct Markers {
     set: RegexSet,
@@ -202,7 +213,8 @@ impl Markers {
     }
 
     pub fn marked(&self, line: &str) -> bool {
-        let t = line.trim();
+        let seen: String = line.chars().filter(|c| !hidden(*c)).collect();
+        let t = seen.trim();
         t.chars().count() > self.max_chars || self.set.is_match(t)
     }
 }

@@ -122,7 +122,14 @@ pub struct Form<'a> {
     /// Which actions run without a confirmation when they are complete (reads; with the policy
     /// `destructive_only` some changes too). A multi-line paste still confirms them.
     direct: Option<DirectFn>,
+    /// The list entries of the field screen last built, by action and argument: a number is read
+    /// against what was shown, not against the list as it is when the answer comes.
+    shown: std::cell::RefCell<Option<(String, String, Vec<ListEntry>)>>,
 }
+
+/// Most entries of a system list offered as options, and the characters of a name on the screen.
+const MAX_OPTIONS: usize = 200;
+const MAX_NAME_CHARS: usize = 100;
 
 fn canonical_number(s: &str) -> Option<u64> {
     let n: u64 = s.parse().ok()?;
@@ -149,6 +156,7 @@ impl<'a> Form<'a> {
             bad: 0,
             confirm_reads: false,
             direct: None,
+            shown: Default::default(),
         }
     }
 
@@ -268,8 +276,21 @@ impl<'a> Form<'a> {
         s
     }
 
-    fn entries(&self, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
-        self.lists.entries(arg.list.as_deref()?)
+    /// The system list of an argument as it is now, at most `MAX_OPTIONS` entries.
+    fn entries_now(&self, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
+        let mut es = self.lists.entries(arg.list.as_deref()?)?;
+        es.truncate(MAX_OPTIONS);
+        Some(es)
+    }
+
+    /// The entries a typed answer is read against: the ones last shown for this argument.
+    fn entries(&self, fill: &Fill, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
+        if let Some((a, n, es)) = &*self.shown.borrow() {
+            if *a == fill.action && *n == arg.name {
+                return Some(es.clone());
+            }
+        }
+        self.entries_now(arg)
     }
 
     fn options(&self, fill: &Fill, arg: &ArgInfo) -> Vec<FieldOption> {
@@ -299,11 +320,16 @@ impl<'a> Form<'a> {
                 Part::Whole,
                 Kind::Text | Kind::TextList | Kind::Number { .. } | Kind::NumberList { .. },
             ) => self
-                .entries(arg)
+                .entries_now(arg)
                 .map(|es| {
+                    *self.shown.borrow_mut() =
+                        Some((fill.action.clone(), arg.name.clone(), es.clone()));
                     es.into_iter()
                         .map(|e| FieldOption {
-                            label: fence(&e.name, NonAscii::Always),
+                            label: fence(
+                                &e.name.chars().take(MAX_NAME_CHARS).collect::<String>(),
+                                NonAscii::Always,
+                            ),
                             value: Some(e.value),
                         })
                         .collect()
@@ -608,7 +634,7 @@ impl<'a> Form<'a> {
                 Ok(Read::Again)
             }
             Kind::Text => {
-                if let Some(es) = self.entries(arg) {
+                if let Some(es) = self.entries(fill, arg) {
                     return resolve_listed(&es, trimmed).map(Read::Value);
                 }
                 if input.trim().is_empty() && !(arg.allow_empty && input.is_empty()) {
@@ -624,7 +650,7 @@ impl<'a> Form<'a> {
                         Err(reject("reason_empty"))
                     };
                 }
-                let es = self.entries(arg);
+                let es = self.entries(fill, arg);
                 let mut out = Vec::new();
                 for item in input.split(',') {
                     let item = item.trim();
@@ -637,7 +663,7 @@ impl<'a> Form<'a> {
                 Ok(Read::Value(Value::Array(out)))
             }
             Kind::Number { min, max } => {
-                if let Some(es) = self.entries(arg) {
+                if let Some(es) = self.entries(fill, arg) {
                     return resolve_listed(&es, trimmed).map(Read::Value);
                 }
                 read_number(trimmed, *min, *max).map(|n| Read::Value(json!(n)))

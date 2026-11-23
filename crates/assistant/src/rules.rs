@@ -74,7 +74,8 @@ pub fn stem_hit(parts: &[String]) -> bool {
     whole == "pw"
         || parts.iter().any(|p| p == "pw")
         || SECRET_STEMS.iter().any(|(s, place)| match place {
-            Place::Start => parts.iter().any(|p| p.starts_with(s)),
+            // a case boundary inside the word (pAsS) must not hide a stem: read every tail of the parts joined
+            Place::Start => (0..parts.len()).any(|i| parts[i..].concat().starts_with(s)),
             Place::Anywhere => whole.contains(s),
         })
 }

@@ -129,6 +129,37 @@ fn invisible(c: char) -> bool {
     )
 }
 
+/// Letters the confusable table leaves alone that read as a Latin letter: Greek, hooked and
+/// small-capital forms.
+fn look_alike(c: char) -> char {
+    match c {
+        'κ' | 'ƙ' | 'ᴋ' => 'k',
+        'ᴘ' | 'ρ' => 'p',
+        'ᴀ' | 'α' => 'a',
+        'ʙ' => 'b',
+        'ᴄ' => 'c',
+        'ᴅ' => 'd',
+        'ᴇ' | 'ε' => 'e',
+        'ɢ' => 'g',
+        'ʜ' => 'h',
+        'ɪ' | 'ι' => 'i',
+        'ʟ' => 'l',
+        'ᴍ' => 'm',
+        'ɴ' => 'n',
+        'ᴏ' | 'ο' => 'o',
+        'ʀ' => 'r',
+        'ꜱ' => 's',
+        'ᴛ' | 'τ' => 't',
+        'ᴜ' | 'υ' => 'u',
+        'ᴠ' | 'ν' => 'v',
+        'ᴡ' => 'w',
+        'χ' => 'x',
+        'ʏ' => 'y',
+        'ᴢ' => 'z',
+        c => c,
+    }
+}
+
 fn is_bidi(c: char) -> bool {
     matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
@@ -212,7 +243,10 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
             .map(|w| f(&chars[w[0]..w[1]].iter().collect::<String>()))
             .collect()
     };
-    let fold = |s: &str| skeleton(s).collect::<String>().to_lowercase();
+    let fold = |s: &str| {
+        let s: String = s.chars().map(look_alike).collect();
+        skeleton(&s).collect::<String>().to_lowercase()
+    };
     let rev = |s: &str| s.chars().rev().collect::<String>();
     let mut forms: Vec<Vec<String>> = vec![parts(&|s| s.to_string()), parts(&fold)];
     if t.bidi {
