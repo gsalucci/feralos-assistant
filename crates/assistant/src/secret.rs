@@ -456,7 +456,7 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
     }
     forms
         .iter()
-        .any(|segs| stem_hit(segs) || segs.iter().any(|s| vocab.cues.contains(s)))
+        .any(|segs| stem_hit(segs) || vocab.cues.contains(&segs.concat()))
         || vocab.cues.contains(&t.text)
 }
 

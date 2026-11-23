@@ -490,3 +490,12 @@ fn every_opener_of_the_plan_opens_the_value_position() {
         "set the wifi password [hidden] network update"
     );
 }
+
+#[test]
+fn a_per_action_cue_is_compared_whole_not_as_a_part_of_a_longer_word() {
+    let v = Vocabulary::explicit(&["set", "wifi"], &["the"], &["swordphrase"]);
+    assert!(is_cue_word("swordphrase", &v));
+    assert!(is_cue_word("SWORDPHRASE", &v));
+    assert!(is_cue_word("sw\u{200B}ordphrase", &v));
+    assert!(!is_cue_word("theSwordphraseBook", &v));
+}
