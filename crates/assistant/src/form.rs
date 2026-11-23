@@ -111,6 +111,9 @@ pub struct Form<'a> {
     state: State,
     last_executed: Option<Call>,
     bad: u32,
+    /// A read that is complete goes to the confirmation screen like a change (a read found in a
+    /// multi-line paste).
+    confirm_reads: bool,
 }
 
 fn canonical_number(s: &str) -> Option<u64> {
@@ -135,7 +138,50 @@ impl<'a> Form<'a> {
             state: State::Module,
             last_executed: None,
             bad: 0,
+            confirm_reads: false,
         }
+    }
+
+    /// Unsuccessful rounds in a row, as the form counts them.
+    pub fn bad(&self) -> u32 {
+        self.bad
+    }
+
+    pub fn set_bad(&mut self, n: u32) {
+        self.bad = n;
+    }
+
+    /// The call that is being filled or confirmed, with the arguments it holds so far.
+    pub fn current_call(&self) -> Option<Call> {
+        match &self.state {
+            State::Fill(f) => Some(Call {
+                action: f.action.clone(),
+                args: f.args.clone(),
+            }),
+            State::Confirm(c) => Some(c.call.clone()),
+            _ => None,
+        }
+    }
+
+    /// Ask for the arguments `asked` of a typed action that already holds its grounded ones: what
+    /// the dialogue does for "Fill in". With nothing to ask, the action goes straight on (a read
+    /// to "would run", a change to its bound confirmation).
+    pub fn begin(
+        &mut self,
+        call: Call,
+        asked: Vec<String>,
+        confirm_reads: bool,
+        now: u64,
+    ) -> Screen {
+        self.confirm_reads = confirm_reads;
+        let fill = Fill {
+            action: call.action,
+            asked,
+            idx: 0,
+            args: call.args,
+            part: Part::Whole,
+        };
+        self.advance(fill, now)
     }
 
     pub fn set_lists(&mut self, lists: Box<dyn SystemLists>) {
@@ -143,6 +189,7 @@ impl<'a> Form<'a> {
     }
 
     pub fn start(&mut self) -> Screen {
+        self.confirm_reads = false;
         self.state = State::Module;
         self.bad = 0;
         self.module_screen(None)
@@ -622,7 +669,7 @@ impl<'a> Form<'a> {
             s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
             return s;
         }
-        if a.read_only {
+        if a.read_only && !self.confirm_reads {
             return self.would_run(call);
         }
         let repeat = self.last_executed.as_ref() == Some(&call);

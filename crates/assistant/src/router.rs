@@ -278,6 +278,9 @@ pub fn rank(
     scored
 }
 
+/// Step one's prompt: its lines `module: description` are what the router reads for each module.
+pub const STEP1: &str = include_str!("../../../data/prompts/step1.txt");
+
 /// Modules that are alternatives of one another (`data/router-groups.txt`), compiled in.
 const GROUPS: &str = include_str!("../../../data/router-groups.txt");
 

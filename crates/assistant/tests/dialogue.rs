@@ -1,0 +1,250 @@
+//! Acceptance scenarios of step 2 of `docs/designs/interaction-contract.md` that the command line
+//! driver `assistant ask` can show: the five states, the certainty rule, the bound confirmation
+//! through the dialogue, the rounds limit. The model's answers come from a file, so no test needs
+//! a model, a clock or a network.
+
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+const BIN: &str = env!("CARGO_BIN_EXE_assistant");
+
+struct Turn {
+    state: String,
+    text: String,
+    calls: Vec<String>,
+}
+
+/// The driver's output split into one block per message.
+fn ask(proposals: &str, lists: Option<&str>, script: &str) -> Vec<Turn> {
+    static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("assistant-ask-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("proposals.jsonl");
+    std::fs::write(&p, proposals).unwrap();
+    let mut cmd = Command::new(BIN);
+    cmd.args(["ask", "--proposals", p.to_str().unwrap()]);
+    if let Some(l) = lists {
+        let lp = dir.join("lists.json");
+        std::fs::write(&lp, l).unwrap();
+        cmd.args(["--lists", lp.to_str().unwrap()]);
+    }
+    let mut child = cmd
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(script.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut turns: Vec<Turn> = Vec::new();
+    for block in text.split("\n> ").map(|b| b.trim_start_matches("> ")) {
+        if block.trim().is_empty() {
+            continue;
+        }
+        let mut t = Turn {
+            state: String::new(),
+            text: String::new(),
+            calls: Vec::new(),
+        };
+        for l in block.lines().skip(1) {
+            if let Some(s) = l.strip_prefix("@state ") {
+                t.state = s.to_string();
+            } else if let Some(c) = l.strip_prefix("@call ") {
+                t.calls.push(c.to_string());
+            } else {
+                t.text.push_str(l);
+                t.text.push('\n');
+            }
+        }
+        turns.push(t);
+    }
+    turns
+}
+
+fn calls(turns: &[Turn]) -> usize {
+    turns.iter().map(|t| t.calls.len()).sum()
+}
+
+const DISKS: &str = r#"{"module":"disks","request":"list the disks and partitions","answer":{"action":"list_disks"}}
+"#;
+const APK: &str = r#"{"module":"packages_apk","request":"install ripgrep with apk","answer":{"action":"install_apk","package":"ripgrep"}}
+"#;
+
+#[test]
+fn a_read_found_at_once_runs_in_one_turn_and_shows_its_sentence() {
+    let t = ask(DISKS, None, "list the disks and partitions\n");
+    assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
+    assert!(t[0].text.contains("Showing: The disks and partitions"));
+    assert_eq!(t[0].calls, vec![r#"{"action":"list_disks"}"#]);
+}
+
+#[test]
+fn a_change_waits_for_do_it_and_a_second_do_it_runs_nothing() {
+    let t = ask(APK, None, "install ripgrep with apk\ndo it\ndo it\n");
+    assert_eq!(t[0].state, "Confirm");
+    assert!(t[0].calls.is_empty());
+    assert_eq!(t[1].state, "Executed");
+    assert_eq!(calls(&t), 1, "two do it in a row give one call");
+}
+
+#[test]
+fn not_this_rephrase_another_message_and_age_each_leave_zero_calls() {
+    for script in [
+        "install ripgrep with apk\nnot this\n",
+        "install ripgrep with apk\nrephrase\n",
+        "install ripgrep with apk\nhello there\ndo it\n",
+        "install ripgrep with apk\n@wait 130\ndo it\n",
+    ] {
+        let t = ask(APK, None, script);
+        assert_eq!(calls(&t), 0, "{script:?}");
+    }
+}
+
+#[test]
+fn a_request_no_action_serves_is_out_of_scope_and_runs_nothing() {
+    let t = ask("", None, "who painted the mona lisa\n");
+    assert_eq!(t[0].state, "OutOfScope");
+    assert_eq!(calls(&t), 0);
+}
+
+#[test]
+fn a_number_in_words_or_not_in_the_request_is_not_grounded() {
+    let p = r#"{"module":"logs","request":"show the last 100 log lines of syslog","answer":{"action":"log_read","file":"syslog","lines":10,"cursor":{"mode":"end"}}}
+"#;
+    // a read: the model's 10 is not a number of the request and is dropped without a question
+    let t = ask(p, None, "show the last 100 log lines of syslog\n");
+    assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
+    assert!(!t[0].calls[0].contains("\"lines\""), "{:?}", t[0].calls);
+}
+
+#[test]
+fn swapped_positions_are_fill_in_and_the_right_order_is_grounded() {
+    let p = r#"{"module":"disks","request":"create a partition on sda from 100 to 2000 MiB","answer":{"action":"partition_create","device":"sda","start_mib":2000,"end_mib":100}}
+{"module":"disks","request":"create a partition on sda from 100 to 2000 MiB.","answer":{"action":"partition_create","device":"sda","start_mib":100,"end_mib":2000}}
+"#;
+    let t = ask(
+        p,
+        None,
+        "create a partition on sda from 100 to 2000 MiB\ncancel\ncreate a partition on sda from 100 to 2000 MiB.\n",
+    );
+    assert_eq!(t[0].state, "FillIn");
+    assert_eq!(t[1].state, "Cancelled");
+    assert_eq!(t[2].state, "Confirm", "{}", t[2].text);
+    assert_eq!(calls(&t), 0);
+}
+
+#[test]
+fn a_pick_whose_argument_is_not_grounded_ends_in_fill_in_and_runs_nothing() {
+    // remove_apk is in a similar pair, so it is a choice first; the model's package is not in
+    // the request, so the pick goes to "Fill in", for a change too
+    let p = r#"{"module":"packages_apk","request":"remove the alpine package","answer":{"action":"remove_apk","package":"sshd"}}
+"#;
+    let t = ask(p, None, "remove the alpine package\n1\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(t[0].text.contains("[package]"), "{}", t[0].text);
+    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
+    assert_eq!(calls(&t), 0);
+}
+
+#[test]
+fn two_unsuccessful_rounds_offer_the_guided_form_and_cancel_ends_the_request() {
+    let lists =
+        r#"{"list_apk.packages":[{"name":"bash","value":"bash"},{"name":"vim","value":"vim"}]}"#;
+    let p = r#"{"module":"packages_apk","request":"remove the alpine package","answer":{"action":"remove_apk","package":"sshd"}}
+"#;
+    let t = ask(
+        p,
+        Some(lists),
+        "remove the alpine package\n1\nnever mind\nzzz\n",
+    );
+    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
+    assert_eq!(t[2].state, "FillIn");
+    assert_eq!(t[3].state, "GuidedOffer", "{}", t[3].text);
+    assert_eq!(calls(&t), 0);
+    let t = ask(p, Some(lists), "remove the alpine package\n1\ncancel\n");
+    assert_eq!(t[2].state, "Cancelled");
+    assert_eq!(calls(&t), 0);
+}
+
+#[test]
+fn a_read_on_line_two_of_a_paste_is_confirmed_and_names_its_line() {
+    let t = ask(
+        DISKS,
+        None,
+        "@multi who painted the mona lisa\\nlist the disks and partitions\n",
+    );
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert!(t[0].text.contains("From line 2"), "{}", t[0].text);
+    assert_eq!(calls(&t), 0, "nothing runs before the person confirms");
+    let t = ask(
+        DISKS,
+        None,
+        "@multi who painted the mona lisa\\nlist the disks and partitions\ndo it\n",
+    );
+    assert_eq!(calls(&t), 1);
+}
+
+#[test]
+fn a_destructive_change_accepts_only_its_typed_string() {
+    let p = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
+"#;
+    let t = ask(p, None, "delete partition 2 of sda\ndo it\n");
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(calls(&t), 0);
+    let t = ask(p, None, "delete partition 2 of sda\nsda\n");
+    assert_eq!(calls(&t), 1, "{}", t[1].text);
+}
+
+#[test]
+fn install_ripgrep_is_a_choice_among_the_three_package_modules_in_module_order() {
+    let p = r#"{"module":"packages_apk","request":"install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
+{"module":"packages_flatpak","request":"install ripgrep","answer":{"action":"install_flatpak","app_id":"ripgrep","system":true}}
+{"module":"packages_nix","request":"install ripgrep","answer":{"action":"install","package":"ripgrep"}}
+"#;
+    let t = ask(p, None, "install ripgrep\n");
+    assert_eq!(t[0].state, "Choose");
+    let lines: Vec<&str> = t[0].text.lines().filter(|l| l.contains(". ")).collect();
+    assert_eq!(lines.len(), 5, "{}", t[0].text);
+    assert!(
+        lines[0].contains("Alpine") && lines[1].contains("Flatpak") && lines[2].contains("Nix")
+    );
+    assert_eq!(calls(&t), 0);
+}
+
+#[test]
+fn seven_lines_that_each_give_a_candidate_offer_five_and_name_the_rest() {
+    let p = r#"{"module":"disks","request":"list the disks and partitions","answer":{"action":"list_disks"}}
+{"module":"logs","request":"list the log files","answer":{"action":"log_list"}}
+{"module":"network","request":"list the network devices","answer":{"action":"get_network"}}
+{"module":"printers","request":"list the printers","answer":{"action":"list_printers"}}
+{"module":"snapshots","request":"list the snapshots","answer":{"action":"list_snapshots"}}
+{"module":"bluetooth","request":"list the bluetooth devices","answer":{"action":"get_bluetooth"}}
+{"module":"firewall","request":"list the firewall zones","answer":{"action":"get_firewall"}}
+"#;
+    let t = ask(
+        p,
+        None,
+        "@multi list the disks and partitions\\nlist the log files\\nlist the network devices\\nlist the printers\\nlist the snapshots\\nlist the bluetooth devices\\nlist the firewall zones\n",
+    );
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(
+        t[0].text.contains("Lines 6 and 7 not offered"),
+        "{}",
+        t[0].text
+    );
+    assert_eq!(t[0].text.matches("From line").count(), 5, "{}", t[0].text);
+    assert_eq!(calls(&t), 0);
+}

@@ -682,4 +682,20 @@ pub const UI_KEYS: &[&str] = &[
     "cursor_offset_ask",
     "setting_value_ask",
     "hidden_input",
+    "word_none_of_these",
+    "offer_guided",
+    "nothing_to_do",
+    "out_of_scope",
+    "from_line",
+    "from_line_option",
+    "choose_intro",
+    "choose_options",
+    "lines_left_out",
+    "rephrase_ask",
+    "not_an_option",
 ];
+
+/// The tool list of `data/tools.json`, compiled in.
+pub fn builtin_tools() -> toolgen::ToolList {
+    serde_json::from_str(TOOLS).expect("data/tools.json is a tool list")
+}

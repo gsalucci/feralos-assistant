@@ -10,13 +10,14 @@ use std::io::Read;
 use serde_json::Value;
 
 use crate::catalog::Catalog;
+use crate::dialogue::{Dialogue, Params, Proposal, Proposer, Ursine};
 use crate::form::{Form, Prompt, Screen};
 use crate::lists::{ListEntry, StaticLists};
 use crate::render::RenderOptions;
 use crate::rules;
 use crate::similar;
 
-const USAGE: &str = "usage: assistant form [--lists FILE] [--script FILE]\n       assistant check\n       assistant similar-pairs\n\nform: answers come from standard input or --script, one per line; `@wait N` moves the clock N seconds,\n`@lists FILE` swaps the system lists; FILE is a JSON object of lists: {\"list_users.users\": [{\"name\": \"bob\", \"value\": 1001}]}";
+const USAGE: &str = "usage: assistant ask [--proposals FILE] [--lists FILE] [--script FILE] [--threshold N] [--margin N]\n       assistant form [--lists FILE] [--script FILE]\n       assistant check\n       assistant similar-pairs\n\nform: answers come from standard input or --script, one per line; `@wait N` moves the clock N seconds,\n`@lists FILE` swaps the system lists; FILE is a JSON object of lists: {\"list_users.users\": [{\"name\": \"bob\", \"value\": 1001}]}";
 
 fn load_lists(path: &str) -> Result<StaticLists, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
@@ -123,6 +124,13 @@ pub fn run(args: Vec<String>) -> i32 {
             print!("{}", similar::similar_pairs_file(&cat));
             0
         }
+        Some("ask") => match ask(&cat, &args[1..]) {
+            Ok(code) => code,
+            Err(e) => {
+                eprintln!("{e}");
+                2
+            }
+        },
         Some("form") => match form(&cat, &args[1..]) {
             Ok(code) => code,
             Err(e) => {
@@ -135,4 +143,156 @@ pub fn run(args: Vec<String>) -> i32 {
             2
         }
     }
+}
+
+/// The model's answers from a file, one JSON object per line: `{"module": ..., "request": ...,
+/// "answer": {...}}` (the answer is an object, or a string holding one). A pair that is not in
+/// the file is an answer that proposes nothing.
+struct FileProposer<'a> {
+    cat: &'a Catalog,
+    answers: BTreeMap<(String, String), Value>,
+}
+
+impl Proposer for FileProposer<'_> {
+    fn propose(&mut self, module: &str, request: &str) -> Proposal {
+        match self.answers.get(&(module.to_string(), request.to_string())) {
+            Some(Value::String(s)) => serde_json::from_str(s).map_or(Proposal::Nothing, |v| {
+                Proposal::from_value(self.cat, module, &v)
+            }),
+            Some(v) => Proposal::from_value(self.cat, module, v),
+            None => Proposal::Nothing,
+        }
+    }
+}
+
+fn load_proposals(path: &str) -> Result<BTreeMap<(String, String), Value>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut out = BTreeMap::new();
+    for (n, l) in text
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+    {
+        let v: Value = serde_json::from_str(l).map_err(|e| format!("{path}:{}: {e}", n + 1))?;
+        let get = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+        let (Some(m), Some(r)) = (get("module"), get("request")) else {
+            return Err(format!("{path}:{}: needs module and request", n + 1));
+        };
+        out.insert((m, r), v.get("answer").cloned().unwrap_or(Value::Null));
+    }
+    Ok(out)
+}
+
+/// What stands at ursine's socket in the driver: it records the call and sends nothing.
+struct Recorder;
+
+impl Ursine for Recorder {
+    fn execute(&mut self, _call: &crate::catalog::Call) -> Result<String, String> {
+        Ok("recorded, not sent".to_string())
+    }
+}
+
+/// `assistant ask`: the dialogue of the contract, with the model's answers read from a file. The
+/// script lines are messages, except `@wait N`, `@lists FILE`, `@multi a\nb` (one message of
+/// several lines) and `@@` (a literal `@`). After each reply the driver prints `@state <state>`
+/// and one `@call <json>` per call that reached ursine.
+fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
+    let mut params = Params::default();
+    let (mut proposals, mut lists_path, mut script_path) = (None, None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = |what: &str| {
+            it.next()
+                .cloned()
+                .ok_or_else(|| format!("{what} needs a value"))
+        };
+        match a.as_str() {
+            "--proposals" => proposals = Some(val("--proposals")?),
+            "--lists" => lists_path = Some(val("--lists")?),
+            "--script" => script_path = Some(val("--script")?),
+            "--threshold" => {
+                params.router_threshold = val("--threshold")?
+                    .parse()
+                    .map_err(|_| "--threshold: a number")?
+            }
+            "--margin" => {
+                params.margin = val("--margin")?
+                    .parse()
+                    .map_err(|_| "--margin: a whole number")?
+            }
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    let answers = match &proposals {
+        Some(p) => load_proposals(p)?,
+        None => BTreeMap::new(),
+    };
+    let lists = match &lists_path {
+        Some(p) => load_lists(p)?,
+        None => StaticLists::default(),
+    };
+    let script = match script_path {
+        Some(p) => std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?,
+        None => {
+            let mut s = String::new();
+            std::io::stdin()
+                .read_to_string(&mut s)
+                .map_err(|e| e.to_string())?;
+            s
+        }
+    };
+    let mut d = Dialogue::new(
+        cat,
+        crate::catalog::builtin_tools(),
+        crate::router::STEP1,
+        Box::new(FileProposer { cat, answers }),
+        Box::new(Recorder),
+        Box::new(lists),
+        params,
+    );
+    let mut now = 0u64;
+    let mut hidden = false;
+    for raw in script.lines() {
+        let line = raw.trim_end_matches('\r');
+        if let Some(n) = line.strip_prefix("@wait ") {
+            now += n
+                .trim()
+                .parse::<u64>()
+                .map_err(|_| format!("@wait needs seconds: {line}"))?;
+            continue;
+        }
+        if let Some(p) = line.strip_prefix("@lists ") {
+            d.set_lists(Box::new(load_lists(p.trim())?));
+            continue;
+        }
+        let message = if let Some(m) = line.strip_prefix("@multi ") {
+            m.replace("\\n", "\n")
+        } else {
+            line.strip_prefix('@')
+                .filter(|r| r.starts_with('@'))
+                .unwrap_or(line)
+                .to_string()
+        };
+        let shown = if hidden {
+            "[hidden]".to_string()
+        } else {
+            message.replace('\n', " / ")
+        };
+        println!("> {shown}");
+        now += 1;
+        let r = d.message(&message, now);
+        println!("{}", r.text);
+        println!("@state {:?}", r.tag);
+        for c in &r.executed {
+            println!("@call {}", cat.masked_json(c));
+        }
+        println!();
+        hidden = r.tag == crate::dialogue::Tag::FillIn
+            && r.call
+                .as_ref()
+                .zip(r.asked.as_ref())
+                .and_then(|(c, a)| cat.action(&c.action)?.arg(a))
+                .is_some_and(|a| a.secret);
+    }
+    Ok(0)
 }
