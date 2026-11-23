@@ -40,4 +40,4 @@ done
 "$evalrun" report "$base.jsonl" >"$base.report.txt"
 cat "$base.report.txt"
 # The freeze rule appends its line to the log inside the box; keep a copy with the results.
-[ -f data/cases/test-runs.log ] && cp data/cases/test-runs.log "$base.test-runs.log"
+cp data/cases/test-runs.log "$base.test-runs.log" 2>/dev/null || true
