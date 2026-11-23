@@ -1206,7 +1206,7 @@ none is a lowered requirement. Each is carried until it is built or the owner de
    on every cut name, and the confirmation of a pick of a cut name ("Picking is not confirming"); until built, two
    entries that share their first 100 characters show as the same line and a pick can run on the one not seen.
 3. **The embedding check can be switched off, and the plan forbids it** ("Settings"; "Certainty never stands on the
-   word-overlap reading alone"). The build accepts `embed_top` 0 and a dialogue with no ranking as "the reading is not
+   word-overlap reading alone"). The build takes `embed_top` 0, and a dialogue with no ranking as "the reading is not
    used", and does not refuse 0 at start. With the embedding file missing or `embed_top` 0 the built dialogue still
    produces certain candidates and runs reads and listed changes directly, where the plan requires "choose" or
    "confirm" with a line that the check is not available. This breaks the owner's requirement for every request, not
