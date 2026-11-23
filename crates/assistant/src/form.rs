@@ -882,9 +882,11 @@ impl<'a> Form<'a> {
                 .expect("a group has a number and a text member")
         };
         let entries = self.entries_now(arg);
+        // the whole list, as `which_options` and `digits_both_ways` read it: a login name beyond
+        // the cap still makes the digits ambiguous
         if canonical_number(t).is_some()
-            && entries
-                .as_ref()
+            && self
+                .entries_all(arg)
                 .is_some_and(|es| es.iter().any(|e| e.name == t))
         {
             // digits that are an account number and also a login name: ask which, take neither
@@ -927,7 +929,7 @@ impl<'a> Form<'a> {
             return screen;
         }
         let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
-        if direct && !self.confirm_reads && !self.cut_pick {
+        if direct && !self.confirm_reads && !self.cut_pick && !self.list_unreadable(&call) {
             return self.would_run(call, false);
         }
         self.open_confirmation(call, now)
@@ -940,6 +942,18 @@ impl<'a> Form<'a> {
                 .iter()
                 .filter(|y| x.one_of.contains(&y.name))
                 .find_map(|y| y.list.clone())
+        })
+    }
+
+    /// Whether a listed argument of the call has a list the system cannot give now: nothing was
+    /// checked, so the call goes to the confirmation, which says so, and does not run directly.
+    fn list_unreadable(&self, call: &Call) -> bool {
+        let Some(a) = self.cat.action(&call.action) else {
+            return false;
+        };
+        a.args.iter().any(|x| {
+            call.args.contains_key(&x.name)
+                && Self::list_key_of(a, x).is_some_and(|k| self.lists.entries(&k).is_none())
         })
     }
 

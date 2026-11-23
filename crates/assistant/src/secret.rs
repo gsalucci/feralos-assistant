@@ -135,6 +135,7 @@ struct Ch {
 /// replaces it by a space, reading (5) removes it.
 fn fold_line(line: &str) -> Vec<Ch> {
     line.nfkd()
+        .map(squared_letter)
         .filter(|c| {
             !matches!(
                 get_general_category(*c),
@@ -151,6 +152,19 @@ fn fold_line(line: &str) -> Vec<Ch> {
             ),
         })
         .collect()
+}
+
+/// The squared, negative circled, negative squared and regional indicator letters (U+1F130 to
+/// U+1F1FF) have no compatibility decomposition; read each as its Latin letter.
+fn squared_letter(c: char) -> char {
+    let i = match c as u32 {
+        u @ 0x1F130..=0x1F149 => u - 0x1F130,
+        u @ 0x1F150..=0x1F169 => u - 0x1F150,
+        u @ 0x1F170..=0x1F189 => u - 0x1F170,
+        u @ 0x1F1E6..=0x1F1FF => u - 0x1F1E6,
+        _ => return c,
+    };
+    (b'a' + i as u8) as char
 }
 
 /// Letters the confusable table leaves alone that read as a Latin letter: Greek, hooked and
