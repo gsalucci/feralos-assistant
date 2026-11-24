@@ -1,0 +1,23 @@
+[package]
+name = "assistant-window"
+version = "0.1.0"
+edition = "2021"
+license = "ISC"
+description = "The window of the FeralOS assistant: an ordinary window and a floating quick window"
+
+# Not a member of the workspace above: the toolkit is heavy, and the core build stays fast.
+[workspace]
+
+[dependencies]
+assistant-proto = { path = "../assistant-proto" }
+# The same toolkit, at the same revision, as ursine's own window (vendor/ursine/src/ursine/Cargo.toml).
+libcosmic = { version = "1.0.0", git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae", features = [
+  "wgpu",
+] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
