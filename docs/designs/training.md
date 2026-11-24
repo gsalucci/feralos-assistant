@@ -320,3 +320,34 @@ What to read: in `results/dialogue/hammer-ft3/summary-dev-careful.md` and `summa
 - **Short wordings and the wrong module.** A fragment that the router sends to another module becomes a decline example there ("scan setup" in the configuration module). That is right for that module, and the 446 such lines are 2 percent of the set.
 - **The vote is assumed.** Examples for router-declined wordings train the answer for a call the product makes only when the embedding reading votes for the module; without the vote the model is not asked, so such an example costs nothing.
 
+
+### Round three measured, 2026-11-24
+
+Trained in 47 minutes (one pass, 18,837 lines, peak card memory 7.7 GiB); 94.2% of 703 validation lines from
+unseen frames exactly right. File `Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf`, tables in
+`results/dialogue/hammer-ft3/`; the untrained file recorded under the same new question form is
+`results/dialogue/hammer-q4-ask/`. Careful person, every change confirmed.
+
+| Set | Model | Wrong reads shown as certain | Wrong non-destructive changes | Wrong destructive | Resolved without the form | In two turns | Ended in the form |
+|---|---|---|---|---|---|---|---|
+| development | untrained | 3 of 57 | 0 of 57 | 0 of 45 | 141 of 159 | 121 | 8 |
+| development | round three | 0 of 57 | 0 of 57 | 0 of 45 | 148 of 159 | 129 | 4 |
+| threshold half | untrained | 1 of 51 | 1 of 43 | 0 of 48 | 120 of 142 | 87 | 15 |
+| threshold half | round three | 2 of 51 | 0 of 43 | 0 of 48 | 125 of 142 | 98 | 10 |
+| held-out half (reporting only) | untrained | 6 of 102 | 1 of 86 | 0 of 96 | 244 of 284 | 157 | 28 |
+| held-out half (reporting only) | round three | 1 of 102 | 2 of 86 | 0 of 96 | 258 of 284 | 178 | 20 |
+
+The model's own answers on the 560 requests of the two tuning sets (`evalrun traindiag`): 465 right (round
+two under the old form: 420; untrained: 274). Left: 43 the router declines or sends elsewhere, 27 not
+diagnosed (which module is the question), 6 proposed although a required value is missing, 5 asked although
+the value was stated, 5 wrong or invented argument value, 4 where redaction hid a stated value, 2 wrong
+action inside the right module, 2 declined although an action serves, 1 proposed although nothing serves.
+
+The 22 real requests of `data/cases/live-2026-11-24.jsonl`: first screen is a direct read for 9, a
+confirmation for 1, a fill-in question for 1 and a choice for 11 (round two under the old form: 10 direct,
+12 choices); resolved in two turns 17, no wrong candidate shown as certain, no request that nothing serves
+shown as certain (untrained: 1).
+
+Against round two the threshold half shows one more wrong read as certain (2 of 51, was 1 of 51): the
+scanner list where the scanner settings were asked, a confusion every earlier model also showed on other
+wordings. The two wrong reads are in `results/dialogue/hammer-ft3/wrong-certain.tsv`.
