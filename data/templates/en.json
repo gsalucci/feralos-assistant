@@ -3193,7 +3193,7 @@
         },
         "new_password": {
           "noun": "you type it hidden",
-          "ask": "The new password (it is not shown)",
+          "ask": "The new password for {name} (it is not shown)",
           "cues": [
             "password",
             "passwd",

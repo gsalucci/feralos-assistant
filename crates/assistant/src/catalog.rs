@@ -703,30 +703,7 @@ impl Catalog {
             .get(key)
             .cloned()
             .unwrap_or_else(|| format!("[missing text: {key}]"));
-        // one pass: a placeholder inside a filled value is never filled again
-        let mut s = String::with_capacity(t.len());
-        let mut rest = t.as_str();
-        while let Some(open) = rest.find('{') {
-            s.push_str(&rest[..open]);
-            rest = &rest[open..];
-            let hit = rest.find('}').and_then(|c| {
-                fill.iter()
-                    .find(|(k, _)| *k == &rest[1..c])
-                    .map(|f| (c, f.1))
-            });
-            match hit {
-                Some((c, v)) => {
-                    s.push_str(v);
-                    rest = &rest[c + 1..];
-                }
-                None => {
-                    s.push('{');
-                    rest = &rest[1..];
-                }
-            }
-        }
-        s.push_str(rest);
-        s
+        fill_places(&t, fill)
     }
 
     /// Every system list key some argument names (`list_users.users`), and the lists that
@@ -738,6 +715,34 @@ impl Catalog {
             .chain(NO_EFFECT.iter().map(|r| r.list.to_string()))
             .collect()
     }
+}
+
+/// A text of the templates, its `{name}` places filled.
+pub fn fill_places(t: &str, fill: &[(&str, &str)]) -> String {
+    // one pass: a placeholder inside a filled value is never filled again
+    let mut s = String::with_capacity(t.len());
+    let mut rest = t;
+    while let Some(open) = rest.find('{') {
+        s.push_str(&rest[..open]);
+        rest = &rest[open..];
+        let hit = rest.find('}').and_then(|c| {
+            fill.iter()
+                .find(|(k, _)| *k == &rest[1..c])
+                .map(|f| (c, f.1))
+        });
+        match hit {
+            Some((c, v)) => {
+                s.push_str(v);
+                rest = &rest[c + 1..];
+            }
+            None => {
+                s.push('{');
+                rest = &rest[1..];
+            }
+        }
+    }
+    s.push_str(rest);
+    s
 }
 
 pub(crate) fn skeleton_of(segs: &[Segment]) -> String {

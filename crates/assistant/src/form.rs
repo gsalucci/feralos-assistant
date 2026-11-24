@@ -617,6 +617,37 @@ impl<'a> Form<'a> {
             .clone()
     }
 
+    /// The question of an argument. A place `{argument}` in it shows the value the call holds for
+    /// that argument or for another member of its group, fenced, under the name the system lists
+    /// it with (a user said by number reads as the login name); with no value held, the words the
+    /// templates lead that argument with.
+    fn ask_text(&self, a: &ActionInfo, arg: &ArgInfo, fill: &Fill) -> String {
+        if !arg.ask.contains('{') {
+            return arg.ask.clone();
+        }
+        let shown = |x: &ArgInfo| {
+            let members = std::iter::once(&x.name).chain(&x.one_of);
+            let held = members
+                .filter_map(|m| fill.args.get(m))
+                .find(|v| !v.is_null());
+            let Some(v) = held else {
+                return x.lead.clone().unwrap_or_else(|| x.name.clone());
+            };
+            let entries = Self::list_key_of(a, x).and_then(|k| self.lists.entries(&k));
+            let listed = entries
+                .into_iter()
+                .flatten()
+                .find(|e| e.value == *v || json!(e.name) == *v);
+            let text = listed.map_or_else(|| crate::catalog::value_key(v), |e| e.name);
+            fence(&text, NonAscii::Always)
+        };
+        let asked = |x: &&ArgInfo| arg.ask.contains(&format!("{{{}}}", x.name));
+        let held = a.args.iter().filter(asked);
+        let fills: Vec<(&str, String)> = held.map(|x| (&*x.name, shown(x))).collect();
+        let fills: Vec<(&str, &str)> = fills.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        crate::catalog::fill_places(&arg.ask, &fills)
+    }
+
     fn field_screen(&self, fill: &Fill, note: Option<String>) -> Screen {
         let a = self.cat.action(&fill.action).expect("action of a fill");
         let arg = a.arg(&fill.asked[fill.idx]).expect("asked argument");
@@ -631,7 +662,7 @@ impl<'a> Form<'a> {
             Part::Which(d) => self
                 .cat
                 .say("which_user_ask", &[("value", &fence(d, NonAscii::Always))]),
-            _ => arg.ask.clone(),
+            _ => self.ask_text(a, arg, fill),
         });
         if arg.secret {
             lines.push(self.cat.say("hidden_input", &[]));
