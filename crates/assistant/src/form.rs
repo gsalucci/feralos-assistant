@@ -81,6 +81,28 @@ enum Part {
     Which(String),
 }
 
+/// What a field screen shows of a system list.
+#[derive(Debug, Clone, PartialEq)]
+enum View {
+    /// The whole list when it is short, else the entries the request points at, else none yet.
+    Start,
+    /// The entries that match what the person typed, and how many match in all.
+    Matches(Vec<ListEntry>, usize),
+    /// The list in pages: the entries from the first place to the second are on the screen, and
+    /// every entry before the second can be picked by its number.
+    Pages(usize, usize),
+}
+
+/// The list of the field screen last drawn, for one argument.
+struct Shown {
+    action: String,
+    arg: String,
+    /// The entries a number picks, in order.
+    numbered: Vec<ListEntry>,
+    /// The whole list as it was read for that screen: what a typed name is read against.
+    all: Vec<ListEntry>,
+}
+
 #[derive(Debug, Clone)]
 struct Fill {
     action: String,
@@ -89,6 +111,7 @@ struct Fill {
     idx: usize,
     args: Args,
     part: Part,
+    view: View,
 }
 
 enum State {
@@ -105,6 +128,8 @@ enum Read {
     Named(String, Value),
     Skip,
     Next(Part),
+    /// Another part of the list of the same question.
+    View(View),
     Again,
 }
 
@@ -128,9 +153,21 @@ pub struct Form<'a> {
     direct: Option<DirectFn>,
     /// The list entries of the field screen last built, by action and argument: a number is read
     /// against what was shown, not against the list as it is when the answer comes.
-    shown: std::cell::RefCell<Option<(String, String, Vec<ListEntry>)>>,
-    /// What the field screen last drawn left out of its list: (entries, characters).
-    cut_stats: std::cell::Cell<(usize, usize)>,
+    shown: std::cell::RefCell<Option<Shown>>,
+    /// The characters of long names the field screen last drawn left out.
+    chars_cut: std::cell::Cell<usize>,
+    /// The place of the first option the field screen last drawn prints, and its line about the
+    /// part of the list it does not print.
+    first_shown: std::cell::Cell<usize>,
+    list_note: std::cell::RefCell<Option<String>>,
+    /// Lines of a list one screen shows (`set_page`).
+    page: usize,
+    /// The entries of a system list the words of the request point at, by asked argument
+    /// (`crate::ground::near_listed`): the first screen of that question offers these only.
+    near: std::collections::BTreeMap<String, Vec<ListEntry>>,
+    /// A value of the call was matched to the request by code, not said whole and not picked: a
+    /// change with it never runs directly, its confirmation shows the value.
+    guessed: bool,
     /// A name the person picked was shown cut (or is longer than the screen shows): the action
     /// never runs directly, it goes to the confirmation, which shows the name whole.
     cut_pick: bool,
@@ -143,8 +180,12 @@ pub struct Form<'a> {
     suggested: std::collections::BTreeMap<String, Vec<String>>,
 }
 
-/// Most entries of a system list offered as options, and the characters of a name on the screen.
-pub const MAX_OPTIONS: usize = 200;
+/// The longest system list a question prints whole, and the most matches it prints; a longer list
+/// is asked for by a name or a part of one, and shown in pages on the word `list`.
+pub const MAX_INLINE: usize = 12;
+/// Lines of a list or of a result on one screen when the height of the terminal is not known.
+pub const PAGE_LINES: usize = 20;
+/// The characters of a name on the screen.
 pub const MAX_NAME_CHARS: usize = 100;
 /// The longest name a confirmation shows whole; a longer one is refused (starting value, awaiting
 /// the owner).
@@ -185,7 +226,12 @@ impl<'a> Form<'a> {
             confirm_reads: false,
             direct: None,
             shown: Default::default(),
-            cut_stats: Default::default(),
+            chars_cut: Default::default(),
+            first_shown: Default::default(),
+            list_note: Default::default(),
+            page: PAGE_LINES,
+            near: Default::default(),
+            guessed: false,
             cut_pick: false,
             pending_which: None,
             read_cut: Default::default(),
@@ -196,6 +242,22 @@ impl<'a> Form<'a> {
     /// The answers to offer for the arguments the next `begin` asks.
     pub fn set_suggested(&mut self, s: std::collections::BTreeMap<String, Vec<String>>) {
         self.suggested = s;
+    }
+
+    /// The entries the request points at for the arguments the next `begin` asks, and whether
+    /// a value of its call was matched by code.
+    pub fn set_near(
+        &mut self,
+        near: std::collections::BTreeMap<String, Vec<ListEntry>>,
+        guessed: bool,
+    ) {
+        self.near = near;
+        self.guessed = guessed;
+    }
+
+    /// Lines of a list one screen shows.
+    pub fn set_page(&mut self, lines: usize) {
+        self.page = lines.max(1);
     }
 
     pub fn set_direct(&mut self, f: DirectFn) {
@@ -243,6 +305,7 @@ impl<'a> Form<'a> {
             idx: 0,
             args: call.args,
             part: Part::Whole,
+            view: View::Start,
         };
         self.advance(fill, now)
     }
@@ -252,6 +315,8 @@ impl<'a> Form<'a> {
     }
 
     pub fn start(&mut self) -> Screen {
+        self.near.clear();
+        self.guessed = false;
         self.confirm_reads = false;
         self.cut_pick = false;
         self.state = State::Module;
@@ -319,26 +384,107 @@ impl<'a> Form<'a> {
         s
     }
 
-    /// The system list of an argument as it is now, at most `MAX_OPTIONS` entries.
-    fn entries_now(&self, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
-        let mut es = self.lists.entries(arg.list.as_deref()?)?;
-        es.truncate(MAX_OPTIONS);
-        Some(es)
-    }
-
     /// The list of an argument whole, as the system gives it now.
     fn entries_all(&self, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
         self.lists.entries(arg.list.as_deref()?)
     }
 
-    /// The entries a typed answer is read against: the ones last shown for this argument.
-    fn entries(&self, fill: &Fill, arg: &ArgInfo) -> Option<Vec<ListEntry>> {
-        if let Some((a, n, es)) = &*self.shown.borrow() {
-            if *a == fill.action && *n == arg.name {
-                return Some(es.clone());
+    /// The entries an answer is read against: the ones a number picks and the whole list, both
+    /// as the screen last drawn for this argument had them.
+    fn entries(&self, fill: &Fill, arg: &ArgInfo) -> Option<(Vec<ListEntry>, Vec<ListEntry>)> {
+        if let Some(s) = &*self.shown.borrow() {
+            if s.action == fill.action && s.arg == arg.name {
+                return Some((s.numbered.clone(), s.all.clone()));
             }
         }
-        self.entries_now(arg)
+        let all = self.entries_all(arg)?;
+        Some((self.select(fill, arg, &all).0, all))
+    }
+
+    /// What the screen of a question shows of its list: the entries a number picks, the place of
+    /// the first one printed, and the line that says what is not printed and how to see it.
+    fn select(
+        &self,
+        fill: &Fill,
+        arg: &ArgInfo,
+        all: &[ListEntry],
+    ) -> (Vec<ListEntry>, usize, Option<String>) {
+        let total = all.len().to_string();
+        let matches = |m: &[ListEntry], count: usize| {
+            let shown: Vec<ListEntry> = m.iter().take(MAX_INLINE).cloned().collect();
+            let fills = [
+                ("n", shown.len().to_string()),
+                ("matches", count.to_string()),
+                ("total", total.clone()),
+            ];
+            let key = if count > shown.len() {
+                "list_matches_cut"
+            } else {
+                "list_matches"
+            };
+            let fills: Vec<(&str, &str)> = fills.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            (shown, 0, Some(self.cat.say(key, &fills)))
+        };
+        match (&fill.view, self.near.get(&arg.name)) {
+            (View::Pages(from, to), _) => {
+                let to = (*to).min(all.len());
+                let key = if to < all.len() {
+                    "list_page"
+                } else {
+                    "list_page_last"
+                };
+                let (a, b) = ((from + 1).to_string(), to.to_string());
+                let note = self
+                    .cat
+                    .say(key, &[("from", &a), ("to", &b), ("total", &total)]);
+                (all[..to].to_vec(), (*from).min(to), Some(note))
+            }
+            (View::Matches(m, count), _) => matches(m, *count),
+            (View::Start, Some(m)) if !m.is_empty() => matches(m, m.len()),
+            (View::Start, _) if all.is_empty() => {
+                (Vec::new(), 0, Some(self.cat.say("list_none", &[])))
+            }
+            (View::Start, _) if all.len() <= MAX_INLINE => (all.to_vec(), 0, None),
+            (View::Start, _) => (
+                Vec::new(),
+                0,
+                Some(self.cat.say("list_long", &[("total", &total)])),
+            ),
+        }
+    }
+
+    /// One entry as a screen shows it: fenced, cut at `MAX_NAME_CHARS` with the mark of a cut.
+    fn label(&self, e: &ListEntry) -> String {
+        let n = e.name.chars().count();
+        let mut label = fence(
+            &e.name.chars().take(MAX_NAME_CHARS).collect::<String>(),
+            NonAscii::Always,
+        );
+        if n > MAX_NAME_CHARS {
+            self.chars_cut
+                .set(self.chars_cut.get() + n - MAX_NAME_CHARS);
+            label.push_str(&self.cat.say("name_cut", &[("n", &n.to_string())]));
+        }
+        label
+    }
+
+    /// The list of a question as the screen shows it, drawn once: the options a number picks,
+    /// the place of the first one printed, the line about the rest. Remembered for the answer.
+    fn listing(
+        &self,
+        fill: &Fill,
+        arg: &ArgInfo,
+    ) -> Option<(Vec<ListEntry>, usize, Option<String>)> {
+        let a = self.cat.action(&fill.action)?;
+        let all = self.lists.entries(&Self::list_key_of(a, arg)?)?;
+        let (numbered, first, note) = self.select(fill, arg, &all);
+        *self.shown.borrow_mut() = Some(Shown {
+            action: fill.action.clone(),
+            arg: arg.name.clone(),
+            numbered: numbered.clone(),
+            all,
+        });
+        Some((numbered, first, note))
     }
 
     fn options(&self, fill: &Fill, arg: &ArgInfo) -> Vec<FieldOption> {
@@ -370,36 +516,33 @@ impl<'a> Form<'a> {
             (
                 Part::Whole,
                 Kind::Text | Kind::TextList | Kind::Number { .. } | Kind::NumberList { .. },
-            ) => self
-                .entries_all(arg)
-                .map(|all| {
-                    let left_out = all.len().saturating_sub(MAX_OPTIONS);
-                    let es: Vec<ListEntry> = all.into_iter().take(MAX_OPTIONS).collect();
-                    *self.shown.borrow_mut() =
-                        Some((fill.action.clone(), arg.name.clone(), es.clone()));
-                    let mut chars_cut = 0;
-                    let options = es
-                        .into_iter()
-                        .map(|e| {
-                            let n = e.name.chars().count();
-                            let mut label = fence(
-                                &e.name.chars().take(MAX_NAME_CHARS).collect::<String>(),
-                                NonAscii::Always,
-                            );
-                            if n > MAX_NAME_CHARS {
-                                chars_cut += n - MAX_NAME_CHARS;
-                                label.push_str(&self.cat.say("name_cut", &[("n", &n.to_string())]));
-                            }
-                            FieldOption {
-                                label,
-                                value: Some(e.value),
+            ) => match self.listing(fill, arg) {
+                Some((numbered, first, note)) => {
+                    self.first_shown.set(first);
+                    *self.list_note.borrow_mut() = note;
+                    self.chars_cut.set(0);
+                    let labels: Vec<String> = numbered
+                        .iter()
+                        .enumerate()
+                        // a name of an earlier page is not printed: its cut is not counted
+                        .map(|(i, e)| {
+                            if i < first {
+                                String::new()
+                            } else {
+                                self.label(e)
                             }
                         })
                         .collect();
-                    self.cut_stats.set((left_out, chars_cut));
-                    options
-                })
-                .unwrap_or_else(|| {
+                    numbered
+                        .into_iter()
+                        .zip(labels)
+                        .map(|(e, label)| FieldOption {
+                            label,
+                            value: Some(e.value),
+                        })
+                        .collect()
+                }
+                None => {
                     let offered = self.suggested.get(&arg.name);
                     offered
                         .into_iter()
@@ -409,7 +552,8 @@ impl<'a> Form<'a> {
                             value: Some(json!(v)),
                         })
                         .collect()
-                }),
+                }
+            },
             _ => Vec::new(),
         }
     }
@@ -474,6 +618,9 @@ impl<'a> Form<'a> {
     fn field_screen(&self, fill: &Fill, note: Option<String>) -> Screen {
         let a = self.cat.action(&fill.action).expect("action of a fill");
         let arg = a.arg(&fill.asked[fill.idx]).expect("asked argument");
+        self.first_shown.set(0);
+        self.list_note.take();
+        self.chars_cut.set(0);
         let options = self.options(fill, arg);
         let mut lines: Vec<String> = note.into_iter().collect();
         lines.push(match &fill.part {
@@ -487,17 +634,25 @@ impl<'a> Form<'a> {
         if arg.secret {
             lines.push(self.cat.say("hidden_input", &[]));
         }
-        for (i, o) in options.iter().enumerate() {
+        for (i, o) in options.iter().enumerate().skip(self.first_shown.take()) {
             lines.push(format!("{}. {}", i + 1, o.label));
         }
-        let (entries_cut, chars_cut) = self.cut_stats.take();
-        if entries_cut > 0 && !options.is_empty() {
-            lines.push(
-                self.cat
-                    .say("entries_cut", &[("n", &entries_cut.to_string())]),
-            );
+        // the users, who are named by login name or by number: never numbered by their place
+        if fill.part == Part::Whole && !arg.one_of.is_empty() {
+            if let Some((shown, first, note)) = self.listing(fill, arg) {
+                for e in &shown[first..] {
+                    let number = fence(&e.value.to_string(), NonAscii::Always);
+                    let fills = [("name", self.label(e)), ("number", number)];
+                    let fills: Vec<(&str, &str)> =
+                        fills.iter().map(|(k, v)| (*k, v.as_str())).collect();
+                    lines.push(self.cat.say("user_line", &fills));
+                }
+                *self.list_note.borrow_mut() = note;
+            }
         }
-        if chars_cut > 0 && !options.is_empty() {
+        lines.extend(self.list_note.take());
+        let chars_cut = self.chars_cut.take();
+        if chars_cut > 0 {
             lines.push(self.cat.say("chars_cut", &[("n", &chars_cut.to_string())]));
         }
         if matches!(arg.kind, Kind::TextList | Kind::NumberList { .. }) && !options.is_empty() {
@@ -665,6 +820,7 @@ impl<'a> Form<'a> {
             idx: 0,
             args: Args::new(),
             part: Part::Whole,
+            view: View::Start,
         };
         Ok(self.advance(fill, now))
     }
@@ -690,6 +846,7 @@ impl<'a> Form<'a> {
             fill.asked.push(x.name.clone());
         }
         let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
+        fill.view = View::Start;
         fill.part = match &arg.kind {
             _ if !arg.one_of.is_empty() && self.pending_which.is_some() => {
                 Part::Which(self.pending_which.take().expect("checked"))
@@ -728,6 +885,12 @@ impl<'a> Form<'a> {
                 self.state = State::Fill(fill);
                 Ok(screen)
             }
+            Ok(Read::View(view)) => {
+                fill.view = view;
+                let screen = self.field_screen(&fill, None);
+                self.state = State::Fill(fill);
+                Ok(screen)
+            }
             Ok(Read::Next(part)) => {
                 fill.part = part;
                 let screen = self.field_screen(&fill, None);
@@ -763,6 +926,63 @@ impl<'a> Form<'a> {
             self.read_cut.set(true);
         }
         Ok(e.value.clone())
+    }
+
+    /// An answer to a question with a system list: the number of an entry on the screen, a name
+    /// of the list, the word for the whole list or for its next page, or a part of a name, which
+    /// shows the entries that hold it. `None` when the argument has no list that can be read.
+    fn read_listed(&self, fill: &Fill, arg: &ArgInfo, t: &str) -> Option<Result<Read, Reject>> {
+        let (numbered, all) = self.entries(fill, arg)?;
+        Some(
+            self.pick_listed(&numbered, &all, t)
+                .map(Read::Value)
+                .or_else(|r| {
+                    // names that look alike are told apart on the whole list, never on a part of it
+                    let alike = all.iter().filter(|e| skel(&e.name) == skel(t)).count() >= 2;
+                    if canonical_number(t).is_some() || r.0 == "reason_name_too_long" || alike {
+                        return Err(r);
+                    }
+                    self.view_for(fill, &all, t).map(Read::View)
+                }),
+        )
+    }
+
+    /// A number against the entries on the screen, a name against the whole list.
+    fn pick_listed(
+        &self,
+        numbered: &[ListEntry],
+        all: &[ListEntry],
+        t: &str,
+    ) -> Result<Value, Reject> {
+        if canonical_number(t).is_some() {
+            self.pick(numbered, t)
+        } else {
+            self.pick(all, t)
+        }
+    }
+
+    /// The part of the list an answer that is no entry asks for; the reason when it asks for none.
+    fn view_for(&self, fill: &Fill, all: &[ListEntry], t: &str) -> Result<View, Reject> {
+        if all.is_empty() {
+            return Err(reject("reason_list_none"));
+        }
+        if is_word(self.cat, t, "word_list") {
+            return Ok(View::Pages(0, self.page.min(all.len())));
+        }
+        if let (true, View::Pages(_, to)) = (is_word(self.cat, t, "word_more"), &fill.view) {
+            if *to < all.len() {
+                return Ok(View::Pages(*to, (to + self.page).min(all.len())));
+            }
+        }
+        let found = crate::lists::matching(all, &[t.to_lowercase()]);
+        if t.is_empty() || found.is_empty() {
+            return Err(reject("reason_not_listed"));
+        }
+        let count = found.len();
+        Ok(View::Matches(
+            found.into_iter().take(MAX_INLINE).collect(),
+            count,
+        ))
     }
 
     fn read(&self, fill: &Fill, arg: &ArgInfo, input: &str) -> Result<Read, Reject> {
@@ -842,8 +1062,8 @@ impl<'a> Form<'a> {
                 Ok(Read::Again)
             }
             Kind::Text => {
-                if let Some(es) = self.entries(fill, arg) {
-                    return self.pick(&es, trimmed).map(Read::Value);
+                if let Some(read) = self.read_listed(fill, arg, trimmed) {
+                    return read;
                 }
                 // the number of an answer that was offered
                 let offered = canonical_number(trimmed)
@@ -868,12 +1088,21 @@ impl<'a> Form<'a> {
                         Err(reject("reason_empty"))
                     };
                 }
+                // one answer that is no entry may ask for another part of the list
+                if !trimmed.contains(',') {
+                    if let Some(read) = self.read_listed(fill, arg, trimmed) {
+                        return read.map(|r| match r {
+                            Read::Value(v) => Read::Value(json!([v])),
+                            other => other,
+                        });
+                    }
+                }
                 let es = self.entries(fill, arg);
                 let mut out = Vec::new();
                 for item in input.split(',') {
                     let item = item.trim();
                     out.push(match &es {
-                        Some(es) => self.pick(es, item)?,
+                        Some((numbered, all)) => self.pick_listed(numbered, all, item)?,
                         None if item.is_empty() => return Err(reject("reason_empty")),
                         None => {
                             shaped(arg, item)?;
@@ -884,8 +1113,8 @@ impl<'a> Form<'a> {
                 Ok(Read::Value(Value::Array(out)))
             }
             Kind::Number { min, max } => {
-                if let Some(es) = self.entries(fill, arg) {
-                    return self.pick(&es, trimmed).map(Read::Value);
+                if let Some(read) = self.read_listed(fill, arg, trimmed) {
+                    return read;
                 }
                 read_number(trimmed, *min, *max).map(|n| Read::Value(json!(n)))
             }
@@ -938,9 +1167,7 @@ impl<'a> Form<'a> {
                 })
                 .expect("a group has a number and a text member")
         };
-        let entries = self.entries_now(arg);
-        // the whole list, as `which_options` and `digits_both_ways` read it: a login name beyond
-        // the cap still makes the digits ambiguous
+        let entries = self.entries_all(arg);
         if canonical_number(t).is_some()
             && self
                 .entries_all(arg)
@@ -964,9 +1191,12 @@ impl<'a> Form<'a> {
             return Err(reject("reason_empty"));
         }
         match entries {
-            Some(es) => {
-                self.pick(&es, t)?;
-            }
+            // a name that is no login name may be a part of one, or ask for the list
+            Some(es) => match self.pick(&es, t) {
+                Ok(_) => {}
+                Err(r) if r.0 == "reason_name_too_long" => return Err(r),
+                Err(_) => return self.view_for(fill, &es, t).map(Read::View),
+            },
             None => shaped(member(false), t)?,
         }
         Ok(Read::Named(member(false).name.clone(), json!(t)))
@@ -989,7 +1219,8 @@ impl<'a> Form<'a> {
             return screen;
         }
         let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
-        if direct && !self.confirm_reads && !self.cut_pick && !self.list_unreadable(&call) {
+        let unseen = self.cut_pick || (self.guessed && !a.read_only);
+        if direct && !self.confirm_reads && !unseen && !self.list_unreadable(&call) {
             return self.would_run(call, false);
         }
         self.open_confirmation(call, now)
@@ -1041,8 +1272,8 @@ impl<'a> Form<'a> {
                 let shown = self.shown.borrow();
                 let name = shown
                     .as_ref()
-                    .filter(|(act, n, _)| *act == call.action && *n == x.name)
-                    .and_then(|(_, _, es)| es.iter().find(|e| e.value == *w))
+                    .filter(|s| s.action == call.action && s.arg == x.name)
+                    .and_then(|s| s.all.iter().find(|e| e.value == *w))
                     .map(|e| e.name.chars().take(MAX_NAME_CHARS).collect::<String>())
                     .unwrap_or_else(|| match w {
                         Value::String(s) => s.chars().take(MAX_NAME_CHARS).collect(),
@@ -1083,6 +1314,7 @@ impl<'a> Form<'a> {
             idx: 0,
             args,
             part: Part::Whole,
+            view: View::Start,
         };
         self.cut_pick = false;
         Some(self.advance_noted(fill, now, Some(note)))

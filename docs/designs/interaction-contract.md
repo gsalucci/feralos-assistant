@@ -352,9 +352,17 @@ Every request ends in exactly one of five states. All of them are decided in cod
   If the picked entry is gone when the action is about to run (the system no longer lists it), the result is a
   question, not another entry and not a run on the old value: the dialogue returns to "Fill in" for that argument
   with the list as it is now and says that the earlier entry is gone. **The names offered as picks are limited in
-  length and in number**: a screen offers the first 200 entries of a list at most, and shows the first 100
-  characters of a name (starting values, awaiting the owner; `MAX_OPTIONS` and `MAX_NAME_CHARS` in `form.rs`), and the
-  screen says how many entries and how many characters it left out. **A cut name carries a visible mark** (`… (cut,
+  length and in number** (amended 2026-11-24, third round of real conversations, where "stop the cups service" printed
+  87 services): a screen prints a list whole only when it has at most 12 entries (`MAX_INLINE` in `form.rs`). A longer
+  list is not printed: the question says how many entries there are and asks for a name or a part of one. A typed
+  part shows the entries whose name holds it (letters compared without case), numbered, the ones that begin with it
+  first and the shorter name first, at most 12, with the count of the matches and of the list; a part is never taken
+  as the value, even when one entry holds it: the person picks that entry by its number or types its name whole. The
+  word `list` shows the list in pages of one screen (20 lines, or the height of the terminal less a few lines), `more`
+  the next page, each entry under its place in the whole list; a number picks an entry only when a screen has shown it
+  under that number. A screen shows the first 100 characters of a name (a starting value, awaiting the owner;
+  `MAX_NAME_CHARS` in `form.rs`) and says how many characters it left out. A list that is empty says so on the
+  question, and an answer to it is refused for that reason, not as "not in the list". **A cut name carries a visible mark** (`… (cut,
   N characters in all)`), and **a pick of a cut name is never run directly**: even a read or a listed change goes to
   "Confirm", whose screen shows that entry's name whole, escaped, when it has at most 1,000 characters
   (`MAX_CONFIRM_NAME_CHARS` in `form.rs`, a starting value, awaiting the owner); a cut name of more than 1,000 characters is
@@ -362,9 +370,9 @@ Every request ends in exactly one of five states. All of them are decided in cod
   narrows the request, so no screen is ever longer than 1,000 characters of a name and no entry runs unseen (the pick is
   otherwise not a confirmation, but a name the person could not see whole cannot be taken as seen). Two entries whose shown forms are equal therefore never
   look the same and never run unseen. Named test: two names sharing 100 characters and differing after them are shown
-  with the mark, and the pick of either goes to "Confirm" with its own full name and zero calls. A typed answer is read against the entries
-  offered, so a name beyond the 200th is "not in the list" and one unsuccessful round; the person narrows the request
-  or picks another way. Named tests: a list of two entries shown as `messages`, `auth.log`, then listed in the
+  with the mark, and the pick of either goes to "Confirm" with its own full name and zero calls. A typed name is read against the whole list as it was read for the screen, a number against the entries that screen
+  numbered; an answer that is neither a listed name, a shown number, `list`, `more` nor a part of a listed name is "not
+  in the list" and one unsuccessful round. Named tests: a list of two entries shown as `messages`, `auth.log`, then listed in the
   other order before the answer "1", picks `messages`; a picked entry removed from the list before the action runs
   gives the "Fill in" question and zero calls at ursine's socket; a list of 50,000 entries and an entry name of
   1,000,000 characters give a screen of bounded size, and the pick of that entry gives one unsuccessful round (a
@@ -1057,7 +1065,7 @@ Defences, each one a property of the code, each with a test:
    piece is marked as a cue (`pa` and `ss` on two lines, `pa`, empty line, `ss` the same, `pa`, a line of only U+200B, `ss` the same, `pa`, a line of only U+0001, `ss` the same, `pa`, a line of only a combining mark (U+0301), `ss` the same, `k`, `e` and `y` on
    three). The joined word is one part, so a short stem must stand at its start. A ninth piece is not joined, a stated miss: the cue is then not found. The three limits of
    this item that come from the code, the three look-alike letters per part (3), the eight pieces and the
-   200 characters of a paste-marked line (item 7), are starting values, awaiting the owner, like `MAX_OPTIONS`:
+   200 characters of a paste-marked line (item 7), are starting values, awaiting the owner, like `MAX_INLINE`:
    the builder does not change them; a person who wants a limit changed asks the owner.
 
    **Stated misses and the cost.** A short stem glued inside a word with no separator, no case boundary and no

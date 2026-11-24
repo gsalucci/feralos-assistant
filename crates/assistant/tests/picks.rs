@@ -182,8 +182,22 @@ fn the_screen_counts_the_entries_and_the_characters_it_cut_and_marks_a_cut_name(
     let refs: Vec<&str> = all.iter().map(String::as_str).collect();
     let mut r = rig(log_read(), list("log_list.files", &refs));
     let q = to_question(&mut r, READ_REQUEST, "file");
-    // 250 entries, 200 offered: 50 are left out; the first name is 150 long, 50 characters cut
-    assert!(q.text.contains("50 more entries"), "{}", q.text);
+    // 250 entries are not printed whole: the question says how many there are and how to see them
+    assert!(
+        q.text.contains("There are 250 to choose from."),
+        "{}",
+        q.text
+    );
+    assert!(!q.text.contains("1. "), "{}", q.text);
+    // the first page of the list: 20 entries; the first name is 150 long, 50 characters cut
+    let q = r.say("list");
+    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+    assert!(q.text.contains("1 to 20 of 250."), "{}", q.text);
+    assert!(
+        q.text.contains("20. ‹log019›") && !q.text.contains("21. "),
+        "{}",
+        q.text
+    );
     assert!(q.text.contains("50 characters"), "{}", q.text);
     assert!(
         q.text.contains("(cut, 150 characters in all)"),
@@ -221,7 +235,8 @@ fn a_cut_name_above_the_cap_is_refused_with_a_bounded_screen_and_no_call() {
     names.insert(0, huge);
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut r = rig(log_read(), list("log_list.files", &refs));
-    let q = to_question(&mut r, READ_REQUEST, "file");
+    to_question(&mut r, READ_REQUEST, "file");
+    let q = r.say("list");
     assert!(
         q.text.chars().count() < 20_000,
         "{}",

@@ -26,3 +26,27 @@ impl SystemLists for StaticLists {
         self.0.get(key).cloned()
     }
 }
+
+/// The entries these lowercase words point at: the entries named exactly by one of them when
+/// there are any, else the ones whose name holds one of the words, a name that begins with a
+/// word first, then the shorter name.
+pub fn matching(entries: &[ListEntry], words: &[String]) -> Vec<ListEntry> {
+    let has = |e: &&ListEntry, test: fn(&str, &str) -> bool| {
+        let name = e.name.to_lowercase();
+        words.iter().any(|w| !w.is_empty() && test(&name, w))
+    };
+    let exact: Vec<ListEntry> = entries
+        .iter()
+        .filter(|e| has(e, |n, w| n == w))
+        .cloned()
+        .collect();
+    if !exact.is_empty() {
+        return exact;
+    }
+    let mut found: Vec<&ListEntry> = entries
+        .iter()
+        .filter(|e| has(e, |n, w| n.contains(w)))
+        .collect();
+    found.sort_by_key(|e| (!has(e, |n, w| n.starts_with(w)), e.name.chars().count()));
+    found.into_iter().cloned().collect()
+}

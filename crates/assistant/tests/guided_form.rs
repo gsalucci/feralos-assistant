@@ -487,8 +487,19 @@ fn a_system_list_field_takes_a_listed_name_by_code_point_or_its_number_and_nothi
     assert!(matches!(ok.prompt, Prompt::Typed), "{}", ok.text);
     let (mut f, _) = open();
     assert!(matches!(f.answer("2", 5).prompt, Prompt::Typed));
-    // not listed, wrong case, look-alike, number out of range: an unsuccessful round, list shown again
-    for bad in ["emacs", "BASH", "b\u{430}sh", "3", "0", "bash vim"] {
+    // a name in another case is a part of a name: the entry that holds it is offered by its
+    // number, and nothing is taken
+    let (mut f, _) = open();
+    let s = f.answer("BASH", 5);
+    assert!(matches!(s.prompt, Prompt::Field { .. }), "{}", s.text);
+    assert!(
+        s.text.contains("1. ‹bash›") && !s.text.contains("vim"),
+        "{}",
+        s.text
+    );
+    assert!(matches!(f.answer("1", 6).prompt, Prompt::Typed));
+    // not listed, look-alike, number out of range: an unsuccessful round, list shown again
+    for bad in ["emacs", "b\u{430}sh", "3", "0", "bash vim"] {
         let (mut f, _) = open();
         let s = f.answer(bad, 5);
         assert!(
