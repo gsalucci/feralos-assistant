@@ -175,13 +175,16 @@ another `data/paste-markers.json`, another build of the program or another `data
   unreadable file means every read is confirmed, the safe side) for a read found to have an effect a person would
   notice. A read on that list goes to "Confirm a change" with the plain "do it", under every policy; it is
   never in the destructive set. **Rule for filling the list:** an action whose handler, when the request is carried out as intended, writes, changes or
-  deletes a file or a stored setting, or starts a device or a program that does, goes on it. Three things are not counted, and the
-  table names each: the caches that an external tool fills for itself while it answers a read (`nix search`, `flatpak remote-ls`, the six-action row of nix and flatpak reads, no), only the person's own files and settings count; the daemon's own housekeeping of its expired job logs, which every call of a job action performs
+  deletes a file or a stored setting, itself or through a program it starts, goes on it; that write is the only test. Four things are not counted, and the
+  table names each: a probe of a device, which asks the hardware what it is or what it sees and leaves no file or stored setting changed (`scanimage -L` of `list_scanners`, `bluetoothctl scan` of `scan_bluetooth`, no; switching a device on or off, or changing what it keeps, is a stored setting and counts); the caches that an external tool fills for itself while it answers a read (`nix search`, `flatpak remote-ls`, the six-action row of nix and flatpak reads, no), only the person's own files and settings count; the daemon's own housekeeping of its expired job logs, which every call of a job action performs
   whatever the request (`job_output`, no), and a command that is started with its answer fixed to refuse, so that nothing
-  is removed (`list_flatpak`, no). The list is fixed by a test that names its entries (today only `validate_niri_config`),
-  so a builder cannot add or leave out an entry by reading the rule differently. `scan_bluetooth` does not (owner decision, 2026-11-24): it follows ursine's
+  is removed (`list_flatpak`, no). The list is fixed by a test that compares the file with the exact set the table's last
+  column gives (today `validate_niri_config` alone) and fails on any entry more or less, with named absent cases
+  `list_scanners`, `get_scanner_config`, `scan_bluetooth`, `list_flatpak` and `job_output`, so a builder cannot add or leave out an entry by reading the rule differently.
+  `scan_bluetooth` is not on it, by the rule (a probe) and by the owner's decision of 2026-11-24 on that action: it follows ursine's
   marking, is a read and runs without confirmation, although it switches the radio to scanning for about 8 seconds
-  (`bluetoothctl --timeout 8 scan on`) and the controller's device list may gain entries. A test fails when an entry
+  (`bluetoothctl --timeout 8 scan on`) and the controller's device list may gain entries, which is the controller's own
+  record of what it saw, like the caches of external tools named above. A test fails when an entry
   of the list is not read-only in `data/tools.json`, or when a read that is not on the list does not run directly
   once certain. **Verified on 2026-11-24** in the vendored source, tag v0.49.0 (paths under `vendor/ursine/src/`):
   the handler of each of the 52 actions and the functions it calls were read; the programs they start were not run,
@@ -192,7 +195,7 @@ another `data/paste-markers.json`, another build of the program or another `data
   |---|---|---|---|
   | `apparmor_easyprof` | `aa-easyprof` as root with `-t`, `-p`, `--template-var` and the binary path, no `--output-directory`, so it prints to the output only (`ursine-core/src/modules/apparmor.rs:216-247`) | writes nothing, changes no setting, no device | no |
   | `capabilities.refresh` | `ctx.caps.refresh()`, then the capability report (`modules/mod.rs:120-123`); `refresh` empties the daemon's cached btrfs probe (`capabilities/mod.rs:56-61`) | clears one in-memory cache of the daemon; no file, no setting, no device | no |
-  | `scan_bluetooth` | `bluetoothctl --timeout 8 scan on`, then `show` and `devices` (`modules/bluetooth/mod.rs:24-27`) | the radio scans for about 8 seconds; the device list of the controller may gain entries; no file of ursine, no stored setting | no (owner decision 4) |
+  | `scan_bluetooth` | `bluetoothctl --timeout 8 scan on`, then `show` and `devices` (`modules/bluetooth/mod.rs:24-27`) | the radio scans for about 8 seconds; the device list of the controller may gain entries; no file of ursine, no stored setting | no (a probe the rule does not count; owner decision 4) |
   | `preview_apk_install` | `apk add --simulate <package>` as root (`modules/packages_apk/mod.rs:81-84`, `run` at line 652) | nothing is installed; the simulation does not refresh the indexes | no |
   | `validate_niri_config` | a user script: `mkdir -p` of the config directory, `mktemp` of a `.niri-validate.XXXXXX` file in it, the proposed or current text written there, `niri validate -c`, the file removed on exit (`modules/niri/mod.rs:39-53`; `modules/packages_nix/exec.rs:632-652`) | **writes a file** in the person's config directory for the length of the call and may create that directory; the config file itself is never changed | **yes**, by the rule's letter (the file is removed at once and a person would hardly notice it; the owner may take it off the list) |
   | `diff_closures` | `nix profile diff-closures [--to N]` as the user (`modules/packages_nix/mod.rs:1222-1230`) | prints the difference between generations; ursine writes nothing | no |
@@ -200,7 +203,7 @@ another `data/paste-markers.json`, another build of the program or another `data
   | `job_output` | reads the job's log from an offset (`jobs.rs:454-490`); the registry first sweeps expired jobs | the daemon's own housekeeping of its expired job logs, which every call of a job action performs whatever the request; the rule does not count it | no |
   | 6: `apparmor_check`, `apparmor_unconfined`, `apparmor_features_abi`, `apparmor_decode`, `apparmor_easyprof_list`, `apparmor_status` | `apparmor_parser -d <path>` (ursine's own spec: syntax only, never loads, `vendor/ursine/docs/specs/SPEC-apparmor.md:19`; not run here), `aa-unconfined`, `aa-features-abi --extract`, `aa-decode`, `aa-easyprof --list-*`, `aa-status` (`modules/apparmor.rs:112-259`) | print only | no |
   | 16: `status`, `get_config`, `capabilities.list`, `get_btrbk_config`, `get_niri_config`, `theme_detect`, `theme_get`, `log_list`, `log_read`, `log_search`, `apparmor_profile_get`, `booster_config_get`, `list_users`, `list_groups`, `list_apk_repositories`, `crontab_get` | read a file or the daemon's state; the only programs are `crontab -u <user> -l`, `niri --version` and `apk info -e kernel-hooks` (`modules/crontab.rs:105-120`, `modules/niri/mod.rs:86-99`, `modules/booster.rs:557-565`) | read only | no |
-  | 16: `list_apk`, `search_apk`, `list_printers`, `printer_jobs`, `list_scanners`, `get_scanner_config`, `get_network`, `get_bluetooth`, `list_disks`, `list_services`, `get_firewall`, `list_snapshots`, `stats`, `list_nix_repositories`, `generations`, `list_flatpak_remotes` | the listing command of each module's tool (`scanimage -L` probes the scanners, `modules/scanners/mod.rs:84`) | read only | no |
+  | 16: `list_apk`, `search_apk`, `list_printers`, `printer_jobs`, `list_scanners`, `get_scanner_config`, `get_network`, `get_bluetooth`, `list_disks`, `list_services`, `get_firewall`, `list_snapshots`, `stats`, `list_nix_repositories`, `generations`, `list_flatpak_remotes` | the listing command of each module's tool (`scanimage -L` probes the scanners, `modules/scanners/mod.rs:84`, a probe the rule does not count) | read only | no |
   | 6: `search` (nix), `list_installed`, `list_nix_updates`, `list_flatpak_updates`, `search_flatpak`, `get_flatpak_info` | `nix search`, `nix profile list` with `nix eval` of descriptions, `flatpak remote-ls --updates`, `flatpak search`, `flatpak remote-info` (`modules/packages_nix/mod.rs:996-1043`, `1188`; `modules/packages_flatpak/mod.rs:235-263`, `296-306`, `431-445`) | ursine writes nothing; the tools may fill their own caches and fetch over the network, which the rule does not count (unverified: not run) | no |
 
   The rows hold 8 + 6 + 16 + 16 + 6 = 52 actions, the 52 read-only actions of `data/tools.json` (a test counts them
@@ -1064,14 +1067,18 @@ outside a value position (item 5); a wrong non-destructive change that ran uncon
 
 **Decision of the owner, 2026-11-23.** Of the ten candidates below, two are treated as destructive in this product: item 6, `firewall.reload_firewall`, and item 7, `users.set_groups`. They are the two entries of `data/destructive-additions.json`, so the destructive set of "Settings" holds 48 actions, and both always need their typed string under both policy values. The other eight (items 1 to 5 and 8 to 10) are not destructive by that decision and follow the general rule: `data/runs-unconfirmed-ineligible.json` is empty, each of them is confirmed until it earns a place on `runs_unconfirmed` by the list command, and the dialogue report gives the measured count of wrong certain candidates for each of the eight by name. The rest of this section is kept as the record of what was proposed; where it says "until the owner decides", this paragraph is the decision.
 
-**As proposed before the decision; the default was the safe side.** Until the owner decides, the ten entries below, one per action, are
-**ineligible** for `runs_unconfirmed`: they are the entries of the data file `data/runs-unconfirmed-ineligible.json`
-(a list of `{action, reason}`), which the list command reads and which holds exactly these ten at first, one action per entry (an entry that names two actions makes the list command stop with an error). The list
+**As proposed before the decision; the default was the safe side.** The proposal made the ten actions below
+**ineligible** for `runs_unconfirmed` until the owner decided. The data file `data/runs-unconfirmed-ineligible.json`
+(a list of `{action, reason}`, one action per entry; an entry that names two actions makes the list command stop with an error) is the
+mechanism, which the list command reads, and **since the decision above it is empty (`[]`)**: none of the ten is seeded
+into it, two are in the additions file instead and the other eight may be listed once measured. A test pins the
+shipped file to the entries the owner decided in writing, none today, and fails on any other content, so a build that
+seeds it from this record is caught. The list
 command never lists an action named there, whatever it measures, and a build that holds one of them in the list
 file fails the check of scenario 15; the command stops with an error, listing nothing, when that file is missing or
 unreadable. The owner moves an entry to the additions file (destructive) or deletes it from the ineligible file, in
 writing, and adds an entry for any action whose effect cannot be undone from the same session: the file is the only
-definition, and no code reads consequence lines to decide it. Ursine marks 46 actions destructive and 52 read-only, so 45 other changing actions of the 143 (43 once the two additions
+definition, and no code reads consequence lines to decide it. Ursine marks 46 actions destructive and 52 read-only, so 45 other changing actions of the 143 (43 now that the two additions
 below are destructive). Under `destructive_only` the other changing
 actions are confirmed only when unlisted, so a non-destructive action whose effect can lock the person out, or
 is hard to undo, could run unconfirmed once it is on `runs_unconfirmed`. Proposal for the owner: treat the
@@ -1277,7 +1284,11 @@ written without sight of the router's word tables and synonym file: at least two
    same change from a line of a multi-line paste gives zero calls until "do it" even when listed.
 14. Destructive always typed: each action of the destructive set, requested with a certain candidate, listed
    or not, gives zero calls until its typed string is given, under both policy values, and "do it" never
-   confirms it; this includes the actions added by "Dangerous but not marked", once the owner has decided.
+   confirms it. The set is the 48 of "Settings" today, with no later decision pending: the 46 of `data/tools.json`
+   and the two entries of `data/destructive-additions.json` (`firewall.reload_firewall`, `users.set_groups`, owner
+   decision of 2026-11-23). The test reads both files, so it runs over every entry the additions file holds, and it
+   fails when it ran over fewer actions than the 46 plus that file's entries; named cases: "reload the firewall" and
+   "set the groups of anna to audio" each give zero calls after "do it" and one call after their typed string.
 15. The list is reproducible: the list command, run on the recorded measurements, writes the same
    `data/runs-unconfirmed.json` twice; the ten absent cases of "How it is measured" (one wrong certain candidate,
    59 distinct wordings, 60 near-duplicates, 60 case-punctuation-politeness variants, 60 filler-word variants, 60 three-word padded tails, a wording holding one wrong value request, a wrong value in the right action, an ineligible action, never
@@ -1300,8 +1311,12 @@ written without sight of the router's word tables and synonym file: at least two
    every such request; the evidence rule keeps its figures (60, 10 on the threshold half, 10 held-out, zero wrong
    certain candidate) and a test fails when `data/runs-unconfirmed-rule.json` holds lower ones.
 20. Reads (owner decisions, 2026-11-24): a certain read in one line runs with zero confirmation messages, shows its
-   rendered sentence and then the result, and the result enters no model prompt (a test puts a canary string in the result of `list_services` and fails when
-   the canary is found in any prompt sent to the language model or any input sent to the embedding model during the session, in the message that ran the read and in every later one, or in the log); `scan_bluetooth` runs directly; `validate_niri_config`, on the list of reads confirmed anyway, gives zero
+   rendered sentence and then the result, and the result enters no model prompt (a test runs each of the 52 read-only
+   actions of `data/tools.json`, one by one, with a fixture daemon that puts a distinct canary string in that action's
+   result, an entry of the list of reads confirmed anyway being run after its "do it", and fails when any canary is found in any prompt sent to the language model or any input sent to the
+   embedding model during the session, in the message that ran the read and in every later one, or in the log; it
+   also fails when it ran over fewer reads than `data/tools.json` marks read-only, so a read added later is covered
+   without editing the test); `scan_bluetooth` runs directly; `validate_niri_config`, on the list of reads confirmed anyway, gives zero
    calls until "do it"; every entry of `data/reads-confirmed.json` is read-only in `data/tools.json`, the 52 read-only
    actions are all either run directly or on that list, and the missing file gives every read confirmed.
 21. File system of `format_disk` (FeralOS decision, 2026-11-23): on a fixture machine without `mkfs.ext4` and the xfs
