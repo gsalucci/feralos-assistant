@@ -1,0 +1,11 @@
+# bench/cache-cap.sh Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf 64 128 256, 2026-11-24; machine under other load (seconds not comparable across caps)
+cap_mib	round	median_seconds	fresh_prompt_tokens	cached_prompt_tokens	peak_resident_mib
+64	1	3.08	5237	447	1306
+64	2	3.30	5194	469	1306
+64	3	3.03	5215	469	1306
+128	1	3.30	5237	447	1370
+128	2	15.63	5194	469	1370
+128	3	16.15	5215	469	1370
+256	1	16.64	5237	447	1401
+256	2	10.30	168	5495	1401
+256	3	9.33	189	5495	1401

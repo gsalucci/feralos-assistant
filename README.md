@@ -172,19 +172,22 @@ Plan and state: `docs/designs/launcher-and-windows.md`. Built so far: a service 
 ```sh
 assistant start     # starts the service and both model servers, returns when they answer
 assistant status    # what runs, which model files, the memory they hold
-assistant stop      # stops them; so do 600 seconds without a message (--idle-seconds)
+assistant stop      # stops them; so do 600 seconds without a message (idle_seconds, --idle-seconds)
 
 (cd crates/assistant-window && cargo build --release)   # its own workspace: the window toolkit is heavy
-assistant-window                      # the ordinary window
-assistant-window --floating --toggle  # the quick window at the top of the screen; again to close it
+assistant-window            # the ordinary window
+assistant-window --button   # the floating button with the FeralOS logo; a click opens the balloon
+assistant-window --toggle   # what Mod+A runs: the balloon, or with overlay = off the ordinary window
 ```
+
+Settings: `~/.config/feralos-assistant/settings.conf` over `/etc/xdg/feralos-assistant/settings.conf`, key by key (`packaging/settings.conf` lists every key with its default: the idle time, the overlay and its corner, the model files, the prompt cache cap).
 
 The model files are `chat.gguf` and `embedding.gguf` in `--models DIR`, else `~/.local/share/feralos-assistant/models`, else `/usr/share/feralos-assistant/models` (`packaging/models.toml` says which files they are); `llama-server` must be on the path or named with `--llama-server`. The model flags are `data/model-servers/*.args`, the same files the measurement scripts read.
 
 - `crates/assistant-proto`: the protocol (lines of JSON on `$XDG_RUNTIME_DIR/feralos-assistant/service.sock`), the recorded contract conversation both sides are tested against, and the model of a front end (`view::Front`), tested without a screen.
 - `crates/assistant-service`: the service (`serve.rs`), the model server supervisor (`supervise.rs`), the commands (`launch.rs`). Its own crate because every source file of `crates/assistant` is part of the program hash.
 - `crates/assistant-window`: the window, with libcosmic at the revision ursine pins. `tests/headless-smoke.sh` shows both forms to a headless sway, off the desktop.
-- `packaging/`: drafts of the FeralOS package, the launcher entry and the niri key binding.
+- `packaging/`: the recipes of the packages `llama.cpp` and `feralos-assistant` for the FeralOS packaging repository (built and installed on Alpine 3.24, the plan's section 11), the launcher entry, the niri include file, the default settings, the model file list. The licence of the current language model restricts it to non-commercial use: the plan's section 10.
 
 ## Training the small model
 

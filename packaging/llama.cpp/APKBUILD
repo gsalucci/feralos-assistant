@@ -1,12 +1,19 @@
 # Maintainer: FeralOS <dev@feralos.org>
 # llama.cpp for the FeralOS assistant: llama-server only, for the processor only.
 #
-# Alpine carries llama.cpp in edge/community (1.0.0-r0) and not in the stable branch FeralOS
-# installs from; its recipe needs the edge-only package ggml, builds the web interface with
-# node, and enables Vulkan. This is a pinned, cut-down copy of that recipe: the same upstream
-# tag and commit the assistant's measurements ran on, the bundled ggml, no web interface, no
-# graphics card code, one statically linked program. Version 989.<upstream> as every FeralOS
-# package that shares its name with an Alpine one (docs/PACKAGES.md).
+# Alpine edge/community has llama.cpp 1.0.0-r0, the version the assistant's measurements ran
+# on; the stable release FeralOS installs from (3.24) has an older one, 0.0.9564-r0. Edge's
+# recipe builds against the separate package libggml, builds the web interface with node, and
+# enables Vulkan. This is a pinned, cut-down copy of that recipe: the same upstream tag and
+# commit, the bundled ggml, no web interface, no graphics card code, one program with the llama
+# and ggml libraries linked in (the C and C++ runtimes stay shared). Version 989.<upstream>
+# as every FeralOS package that shares its name with an Alpine one (docs/PACKAGES.md), so it
+# outranks Alpine's 0.0.9564.
+#
+# It ships /usr/bin/llama-server, as Alpine's subpackage llama-server does, and both come from
+# the origin llama.cpp, so apk lets one overwrite the other's file without a word: measured on
+# 3.24, `apk add llama-server` replaced this program with Alpine's 9564 build. So this package
+# also provides llama-server, at its own version, which outranks Alpine's.
 #
 # Processor: built for x86-64 with AVX2, FMA, F16C and BMI2 (every desktop processor since
 # 2015), fixed at build time so the package does not depend on the build machine. The
@@ -20,6 +27,7 @@ pkgdesc="LLM inference in C/C++: llama-server, processor only (for feralos-assis
 url="https://github.com/ggml-org/llama.cpp"
 arch="x86_64"
 license="MIT"
+provides="llama-server=$pkgver-r$pkgrel"
 makedepends="cmake samurai linux-headers"
 options="!check" # the upstream tests need model files from the network
 source="$pkgname-v$_upstream.tar.gz::https://github.com/ggml-org/llama.cpp/archive/refs/tags/v$_upstream.tar.gz"
