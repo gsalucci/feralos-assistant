@@ -211,18 +211,207 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "search_apk"
+        },
         "ask": {
           "enum": [
-            "query",
+            "query"
+          ]
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_apk_repository"
+        },
+        "ask": {
+          "enum": [
             "url",
-            "tag",
-            "package",
-            "pattern",
-            "dry_run"
+            "tag"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "tag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_apk_repository"
+        },
+        "ask": {
+          "enum": [
+            "url"
+          ]
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "install_apk"
+        },
+        "ask": {
+          "enum": [
+            "package"
+          ]
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "preview_apk_install"
+        },
+        "ask": {
+          "enum": [
+            "package"
+          ]
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_apk"
+        },
+        "ask": {
+          "enum": [
+            "package"
+          ]
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "upgrade_apk_package"
+        },
+        "ask": {
+          "enum": [
+            "package"
+          ]
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apk_remove_regex"
+        },
+        "ask": {
+          "enum": [
+            "pattern",
+            "dry_run"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apk_upgrade_regex"
+        },
+        "ask": {
+          "enum": [
+            "pattern",
+            "dry_run"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

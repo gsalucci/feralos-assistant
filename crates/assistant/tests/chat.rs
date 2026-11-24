@@ -199,7 +199,7 @@ impl Models {
                     let answer = answers
                         .get(module)
                         .cloned()
-                        .unwrap_or_else(|| json!({"ask": "value"}));
+                        .unwrap_or_else(|| json!({"action": "none"}));
                     last = answer["action"].as_str().map(String::from);
                     json!({"choices": [{"message": {"content": answer.to_string()}}]})
                 } else {

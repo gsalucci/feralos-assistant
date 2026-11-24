@@ -31,13 +31,20 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "crontab_set"
+        },
         "ask": {
           "enum": [
             "content"
           ]
+        },
+        "content": {
+          "type": "string"
         }
       },
       "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

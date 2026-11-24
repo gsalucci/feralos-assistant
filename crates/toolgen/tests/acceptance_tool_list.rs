@@ -456,21 +456,26 @@ fn schemas_accept_example_calls_and_narrow() {
                 t.action
             );
         }
-        if let Some(p) = own
-            .iter()
-            .flat_map(|t| &t.params)
-            .map(|p| p.name.clone())
-            .next()
-        {
+        // the question names its action and one of that action's parameters; the bare form of
+        // before 2026-11-24 is gone
+        for t in &own {
+            for p in &t.params {
+                assert!(
+                    valid(&schema, &json!({ "action": t.action, "ask": p.name })),
+                    "{m}.json refuses {} asking {}",
+                    t.action,
+                    p.name
+                );
+                assert!(!valid(&schema, &json!({ "ask": p.name })), "{m}.json");
+            }
             assert!(
-                valid(&schema, &json!({ "ask": p })),
-                "{m}.json refuses ask {p}"
+                !valid(
+                    &schema,
+                    &json!({ "action": t.action, "ask": "no_such_parameter_anywhere" })
+                ),
+                "{m}.json"
             );
         }
-        assert!(
-            !valid(&schema, &json!({ "ask": "no_such_parameter_anywhere" })),
-            "{m}.json"
-        );
         // the decline, for a module with parameters and for one without; closed like every branch
         assert!(
             valid(&schema, &json!({ "action": "none" })),
@@ -492,10 +497,20 @@ fn schemas_accept_example_calls_and_narrow() {
             foreign.action
         );
     }
-    // An ask names a parameter of that module only: `zone` exists in firewall, not in services.
+    // A question names a parameter of its own action only, and may carry the values the request
+    // states: `zone` exists in firewall, not in services.
     let services = schema_file(&g.dir, "services");
-    assert!(valid(&services, &json!({ "ask": "name" })));
-    assert!(!valid(&services, &json!({ "ask": "zone" })));
+    let ask = |p: &str| json!({ "action": "service_action", "ask": p });
+    assert!(valid(&services, &ask("name")));
+    assert!(!valid(&services, &ask("zone")));
+    assert!(valid(
+        &services,
+        &json!({ "action": "service_action", "ask": "name", "op": "restart" })
+    ));
+    assert!(!valid(
+        &services,
+        &json!({ "action": "list_services", "ask": "name" })
+    ));
     // a module without parameters cannot ask, and can still decline
     let capabilities = schema_file(&g.dir, "capabilities");
     assert!(!valid(&capabilities, &json!({ "ask": "name" })));

@@ -29,15 +29,21 @@ pub enum Proposal {
         action: String,
         args: Args,
     },
-    /// `{"ask": "<parameter>"}`: the model says a value is missing; with no action named it picks
-    /// nothing, so the code's own reading builds the list.
-    Ask(String),
+    /// `{"action": "<name>", "ask": "<parameter>"}`: the model names the action and says which of
+    /// its values the request lacks; `args` are the values it does state (never the asked one).
+    /// Judged by the same certainty conditions as an action answer, then the fill-in question.
+    Ask {
+        action: String,
+        args: Args,
+        param: String,
+    },
     Nothing,
 }
 
 impl Proposal {
     /// The model's JSON answer, checked against `module`: a known action of that module, its own
-    /// arguments only, nulls dropped, digit strings of number arguments turned into numbers.
+    /// arguments only, nulls dropped, digit strings of number arguments turned into numbers. A
+    /// question (`ask`) that names no action, or a parameter its action does not have, is no answer.
     pub fn from_value(cat: &Catalog, module: &str, v: &Value) -> Proposal {
         let Some(o) = v.as_object() else {
             return Proposal::Nothing;
@@ -46,8 +52,18 @@ impl Proposal {
             let Some(info) = cat.action(a).filter(|i| i.module == module) else {
                 return Proposal::Nothing;
             };
+            let param = match o.get("ask") {
+                None => None,
+                Some(p) => match p
+                    .as_str()
+                    .filter(|p| info.args.iter().any(|a| a.name == *p))
+                {
+                    Some(p) => Some(p.to_string()),
+                    None => return Proposal::Nothing,
+                },
+            };
             let mut args = Args::new();
-            for arg in &info.args {
+            for arg in info.args.iter().filter(|a| Some(&a.name) != param.as_ref()) {
                 let Some(x) = o.get(&arg.name).filter(|x| !x.is_null()) else {
                     continue;
                 };
@@ -61,15 +77,17 @@ impl Proposal {
                 };
                 args.insert(arg.name.clone(), x);
             }
-            return Proposal::Action {
-                action: a.to_string(),
-                args,
+            let action = a.to_string();
+            return match param {
+                Some(param) => Proposal::Ask {
+                    action,
+                    args,
+                    param,
+                },
+                None => Proposal::Action { action, args },
             };
         }
-        match o.get("ask").and_then(Value::as_str) {
-            Some(p) => Proposal::Ask(p.to_string()),
-            None => Proposal::Nothing,
-        }
+        Proposal::Nothing
     }
 }
 
@@ -1238,18 +1256,27 @@ impl<'a> Dialogue<'a> {
             declined = true;
             tops = ranked.iter().take(2).map(|r| r.0.clone()).collect();
         }
+        // a question for a missing value names its action: it is judged like an action answer, and
+        // the value it asks for is then part of the fill-in questions (`asked`)
+        let mut asked: Option<String> = None;
         let answers: Vec<Option<(usize, Args)>> = tops
             .iter()
-            .map(
-                |m| match (!declined).then(|| self.proposer.propose(m, shown)) {
-                    Some(Proposal::Action { action, args }) => cat
-                        .actions()
-                        .iter()
-                        .position(|a| a.name == action)
-                        .map(|i| (i, args)),
-                    _ => None,
-                },
-            )
+            .map(|m| {
+                let (action, args) = match (!declined).then(|| self.proposer.propose(m, shown)) {
+                    Some(Proposal::Action { action, args }) => (action, args),
+                    Some(Proposal::Ask {
+                        action,
+                        args,
+                        param,
+                    }) => {
+                        asked.get_or_insert(param);
+                        (action, args)
+                    }
+                    _ => return None,
+                };
+                let i = cat.actions().iter().position(|a| a.name == action)?;
+                Some((i, args))
+            })
             .collect();
         let req = Scorer::request_words(cat, line);
         let idx: Vec<Option<usize>> = answers.iter().map(|a| a.as_ref().map(|x| x.0)).collect();
@@ -1330,7 +1357,20 @@ impl<'a> Dialogue<'a> {
                 && verb_ok;
             if passes {
                 let o = opt_of(*i);
-                let ev = evaluate(cat, action, &o.proposed, shown, &self.lists);
+                let mut ev = evaluate(cat, action, &o.proposed, shown, &self.lists);
+                // the value the model asks for is asked even when the action could run without it
+                // (an optional one); a group of which one is named is asked by its first member
+                let ask = asked
+                    .as_ref()
+                    .and_then(|p| action.args.iter().find(|a| a.name == *p))
+                    .filter(|a| a.derived_from.is_none())
+                    .filter(|a| !a.one_of.iter().any(|m| ev.sent.contains_key(m)))
+                    .map(|a| a.one_of.first().unwrap_or(&a.name));
+                if let Some(name) = ask.filter(|n| !ev.fill.contains(n)) {
+                    let place = |n: &String| action.args.iter().position(|a| a.name == *n);
+                    let at = ev.fill.partition_point(|n| place(n) < place(name));
+                    ev.fill.insert(at, name.clone());
+                }
                 // the converse of condition 3: a value the request states by its shape (an address,
                 // a path, a quoted text) is carried by an argument that is sent or is about to be
                 // asked; a candidate that dropped one is not certain

@@ -205,21 +205,231 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "printer_jobs"
+        },
         "ask": {
           "enum": [
-            "printer",
-            "name",
-            "uri",
-            "description",
-            "location",
-            "driver",
-            "ppd",
-            "options",
-            "pause"
+            "printer"
+          ]
+        },
+        "printer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_printer"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "uri",
+            "description",
+            "location"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_printer_manual"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "uri",
+            "driver",
+            "ppd",
+            "description",
+            "location",
+            "options"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "ppd": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_printer"
+        },
+        "ask": {
+          "enum": [
+            "name"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_default_printer"
+        },
+        "ask": {
+          "enum": [
+            "name"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_printer_options"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "options"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "pause_printer"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "pause"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "pause": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "cancel_printer_jobs"
+        },
+        "ask": {
+          "enum": [
+            "printer"
+          ]
+        },
+        "printer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

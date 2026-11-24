@@ -97,7 +97,7 @@ evalrun check data/cases/dev.jsonl data/cases/test.jsonl   # every integrity vio
 
 They are documented in the code where they apply; the ones that change behaviour:
 
-- Step one answers `{"module": "<name>"}` or `{"module": "none"}`; step two answers one action object or `{"ask": "<parameter>"}`.
+- Step one answers `{"module": "<name>"}` or `{"module": "none"}`; step two answers one action object, the question `{"action": "<name>", "ask": "<parameter>"}` (since 2026-11-24 the question names its action), or the decline `{"action": "none"}`.
 - A trailing comma inside an object makes it invalid; a comma after the object is ignored.
 - The grader removes null-valued keys and turns numeric strings into numbers before asking `ursine_api::Action`, so that "null equals absent" and "numbers parsed from strings" can be true at all.
 - An action of another module than the one step one named is `invalid`.

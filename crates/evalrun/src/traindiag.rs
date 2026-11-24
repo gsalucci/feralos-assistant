@@ -140,9 +140,9 @@ impl Diagnosis {
                     WRONG_ACTION
                 }
             }
-            (Gold::Act(_), Proposal::Ask(_)) => ASKED,
+            (Gold::Act(_), Proposal::Ask { .. }) => ASKED,
             (Gold::Act(_), Proposal::Nothing) => DECLINED,
-            (Gold::NoAction, Proposal::Nothing) | (Gold::Ask, Proposal::Ask(_)) => RIGHT,
+            (Gold::NoAction, Proposal::Nothing) | (Gold::Ask, Proposal::Ask { .. }) => RIGHT,
             (Gold::NoAction, _) => PROPOSED,
             (Gold::Ask, Proposal::Action { .. }) => INVENTED,
             (Gold::Ask, Proposal::Nothing) => DECLINED,

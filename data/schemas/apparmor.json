@@ -285,22 +285,267 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "apparmor_set_mode"
+        },
         "ask": {
           "enum": [
             "path",
-            "mode",
-            "content",
-            "name",
-            "hex",
-            "binary",
-            "template",
-            "policy_groups",
-            "template_vars",
-            "what"
+            "mode"
           ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_load"
+        },
+        "ask": {
+          "enum": [
+            "path"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_check"
+        },
+        "ask": {
+          "enum": [
+            "path"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_remove"
+        },
+        "ask": {
+          "enum": [
+            "path"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_profile_get"
+        },
+        "ask": {
+          "enum": [
+            "path"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_profile_set"
+        },
+        "ask": {
+          "enum": [
+            "path",
+            "content"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_cleanprof"
+        },
+        "ask": {
+          "enum": [
+            "name"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_autodep"
+        },
+        "ask": {
+          "enum": [
+            "path"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_decode"
+        },
+        "ask": {
+          "enum": [
+            "hex"
+          ]
+        },
+        "hex": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_easyprof"
+        },
+        "ask": {
+          "enum": [
+            "binary",
+            "template",
+            "policy_groups",
+            "template_vars"
+          ]
+        },
+        "binary": {
+          "type": "string"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_groups": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "template_vars": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "apparmor_easyprof_list"
+        },
+        "ask": {
+          "enum": [
+            "what"
+          ]
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

@@ -127,18 +127,136 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "format_disk"
+        },
         "ask": {
           "enum": [
             "device",
             "fstype",
-            "confirm_device",
-            "start_mib",
-            "end_mib",
-            "number"
+            "confirm_device"
           ]
+        },
+        "device": {
+          "type": "string"
+        },
+        "fstype": {
+          "type": "string"
+        },
+        "confirm_device": {
+          "type": "string"
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "partition_create"
+        },
+        "ask": {
+          "enum": [
+            "device",
+            "start_mib",
+            "end_mib",
+            "confirm_device"
+          ]
+        },
+        "device": {
+          "type": "string"
+        },
+        "start_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirm_device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "partition_delete"
+        },
+        "ask": {
+          "enum": [
+            "device",
+            "number",
+            "confirm_device"
+          ]
+        },
+        "device": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "confirm_device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "mount_disk"
+        },
+        "ask": {
+          "enum": [
+            "device"
+          ]
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "unmount_disk"
+        },
+        "ask": {
+          "enum": [
+            "device"
+          ]
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

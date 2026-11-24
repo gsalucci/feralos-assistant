@@ -371,27 +371,385 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "search"
+        },
         "ask": {
           "enum": [
             "query",
-            "repo",
-            "system",
-            "name",
-            "url",
-            "source",
-            "package",
-            "pattern",
-            "dry_run",
-            "all",
-            "generation",
-            "older_than",
-            "keep",
-            "expected_current",
-            "expected_delete"
+            "repo"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "repo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_nix_repositories"
+        },
+        "ask": {
+          "enum": [
+            "system"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_nix_repository"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "url",
+            "system"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_nix_repository"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "system",
+            "source"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "source": {
+          "enum": [
+            "registry",
+            "channel"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "install"
+        },
+        "ask": {
+          "enum": [
+            "package"
+          ]
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove"
+        },
+        "ask": {
+          "enum": [
+            "package"
+          ]
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_regex"
+        },
+        "ask": {
+          "enum": [
+            "pattern",
+            "dry_run"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "upgrade"
+        },
+        "ask": {
+          "enum": [
+            "package",
+            "all"
+          ]
+        },
+        "package": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "all": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "upgrade_regex"
+        },
+        "ask": {
+          "enum": [
+            "pattern",
+            "dry_run"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "rollback"
+        },
+        "ask": {
+          "enum": [
+            "generation"
+          ]
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "wipe_history"
+        },
+        "ask": {
+          "enum": [
+            "older_than",
+            "dry_run"
+          ]
+        },
+        "older_than": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "diff_closures"
+        },
+        "ask": {
+          "enum": [
+            "generation"
+          ]
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "prune_generations"
+        },
+        "ask": {
+          "enum": [
+            "keep",
+            "dry_run",
+            "expected_current",
+            "expected_delete"
+          ]
+        },
+        "keep": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "expected_current": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_delete": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

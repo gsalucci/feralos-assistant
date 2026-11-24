@@ -177,17 +177,190 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "set_default_firewall_zone"
+        },
         "ask": {
           "enum": [
-            "zone",
-            "service",
-            "port",
-            "enabled",
-            "ports"
+            "zone"
           ]
+        },
+        "zone": {
+          "type": "string"
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_firewall_service"
+        },
+        "ask": {
+          "enum": [
+            "zone",
+            "service"
+          ]
+        },
+        "zone": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_firewall_service"
+        },
+        "ask": {
+          "enum": [
+            "zone",
+            "service"
+          ]
+        },
+        "zone": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_firewall_port"
+        },
+        "ask": {
+          "enum": [
+            "zone",
+            "port"
+          ]
+        },
+        "zone": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_firewall_port"
+        },
+        "ask": {
+          "enum": [
+            "zone",
+            "port"
+          ]
+        },
+        "zone": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_firewall_enabled"
+        },
+        "ask": {
+          "enum": [
+            "enabled"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "create_firewall_service"
+        },
+        "ask": {
+          "enum": [
+            "service",
+            "ports"
+          ]
+        },
+        "service": {
+          "type": "string"
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "delete_firewall_service"
+        },
+        "ask": {
+          "enum": [
+            "service"
+          ]
+        },
+        "service": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

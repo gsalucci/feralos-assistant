@@ -42,13 +42,20 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "theme_apply"
+        },
         "ask": {
           "enum": [
             "show_minimize"
           ]
+        },
+        "show_minimize": {
+          "type": "boolean"
         }
       },
       "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

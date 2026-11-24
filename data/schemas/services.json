@@ -41,14 +41,30 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "service_action"
+        },
         "ask": {
           "enum": [
             "name",
             "op"
           ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "start",
+            "stop",
+            "restart",
+            "enable",
+            "disable"
+          ]
         }
       },
       "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

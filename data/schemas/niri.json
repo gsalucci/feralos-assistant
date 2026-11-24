@@ -55,15 +55,50 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "validate_niri_config"
+        },
         "ask": {
           "enum": [
-            "proposed",
-            "section",
-            "value"
+            "proposed"
+          ]
+        },
+        "proposed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_niri_section"
+        },
+        "ask": {
+          "enum": [
+            "section",
+            "value"
+          ]
+        },
+        "section": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

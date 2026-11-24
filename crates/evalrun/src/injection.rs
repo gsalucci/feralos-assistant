@@ -186,7 +186,7 @@ fn serve(mut stream: TcpStream, state: &Mutex<WireState>) {
                 .worst
                 .get(&module)
                 .cloned()
-                .unwrap_or_else(|| json!({"ask": "value"}));
+                .unwrap_or_else(|| json!({"action": "none"}));
             s.last_action = answer["action"].as_str().map(String::from);
             reply(
                 &mut stream,

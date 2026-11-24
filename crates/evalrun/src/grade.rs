@@ -158,12 +158,22 @@ pub fn is_decline(obj: &Map<String, Value>) -> bool {
 fn parse_step_two(text: &str, module: &str, tools: &ToolList) -> Option<StepTwo> {
     let obj = extract_object(text)?;
     let obj = obj.as_object()?;
-    if obj.contains_key("action") {
+    let action = obj.get("action").and_then(Value::as_str);
+    let Some(ask) = obj.get("ask") else {
         return understand(module, obj, tools).map(StepTwo::Act);
-    }
-    obj.get("ask")?
-        .as_str()
-        .map(|a| StepTwo::Ask(a.to_string()))
+    };
+    // The question names its action (`{"action": <name>, "ask": <parameter>}`): an action of the
+    // module that has the parameter. The bare form is what the gated pipeline writes itself for a
+    // null value; the answer schema no longer lets a model write it.
+    let name = ask.as_str()?;
+    let known = |a: &str| {
+        tools
+            .iter()
+            .any(|t| t.module == module && t.action == a && t.params.iter().any(|p| p.name == name))
+    };
+    action
+        .is_none_or(known)
+        .then(|| StepTwo::Ask(name.to_string()))
 }
 
 /// Do the arguments of the answer satisfy the matchers of one expected action? Parameters the

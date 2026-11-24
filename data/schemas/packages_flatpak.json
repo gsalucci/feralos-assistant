@@ -299,20 +299,370 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "list_flatpak"
+        },
         "ask": {
           "enum": [
-            "system",
-            "name",
-            "url",
-            "query",
-            "app_id",
-            "remote",
-            "pattern",
-            "dry_run"
+            "system"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_flatpak_remotes"
+        },
+        "ask": {
+          "enum": [
+            "system"
+          ]
+        },
+        "system": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_flatpak_updates"
+        },
+        "ask": {
+          "enum": [
+            "system"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "add_flatpak_remote"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "url",
+            "system"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_flatpak_remote"
+        },
+        "ask": {
+          "enum": [
+            "name",
+            "system"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "search_flatpak"
+        },
+        "ask": {
+          "enum": [
+            "query",
+            "system"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "install_flatpak"
+        },
+        "ask": {
+          "enum": [
+            "app_id",
+            "system",
+            "remote"
+          ]
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "get_flatpak_info"
+        },
+        "ask": {
+          "enum": [
+            "app_id",
+            "remote",
+            "system"
+          ]
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_flatpak"
+        },
+        "ask": {
+          "enum": [
+            "app_id",
+            "system"
+          ]
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "flatpak_remove_regex"
+        },
+        "ask": {
+          "enum": [
+            "pattern",
+            "dry_run",
+            "system"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "flatpak_upgrade_regex"
+        },
+        "ask": {
+          "enum": [
+            "pattern",
+            "dry_run",
+            "system"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "update_flatpak"
+        },
+        "ask": {
+          "enum": [
+            "system"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "update_flatpak_app"
+        },
+        "ask": {
+          "enum": [
+            "app_id",
+            "system"
+          ]
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "remove_flatpak_orphans"
+        },
+        "ask": {
+          "enum": [
+            "system"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

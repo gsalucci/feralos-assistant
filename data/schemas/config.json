@@ -93,16 +93,75 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "set_module_switch"
+        },
         "ask": {
           "enum": [
             "module",
-            "value",
-            "manager",
-            "enabled"
+            "value"
+          ]
+        },
+        "module": {
+          "enum": [
+            "system",
+            "config",
+            "capabilities",
+            "packages_nix",
+            "packages_apk",
+            "packages_flatpak",
+            "printers",
+            "scanners",
+            "firewall",
+            "services",
+            "disks",
+            "bluetooth",
+            "network",
+            "snapshots",
+            "users",
+            "niri",
+            "theming",
+            "logs",
+            "crontab",
+            "booster",
+            "apparmor"
+          ]
+        },
+        "value": {
+          "enum": [
+            "auto",
+            true,
+            false
           ]
         }
       },
       "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_update_auto"
+        },
+        "ask": {
+          "enum": [
+            "manager",
+            "enabled"
+          ]
+        },
+        "manager": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

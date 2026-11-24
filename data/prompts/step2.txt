@@ -2,4 +2,4 @@ Turn the request into one of these actions (parameters after the name, optional 
 {actions}
 Answer with one flat JSON object and nothing else: "action" is one of the names above, then one key per parameter, for example {"action": "<name>", "<parameter>": <value>}.
 Copy values from the request. Leave optional parameters out unless the request names them.
-If the request lacks a required value, never invent it: ask for it with {"ask": "<parameter name>"}
+If the request lacks a required value, never invent it: ask for it with {"action": "<name>", "ask": "<parameter name>"}, followed by the parameters the request does state

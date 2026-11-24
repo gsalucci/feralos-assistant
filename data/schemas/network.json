@@ -161,22 +161,183 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "set_wifi_enabled"
+        },
         "ask": {
           "enum": [
-            "enabled",
+            "enabled"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "connect_wifi"
+        },
+        "ask": {
+          "enum": [
             "ssid",
-            "password",
-            "device",
+            "password"
+          ]
+        },
+        "ssid": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "connect_network"
+        },
+        "ask": {
+          "enum": [
+            "device"
+          ]
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "disconnect_network"
+        },
+        "ask": {
+          "enum": [
+            "device"
+          ]
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "forget_network"
+        },
+        "ask": {
+          "enum": [
+            "connection"
+          ]
+        },
+        "connection": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_network_connection"
+        },
+        "ask": {
+          "enum": [
             "connection",
-            "up",
+            "up"
+          ]
+        },
+        "connection": {
+          "type": "string"
+        },
+        "up": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_network_ipv4"
+        },
+        "ask": {
+          "enum": [
+            "connection",
             "method",
             "addresses",
             "gateway",
             "dns"
           ]
+        },
+        "connection": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gateway": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false

@@ -357,9 +357,10 @@ pub fn modules_schema(tools: &ToolList) -> Value {
     object_schema(None, [("module".to_string(), json!({"enum": names}), true)])
 }
 
-/// Schema of step two's answer for `module`: one of its actions with its parameters,
-/// `{"ask": <one of the parameter names of the module>}`, or the decline `{"action": "none"}`
-/// (no action of the module serves the request).
+/// Schema of step two's answer for `module`: one of its actions with its parameters; the question
+/// for a missing value, `{"action": <name>, "ask": <one of the parameter names of that action>}`
+/// with the parameters the request does state after it, all optional; or the decline
+/// `{"action": "none"}` (no action of the module serves the request).
 pub fn module_schema(tools: &ToolList, module: &str) -> Value {
     module_schema_with(tools, module, false)
 }
@@ -386,18 +387,18 @@ fn module_schema_with(tools: &ToolList, module: &str, nullable: bool) -> Value {
             object_schema(Some(("action", &t.action)), props)
         })
         .collect();
-    let mut names: Vec<Value> = Vec::new();
-    for p in own.iter().flat_map(|t| &t.params) {
-        let name = json!(p.name);
-        if !names.contains(&name) {
-            names.push(name);
-        }
-    }
-    // An empty enum is not a schema llama.cpp accepts: a module without parameters cannot ask.
-    if !names.is_empty() {
+    // The question names its action, so the engine can go to that action's fill-in question. An
+    // empty enum is not a schema llama.cpp accepts: an action without parameters cannot ask.
+    for t in own.iter().filter(|t| !t.params.is_empty()) {
+        let names: Vec<&str> = t.params.iter().map(|p| p.name.as_str()).collect();
+        let ask = ("ask".to_string(), json!({"enum": names}), true);
+        let stated = t
+            .params
+            .iter()
+            .map(|p| (p.name.clone(), p.schema.clone(), false));
         branches.push(object_schema(
-            None,
-            [("ask".to_string(), json!({"enum": names}), true)],
+            Some(("action", &t.action)),
+            std::iter::once(ask).chain(stated),
         ));
     }
     // The decline, for every module: without it a module without parameters could only act.

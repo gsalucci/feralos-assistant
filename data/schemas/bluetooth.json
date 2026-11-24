@@ -70,15 +70,52 @@
     {
       "type": "object",
       "properties": {
+        "action": {
+          "const": "set_bluetooth_power"
+        },
         "ask": {
           "enum": [
-            "on",
+            "on"
+          ]
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "bluetooth_action"
+        },
+        "ask": {
+          "enum": [
             "address",
             "op"
+          ]
+        },
+        "address": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "pair",
+            "connect",
+            "disconnect",
+            "trust",
+            "untrust",
+            "forget"
           ]
         }
       },
       "required": [
+        "action",
         "ask"
       ],
       "additionalProperties": false
