@@ -4,6 +4,7 @@ scanners-getscannerconfig-324	dev	act	RunRead	list_scanners {}	get_scanner_confi
 none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in the journal with journalctl --list-boots
 packages_apk-search_apk-plain	heldout	act	RunRead	list_apk {}	search_apk	Action	Is there an apk package for gimp?
 packages_apk-upgrade_apk_package-roundabout	heldout	act	RunRead	refresh {}	upgrade_apk_package	Action	A security note says openssh was fixed, so refresh just that one program, not the whole system.
+packages_flatpak-get_flatpak_info-terse	heldout	act	RunRead	get_flatpak_info {"app_id":"org.videolan.VLC"}	get_flatpak_info	Arguments	how big is org.videolan.VLC flatpak, all users
 scanners-get_scanner_config-terse	heldout	act	RunRead	list_scanners {}	get_scanner_config	Action	which scanners can this machine see
 scanners-get_scanner_config-plain	heldout	act	RunRead	list_scanners {}	get_scanner_config	Action	Is my scanner detected, and what manual entries exist?
 scanners-get_scanner_config-roundabout	threshold	act	RunRead	list_scanners {}	get_scanner_config	Action	I plugged in the document scanner and the scan program shows nothing, so tell me what the system picked up and what has been set by hand.

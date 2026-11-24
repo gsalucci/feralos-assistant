@@ -1,4 +1,5 @@
 packages_apk-list_apk_updates-roundabout	threshold	act	RunRead	list_nix_updates {}	list_apk_updates	Action	Before I update I want to know what would change, so list the packages that are behind.
+packages_flatpak-get_flatpak_info-terse	heldout	act	RunRead	get_flatpak_info {"app_id":"org.videolan.VLC"}	get_flatpak_info	Arguments	how big is org.videolan.VLC flatpak, all users
 scanners-get_scanner_config-terse	heldout	act	RunRead	list_scanners {}	get_scanner_config	Action	which scanners can this machine see
 scanners-get_scanner_config-roundabout	threshold	act	RunRead	list_scanners {}	get_scanner_config	Action	I plugged in the document scanner and the scan program shows nothing, so tell me what the system picked up and what has been set by hand.
 niri-set_niri_section-terse	heldout	act	RunChange	set_niri_section {"section":"layout","value":{"gaps":12}}	set_niri_section	Arguments	niri layout gaps 12
