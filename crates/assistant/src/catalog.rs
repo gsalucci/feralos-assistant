@@ -895,6 +895,7 @@ pub const UI_KEYS: &[&str] = &[
     "message_cut",
     "reason_control",
     "reason_shape",
+    "not_shown",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

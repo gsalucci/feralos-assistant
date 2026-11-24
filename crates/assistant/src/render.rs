@@ -256,6 +256,15 @@ impl Catalog {
         )
     }
 
+    /// The title of a read that failed: the same sentence, said as not shown.
+    pub fn not_shown_line(&self, call: &Call, opts: &RenderOptions) -> String {
+        format!(
+            "{} {}",
+            self.say("not_shown", &[]),
+            self.render_complete(call, opts)
+        )
+    }
+
     /// The call with its secret and derived arguments removed: what a sentence can show.
     pub fn visible(&self, call: &Call) -> Call {
         let mut out = Call::new(&call.action);

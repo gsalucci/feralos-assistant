@@ -887,11 +887,12 @@ impl<'a> Dialogue<'a> {
             Err(e) => crate::sanitize::frame(&format!("ursine refused: {e}")),
         };
         let mut text = if read {
-            format!(
-                "{}\n{}",
-                cat.showing_line(&call, &self.opts()),
-                framed(&result)
-            )
+            // a read ursine refused shows nothing: its title says so
+            let title = match &result {
+                Ok(_) => cat.showing_line(&call, &self.opts()),
+                Err(_) => cat.not_shown_line(&call, &self.opts()),
+            };
+            format!("{title}\n{}", framed(&result))
         } else {
             // a change: what ran, its consequence, what ursine said, then the state read back
             let inputs = ConfirmInputs {

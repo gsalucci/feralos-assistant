@@ -112,6 +112,7 @@
     "word_guided_form": "guided form",
     "word_leave_unset": "leave it unset",
     "showing": "Showing:",
+    "not_shown": "The read failed, nothing to show for:",
     "not_set_line": "Not set: {arg}. {effect}",
     "list_unchecked": "The system could not list {arg}, so the value is not checked.",
     "list_found": "Listed by the system: {arg} is {names}.",
@@ -198,7 +199,7 @@
   "prompt_rule": "--------------------------------",
   "message_cut": "Only the first {n} characters of that message were read.",
   "reason_control": "that holds a control character or a line break",
-  "reason_shape": "that does not have the form the question asks for"
+    "reason_shape": "that does not have the form the question asks for"
   },
   "actions": {
     "status": {
@@ -1014,7 +1015,7 @@
     },
     "list_apk_updates": {
       "sentence": "The installed Alpine packages that have a newer version, after refreshing the package index",
-      "consequence": "The list of available packages is refreshed from the repositories first.",
+      "consequence": "This only shows a list, but it first refreshes the list of available packages from the repositories, which changes a file on this computer: that is why it is asked.",
       "args": {}
     },
     "upgrade_apk_package": {

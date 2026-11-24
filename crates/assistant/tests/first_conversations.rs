@@ -127,6 +127,38 @@ impl Ursine for WrongPassword {
     }
 }
 
+/// ursine's side when it refuses the read (no printer is set up).
+struct Refuses;
+impl Ursine for Refuses {
+    fn execute(&mut self, _call: &Call) -> Result<String, String> {
+        Err("command failed: lpstat: No destinations added. (internal)".into())
+    }
+}
+
+/// A read that ursine refuses is not titled "Showing:": the title says that the read failed.
+#[test]
+fn a_read_that_ursine_refuses_is_titled_as_failed() {
+    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    let mut d = Dialogue::new(
+        cat,
+        assistant::catalog::builtin_tools(),
+        assistant::router::STEP1,
+        Box::new(Network),
+        Box::new(Refuses),
+        Box::new(assistant::lists::StaticLists::default()),
+        Params::default(),
+    )
+    .unwrap();
+    d.set_ranker(Box::new(Network));
+    let r = d.message("which wifi networks are there", 1);
+    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+    assert!(!r.text.contains("Showing:"), "{}", r.text);
+    assert_eq!(
+        r.text,
+        "The read failed, nothing to show for: The network devices, the saved and active connections and the visible Wi-Fi networks\n| ursine refused: command failed: lpstat: No destinations added. (internal)"
+    );
+}
+
 /// A failed login on a read is not a refusal of the read: only the login failure is shown.
 #[test]
 fn a_failed_login_is_shown_alone_and_not_as_a_refusal_of_the_action() {
@@ -231,5 +263,25 @@ fn a_port_number_the_request_states_is_offered_with_its_protocols() {
         last.text.contains("‹8080/tcp›") && last.text.contains("‹public›"),
         "{}",
         last.text
+    );
+}
+
+/// The Alpine update list is asked before it runs although it shows a list: ursine marks it as a
+/// change, because it refreshes the package index first. The confirmation says why in one line.
+#[test]
+fn the_update_list_that_refreshes_the_index_says_why_it_is_asked() {
+    let cat = cat();
+    let a = cat.action("list_apk_updates").unwrap();
+    assert!(
+        !a.read_only,
+        "ursine marks it as a change (it runs apk update)"
+    );
+    let line = cat
+        .consequence_line(&Call::new("list_apk_updates"))
+        .unwrap();
+    assert_eq!(line.lines().count(), 1);
+    assert!(
+        line.contains("only shows a list") && line.contains("that is why it is asked"),
+        "{line}"
     );
 }
