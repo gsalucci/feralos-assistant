@@ -673,7 +673,13 @@ impl Service {
         }
         .to_string();
         eprintln!("service: {}: {change:?}", server.spec.name);
-        let everyone: Vec<u64> = self.clients.keys().copied().collect();
+        // only front ends that were greeted: the answer to a greeting is always the first event
+        let everyone: Vec<u64> = self
+            .clients
+            .iter()
+            .filter(|(_, c)| c.kind.is_some())
+            .map(|(id, _)| *id)
+            .collect();
         let (state, text) = match change {
             Change::Starting => (ServerState::Starting, format!("Starting the {what}…")),
             Change::Ready => (ServerState::Ready, format!("The {what} is ready.")),

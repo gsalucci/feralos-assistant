@@ -165,6 +165,27 @@ The three flags above show their defaults. A line typed is a message; the end of
 - Tests: `crates/assistant/tests/chat.rs` runs the command against a stand-in daemon (a unix socket speaking the real protocol) and a stand-in model server: a read runs directly, a destructive action sends one call after its typed string and none after `cancel` or `do it`, a wrong password, a daemon error, an escape sequence and a false prompt in a result, the password reaching only the daemon, another protocol version, a pipe whose next line is not taken as the password, a change whose answer is lost, a login error of the daemon behind the gutter. `crates/assistant/tests/live_sources.rs` is not part of the gate: run on a machine with a real daemon (`LIVE_USER=<login> LIVE_PASSWORD_FILE=<file> <test binary> --ignored --nocapture`), it reads every row of `SOURCES` and prints the entries next to the shape of the reply. The hidden prompt on a real terminal has no test in the gate (unsafe code is forbidden in this workspace and no safe way to open a pseudo terminal is among the dependencies): the reading of a line that the interrupt key ends has a unit test, the terminal settings were checked by hand on a FeralOS machine.
 - Not built yet: following a job a package action starts (the result shows its `job_id`; ask for its output), the audit file and the state directory of the exclusion list in `chat`, the model identity of the list `runs_unconfirmed` (the list is empty, so every change is confirmed).
 
+## One command and the windows: `assistant start`, `assistant-window`
+
+Plan and state: `docs/designs/launcher-and-windows.md`. Built so far: a service of the desktop user that runs both model servers itself and holds the conversations, its line protocol, and a window. The conversation behind the service is still a stand-in with fixed answers; `assistant chat` above stays the real dialogue until the plan's step 6.
+
+```sh
+assistant start     # starts the service and both model servers, returns when they answer
+assistant status    # what runs, which model files, the memory they hold
+assistant stop      # stops them; so do 600 seconds without a message (--idle-seconds)
+
+(cd crates/assistant-window && cargo build --release)   # its own workspace: the window toolkit is heavy
+assistant-window                      # the ordinary window
+assistant-window --floating --toggle  # the quick window at the top of the screen; again to close it
+```
+
+The model files are `chat.gguf` and `embedding.gguf` in `--models DIR`, else `~/.local/share/feralos-assistant/models`, else `/usr/share/feralos-assistant/models` (`packaging/models.toml` says which files they are); `llama-server` must be on the path or named with `--llama-server`. The model flags are `data/model-servers/*.args`, the same files the measurement scripts read.
+
+- `crates/assistant-proto`: the protocol (lines of JSON on `$XDG_RUNTIME_DIR/feralos-assistant/service.sock`), the recorded contract conversation both sides are tested against, and the model of a front end (`view::Front`), tested without a screen.
+- `crates/assistant-service`: the service (`serve.rs`), the model server supervisor (`supervise.rs`), the commands (`launch.rs`). Its own crate because every source file of `crates/assistant` is part of the program hash.
+- `crates/assistant-window`: the window, with libcosmic at the revision ursine pins. `tests/headless-smoke.sh` shows both forms to a headless sway, off the desktop.
+- `packaging/`: drafts of the FeralOS package, the launcher entry and the niri key binding.
+
 ## Training the small model
 
 `training/run.sh dry` proves the pipeline on the processor; `training/run.sh` trains a low-rank adapter on the Hammer base weights on the RTX 3060 and writes a Q4_K_M model file. The training set comes from `evalrun trainset` (wordings and value pools in `data/training/`). Python runs only inside the image of `training/Containerfile`. Recipe, settings, how to evaluate and the risks: `docs/designs/training.md`.

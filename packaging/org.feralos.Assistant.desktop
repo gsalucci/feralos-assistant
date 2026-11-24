@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Assistant
+GenericName=System Assistant
+Comment=Say what you want done on this computer; ursine does it
+Exec=assistant-window
+Icon=feralos-logo
+Terminal=false
+Categories=System;
+Keywords=FeralOS;assistant;help;ask;system;settings;
+StartupNotify=true
+Actions=quick;
+
+[Desktop Action quick]
+Name=Quick window
+Exec=assistant-window --floating --toggle

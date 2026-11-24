@@ -1,0 +1,50 @@
+# Maintainer: FeralOS <dev@feralos.org>
+# DRAFT for feralos-aports (src/feralos-assistant/APKBUILD). Not built yet: see
+# docs/designs/launcher-and-windows.md, "FeralOS integration", for what is decided and what is open.
+#
+# feralos-assistant: the assistant for ursine. `assistant` (the service, the terminal conversation,
+# start, stop, status) and `assistant-window` (an ordinary window and a floating quick window).
+#
+# The model files are NOT in this package: together they are about 975 MB, and the package
+# repository is served from GitHub Pages (100 MB a file). `assistant models fetch` (the plan's
+# step 8) downloads them, checked against the SHA-256 values of models.toml installed here.
+#
+# llama-server comes from the package llama.cpp. Alpine carries it in edge/community only
+# (1.0.0-r0, 2026-11-14), not in the stable branch FeralOS installs from, so feralos-aports
+# carries a copy of that aport built against the stable base, pinned to the measured version.
+pkgname=feralos-assistant
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="The FeralOS assistant: say what you want done, ursine does it"
+url="https://github.com/skea999/feralos-assistant"
+arch="x86_64"
+license="ISC"
+# git: libcosmic is a git dependency of assistant-window (the revision ursine's window pins).
+makedepends="cargo git libxkbcommon-dev"
+# ursine: the daemon every action goes through. llama-server: both model servers.
+depends="ursine llama-server hicolor-icon-theme"
+options="!check" # the tests need the workspace's fixtures; they run upstream
+source="$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+
+prepare() {
+	default_prepare
+	cargo fetch --target="$CTARGET" --locked
+	cargo fetch --target="$CTARGET" --locked --manifest-path crates/assistant-window/Cargo.toml
+}
+
+build() {
+	cargo build --frozen --release -p assistant
+	cargo build --frozen --release --manifest-path crates/assistant-window/Cargo.toml
+}
+
+package() {
+	install -Dm755 target/release/assistant -t "$pkgdir"/usr/bin/
+	install -Dm755 crates/assistant-window/target/release/assistant-window -t "$pkgdir"/usr/bin/
+	install -Dm644 packaging/org.feralos.Assistant.desktop -t "$pkgdir"/usr/share/applications/
+	# the key binding, for one `include` line in the niri configuration (never an edit of a user's file)
+	install -Dm644 packaging/niri-assistant.kdl "$pkgdir"/usr/share/feralos-assistant/niri.kdl
+	# which model files belong to this version, and their SHA-256
+	install -Dm644 packaging/models.toml -t "$pkgdir"/usr/share/feralos-assistant/
+	install -dm755 "$pkgdir"/usr/share/feralos-assistant/models
+	# the repository has no LICENSE file yet (the workspace states ISC): add one, then install it here
+}

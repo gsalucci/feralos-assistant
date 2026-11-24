@@ -93,12 +93,15 @@ fn start_status_and_stop_and_the_log_never_holds_what_was_typed() {
     };
     assert!(!refused.contains(SECRET), "{refused}");
 
-    let (code, status) = assistant(&home, &["status"]);
-    assert_eq!(code, 0);
-    assert!(
-        status.contains("front ends connected: 1, conversations: 1"),
-        "{status}"
-    );
+    // The commands above have left; the service counts a front end out when it sees its
+    // connection end, which can be after the next command asks. So the count is waited for.
+    let status = loop {
+        let (code, status) = assistant(&home, &["status"]);
+        assert_eq!(code, 0, "{status}");
+        if status.contains("front ends connected: 1, conversations: 1") {
+            break status;
+        }
+    };
     assert!(
         status.contains("it runs until `assistant stop`"),
         "{status}"

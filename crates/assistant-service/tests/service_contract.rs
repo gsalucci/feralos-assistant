@@ -158,7 +158,12 @@ fn two_front_ends_share_the_conversation_and_only_the_first_answer_to_a_screen_c
     assert_eq!(in_window, in_terminal);
     let text = "You chose: Restart the service.".to_string();
     assert_eq!(in_window.blocks, vec![Block::Assistant { text }]);
-    let stale = until(&mut terminal, |e| matches!(e, Event::Error { .. }));
+    // the refusal and the answer come in either order: it was read above, or it comes next
+    let refused = |e: &Event| matches!(e, Event::Error { .. });
+    let stale = match seen.iter().find(|e| refused(e)) {
+        Some(e) => e.clone(),
+        None => until(&mut terminal, refused),
+    };
     assert!(
         matches!(stale, Event::Error { code: ErrorCode::Stale, reply_to, .. } if reply_to == Some(asked.seq)),
         "{stale:?}"

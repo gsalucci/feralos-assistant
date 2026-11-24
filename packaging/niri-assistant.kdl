@@ -1,0 +1,10 @@
+// The FeralOS assistant's key binding. Installed as /usr/share/feralos-assistant/niri.kdl and
+// taken in by one line of the niri configuration (niri 25.11 or later):
+//
+//     include "/usr/share/feralos-assistant/niri.kdl"
+//
+// The floating window is a layer-shell surface that places itself: it needs no window rule.
+// Mod+A is free in the FeralOS configuration (src/chrootPhase/desktops/niri_wayle.go).
+binds {
+    Mod+A hotkey-overlay-title="Ask the Assistant" { spawn "assistant-window" "--floating" "--toggle"; }
+}
