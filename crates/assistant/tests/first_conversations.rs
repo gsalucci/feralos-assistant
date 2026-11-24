@@ -596,3 +596,21 @@ fn more_shows_the_next_page_of_a_result_that_was_cut() {
     assert_eq!(lines[50], "| service449  false");
     assert_eq!(d.message("more", 4).text, "There is nothing more to show.");
 }
+
+/// A flake reference is a package Nix can install: typed as the answer to the package question it
+/// is taken (the shape check of typed answers refused it, and the measured request "install
+/// nixpkgs#hello" ended in the guided form).
+#[test]
+fn a_flake_reference_typed_for_the_package_to_install_is_taken() {
+    let cat = cat();
+    let mut form = support::new_form(&cat, Default::default());
+    let s = form.begin(Call::new("install"), vec!["package".into()], None, false, 1);
+    assert!(
+        matches!(s.prompt, assistant::form::Prompt::Field { .. }),
+        "{}",
+        s.text
+    );
+    let s = form.answer("nixpkgs#hello", 2);
+    assert!(!s.text.contains("Not accepted"), "{}", s.text);
+    assert!(s.text.contains("‹nixpkgs#hello›"), "{}", s.text);
+}

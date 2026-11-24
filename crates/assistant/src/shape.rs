@@ -68,6 +68,13 @@ pub fn ok(name: &str, value: &str) -> bool {
     match name {
         "word" => word_chars(v, "._@+-"),
         "package_name" => word_chars(v, "._@+-"),
+        // a package of the profile, or a flake reference (`nixpkgs#hello`, `github:owner/repo`)
+        "nix_installable" => {
+            word_chars(v, "._@+-")
+                || ((v.contains('#') || v.contains(':'))
+                    && v.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "._@+-#:/~?=&%".contains(c)))
+        }
         "word_or_path" => word_chars(v, "._@+-/") || path(v),
         "username" => {
             !v.is_empty()
@@ -113,6 +120,7 @@ pub fn ok(name: &str, value: &str) -> bool {
 pub const SHAPES: &[&str] = &[
     "word",
     "package_name",
+    "nix_installable",
     "word_or_path",
     "username",
     "path",
@@ -137,6 +145,9 @@ mod tests {
         for (s, good, bad) in [
             ("device_path", "/dev/sdd1", "my external drive"),
             ("port_proto", "3000/tcp", "3000"),
+            ("nix_installable", "nixpkgs#hello", "nixpkgs hello"),
+            ("nix_installable", "ripgrep", "rip grep"),
+            ("nix_installable", "github:owner/repo", "git hub:"),
             ("cidr", "10.1.2.40/24", "10.1.2.40"),
             ("ip", "10.1.2.1", "gateway"),
             ("reverse_domain", "org.gnome.Gimp", "gimp"),

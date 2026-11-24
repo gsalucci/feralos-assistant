@@ -173,7 +173,7 @@ pub fn shaped_value(a: &ArgInfo) -> Option<Value> {
         return None;
     };
     let one = match s.as_str() {
-        "word" | "package_name" | "word_or_path" | "username" => "example",
+        "word" | "package_name" | "nix_installable" | "word_or_path" | "username" => "example",
         "path" => "/etc/example",
         "device_path" => "/dev/sdb1",
         "port_proto" => "8080/tcp",
