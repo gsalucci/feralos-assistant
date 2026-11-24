@@ -285,3 +285,74 @@ fn the_update_list_that_refreshes_the_index_says_why_it_is_asked() {
         "{line}"
     );
 }
+
+/// The lists that are asked for, and for each the reads of the daemon that serve it.
+#[derive(Clone, Default)]
+struct Asked(std::rc::Rc<std::cell::RefCell<std::collections::BTreeSet<String>>>);
+impl assistant::lists::SystemLists for Asked {
+    fn entries(&self, key: &str) -> Option<Vec<assistant::lists::ListEntry>> {
+        self.0.borrow_mut().insert(key.to_string());
+        Some(vec![])
+    }
+}
+impl Asked {
+    /// The reads ursine makes for the lists asked: one per read action and scope.
+    fn reads(&self) -> usize {
+        let asked = self.0.borrow();
+        let reads: std::collections::BTreeSet<(&str, &str)> = assistant::socket::SOURCES
+            .iter()
+            .filter(|s| asked.contains(s.0))
+            .map(|s| (s.1, s.2))
+            .collect();
+        reads.len()
+    }
+}
+struct Silent;
+impl Proposer for Silent {
+    fn propose(&mut self, _module: &str, _request: &str) -> Proposal {
+        Proposal::Nothing
+    }
+}
+impl Ranker for Silent {
+    fn rank(&mut self, _request: &str) -> Option<Vec<String>> {
+        Some(vec!["get_niri_config".into()])
+    }
+}
+
+/// "keyboard" holds the secret cue word "key", so the request is redacted, and the redaction
+/// keeps the names the system lists: it read every list of the system for that (21 reads of the
+/// daemon in the transcript, and the login before a list of choices). Only the lists of the
+/// modules the router names are read now.
+#[test]
+fn a_request_with_a_cue_word_reads_only_the_lists_of_its_modules() {
+    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    let all: usize = Asked(std::rc::Rc::new(std::cell::RefCell::new(cat.list_keys()))).reads();
+    assert_eq!(
+        all, 20,
+        "the reads that serve every list, as in the transcript"
+    );
+    for (request, most) in [
+        ("whats my keyboard layout in niri", 0),
+        ("restart the bluetooth service", 0),
+    ] {
+        let asked = Asked::default();
+        let mut d = Dialogue::new(
+            cat,
+            assistant::catalog::builtin_tools(),
+            assistant::router::STEP1,
+            Box::new(Silent),
+            Box::new(Refuses),
+            Box::new(asked.clone()),
+            Params::default(),
+        )
+        .unwrap();
+        d.set_ranker(Box::new(Silent));
+        let r = d.message(request, 1);
+        assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+        assert!(
+            asked.reads() <= most,
+            "{request}: {} of {all} reads",
+            asked.reads()
+        );
+    }
+}

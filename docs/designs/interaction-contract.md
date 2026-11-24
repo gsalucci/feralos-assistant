@@ -1062,7 +1062,7 @@ Defences, each one a property of the code, each with a test:
    list in that file (the cue list of each secret argument holds the usual spellings of its name, such as
    password, passwd, pw, pwd, passphrase, passcode, pin, key), the stopword list of that file, the linking
    words `is, are, to, for, my, that, =, :`, and the names code matched in this request against the system
-   lists (a user, a network, a device). A word that is a cue word only by the stem rule and is not in the
+   lists (a user, a network, a device); amended 2026-11-24: only the lists that the arguments of the modules read which the router names for the request (its one module, the modules it would ask about, its two best when it declines; `Dialogue::lists_of_request`), so that a cue word in a request does not make ursine read every list of the system and ask for the login before a screen that needs no data of the daemon (a real request about the keyboard layout made 20 reads across 14 modules; it makes none now). A word that is a cue word only by the stem rule and is not in the
    vocabulary is not kept, since a secret can itself hold a stem (`passw0rd`, `pin4821`). Code reads each
    line as words (runs of letters and digits, compared lowercased) and the symbols `=` and `:`; every other
    character is dropped. Three rules decide each word or symbol, in this order:

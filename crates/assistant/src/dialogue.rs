@@ -272,6 +272,15 @@ impl SystemLists for SharedLists {
     }
 }
 
+/// The lists with these keys only; any other list reads as one that cannot be had.
+struct OnlyLists<'l>(&'l dyn SystemLists, &'l BTreeSet<String>);
+
+impl SystemLists for OnlyLists<'_> {
+    fn entries(&self, key: &str) -> Option<Vec<ListEntry>> {
+        self.1.contains(key).then(|| self.0.entries(key)).flatten()
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Opt {
     action: String,
@@ -460,7 +469,39 @@ impl<'a> Dialogue<'a> {
     /// The lines of one request and what the model, the logs and the screen receive of them: the
     /// names the system lists that the lines say are kept.
     fn redact_message(&self, raw: &str) -> crate::secret::Message {
-        crate::secret::redact_message(self.cat, &self.vocab, &self.lists, raw)
+        let keys = self.lists_of_request(&crate::text::split_lines(raw));
+        let only = OnlyLists(&self.lists, &keys);
+        crate::secret::redact_message(self.cat, &self.vocab, &only, raw)
+    }
+
+    /// The system lists a request can need: the ones the arguments of the modules read that the
+    /// router names for its lines (its one module, the modules it would ask about, its two best
+    /// when it declines; none when the request is out of scope), as `analyze` takes them. The
+    /// redaction keeps the listed names of these lists only, so a request that holds a secret
+    /// cue word does not make ursine read every list of the system.
+    fn lists_of_request(&self, lines: &[String]) -> BTreeSet<String> {
+        let mut modules: BTreeSet<String> = BTreeSet::new();
+        for line in lines {
+            let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
+            match router::decide(&ranked, line, self.params.router_threshold, self.params.ask) {
+                Route::Module(m, _) => {
+                    modules.insert(m);
+                }
+                Route::AskModule(ms) => modules.extend(ms),
+                Route::Decline(best)
+                    if self.params.decline == Decline::Choose && best >= self.params.oos_floor =>
+                {
+                    modules.extend(ranked.iter().take(2).map(|r| r.0.clone()));
+                }
+                Route::Decline(_) => {}
+            }
+        }
+        self.cat
+            .actions()
+            .iter()
+            .filter(|a| modules.contains(&a.module))
+            .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+            .collect()
     }
 
     /// The embedding model's identity, part of the identity of the list in force.
