@@ -1046,6 +1046,13 @@ messages, names from scans and lists.
   sentence shown in its place, "No printer is set up." or "The theme is not ready yet: set a wallpaper once."). A read whose refusal
   holds such a part shows its title, that sentence and "Say more to see what ursine answered."; `more` then shows what the daemon
   wrote, sanitized and behind the gutter like every result. Any other refusal is shown as before. The table is data, not code.
+- **"back" goes back one question; a word that stops is a text only in quotes** (added 2026-11-24, fourth round). While a question
+  for a value is open, `back` and `go back` ask the question before again and drop its answer (a question of several steps starts
+  again at its first step); at the first question they cancel the request, as `cancel` does. `stop`, `never mind` and `abort` cancel
+  in every state, as before, except where they are the answer: a hidden value, a choice the question offers, the string of a
+  destructive confirmation, and, where any text is asked (a search text, a comment: an argument with `valid: free`), the word typed
+  in quotes (`"stop"` searches for stop). The question says so in its hint lines: "Say back to answer the question before again."
+  from the second question on, and "To give a word like stop or cancel as the text, type it in quotes." where any text is asked.
 - **Results are framed.** Every line of a result is printed with a fixed gutter prefix the prompts never
   use, and a result never shares a line with a prompt. The confirmation prompt, the numbered options and the
   "do it" words are drawn by code after the result, from a screen state the result cannot write into, and

@@ -968,6 +968,8 @@ pub const UI_KEYS: &[&str] = &[
     "reason_action",
     "hint_optional",
     "hint_cancel",
+    "hint_back",
+    "hint_quoted",
     "hint_list",
     "hint_lines",
     "would_run",

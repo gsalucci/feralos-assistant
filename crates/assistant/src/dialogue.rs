@@ -416,6 +416,9 @@ const STOP_WORDS: [&str; 6] = [
     "abort",
 ];
 
+/// The words among [`STOP_WORDS`] that go back one question where there is one before.
+const BACK_WORDS: [&str; 2] = ["back", "go back"];
+
 /// The characters of a line when the width of the screen is not known.
 pub const SCREEN_COLUMNS: usize = 100;
 
@@ -740,11 +743,45 @@ impl<'a> Dialogue<'a> {
         }
     }
 
+    /// The word inside the quotes, when the message is a word that stops in quotes (`"stop"`)
+    /// and the question now asked takes any text (a search text, a comment).
+    fn quoted_stop_word(&self, raw: &str) -> Option<String> {
+        let (action, arg) = self.fill_arg.as_ref()?;
+        let arg = self.cat.action(action).and_then(|a| a.arg(arg))?;
+        if !matches!(self.mode, Mode::Fill { .. }) || !Form::free_text(arg) {
+            return None;
+        }
+        let t = raw.trim();
+        let inner = ['"', '\'']
+            .iter()
+            .find_map(|q| t.strip_prefix(*q)?.strip_suffix(*q))?;
+        let word = inner.trim().to_lowercase();
+        (STOP_WORDS.contains(&word.as_str()) || is_word(self.cat, inner, "word_cancel"))
+            .then(|| inner.to_string())
+    }
+
     fn message_inner(&mut self, raw: &str, now: u64) -> Reply {
         self.now = now;
+        // "back" goes back one question where one was answered before the one now asked
+        let word = raw.trim().to_lowercase();
+        if let (Mode::Fill { multi }, true) = (&self.mode, self.stops(raw)) {
+            let multi = *multi;
+            if BACK_WORDS.contains(&word.as_str()) {
+                if let Some(screen) = self.form.back(now) {
+                    self.rounds = 0;
+                    return self.after_form(screen, multi, false);
+                }
+            }
+        }
+        // where any text is asked, a word that stops is that text when it is typed in quotes
+        let quoted = self.quoted_stop_word(raw);
         // a word that stops is read as the cancel word, whatever is open
         let cancel = self.cat.say("word_cancel", &[]);
-        let raw = if self.stops(raw) { &cancel } else { raw };
+        let raw = match &quoted {
+            Some(text) => text,
+            None if self.stops(raw) => &cancel,
+            None => raw,
+        };
         if matches!(self.mode, Mode::Idle) {
             if let Some(which) = self.parse_wrong_run(raw) {
                 return self.wrong_run(which, now);

@@ -145,6 +145,8 @@
     "reason_action": "that is no action of the list",
     "hint_optional": "To leave it out, say: {word}.",
     "hint_cancel": "Say cancel to stop, or guided form to pick the action yourself.",
+    "hint_back": "Say back to answer the question before again.",
+    "hint_quoted": "To give a word like stop or cancel as the text, type it in quotes.",
     "hint_list": "Give the numbers or names, separated by commas.",
     "hint_lines": "Type the text line by line. End it with a line that holds only a dot.",
     "would_run": "ursine would run this now:",

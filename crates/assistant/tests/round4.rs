@@ -227,3 +227,57 @@ fn a_known_answer_of_the_daemon_reads_as_a_plain_sentence_and_more_shows_what_it
         "The read failed, nothing to show for: The printers and the default printer\n| ursine refused: permission denied"
     );
 }
+
+// ---- item 8: "back" goes back one question; a word that stops is a text only in quotes
+
+fn log_search() -> Rig {
+    let files = lists(&[("log_list.files", entries(&["messages", "auth.log"]))]);
+    rig_with(json!({"action": "log_search"}), files, r#"{"hits": []}"#)
+}
+
+#[test]
+fn back_asks_the_question_before_again_and_cancels_at_the_first_question() {
+    let mut r = log_search();
+    let q = r.ask("search the logs", "log_search");
+    assert_eq!(q.asked.as_deref(), Some("file"), "{}", q.text);
+    assert!(!q.text.contains("Say back"), "{}", q.text);
+    let q = r.say("auth.log");
+    assert_eq!(q.asked.as_deref(), Some("query"), "{}", q.text);
+    assert!(
+        q.text.contains(
+            "\nSay back to answer the question before again.\nTo give a word like stop or cancel as the text, type it in quotes.\nSay cancel to stop"
+        ),
+        "{}",
+        q.text
+    );
+    // one question back: the file is asked again, and the answer given before is dropped
+    let q = r.say("back");
+    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+    assert_eq!(q.asked.as_deref(), Some("file"), "{}", q.text);
+    assert_eq!(q.call.as_ref().unwrap().args.get("file"), None);
+    let q = r.say("messages");
+    assert_eq!(q.asked.as_deref(), Some("query"), "{}", q.text);
+    // in quotes the word is the text that is searched for
+    let a = r.say("\"stop\"");
+    assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
+    let sent = r.calls.borrow().last().cloned().unwrap();
+    assert_eq!(sent.args.get("file"), Some(&json!("messages")));
+    assert_eq!(sent.args.get("query"), Some(&json!("stop")));
+
+    // at the first question there is nothing to go back to: the request is cancelled
+    let mut r = log_search();
+    r.ask("search the logs", "log_search");
+    let a = r.say("go back");
+    assert_eq!(a.tag, Tag::Cancelled, "{}", a.text);
+    // without quotes the word stops what is open, where a text is asked too
+    let mut r = log_search();
+    r.ask("search the logs", "log_search");
+    r.say("messages");
+    for word in ["stop", "never mind"] {
+        let a = r.say(word);
+        assert_eq!(a.tag, Tag::Cancelled, "{word}: {}", a.text);
+        r.ask("search the logs", "log_search");
+        r.say("messages");
+    }
+    assert!(r.calls.borrow().is_empty());
+}

@@ -650,6 +650,12 @@ impl<'a> Form<'a> {
         crate::catalog::fill_places(&arg.ask, &fills)
     }
 
+    /// A question whose answer is any text of the person (a search text, a comment): the one
+    /// place where a word that stops what is open can be the answer, typed in quotes.
+    pub fn free_text(arg: &ArgInfo) -> bool {
+        matches!(arg.kind, Kind::Text) && arg.valid == Some(Valid::Free) && !arg.secret
+    }
+
     fn field_screen(&self, fill: &Fill, note: Option<String>) -> Screen {
         let a = self.cat.action(&fill.action).expect("action of a fill");
         let arg = a.arg(&fill.asked[fill.idx]).expect("asked argument");
@@ -703,6 +709,12 @@ impl<'a> Form<'a> {
                 "hint_optional",
                 &[("word", &self.cat.say("word_leave_unset", &[]))],
             ));
+        }
+        if fill.idx > 0 {
+            lines.push(self.cat.say("hint_back", &[]));
+        }
+        if Self::free_text(arg) && fill.part == Part::Whole {
+            lines.push(self.cat.say("hint_quoted", &[]));
         }
         lines.push(self.cat.say("hint_cancel", &[]));
         let part = match &fill.part {
@@ -789,6 +801,32 @@ impl<'a> Form<'a> {
                 self.reshow(note)
             }
         }
+    }
+
+    /// One question back: the question before the one now asked is asked again and its answer
+    /// is dropped; a question of several steps starts again at its first step. `None` when the
+    /// first question is the one asked (nothing to go back to) or no question is open.
+    pub fn back(&mut self, now: u64) -> Option<Screen> {
+        let State::Fill(f) = &self.state else {
+            return None;
+        };
+        let mut fill = f.clone();
+        let a = self.cat.action(&fill.action)?;
+        let first_step = matches!(
+            fill.part,
+            Part::Whole | Part::CursorMode | Part::SettingsKey | Part::Which(_)
+        );
+        if first_step {
+            fill.idx = fill.idx.checked_sub(1)?;
+        }
+        // the answer of the question that is asked again, under whichever member of its group
+        let arg = a.arg(&fill.asked[fill.idx])?;
+        fill.args.remove(&arg.name);
+        for member in &arg.one_of {
+            fill.args.remove(member);
+        }
+        self.bad = 0;
+        Some(self.advance(fill, now))
     }
 
     /// The screen of the present state again, with a line above it.
