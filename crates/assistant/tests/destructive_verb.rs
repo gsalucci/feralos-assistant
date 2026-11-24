@@ -409,3 +409,37 @@ fn a_build_without_the_verb_condition_shows_the_look_only_request_as_certain() {
     let order = "run the initramfs rebuild for booster";
     assert_eq!(tag_of(Mutant::None, order), Tag::Confirm);
 }
+
+/// Words that are common in a request that does not order the action; a family holds none of them
+/// (a read-only request such as "what went wrong with the nix profile" must not certify a rollback).
+const NOT_VERB_FORMS: [&str; 12] = [
+    "go", "goes", "going", "went", "free", "freed", "frees", "freeing", "use", "used", "uses",
+    "using",
+];
+
+#[test]
+fn a_family_holds_no_word_that_is_common_in_a_request_that_does_not_order_the_action() {
+    let cat = Catalog::builtin().unwrap();
+    for a in cat.actions() {
+        for w in &a.verb_family {
+            assert!(
+                !NOT_VERB_FORMS.contains(&w.as_str()),
+                "{}: {w:?} is not a verb form of the action",
+                a.name
+            );
+        }
+    }
+}
+
+#[test]
+fn a_read_only_request_with_a_loose_word_does_not_certify_a_rollback() {
+    let r = "what went wrong with the nix profile";
+    let p = format!(
+        "{}\n",
+        serde_json::json!({"module": "packages_nix", "request": r, "answer": {"action": "rollback"}})
+    );
+    for flags in POLICIES {
+        let t = ask_with(flags, &p, &format!("{r}\n"));
+        assert_ne!(t[0].state, "Confirm", "{flags:?}: {}", t[0].text);
+    }
+}
