@@ -37,3 +37,5 @@ number	status	checked at commit	fixing commit	issue	reason
 36	open, not filed	5c26e48	-	-	matching_app_ids unchanged, list includes runtimes (packages_flatpak/mod.rs:204-220)
 37	open, not filed	5c26e48	-	-	diff_closures still passes --to (packages_nix/mod.rs:1226)
 38	open, not filed	5c26e48	-	-	create_snapshot gate is Never (catalogue.rs:932-938), no retention note in action docs
+39	open, not filed	b0cfd73	-	-	validate_niri_config marks read-only but writes a file (catalogue.rs:1055-1062, exec.rs:642-651)
+40	open, not filed	b0cfd73	-	-	list_flatpak runs flatpak uninstall --unused with answer n (packages_flatpak/mod.rs:35, 527-544)
