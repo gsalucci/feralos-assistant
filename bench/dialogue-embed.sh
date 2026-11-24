@@ -20,7 +20,7 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health
 done
 none=$(mktemp)
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$none"' EXIT
-"$ROOT/target/release/evalrun" dialogue embed-record --set dev+unseen --answers "$none" \
+"$ROOT/target/release/evalrun" dialogue embed-record --set dev+unseen+live+live-b --answers "$none" \
   --endpoint "http://127.0.0.1:$port"
 "$ROOT/target/release/evalrun" dialogue embed-recall --set unseen --answers "$none" \
   --endpoint "http://127.0.0.1:$port" > "$ROOT/results/dialogue/embed-recall.md"

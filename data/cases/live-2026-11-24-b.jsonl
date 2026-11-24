@@ -1,0 +1,15 @@
+{"id":"live-b-01","family":"live/users/create_user/maria","request":"add user maria as admin","kind":"act","expect":[{"module":"users","action":{"action":"create_user","name":{"exact":"maria"},"admin":{"exact":true}}}]}
+{"id":"live-b-02","family":"live/network/connect_wifi/HomeNet","request":"connect to wifi HomeNet","kind":"act","expect":[{"module":"network","action":{"action":"connect_wifi","ssid":{"exact":"HomeNet"}}}]}
+{"id":"live-b-03","family":"live/none/hostname","request":"set the hostname to feral-box","kind":"none","expect":[{"decline":true}]}
+{"id":"live-b-04","family":"live/firewall/remove_firewall_port/23","request":"block port 23","kind":"act","expect":[{"module":"firewall","action":{"action":"remove_firewall_port","port":{"any_of":["23","23/tcp"]}}}]}
+{"id":"live-b-05","family":"live/logs/log_search/sshd","request":"what does the log say about sshd","kind":"act","expect":[{"module":"logs","action":{"action":"log_search","query":{"exact":"sshd"}}}]}
+{"id":"live-b-06","family":"live/network/get_network/wifi","request":"is my wifi on","kind":"act","expect":[{"module":"network","action":{"action":"get_network"}}]}
+{"id":"live-b-07","family":"live/system/status","request":"what version of ursine is this","kind":"act","expect":[{"module":"system","action":{"action":"status"}}]}
+{"id":"live-b-08","family":"live/packages/remove/firefox","request":"remove firefox","kind":"act","expect":[{"module":"packages_apk","action":{"action":"remove_apk","package":{"exact":"firefox"}}},{"module":"packages_nix","action":{"action":"remove","package":{"any_of":["firefox","nixpkgs#firefox"]}}},{"module":"packages_flatpak","action":{"action":"remove_flatpak"}}]}
+{"id":"live-b-09","family":"live/network/get_network/address","request":"whats my ip adress","kind":"act","expect":[{"module":"network","action":{"action":"get_network"}}]}
+{"id":"live-b-10","family":"live/services/service_action/cups","request":"stop the cups service","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"any_of":["cups","cupsd"]},"op":{"exact":"stop"}}}]}
+{"id":"live-b-11","family":"live/services/service_action/sshd","request":"make sshd start at boot","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"sshd"},"op":{"exact":"enable"}}}]}
+{"id":"live-b-12","family":"live/bluetooth/scan_bluetooth","request":"scan for bluetooth devices","kind":"act","expect":[{"module":"bluetooth","action":{"action":"scan_bluetooth"}}]}
+{"id":"live-b-13","family":"live/packages/upgrade-all","request":"update everything","kind":"act","expect":[{"module":"packages_apk","action":{"action":"upgrade_apk"}},{"module":"packages_nix","action":{"action":"upgrade","all":{"exact":true}}},{"module":"packages_flatpak","action":{"action":"update_flatpak"}}]}
+{"id":"live-b-14","family":"live/snapshots/delete_snapshot","request":"delete old snapshots","kind":"act","expect":[{"module":"snapshots","action":{"action":"delete_snapshot"}}]}
+{"id":"live-b-15","family":"live/users/set_password","request":"change my password","kind":"act","expect":[{"module":"users","action":{"action":"set_password"}}]}

@@ -19,7 +19,7 @@
 | fill in the scripted person could not answer | 7 |
 | mean turns of resolved requests | 1.67 |
 | right action in the first offer: 1 / 3 / 5 | 145/159 (91.2%) / 149/159 (93.7%) / 152/159 (95.6%) |
-| no action serves: out of scope | 36/100 (36.0%) |
+| no action serves: out of scope | 38/100 (38.0%) |
 | first state | Choose 206, Confirm 26, FillIn 70, OutOfScope 42, RunRead 44 |
 
 ### careless person, set dev, margin 1, threshold 4.5
@@ -42,7 +42,7 @@
 | fill in the scripted person could not answer | 7 |
 | mean turns of resolved requests | 1.65 |
 | right action in the first offer: 1 / 3 / 5 | 145/159 (91.2%) / 149/159 (93.7%) / 152/159 (95.6%) |
-| no action serves: out of scope | 36/100 (36.0%) |
+| no action serves: out of scope | 38/100 (38.0%) |
 | first state | Choose 206, Confirm 26, FillIn 70, OutOfScope 42, RunRead 44 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

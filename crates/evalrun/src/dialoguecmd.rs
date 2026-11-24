@@ -5,7 +5,8 @@
 //! margin-control --answers FILE the stand-in replay that proves the margin gates something
 //! signals --answers FILE        the signal report
 //! router --answers FILE         the router on the unseen wordings
-//! router-cases --answers FILE   the router request by request, development set and threshold half
+//! router-cases --answers FILE [--requests FILE]   the router request by request, development set and
+//!                               threshold half (or the wordings of a file, one per line)
 //! gate BEFORE AFTER             the priority gate on two `sim --json` outputs
 
 use std::cell::RefCell;
@@ -84,17 +85,18 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
                     .filter(|r| s == "unseen" || r.set == s),
             ),
             // the tester's requests of 2026-11-24: an acceptance check, part of no tuning count
-            "live" => reqs.extend(
-                load_dev(&data.join("cases/live-2026-11-24.jsonl"))?
-                    .into_iter()
-                    .map(|r| Req {
-                        set: "live".into(),
-                        ..r
-                    }),
-            ),
+            // (`live`), and those of round three later the same day (`live-b`)
+            "live" | "live-b" => {
+                let file = crate::trainset::LIVE[usize::from(s == "live-b")];
+                reqs.extend(
+                    load_dev(&data.join(file))?
+                        .into_iter()
+                        .map(|r| Req { set: s.into(), ..r }),
+                );
+            }
             other => {
                 return Err(format!(
-                    "unknown set {other}: dev, threshold, heldout, unseen, live"
+                    "unknown set {other}: dev, threshold, heldout, unseen, live, live-b"
                 ))
             }
         }
@@ -943,11 +945,28 @@ fn router_cases(f: &Flags) -> Result<String, String> {
     let sets = f.get("set").unwrap_or("dev+threshold");
     if sets
         .split('+')
-        .any(|s| !["dev", "threshold", "live"].contains(&s))
+        .any(|s| !["dev", "threshold", "live", "live-b"].contains(&s))
     {
-        return Err("router-cases: only dev, threshold and live may be listed".into());
+        return Err("router-cases: only dev, threshold, live and live-b may be listed".into());
     }
     let mut env = load_env(f, sets)?;
+    // any wordings, one per line, in place of a set: for looking at how the router reads a request
+    if let Some(file) = f.get("requests") {
+        env.reqs = std::fs::read_to_string(file)
+            .map_err(|e| format!("{file}: {e}"))?
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .enumerate()
+            .map(|(i, l)| Req {
+                id: format!("line-{}", i + 1),
+                request: l.to_string(),
+                register: String::new(),
+                set: "requests".into(),
+                gold: Gold::NoAction,
+                second: None,
+            })
+            .collect();
+    }
     let descs = router::descriptions(router::STEP1, &env.tools);
     let module_of = |action: &str| {
         env.tools

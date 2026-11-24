@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Record one model's step-two answers for every request of the dialogue measurements (development
-# file and the blind wordings), through the engine at router threshold 0 so that every request
+# file, the blind wordings and the two live files), through the engine at router threshold 0 so that every request
 # reaches the model of its top module. One container, named fa-c2-<tag>, removed at exit.
 # usage: bench/dialogue-record.sh <tag> <model file in /home/moze/Sources/feralos-assistant/models> <port 48730-48739>
 set -euo pipefail
@@ -25,4 +25,8 @@ mkdir -p "$ROOT/results/dialogue"
 "$ROOT/target/release/evalrun" dialogue sim --set live --threshold 0 --person careful \
   --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
   > "$ROOT/results/dialogue/$tag-record-live.log"
+# and those of round three (live-b), the same way
+"$ROOT/target/release/evalrun" dialogue sim --set live-b --threshold 0 --person careful \
+  --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
+  > "$ROOT/results/dialogue/$tag-record-live-b.log"
 tail -3 "$ROOT/results/dialogue/$tag-record.log"

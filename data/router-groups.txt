@@ -10,6 +10,9 @@
 packages_apk: apk apks alpine apkindex
 packages_flatpak: flatpak flatpaks flathub remote ~reverse-domain
 packages_nix: nix nixpkgs nixos flake flakes profile generation generations closure channel registry ~flake-reference
+# Verbs that say what to do, not to what. When no other word of the request is a word of any module,
+# they count for the modules of this group only: the thing is then a name no word list holds, a package.
+~alone: install uninstall remove delete erase purge upgrade update check add get rid
 [wireless]
 network: wifi wi fi ssid ethernet vpn lan dhcp ipv4 dns gateway network
 bluetooth: bluetooth pair paired pairing headphones headset earbuds airpods speaker keyboard mouse controller gamepad ~device-address

@@ -359,15 +359,17 @@ fn the_diagnosis_never_takes_the_held_out_half() {
     assert!(reqs.iter().any(|r| r.set == "threshold"));
 }
 
-/// The live requests of 2026-11-24 are an acceptance check: each is inside both guards, so the
+/// The live requests of 2026-11-24 (both files) are an acceptance check: each is inside both guards, so the
 /// two tests above hold for them too (compared by hash).
 #[test]
 fn the_live_requests_are_guarded() {
-    let live = evalrun::dialogue::load_dev(std::path::Path::new(
-        "../../data/cases/live-2026-11-24.jsonl",
-    ))
-    .unwrap();
-    assert!(live.len() >= 20, "{} live requests", live.len());
+    let live: Vec<_> = evalrun::trainset::LIVE
+        .iter()
+        .flat_map(|f| {
+            evalrun::dialogue::load_dev(&std::path::Path::new("../../data").join(f)).unwrap()
+        })
+        .collect();
+    assert_eq!(live.len(), 22 + 15, "both live files");
     let (hashes, runs) = (forbidden_hashes().unwrap(), forbidden_runs().unwrap());
     for r in &live {
         assert!(hashes.contains(&evalrun::trainset::request_hash(&r.request)));

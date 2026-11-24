@@ -191,7 +191,7 @@ fn two_unsuccessful_rounds_offer_the_guided_form_and_cancel_ends_the_request() {
     let t = ask(
         p,
         Some(lists),
-        "remove the alpine package\n1\nnever mind\nzzz\n",
+        "remove the alpine package\n1\nno idea\nzzz\n",
     );
     assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
     assert_eq!(t[2].state, "FillIn");
@@ -232,7 +232,7 @@ fn a_destructive_change_accepts_only_its_typed_string() {
 }
 
 #[test]
-fn install_ripgrep_is_a_choice_among_the_three_package_modules_in_module_order() {
+fn install_ripgrep_is_a_choice_of_one_line_for_each_package_module() {
     let p = r#"{"module":"packages_apk","request":"install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
 {"module":"packages_flatpak","request":"install ripgrep","answer":{"action":"install_flatpak","app_id":"ripgrep","system":true}}
 {"module":"packages_nix","request":"install ripgrep","answer":{"action":"install","package":"ripgrep"}}
@@ -240,10 +240,11 @@ fn install_ripgrep_is_a_choice_among_the_three_package_modules_in_module_order()
     let t = ask(p, Some(LISTS), "install ripgrep\n");
     assert_eq!(t[0].state, "Choose");
     let lines: Vec<&str> = t[0].text.lines().filter(|l| l.contains(". ")).collect();
-    assert_eq!(lines.len(), 5, "{}", t[0].text);
-    assert!(
-        lines[0].contains("Alpine") && lines[1].contains("Flatpak") && lines[2].contains("Nix")
-    );
+    // the which-module question: the three answers and nothing else (tests/which_module.rs)
+    assert_eq!(lines.len(), 3, "{}", t[0].text);
+    for word in ["Alpine", "Flatpak", "Nix"] {
+        assert!(lines.iter().any(|l| l.contains(word)), "{lines:?}");
+    }
     assert_eq!(calls(&t), 0);
 }
 

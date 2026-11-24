@@ -1348,6 +1348,29 @@ impl<'a> Dialogue<'a> {
             self.check_unavailable = true;
         }
         let mut list = build_list(cat, &self.scorer, &req, &tops, &idx, &emb);
+        // the which-module question is one line for each module of the family, and nothing
+        // else. First the module where the system lists a name the request says (the package is
+        // installed there: the lists are already read for the redaction), then by the embedding
+        // reading of the answers, then by the router's score (the order of `tops`).
+        if matches!(route, Route::AskModule(_)) && idx.iter().any(Option::is_some) {
+            let listed = |i: usize, args: &Args| {
+                let a = &cat.actions()[i];
+                let sent = evaluate(cat, a, args, shown, &self.lists).sent;
+                a.args
+                    .iter()
+                    .any(|x| x.list.is_some() && sent.contains_key(&x.name))
+            };
+            let place = |i: usize| emb.iter().position(|&e| e == i).unwrap_or(usize::MAX);
+            let mut lines: Vec<&(usize, Args)> = answers.iter().flatten().collect();
+            lines.sort_by_key(|(i, args)| (!listed(*i, args), place(*i)));
+            list = lines.iter().map(|x| x.0).collect();
+            // a module the model has no answer for keeps its line, the code's best reading of it,
+            // after the answers: the person may mean it all the same
+            for (m, answer) in tops.iter().zip(&idx) {
+                let best = self.scorer.ranked(cat, m, &req).first().copied();
+                list.extend(best.filter(|b| answer.is_none() && !list.contains(b)));
+            }
+        }
         // a destructive action the request has no word of the verb family of, and that the model
         // did not answer, goes after the other options (the order is kept otherwise): a question
         // about a disk does not open with "Delete partition"

@@ -207,6 +207,82 @@ fn synonyms(module: &str) -> &'static str {
         .unwrap_or("")
 }
 
+/// A word of a module that the request uses in another sense: a line `module -word: phrase, phrase`
+/// of the synonyms file (the word is not counted for the module when the request holds one of the
+/// phrases, `zone` of the firewall inside `time zone`), or `module +word: word word` (the word is
+/// counted for the module only when the request holds one of these words too, `service` of the
+/// firewall next to `port` or `allow`).
+struct Sense {
+    module: &'static str,
+    /// The stemmed word.
+    word: String,
+    /// `-`: the phrases block the word; `+`: the word needs one of them.
+    blocks: bool,
+    /// Each phrase as stemmed terms.
+    phrases: Vec<Vec<String>>,
+}
+
+fn senses() -> Vec<Sense> {
+    SYNONYMS
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once(": "))
+        .filter_map(|(head, rest)| {
+            let (module, word) = head.split_once(' ')?;
+            let blocks = word.starts_with('-');
+            let word = terms(word.strip_prefix(['-', '+'])?).pop()?;
+            let phrases = if blocks {
+                rest.split(',').map(terms).collect()
+            } else {
+                terms(rest).into_iter().map(|t| vec![t]).collect()
+            };
+            Some(Sense {
+                module,
+                word,
+                blocks,
+                phrases,
+            })
+        })
+        .collect()
+}
+
+/// Is `word` of the request (its terms in `query`) left out of the score of `module`?
+fn other_sense(senses: &[Sense], module: &str, word: &str, query: &[String]) -> bool {
+    senses
+        .iter()
+        .filter(|s| s.module == module && s.word == word)
+        .any(|s| {
+            let held = s
+                .phrases
+                .iter()
+                .any(|p| !p.is_empty() && query.windows(p.len()).any(|w| w == p.as_slice()));
+            held == s.blocks
+        })
+}
+
+/// The verbs that say what to do but not to what (`~alone:` lines of the groups file), each list
+/// with the modules of its group: when no other word of a request is a word of any module, such a
+/// verb counts for these modules only (`remove firefox` is about a package, although nine modules
+/// remove something).
+fn alone_verbs() -> Vec<(Vec<&'static str>, Vec<String>)> {
+    let mut out: Vec<(Vec<&'static str>, Vec<String>)> = Vec::new();
+    let mut members: Vec<&'static str> = Vec::new();
+    for line in GROUPS
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        if line.starts_with('[') {
+            members.clear();
+        } else if let Some(words) = line.strip_prefix("~alone: ") {
+            out.push((members.clone(), terms(words)));
+        } else if let Some((module, _)) = line.split_once(": ") {
+            members.push(module);
+        }
+    }
+    out
+}
+
 fn module_text(tools: &ToolList, descs: &[(String, String)], module: &str, text: Text) -> String {
     let mut out = descs
         .iter()
@@ -265,11 +341,25 @@ pub fn rank(
             .collect::<Vec<_>>()
             .join(" "),
     );
+    let senses = senses();
+    // the modules a verb that stands alone counts for: the request has such a verb, and none of
+    // its other words is a word of any module (in the sense that module has it)
+    let only: Option<Vec<&str>> = alone_verbs().into_iter().find_map(|(members, verbs)| {
+        let (alone, rest): (Vec<&String>, Vec<&String>) =
+            query.iter().partition(|q| verbs.contains(q));
+        let named = |q: &&String| {
+            docs.iter()
+                .any(|(m, d)| d.contains(*q) && !other_sense(&senses, m, q, &query))
+        };
+        (!alone.is_empty() && !rest.into_iter().any(|q| named(&q))).then_some(members)
+    });
     let mut scored: Vec<(String, f64)> = docs
         .iter()
         .map(|(m, d)| {
             let score = query
                 .iter()
+                .filter(|q| !other_sense(&senses, m, q, &query))
+                .filter(|_| only.as_ref().is_none_or(|ms| ms.contains(&m.as_str())))
                 .map(|q| {
                     let tf = d.iter().filter(|t| *t == q).count() as f64;
                     let df = df.get(q.as_str()).copied().unwrap_or(0.0);
@@ -307,7 +397,7 @@ pub fn groups() -> Vec<Vec<Member>> {
     for line in GROUPS
         .lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("~alone:"))
     {
         if line.starts_with('[') {
             out.push(Vec::new());
@@ -598,6 +688,122 @@ mod tests {
         // under the floor of the rule nothing is picked
         let low = ranked(&[("packages_apk", 0.9), ("packages_flatpak", 0.8)]);
         assert_eq!(cued_member(RULE, &low, request), None);
+    }
+
+    fn route(request: &str) -> Route {
+        let tools = crate::catalog::builtin_tools();
+        let descs = super::descriptions(STEP1, &tools);
+        decide(
+            &rank(&tools, &descs, request, Text::Full),
+            request,
+            4.5,
+            RULE,
+        )
+    }
+
+    fn score(request: &str, module: &str) -> f64 {
+        let tools = crate::catalog::builtin_tools();
+        let descs = super::descriptions(STEP1, &tools);
+        let ranked = rank(&tools, &descs, request, Text::Full);
+        ranked.iter().find(|r| r.0 == module).unwrap().1
+    }
+
+    fn packages() -> Route {
+        Route::AskModule(vec![
+            "packages_apk".into(),
+            "packages_flatpak".into(),
+            "packages_nix".into(),
+        ])
+    }
+
+    /// `zone` is a word of the firewall, `time zone` is not a firewall matter; `mode` is a word of
+    /// AppArmor, `dark mode` is the theme. A tester asked for the time zone and was offered five
+    /// firewall actions.
+    #[test]
+    fn a_word_inside_a_phrase_of_another_sense_scores_nothing() {
+        assert_eq!(score("what time zone am I in", "firewall"), 0.0);
+        assert!(matches!(route("what time zone am I in"), Route::Decline(s) if s == 0.0));
+        assert!(score("which zone is the default one", "firewall") > 3.0);
+        assert!(
+            matches!(route("make public the default firewall zone"), Route::Module(m, _) if m == "firewall")
+        );
+        assert!(matches!(route("switch to dark mode"), Route::Module(m, _) if m == "theming"));
+        assert!(
+            score("set the profile to complain mode", "apparmor") > score("dark mode", "apparmor")
+        );
+        // the phrase is matched on the stemmed words, in their order
+        assert_eq!(score("time zones", "firewall"), 0.0);
+        assert!(score("zone time", "firewall") > 0.0);
+    }
+
+    /// `service` belongs to the firewall only next to a firewall word: alone it is a system
+    /// service. `what services failed?` was declined, the two modules 0.11 apart.
+    #[test]
+    fn a_word_counts_for_a_module_only_in_company() {
+        assert!(matches!(route("what services failed?"), Route::Module(m, _) if m == "services"));
+        assert_eq!(score("the sshd service", "firewall"), 0.0);
+        assert!(score("the sshd service", "services") > 0.0);
+        assert!(matches!(route("allow the http service"), Route::Module(m, _) if m == "firewall"));
+        assert!(score("allow the http service", "firewall") > score("allow http", "firewall"));
+        // a generic verb of the wireless modules needs their thing: nothing serves the volume
+        assert!(matches!(route("turn up the volume"), Route::Decline(_)));
+        assert!(matches!(
+            route("turn the wireless off"),
+            Route::AskModule(_)
+        ));
+    }
+
+    /// A verb that many modules share and a name no word list holds: the request is about a
+    /// package, and which package manager is the question. `remove firefox` and `update
+    /// everything` were declined with "ursine has no action for that".
+    #[test]
+    fn a_verb_alone_counts_for_its_family_only() {
+        for request in [
+            "remove firefox",
+            "delete firefox",
+            "get rid of firefox",
+            "update everything",
+            "update firefox",
+            "check for updates",
+            "are there any updates",
+            "uninstall firefox",
+            "upgrade all packages",
+        ] {
+            assert_eq!(route(request), packages(), "{request}");
+        }
+        assert_eq!(score("remove firefox", "scanners"), 0.0);
+        // another word of the request names a module: the verb counts everywhere, as before
+        assert!(score("remove the scanner", "scanners") > 5.0);
+        assert!(matches!(route("delete old snapshots"), Route::Module(m, _) if m == "snapshots"));
+        assert!(
+            matches!(route("remove the printer office"), Route::Module(m, _) if m == "printers")
+        );
+        // a cue of one member still decides inside the family
+        assert!(
+            matches!(route("remove org.mozilla.firefox"), Route::Module(m, _) if m == "packages_flatpak")
+        );
+        // no verb of the list: nothing is asked
+        assert!(matches!(route("firefox"), Route::Decline(_)));
+    }
+
+    /// Everyday wordings a tester typed on a real machine and saw declined.
+    #[test]
+    fn everyday_wordings_reach_their_module() {
+        for (request, module) in [
+            ("whats my ip adress", "network"),
+            ("show my ip address", "network"),
+            ("what version of ursine is this", "system"),
+            ("what services failed?", "services"),
+            ("keyboard layout", "niri"),
+            ("how full is my drive", "disks"),
+            ("dark mode", "theming"),
+        ] {
+            assert!(
+                matches!(route(request), Route::Module(ref m, _) if m == module),
+                "{request}: {:?}",
+                route(request)
+            );
+        }
     }
 
     /// The pairs of a hardware address are not words of the request.

@@ -225,8 +225,11 @@ fn root() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
-/// The live requests of 2026-11-24: an acceptance check, so never trained on.
-const LIVE: &str = "cases/live-2026-11-24.jsonl";
+/// The live requests of 2026-11-24 (both rounds of the tester): acceptance checks, so never trained on.
+pub const LIVE: [&str; 2] = [
+    "cases/live-2026-11-24.jsonl",
+    "cases/live-2026-11-24-b.jsonl",
+];
 
 /// Every request the set may not hold or share a run of words with: `dev`, the live requests and
 /// both halves of the blind wordings. Private: only hashes leave this file. The frozen
@@ -234,7 +237,9 @@ const LIVE: &str = "cases/live-2026-11-24.jsonl";
 fn guarded_requests() -> Result<Vec<String>, String> {
     let data = root().join("data");
     let mut reqs = crate::dialogue::load_dev(&data.join("cases/dev.jsonl"))?;
-    reqs.extend(crate::dialogue::load_dev(&data.join(LIVE))?);
+    for live in LIVE {
+        reqs.extend(crate::dialogue::load_dev(&data.join(live))?);
+    }
     reqs.extend(crate::dialogue::load_unseen(&data.join("unseen"))?);
     Ok(reqs.into_iter().map(|r| r.request).collect())
 }

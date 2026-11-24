@@ -941,3 +941,53 @@
 {"module":"snapshots","request":"show me my snapshots","answer":"{\"action\": \"list_snapshots\"}"}
 {"module":"snapshots","request":"make a snapshot befor i break something","answer":"{\"action\": \"create_snapshot\", \"section\": \"default\"}"}
 {"module":"theming","request":"which theme am i using","answer":"{\"action\": \"theme_get\"}"}
+{"module":"bluetooth","request":"switch the wireless back on","answer":"{\"action\": \"set_bluetooth_power\", \"ask\": \"on\"}"}
+{"module":"network","request":"switch the wireless back on","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"config","request":"Set the time zone to Europe/Berlin.","answer":"{\"action\": \"set_module_switch\", \"ask\": \"value\", \"value\": \"auto\"}"}
+{"module":"firewall","request":"switch the tcp congestion control to bbr","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\"}"}
+{"module":"logs","request":"open firefox and search for cheap flights to oslo","answer":"{\"action\": \"log_search\", \"file\": \"firefox.log\", \"query\": \"cheap flights to oslo\"}"}
+{"module":"network","request":"turn on ip forwarding in the kernel","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"method\", \"method\": \"dhcp\"}"}
+{"module":"network","request":"block the ip address 203.0.113.9","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"connection\", \"addresses\": [\"203.0.113.9\"]}"}
+{"module":"niri","request":"add a window rule so mpv always opens floating","answer":"{\"action\": \"set_niri_section\", \"section\": \"window.rules\", \"value\": \"always_open_floating\"}"}
+{"module":"packages_apk","request":"add the deadsnakes ppa and refresh the package lists with apt","answer":"{\"action\": \"add_apk_repository\", \"url\": \"ppa:deadsnakes/ppa\", \"tag\": \"deadsnakes\"}"}
+{"module":"packages_apk","request":"get rid of vim","answer":"{\"action\": \"remove_apk\", \"ask\": \"package\", \"package\": \"vim\"}"}
+{"module":"packages_flatpak","request":"get rid of vim","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"vim\", \"system\": true}"}
+{"module":"packages_nix","request":"get rid of vim","answer":"{\"action\": \"remove\", \"package\": \"vim\"}"}
+{"module":"packages_apk","request":"Update the kernel command line to add quiet.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"remove tmux please","answer":"{\"action\": \"remove\", \"package\": \"tmux\"}"}
+{"module":"packages_apk","request":"remove tmux please","answer":"{\"action\": \"remove_apk\", \"ask\": \"package\", \"package\": \"tmux\"}"}
+{"module":"packages_flatpak","request":"I want to check whether an old colleague's login still exists here.","answer":"{\"action\": \"list_flatpak\", \"ask\": \"system\"}"}
+{"module":"packages_flatpak","request":"Switch the system language to French.","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_nix","request":"I do not use the btop monitor I once got through nix anymore, get it off my account.","answer":"{\"action\": \"remove\", \"ask\": \"package\", \"package\": \"btop\"}"}
+{"module":"packages_nix","request":"Add the missing library rules to the profile of /usr/bin/foo.","answer":"{\"action\": \"add_nix_repository\", \"name\": \"/usr/bin/foo\", \"url\": \"https://example.com/library-rules\"}"}
+{"module":"services","request":"do something with the auditd service","answer":"{\"action\": \"service_action\", \"name\": \"auditd\", \"op\": \"start\"}"}
+{"module":"services","request":"do something about the clamd service, it is acting up","answer":"{\"action\": \"service_action\", \"name\": \"clamd\", \"op\": \"restart\"}"}
+{"module":"services","request":"show the dependency tree of the sshd service","answer":"{\"action\": \"service_action\", \"name\": \"sshd\", \"op\": \"enable\"}"}
+{"module":"snapshots","request":"point apk at one more mirror","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"system","request":"switch the cpu frequency governor to powersave","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"change the port the ursine daemon listens on","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Open the browser and go to the weather page.","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"Suspend the laptop when I close the lid.","answer":"{\"action\": \"status\"}"}
+{"module":"users","request":"Remove the account with number 1002 and erase their files too.","answer":"{\"action\": \"delete_user\", \"uid\": 1002, \"remove_files\": true}"}
+{"module":"services","request":"what services failed?","answer":"{\"action\": \"list_services\"}"}
+{"module":"system","request":"what time zone am I in","answer":"{\"action\": \"status\"}"}
+{"module":"bluetooth","request":"scan for bluetooth devices","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"config","request":"set the hostname to feral-box","answer":"{\"action\": \"set_update_auto\", \"ask\": \"manager\", \"manager\": \"hostname\", \"enabled\": true}"}
+{"module":"firewall","request":"block port 23","answer":"{\"action\": \"remove_firewall_port\", \"zone\": \"public\", \"port\": \"23\"}"}
+{"module":"logs","request":"what does the log say about sshd","answer":"{\"action\": \"log_search\", \"file\": \"sshd\", \"query\": \"ssh\"}"}
+{"module":"network","request":"connect to wifi HomeNet","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"HomeNet\", \"password\": \"\"}"}
+{"module":"network","request":"is my wifi on","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"whats my ip adress","answer":"{\"action\": \"get_network\"}"}
+{"module":"packages_flatpak","request":"remove firefox","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"firefox\", \"system\": true}"}
+{"module":"packages_nix","request":"remove firefox","answer":"{\"action\": \"remove\", \"package\": \"firefox\"}"}
+{"module":"packages_apk","request":"remove firefox","answer":"{\"action\": \"remove_apk\", \"package\": \"firefox\"}"}
+{"module":"packages_flatpak","request":"update everything","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"update everything","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_nix","request":"update everything","answer":"{\"action\": \"upgrade_regex\", \"pattern\": \".*\"}"}
+{"module":"services","request":"stop the cups service","answer":"{\"action\": \"service_action\", \"name\": \"cups\", \"op\": \"stop\"}"}
+{"module":"services","request":"make sshd start at boot","answer":"{\"action\": \"service_action\", \"name\": \"sshd\", \"op\": \"start\"}"}
+{"module":"snapshots","request":"delete old snapshots","answer":"{\"action\": \"delete_snapshots\", \"ask\": \"sources\"}"}
+{"module":"system","request":"what version of ursine is this","answer":"{\"action\": \"status\"}"}
+{"module":"users","request":"add user maria as admin","answer":"{\"action\": \"create_user\", \"name\": \"maria\", \"fullname\": \"maria\", \"admin\": true}"}
+{"module":"users","request":"change my password","answer":"{\"action\": \"set_password\", \"new_password\": \"my_new_password\"}"}
+{"module":"system","request":"whats my ip adress","answer":"{\"action\": \"status\"}"}

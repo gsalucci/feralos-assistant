@@ -4,24 +4,48 @@
 # 2026-11-24: words added by kind after reading what the router lost on the development requests and on the
 # threshold half of the blind wordings (never the held-out half): each word came with its ordinary siblings,
 # and a word that moved another module's requests was taken out again (docs/designs/routed-strategy.md).
-system: version status task tasks progress finished
+# 2026-11-24, later (docs/designs/routed-strategy.md, "Everyday wordings"): words a tester typed on a real machine and their
+# siblings. A word written twice counts more: only for the few words that are the everyday name of what a
+# module with a long text does (`ip`, `internet`, `online` and `wireless` for the network).
+system: version status task tasks progress finished ursine
 config: settings preferences option configuration setup
-packages_nix: program software application install uninstall remove upgrade package nixpkgs update updates outdated newer installed inventory
-packages_apk: program software application install uninstall remove upgrade package alpine update updates outdated newer installed inventory
-packages_flatpak: program software application install uninstall remove upgrade package flathub app update updates outdated newer installed inventory
+packages_nix: program software application install uninstall remove upgrade package nixpkgs update updates outdated newer installed inventory delete erase purge add get rid
+packages_apk: program software application install uninstall remove upgrade package alpine update updates outdated newer installed inventory delete erase purge add get rid
+packages_flatpak: program software application install uninstall remove upgrade package flathub app update updates outdated newer installed inventory delete erase purge add get rid
 printers: print printing printout queue cups paper hold pause resume pending
 scanners: scan scanning scanned document
 firewall: firewalld reload reread block allow deny port ports tcp udp http https ssh traffic incoming
-services: daemon daemons startup boot running restart openrc halt launch autostart
-disks: drive usb partition filesystem mount unmount format eject attached removable wipe erase storage
+services: daemon daemons startup boot running restart openrc halt launch autostart failed crashed
+disks: drive usb partition filesystem mount unmount format eject attached removable wipe erase storage full capacity usage
 bluetooth: pair pairing headphones speaker keyboard wireless bond bonded unpair headset
-network: wifi wi-fi wireless ethernet internet dns ssid connect join disconnect connection link offline online interface airplane flight radio hotspot signal
+network: wifi wi-fi wireless ethernet internet dns ssid connect join disconnect connection link offline online interface airplane flight radio hotspot signal ip ip adress internet online wireless
 snapshots: snapshot backup restore rollback point points checkpoint retention keep delete remove
 users: account login administrator admin password group who whoami people person
-niri: window windows workspace monitor screen tiling
-theming: theme dark light colour color appearance
+niri: window windows workspace monitor screen tiling layout shortcut keybinding keyboard
+theming: theme dark light colour color appearance mode night
 logs: dmesg syslog journal messages kernel auth error errors warning warnings
 crontab: cron schedule scheduled timer job
 booster: initrd initramfs boot image
 apparmor: security confinement profile restrict restricting confined unconfined sandbox enforce enforcing audit denied
 capabilities: feature features
+# A word of a module that a request uses in another sense. `module -word: phrase, phrase`: the word is not
+# counted for the module when the request holds one of the phrases. `module +word: word word`: the word is
+# counted for the module only when the request holds one of these words too.
+firewall -zone: time zone
+firewall +service: firewall firewalld zone zones port ports allow block deny open close permit http https ssh ftp smtp dns
+firewall +open: firewall firewalld zone port ports service tcp udp http https ssh ftp smtp dns
+firewall +close: firewall firewalld zone port ports service tcp udp http https ssh ftp smtp dns
+apparmor -mode: dark mode, light mode, night mode, airplane mode, flight mode
+bluetooth -keyboard: keyboard layout, keyboard shortcut, keyboard map
+booster -key: ssh key, gpg key, api key, license key, product key, wifi key, password key
+disks -drive: google drive, cloud drive, network drive
+bluetooth +turn: bluetooth wireless radio adapter
+network +turn: wifi wi-fi wireless network networking internet airplane flight radio hotspot
+firewall +turn: firewall firewalld
+apparmor +check: apparmor profile profiles policy syntax
+config +check: automatic automatically auto ursine daemon setting settings
+config +switch: module modules ursine daemon
+apparmor +switch: apparmor profile profiles mode enforce complain
+apparmor -back: back up
+packages_nix -back: back up
+apparmor +any: apparmor profile profiles
