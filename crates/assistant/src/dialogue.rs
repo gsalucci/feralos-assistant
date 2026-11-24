@@ -420,6 +420,9 @@ const STOP_WORDS: [&str; 6] = [
     "abort",
 ];
 
+/// Lines of a question around its list that the page of a result does not have (`set_screen`).
+const FORM_LINES: usize = 4;
+
 /// The words among [`STOP_WORDS`] that go back one question where there is one before.
 const BACK_WORDS: [&str; 2] = ["back", "go back"];
 
@@ -683,7 +686,10 @@ impl<'a> Dialogue<'a> {
     pub fn set_screen(&mut self, lines: usize, columns: usize) {
         self.page = lines.max(1);
         self.width = columns.max(20);
-        self.form.set_page(self.page);
+        // around the list of a question stand the rule, the question, the line about the rest
+        // of the list and up to three lines of hints: the list takes what is left of the screen
+        self.form
+            .set_page(self.page.saturating_sub(FORM_LINES).max(3));
     }
 
     /// The local time of the person, in seconds east of Greenwich; without this call a time of

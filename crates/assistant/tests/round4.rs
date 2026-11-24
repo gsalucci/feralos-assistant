@@ -746,3 +746,25 @@ fn a_word_that_matches_entries_narrows_the_last_result_and_another_is_a_new_requ
         later.text
     );
 }
+
+#[test]
+fn a_page_of_the_list_of_a_question_fits_the_terminal_too() {
+    let names: Vec<String> = (1..=50).map(|i| format!("dinit/unit{i}.log")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    for (rows, columns) in [(24, 80), (15, 60)] {
+        let files = lists(&[("log_list.files", entries(&names))]);
+        let mut r = rig_with(json!({"action": "log_search"}), files, "{}");
+        r.d.set_screen(rows - 4, columns);
+        r.ask("search the logs", "log_search");
+        for answer in ["list", "more", "nothing like this", "more"] {
+            let page = r.say(answer);
+            assert_eq!(page.tag, Tag::FillIn, "{}", page.text);
+            let used = rows_on_screen(&page.text, columns);
+            assert!(
+                used <= rows,
+                "{rows} by {columns}: {used} rows\n{}",
+                page.text
+            );
+        }
+    }
+}
