@@ -67,8 +67,9 @@ report. The sections on prompt injection are not touched.
   which is the case today, `destructive_only` behaves for every non-destructive change exactly as `every_change`
   does: it is confirmed.** The two values differ only once the list holds an action (see `runs_unconfirmed` below).
 - **Destructive set**: the 46 actions ursine marks destructive in `data/tools.json`, plus any action named in
-  the additions file of "Dangerous but not marked" (empty until the owner decides). Every rule below that says
-  "destructive" means this set; every test that ran over the 46 runs over the set.
+  the two entries of the additions file of "Dangerous but not marked" (`data/destructive-additions.json`: `firewall.reload_firewall` and
+  `users.set_groups`, decision of the owner, 2026-11-23), so the set holds 48. Every rule below that says
+  "destructive" means this set of 48; every test that ran over the 46 runs over the 48.
 - **`runs_unconfirmed`**, a per-action data switch. Under `destructive_only`, an action that changes the system
   and is not in the destructive set runs without confirmation only when its single candidate is certain and the
   action is on the list in `data/runs-unconfirmed.json`. That file is produced by a command of the evaluation
@@ -174,8 +175,8 @@ another `data/paste-markers.json`, another build of the program or another `data
   unreadable file means every read is confirmed, the safe side) for a read found to have an effect a person would
   notice. A read on that list goes to "Confirm a change" with the plain "do it", under every policy; it is
   never in the destructive set. **Rule for filling the list:** an action whose handler, when the request is carried out as intended, writes, changes or
-  deletes a file or a stored setting, or starts a device or a program that does, goes on it. Two things are not counted, and the
-  table names each: the daemon's own housekeeping of its expired job logs, which every call of a job action performs
+  deletes a file or a stored setting, or starts a device or a program that does, goes on it. Three things are not counted, and the
+  table names each: the caches that an external tool fills for itself while it answers a read (`nix search`, `flatpak remote-ls`, the six-action row of nix and flatpak reads, no), only the person's own files and settings count; the daemon's own housekeeping of its expired job logs, which every call of a job action performs
   whatever the request (`job_output`, no), and a command that is started with its answer fixed to refuse, so that nothing
   is removed (`list_flatpak`, no). The list is fixed by a test that names its entries (today only `validate_niri_config`),
   so a builder cannot add or leave out an entry by reading the rule differently. `scan_bluetooth` does not (owner decision, 2026-11-24): it follows ursine's
@@ -200,7 +201,7 @@ another `data/paste-markers.json`, another build of the program or another `data
   | 6: `apparmor_check`, `apparmor_unconfined`, `apparmor_features_abi`, `apparmor_decode`, `apparmor_easyprof_list`, `apparmor_status` | `apparmor_parser -d <path>` (ursine's own spec: syntax only, never loads, `vendor/ursine/docs/specs/SPEC-apparmor.md:19`; not run here), `aa-unconfined`, `aa-features-abi --extract`, `aa-decode`, `aa-easyprof --list-*`, `aa-status` (`modules/apparmor.rs:112-259`) | print only | no |
   | 16: `status`, `get_config`, `capabilities.list`, `get_btrbk_config`, `get_niri_config`, `theme_detect`, `theme_get`, `log_list`, `log_read`, `log_search`, `apparmor_profile_get`, `booster_config_get`, `list_users`, `list_groups`, `list_apk_repositories`, `crontab_get` | read a file or the daemon's state; the only programs are `crontab -u <user> -l`, `niri --version` and `apk info -e kernel-hooks` (`modules/crontab.rs:105-120`, `modules/niri/mod.rs:86-99`, `modules/booster.rs:557-565`) | read only | no |
   | 16: `list_apk`, `search_apk`, `list_printers`, `printer_jobs`, `list_scanners`, `get_scanner_config`, `get_network`, `get_bluetooth`, `list_disks`, `list_services`, `get_firewall`, `list_snapshots`, `stats`, `list_nix_repositories`, `generations`, `list_flatpak_remotes` | the listing command of each module's tool (`scanimage -L` probes the scanners, `modules/scanners/mod.rs:84`) | read only | no |
-  | 6: `search` (nix), `list_installed`, `list_nix_updates`, `list_flatpak_updates`, `search_flatpak`, `get_flatpak_info` | `nix search`, `nix profile list` with `nix eval` of descriptions, `flatpak remote-ls --updates`, `flatpak search`, `flatpak remote-info` (`modules/packages_nix/mod.rs:996-1043`, `1188`; `modules/packages_flatpak/mod.rs:235-263`, `296-306`, `431-445`) | ursine writes nothing; the tools may fill their own caches and fetch over the network (unverified: not run) | no |
+  | 6: `search` (nix), `list_installed`, `list_nix_updates`, `list_flatpak_updates`, `search_flatpak`, `get_flatpak_info` | `nix search`, `nix profile list` with `nix eval` of descriptions, `flatpak remote-ls --updates`, `flatpak search`, `flatpak remote-info` (`modules/packages_nix/mod.rs:996-1043`, `1188`; `modules/packages_flatpak/mod.rs:235-263`, `296-306`, `431-445`) | ursine writes nothing; the tools may fill their own caches and fetch over the network, which the rule does not count (unverified: not run) | no |
 
   The rows hold 8 + 6 + 16 + 16 + 6 = 52 actions, the 52 read-only actions of `data/tools.json` (a test counts them
   against the file). Result: the one read-only action whose handler writes a file is `validate_niri_config`, so the
@@ -404,8 +405,8 @@ Every request ends in exactly one of five states. All of them are decided in cod
   "Prompt injection", item 7) is bound the same way. Tests: "not this" and "rephrase" each leave zero calls
   at ursine's socket; two "do it" in a row give one call; a "do it" after any other message, after 120
   seconds, or after the listed user it names was removed gives zero calls.
-- **Stronger confirmation, for each action of the destructive set** (the 46 ursine marks destructive, and any
-  addition of "Dangerous but not marked"; decided from ursine's marking and that data file, never from the
+- **Stronger confirmation, for each action of the destructive set** (the 46 ursine marks destructive, and the two
+  additions of "Dangerous but not marked", 48 in all; decided from ursine's marking and that data file, never from the
   model; the same under both policy values, and the only confirmation under `destructive_only` that is not
   skipped by any list). The screen says in words that the change cannot be undone (for an addition: that it can
   lock the person out or is hard to undo), and the person
@@ -1075,7 +1076,7 @@ below are destructive). Under `destructive_only` the other changing
 actions are confirmed only when unlisted, so a non-destructive action whose effect can lock the person out, or
 is hard to undo, could run unconfirmed once it is on `runs_unconfirmed`. Proposal for the owner: treat the
 actions below as destructive in this product, through a data file of additions to ursine's marking
-(`data/destructive-additions.json`, empty until the owner decides, read with the 46 as the "destructive set" of
+(`data/destructive-additions.json`, which holds the two entries the owner chose on 2026-11-23, read with the 46 as the "destructive set" of
 "Settings"; every addition needs a `confirm_target` or `confirm_word` like the 46). The list is drawn from the
 names in `data/tools.json` and the consequence lines in `data/templates/en.json` as of this date; the
 actions of items 8 to 10 were read from names and parameters, not from the daemon's behaviour, and need a check.
