@@ -169,7 +169,8 @@ pub struct ActionInfo {
     pub consequence: Option<Consequence>,
     pub readback: Option<ReadbackSpec>,
     /// The verb forms a person may use for what the action does (`verb_families` of the language
-    /// file): lowercase whole words. The certainty rule of a destructive action reads them.
+    /// file) exactly as written: the data rule `verb_families` holds them to lowercase letters, one
+    /// word each. The certainty rule of a destructive action reads them.
     pub verb_family: BTreeSet<String>,
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
@@ -604,7 +605,7 @@ impl Catalog {
                 verb_family: lang
                     .verb_families
                     .get(&t.action)
-                    .map(|f| f.iter().flat_map(|w| words(w)).collect())
+                    .map(|f| f.iter().cloned().collect())
                     .unwrap_or_default(),
                 confirm_target: s.and_then(|s| s.confirm_target.clone()),
                 confirm_word: l.and_then(|l| l.confirm_word.clone()),

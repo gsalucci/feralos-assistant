@@ -25,6 +25,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("validity", validity),
     ("ui", ui),
     ("modules", modules),
+    ("verb_families", verb_families),
 ];
 
 pub fn check_all(cat: &Catalog) -> Vec<String> {
@@ -224,6 +225,35 @@ fn hygiene(cat: &Catalog) -> Vec<String> {
         }
         if a.args.iter().any(|x| x.name == "hidden") {
             out.push(format!("{}: an argument is named hidden", a.name));
+        }
+    }
+    out
+}
+
+/// Every destructive action has a verb family; a family holds verb forms only: one lowercase word
+/// of letters per entry; an action that is not destructive has none (the condition is not read).
+fn verb_families(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        if !a.destructive {
+            if !a.verb_family.is_empty() {
+                out.push(format!(
+                    "{} is not destructive and has a verb family",
+                    a.name
+                ));
+            }
+            continue;
+        }
+        if a.verb_family.is_empty() {
+            out.push(format!("{} has no verb family", a.name));
+        }
+        for w in &a.verb_family {
+            if w.is_empty() || !w.chars().all(|c| c.is_ascii_lowercase()) {
+                out.push(format!(
+                    "{}: {w:?} in the verb family is not one lowercase word of letters",
+                    a.name
+                ));
+            }
         }
     }
     out

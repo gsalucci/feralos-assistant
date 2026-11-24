@@ -310,6 +310,9 @@ pub struct Dialogue<'a> {
     vocab: crate::secret::Vocabulary,
     /// The redacted request this dialogue began with, for the audit log.
     cur_request: String,
+    /// The redacted lines of the request being decided: what the verb condition of a destructive
+    /// action reads, over all lines (a secret is never in them).
+    verb_lines: Vec<String>,
     embedding_identity: String,
     /// A check that could not be made kept a candidate from being certain (said once).
     check_unavailable: bool,
@@ -367,6 +370,16 @@ impl<'a> Dialogue<'a> {
                 "embed_top must be at least 1: the embedding reading cannot be switched off".into(),
             );
         }
+        if let Some(a) = cat
+            .actions()
+            .iter()
+            .find(|a| a.destructive && a.verb_family.is_empty())
+        {
+            return Err(format!(
+                "{} is destructive and has no verb family in the language file (`verb_families`)",
+                a.name
+            ));
+        }
         let shared = SharedLists(Rc::new(RefCell::new(lists)));
         let descs = router::descriptions(step1, &tools);
         let mut d = Dialogue {
@@ -396,6 +409,7 @@ impl<'a> Dialogue<'a> {
             removed_now: BTreeSet::new(),
             vocab: crate::secret::Vocabulary::of_catalog(cat),
             cur_request: String::new(),
+            verb_lines: Vec::new(),
             embedding_identity: String::new(),
             check_unavailable: false,
             audit_file: None,
@@ -978,6 +992,7 @@ impl<'a> Dialogue<'a> {
     }
 
     fn request_lines(&mut self, lines: &[String], red: &[String], now: u64) -> Reply {
+        self.verb_lines = red.to_vec();
         match lines.len() {
             0 => Reply::new(Tag::Info, self.cat.say("nothing_to_do", &[])),
             1 => {
@@ -1148,9 +1163,16 @@ impl<'a> Dialogue<'a> {
                 .first()
                 .map_or(0, |&t| self.scorer.score(t, &req));
             let embed_ok = emb.iter().take(self.params.embed_top).any(|e| e == i);
+            // condition 5: a destructive action is certain only when the request holds a word of
+            // its verb family
+            let action = &cat.actions()[*i];
+            let verb_ok = !action.destructive
+                || self.params.mutant == Mutant::NoVerbTest
+                || action.verb_in(&self.verb_lines);
             let passes = !self.scorer.in_pair(*i)
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
-                && embed_ok;
+                && embed_ok
+                && verb_ok;
             if passes {
                 return one(self, *i);
             }

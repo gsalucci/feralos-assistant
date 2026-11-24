@@ -456,6 +456,9 @@ fn margin_control(f: &Flags) -> Result<String, String> {
     // ranking (the stand-in's answer first), `embed_top` stays as shipped and the start check is
     // not bypassed; no fixture lists
     let mut env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
+    // the verb condition of a destructive action is another rule: held off, so that the replay
+    // differs from the computation by the margin alone
+    env.params.mutant = Mutant::NoVerbTest;
     env.lists = Default::default();
     env.params.decline = Decline::OutOfScope;
     env.params.reads = ReadPolicy::Direct;

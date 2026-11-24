@@ -6,7 +6,17 @@
 use std::path::Path;
 use std::process::Command;
 
-fn sim(tag: &str, extra: &[&str]) -> serde_json::Value {
+/// The totals of the careless person, and how many first screens showed a destructive candidate (a confirmation, since every other change runs
+/// unconfirmed in this setting)
+/// as certain that was wrong (any gold: a request no action serves counts too).
+fn sim(tag: &str, extra: &[&str]) -> (serde_json::Value, usize) {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let outcomes = std::env::temp_dir().join(format!(
+        "fa-verb-replay-{}-{}.jsonl",
+        std::process::id(),
+        N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
+    let _ = std::fs::remove_file(&outcomes);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let answers = root.join(format!("results/dialogue/{tag}-answers.jsonl"));
     let out = Command::new(env!("CARGO_BIN_EXE_evalrun"))
@@ -21,6 +31,7 @@ fn sim(tag: &str, extra: &[&str]) -> serde_json::Value {
             "careless",
         ])
         .args(["--confirm", "destructive", "--unconfirmed", "all", "--json"])
+        .args(["--outcomes", outcomes.to_str().unwrap()])
         .args(extra)
         .output()
         .unwrap();
@@ -29,7 +40,15 @@ fn sim(tag: &str, extra: &[&str]) -> serde_json::Value {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()["careless"].clone()
+    let wrong_destructive_certain = std::fs::read_to_string(&outcomes)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap())
+        .filter(|o| o["first"] == "Confirm" && !o["wrong_certain"].is_null())
+        .count();
+    let _ = std::fs::remove_file(&outcomes);
+    let v = serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap();
+    (v["careless"].clone(), wrong_destructive_certain)
 }
 
 fn n(v: &serde_json::Value, k: &str) -> i64 {
@@ -39,13 +58,12 @@ fn n(v: &serde_json::Value, k: &str) -> i64 {
 #[test]
 fn the_rule_removes_the_wrong_certain_destructive_candidate_at_a_small_cost() {
     for tag in ["hammer", "q17"] {
-        let shipped = sim(tag, &[]);
-        let without = sim(tag, &["--mutant", "no-verb-test"]);
+        let (shipped, wrong) = sim(tag, &[]);
+        let (without, wrong_without) = sim(tag, &["--mutant", "no-verb-test"]);
+        assert_eq!(wrong, 0, "{tag}");
         assert_eq!(n(&shipped, "wrong_destructive"), 0, "{tag}");
         // not vacuous: without the condition hammer shows `none-near-488` as certain
-        if tag == "hammer" {
-            assert_eq!(n(&without, "wrong_destructive"), 1, "{tag}");
-        }
+        assert_eq!(wrong_without, usize::from(tag == "hammer"), "{tag}");
         // the cost: at most 4 requests fewer resolved in two turns
         assert!(
             n(&without, "resolved_two_turns") - n(&shipped, "resolved_two_turns") <= 4,
