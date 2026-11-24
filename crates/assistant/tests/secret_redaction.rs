@@ -83,6 +83,24 @@ fn every_row_of_the_plans_table_gives_its_stated_text() {
         ("wifiPassword=hunter2", &[], "[hidden]"),
         ("apikey abc123", &[], "[hidden]"),
         ("my login is passw0rd", &[], "[hidden]"),
+        // the owner tail: the value was taken before the cue, so the words after it stay
+        (
+            "hunter2 is my wifi password for guestnet, join it",
+            &[],
+            "[hidden] is my wifi password for guestnet join it",
+        ),
+        // no value before the cue: the owner cannot be told from a secret
+        (
+            "set the wifi password for guestnet",
+            &[],
+            "set the wifi password for [hidden]",
+        ),
+        // a second cue ends the tail
+        (
+            "hunter2 is my wifi password for guestnet and swordfish is my pin",
+            &[],
+            "[hidden] is my wifi password for [hidden] and [hidden] is [hidden]",
+        ),
     ];
     for (request, names, want) in rows {
         check(&v, names, request, want);

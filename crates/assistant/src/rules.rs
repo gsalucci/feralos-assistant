@@ -72,6 +72,14 @@ pub const SECRET_OPENERS: &[&str] = &[
     "is", "are", "was", "were", "be", "as", "to", "equals", "becomes", "=", ":",
 ];
 
+/// The owner tail ("Prompt injection", item 5). A line whose value was taken before its only cue
+/// (`X is the key for the network N, join it`) keeps the words after the cue when they begin with
+/// one of `OWNER_PREPOSITIONS`, there is no other one, and none of `TAIL_BREAKS` stands in them.
+/// `TAKEN_BY` are the openers that make the words before them a value taken before the cue.
+pub const OWNER_PREPOSITIONS: &[&str] = &["for", "of"];
+pub const TAIL_BREAKS: &[&str] = &["and", "or", "but", "also", "plus", "too", "with", "then"];
+pub const TAKEN_BY: &[&str] = &["is", "are", "was", "were"];
+
 /// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),
 /// hold a stem by its rule, or equal `pw`.
 pub fn stem_hit(parts: &[String]) -> bool {

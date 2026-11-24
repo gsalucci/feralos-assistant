@@ -58,6 +58,16 @@ version: read-only may become a property of the call ("Settings", "What a read i
 Where an unamended part disagrees with these decisions, the amended text wins and the unamended part is a defect to
 report. The sections on prompt injection are not touched.
 
+**Amended 2026-11-24, a defect fix inside item 5 of "Prompt injection" (`docs/designs/dialogue-result.md`, "Update of
+the redaction fix"); this amendment goes through review again.** The development request
+`network-connect-wifi-088` ("sunflower42 is the key for the network guestnet, join it") reached the model as
+"[hidden] is the key for the network [hidden] it": the third rule of the redaction hides every word outside the
+vocabulary on a line that holds a cue word, so the name of the network and the verb were lost, the model answered
+a read, and the read was shown as certain. Item 5 now has an owner tail: when the value of the line's one cue was
+taken before it and the words after the cue begin with `for` or `of`, those words are kept. Every other shape is redacted as
+before. The bullet states the one new miss and its cost. No target is lowered, no figure of "What 100% means here"
+moves by a rule other than the one measured in the result document, and no other part of the plan is touched.
+
 ## Settings
 
 - **Confirmation policy**, one setting with two values: `destructive_only` (default) and `every_change` (the
@@ -969,7 +979,7 @@ Defences, each one a property of the code, each with a test:
    request**, not only the line holding the cue, because a secret can sit on any line of a paste, before the
    cue or after it, and on several lines.
 
-   **What may be kept is a closed vocabulary, computed by code from the templates data file**: every word of
+   **What may be kept is a closed vocabulary, computed by code from the templates data file** (one exception, the owner tail below): every word of
    the 143 sentence templates (all their words, not only the first), every word of every cue list and synonym
    list in that file (the cue list of each secret argument holds the usual spellings of its name, such as
    password, passwd, pw, pwd, passphrase, passcode, pin, key), the stopword list of that file, the linking
@@ -977,7 +987,7 @@ Defences, each one a property of the code, each with a test:
    lists (a user, a network, a device). A word that is a cue word only by the stem rule and is not in the
    vocabulary is not kept, since a secret can itself hold a stem (`passw0rd`, `pin4821`). Code reads each
    line as words (runs of letters and digits, compared lowercased) and the symbols `=` and `:`; every other
-   character is dropped. Three rules decide each word or symbol, in this order:
+   character is dropped. Three rules decide each word or symbol, in this order (the third has one exception, the owner tail):
    - **Value position.** On a line holding a secret cue word, the first of the openers `is, are, was, were, be, as, to, equals, becomes, =, :` (starting values, awaiting the
      owner; a list of data in `SECRET_OPENERS`, `rules.rs`) that follows a
      cue word opens the value position, together with any of the openers directly after it (`is:` opens once).
@@ -991,6 +1001,36 @@ Defences, each one a property of the code, each with a test:
    - **No vocabulary on the line.** Every word and symbol of a line that holds no vocabulary word other than
      stopwords and linking words is replaced.
    - **Otherwise** a vocabulary word or symbol is kept and every other word is replaced.
+
+   - **Owner tail** (an exception to the third rule, amended 2026-11-24 after a defect found on
+     `network-connect-wifi-088`; `owner_tail` in `secret.rs`, data in `OWNER_PREPOSITIONS`, `TAIL_BREAKS` and
+     `TAKEN_BY` of `rules.rs`). The third rule hides every word that is not in the vocabulary, so a line such as
+     "sunflower42 is the key for the network guestnet, join it" lost the name of the network and the verb. When,
+     on a line that holds a vocabulary word besides stopwords and linking words (rule two), **all** of these hold,
+     every word after the cue is kept, vocabulary word or not, as the lowercased folded word:
+     (1) the line's cue words are one run of words, no other cue word stands on the line (a cue word broken across
+     lines is a piece on its line, so a line with such a piece has no tail); (2) the value was taken before the cue:
+     reading back from the cue over vocabulary words only (`the`, `my`, `wifi`), the first word is one of `is, are,
+     was, were` (`TAKEN_BY`), and the word before that is a word that is not in the vocabulary (that word, and
+     everything before the cue that is not in the vocabulary, is replaced as before, so the value is hidden); a
+     value that is itself a vocabulary word, and a value before the opener on another line, are not a taken value;
+     (3) the words after the cue begin with `for` or `of` (`OWNER_PREPOSITIONS`), hold no other one, no opener, no
+     `=` or `:`, and none of `and, or, but, also, plus, too, with, then` (`TAIL_BREAKS`); (4) the line holds no
+     invisible character and no direction override. With any of these missing the line is redacted exactly as
+     before: "the key for the network guestnet is sunflower42", "key for guestnet: sunflower42", "use the key
+     sunflower42 for guestnet", "set a new password for uid 1003", "the password of bob" and "hunter2 is the key
+     for guestnet and swordfish is the pin" give the same text as without this bullet, because there the words
+     after the cue may be the secret, or a second secret stands in them, and what cannot be told stays hidden. The
+     value position after an opener is not touched: everything after the opener is still replaced. **Stated miss
+     and cost of this bullet:** a second secret typed in the tail with no cue word of its own, no opener, no
+     coordinator and no second `for` or `of` ("sunflower42 is the key for guestnet, swordfish") reaches the model
+     as "[hidden] is the key for guestnet swordfish". It is the class the plan already states (a secret typed with
+     no cue word is not recognised) and it is bounded by the conditions above: it needs a cue whose value stands
+     before it in the same line. The cost of the bullet is the leak class named; the gain is that the request is
+     read as asked (`docs/designs/dialogue-result.md`, "Update of the redaction fix"). Named tests: `crates/assistant/tests/secret_value_before_cue.rs`
+     (18 tests: what stays visible, what is left hidden on purpose, and the attacks: the secret after the cue
+     with each opener, before it, on the next line, a second secret with its own cue, a cue broken across lines,
+     in look-alike letters, spaced, with an invisible character or a direction override in the line).
 
    A run of replaced items on one line becomes one `[hidden]`, and the redacted line is the kept items and
    markers joined by single spaces. The examples assume a vocabulary holding `set, change, create, wifi,
@@ -1018,6 +1058,9 @@ Defences, each one a property of the code, each with a test:
    | wifiPassword=hunter2 (`wifipassword` is not in the vocabulary) | [hidden] |
    | apikey abc123 | [hidden] |
    | my login is passw0rd (`passw0rd` is a cue word but not in the vocabulary) | [hidden] |
+   | hunter2 is my wifi password for guestnet, join it (the value is taken before the cue: owner tail) | [hidden] is my wifi password for guestnet join it |
+   | set the wifi password for guestnet (no value before the cue) | set the wifi password for [hidden] |
+   | hunter2 is my wifi password for guestnet and swordfish is my pin (a second cue: no tail) | [hidden] is my wifi password for [hidden] and [hidden] is [hidden] |
 
    **Grounding scores the redacted lines of the request, in which the names code matched against the system
    lists are kept** (so "bob" is still grounded and nothing is lost); the word-overlap reading of "When is a

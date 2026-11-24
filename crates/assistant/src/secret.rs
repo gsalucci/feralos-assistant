@@ -6,7 +6,8 @@
 //! removed, every other invisible character a word break and also read removed, look-alike characters mapped to their skeleton, the reversed word
 //! when the line holds a direction override, letters spaced one by one joined), because a secret
 //! must not leave through a cue word that the reader still reads but the stem list does not.
-//! What is kept is never copied from the input: only the vocabulary word itself.
+//! What is kept is never copied from the input: only the vocabulary word itself, except the owner
+//! tail (`owner_tail`), the words after the one cue of a line whose value was taken before it.
 
 use std::collections::BTreeSet;
 
@@ -16,7 +17,7 @@ use unicode_script::{Script, UnicodeScript};
 use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::Catalog;
-use crate::rules::{stem_hit, SECRET_OPENERS};
+use crate::rules::{stem_hit, OWNER_PREPOSITIONS, SECRET_OPENERS, TAIL_BREAKS, TAKEN_BY};
 
 /// The words that link a value to its name; always part of the vocabulary and never content.
 pub const LINKING: &[&str] = &["is", "are", "to", "for", "my", "that"];
@@ -491,6 +492,48 @@ pub fn has_cue(lines: &[String], vocab: &Vocabulary) -> bool {
         .any(|&m| m)
 }
 
+/// The owner tail of a line: the index from which every word is kept, unknown ones too. It exists
+/// only when the value of the line's one cue was taken before it (`X is the key`: an unknown word,
+/// then one of `TAKEN_BY`, then vocabulary words only, then the cue), the cue is one run of words
+/// followed by `for` or `of`, the rest of the line has no other cue, opener, symbol, belonging
+/// word or `TAIL_BREAKS` word, and the line holds no invisible character and no direction override
+/// (its words are then read as written, left to right). `known` says a word is a vocabulary word.
+/// Every other shape keeps the rule as it was: what cannot be told from a secret stays hidden.
+fn owner_tail(l: &Line, marks: &[bool], known: &dyn Fn(&Tok) -> bool) -> Option<usize> {
+    let t = &l.r;
+    if l.has_inv || t.iter().any(|x| x.bidi) {
+        return None;
+    }
+    let first = marks.iter().position(|&m| m)?;
+    let last = marks.iter().rposition(|&m| m)?;
+    if !marks[first..=last].iter().all(|&m| m) {
+        return None;
+    }
+    let is_open = |x: &Tok| SECRET_OPENERS.contains(&x.text.as_str());
+    let mut j = first;
+    while j > 0 && !t[j - 1].sym && !is_open(&t[j - 1]) && known(&t[j - 1]) {
+        j -= 1;
+    }
+    if j == 0 || !TAKEN_BY.contains(&t[j - 1].text.as_str()) {
+        return None;
+    }
+    let taken = &t[..j - 1];
+    if !taken
+        .last()
+        .is_some_and(|x| !x.sym && !is_open(x) && !known(x))
+    {
+        return None;
+    }
+    let tail = &t[last + 1..];
+    let owner = |x: &Tok| OWNER_PREPOSITIONS.contains(&x.text.as_str());
+    let ok = tail.first().is_some_and(owner)
+        && tail.iter().filter(|x| owner(x)).count() == 1
+        && tail
+            .iter()
+            .all(|x| !x.sym && !is_open(x) && !TAIL_BREAKS.contains(&x.text.as_str()));
+    ok.then_some(last + 1)
+}
+
 /// The redacted request: the rules of item 5, in order, per word or symbol. `lines` are the lines
 /// of step (b), before control characters are removed. `names` are the names code matched in
 /// this request against the system lists.
@@ -532,9 +575,16 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
                 && (vocab.words.contains(&x.text) || local.contains(&x.text))
                 && !vocab.plain.contains(&x.text)
         });
+        let tail = if cue_line[i] && content {
+            owner_tail(l, &marks[i], &|x: &Tok| in_vocab(&x.text))
+        } else {
+            None
+        };
         let mut parts: Vec<&str> = Vec::new();
         for (j, x) in t.iter().enumerate() {
-            let kept = j < value_start && content && (x.sym || in_vocab(&x.text));
+            let kept = j < value_start
+                && content
+                && (x.sym || in_vocab(&x.text) || tail.is_some_and(|s| j >= s));
             let item = if kept { x.text.as_str() } else { HIDDEN };
             if item == HIDDEN && parts.last() == Some(&HIDDEN) {
                 continue;
