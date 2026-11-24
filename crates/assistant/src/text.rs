@@ -154,9 +154,108 @@ pub fn word_range(words: &[(String, usize, usize)], s: usize, e: usize) -> Optio
     Some((*hit.first()?, *hit.last()?))
 }
 
+/// Units that make a number before them a stated value ("500 MiB", "30 seconds", "50%").
+const UNITS: &[&str] = &[
+    "%", "percent", "b", "kb", "mb", "gb", "tb", "kib", "mib", "gib", "tib", "ms", "s", "sec",
+    "secs", "second", "seconds", "min", "mins", "minute", "minutes", "h", "hour", "hours", "day",
+    "days", "week", "weeks",
+];
+
+fn all_digits(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
+}
+
+/// The values a line states by their shape alone, lowercased: an address with or without its
+/// prefix length, a hardware address, a number with a unit, a quoted text, a path. The converse
+/// of grounding reads them: a candidate that carries none of a stated value is not certain.
+pub fn stated_values(line: &str) -> Vec<String> {
+    let chars = lower_chars(line);
+    let mut out: Vec<String> = Vec::new();
+    // quoted text: the opening mark starts a word, the closing mark ends one
+    let mut i = 0;
+    while i < chars.len() {
+        let close = match chars[i] {
+            '"' => Some('"'),
+            '\'' => Some('\''),
+            '`' => Some('`'),
+            '\u{201c}' => Some('\u{201d}'),
+            '\u{2018}' => Some('\u{2019}'),
+            _ => None,
+        };
+        let opens = i == 0 || !chars[i - 1].is_alphanumeric();
+        let end = close.filter(|_| opens).and_then(|q| {
+            (i + 2..chars.len()).find(|&j| {
+                chars[j] == q && (j + 1 == chars.len() || !chars[j + 1].is_alphanumeric())
+            })
+        });
+        match end {
+            Some(j) => {
+                let inner: String = chars[i + 1..j].iter().collect();
+                if !inner.trim().is_empty() {
+                    out.push(inner.trim().to_string());
+                }
+                i = j + 1;
+            }
+            None => i += 1,
+        }
+    }
+    let lowered: String = chars.iter().collect();
+    let edge = |c: char| !(c.is_alphanumeric() || matches!(c, '/' | '~' | '%'));
+    let tokens: Vec<&str> = lowered
+        .split_whitespace()
+        .map(|t| t.trim_matches(edge))
+        .collect();
+    for (n, t) in tokens.iter().enumerate() {
+        let (addr, prefix) = t.split_once('/').unwrap_or((t, "0"));
+        let quad: Vec<&str> = addr.split('.').collect();
+        let pairs: Vec<&str> = t.split(':').collect();
+        let digits = t.chars().take_while(char::is_ascii_digit).count();
+        let glued = digits > 0 && UNITS.contains(&&t[digits..]);
+        let spaced = all_digits(t) && tokens.get(n + 1).is_some_and(|u| UNITS.contains(u));
+        if (quad.len() == 4 && quad.iter().all(|p| all_digits(p)) && all_digits(prefix))
+            || (pairs.len() == 6
+                && pairs
+                    .iter()
+                    .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())))
+            || ((t.starts_with('/') || t.starts_with("~/")) && t.chars().any(char::is_alphanumeric))
+            || glued
+        {
+            out.push(t.to_string());
+        } else if spaced {
+            out.push(format!("{t} {}", tokens[n + 1]));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stated_values_are_found_by_shape() {
+        assert_eq!(
+            stated_values("stay at 10.0.0.5/24 on Wired connection 1 (static)."),
+            vec!["10.0.0.5/24"]
+        );
+        assert_eq!(
+            stated_values("clone AA:bb:01:02:03:04, 500 MiB, 50% of /dev/sdb1 as 'My Disk'"),
+            vec![
+                "my disk",
+                "aa:bb:01:02:03:04",
+                "500 mib",
+                "50%",
+                "/dev/sdb1"
+            ]
+        );
+        for none in [
+            "don't list sshd2 and/or wlan0",
+            "version 5.10 of 3 things",
+            "the 2nd one",
+        ] {
+            assert!(stated_values(none).is_empty(), "{none}");
+        }
+    }
 
     #[test]
     fn every_separator_splits_and_nothing_merges() {

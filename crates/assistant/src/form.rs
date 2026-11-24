@@ -478,7 +478,8 @@ impl<'a> Form<'a> {
         if matches!(fill.part, Part::Lines(_)) || (arg.multiline && fill.part == Part::Whole) {
             lines.push(self.cat.say("hint_lines", &[]));
         }
-        let optional = !arg.required && arg.one_of.is_empty() && fill.part == Part::Whole;
+        let optional =
+            !arg.required_with(&fill.args) && arg.one_of.is_empty() && fill.part == Part::Whole;
         if optional {
             lines.push(self.cat.say(
                 "hint_optional",
@@ -648,7 +649,17 @@ impl<'a> Form<'a> {
     fn advance_noted(&mut self, mut fill: Fill, now: u64, note: Option<String>) -> Screen {
         let a = self.cat.action(&fill.action).expect("action");
         if fill.idx >= fill.asked.len() {
-            return self.finish(&fill, now);
+            // an argument ursine requires with the values now held (the addresses of a fixed
+            // setup) is asked before anything is shown as complete
+            let Some(x) = a.args.iter().find(|x| {
+                !x.required
+                    && x.required_with(&fill.args)
+                    && !fill.args.contains_key(&x.name)
+                    && !fill.asked.contains(&x.name)
+            }) else {
+                return self.finish(&fill, now);
+            };
+            fill.asked.push(x.name.clone());
         }
         let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
         fill.part = match &arg.kind {
@@ -785,7 +796,12 @@ impl<'a> Form<'a> {
             return self.read_one_of(fill, arg, trimmed);
         }
         if !arg.required && is_word(cat, input, "word_leave_unset") {
-            return Ok(Read::Skip);
+            // an argument ursine requires with the values held cannot be left unset
+            return if arg.required_with(&fill.args) {
+                Err(reject("reason_empty"))
+            } else {
+                Ok(Read::Skip)
+            };
         }
         match &arg.kind {
             Kind::Text if arg.multiline => {

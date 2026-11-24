@@ -1183,7 +1183,10 @@
           "valid": "typed"
         },
         "addresses": {
-          "valid": "shape:cidr"
+          "valid": "shape:cidr",
+          "required_when": {
+            "method": "static"
+          }
         },
         "gateway": {
           "valid": "shape:ip"

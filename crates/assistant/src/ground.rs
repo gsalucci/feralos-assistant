@@ -450,3 +450,30 @@ pub fn digits_both_ways(
 pub fn look_alike(a: &str, b: &str) -> bool {
     a != b && skel(a) == skel(b)
 }
+
+fn value_texts(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(s) => out.push(s.clone()),
+        Value::Number(n) => out.push(n.to_string()),
+        Value::Array(a) => a.iter().for_each(|x| value_texts(x, out)),
+        Value::Object(o) => o.values().for_each(|x| value_texts(x, out)),
+        _ => {}
+    }
+}
+
+/// The converse of condition 3: the values the line states by their shape (`stated_values`: an
+/// address, a hardware address, a number with a unit, a quoted text, a path) that none of these
+/// argument values carries, as a whole span one way or the other. A hidden secret is no such value.
+pub fn unclaimed<'v>(line: &str, values: impl Iterator<Item = &'v Value>) -> Vec<String> {
+    let mut texts = Vec::new();
+    values.for_each(|v| value_texts(v, &mut texts));
+    crate::text::stated_values(line)
+        .into_iter()
+        .filter(|s| !s.contains(crate::secret::HIDDEN))
+        .filter(|s| {
+            !texts
+                .iter()
+                .any(|t| !spans(t, s).is_empty() || !spans(s, t).is_empty())
+        })
+        .collect()
+}

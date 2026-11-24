@@ -602,6 +602,36 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
      reason: with the validity checks (and the embedding reading), single candidates shown as certain for
      requests no action serves fell from 11 to 2 for reads and from 24 to 3 for changes (Hammer;
      "Headline" of `docs/designs/dialogue-result.md`; "Plan amendments needed" item 4).
+   - **An argument ursine requires with another one's value (added 2026-11-24, awaiting review).** The tool list
+     marks an argument required or optional, but ursine also refuses some calls whose optional argument is missing:
+     `set_network_ipv4` with `method` `static` and no address ("static IPv4 needs at least one address",
+     `build_ipv4_modify` in `vendor/ursine/src/ursine-core/src/modules/network/mod.rs`). Such an argument carries
+     `required_when` in `data/templates/structure.json` (argument and value); while the call holds that value and
+     not the argument, the call is not complete: the argument is asked as "Fill in", in the dialogue and in the
+     guided form, and "leave it unset" is not accepted for it. Today one parameter has it (`addresses` of
+     `set_network_ipv4`). Named tests (`crates/assistant/tests/stated_values.rs`):
+     `a_fixed_setup_without_an_address_asks_for_the_address`, `an_automatic_setup_is_complete_without_an_address`.
+   - **The converse: a value the request states is carried (added 2026-11-24, awaiting review).** Grounding checks
+     that every value sent is in the person's words; it does not check that a value in the person's words is
+     sent. So a candidate is certain only when every *stated value* of its line is carried by an argument. A
+     stated value is a literal with a recognizable shape (`stated_values` in `crates/assistant/src/text.rs`, read
+     on the redacted line, lowercased): four groups of digits separated by dots, with or without `/` and a prefix
+     length; six pairs of hexadecimal digits separated by colons; a number glued to or followed by a unit of the
+     list `UNITS` (sizes, times, percent); a text between quotation marks; a word that starts with `/` or `~/`.
+     It is carried when it stands as a whole span (the span rule of grounding) in the text of a value that is
+     sent, or of a value the model emitted for an argument that is about to be asked, or when such a value stands
+     as a whole span in it (so `500 MiB` is carried by the number 500). A text that holds `[hidden]` is not a
+     stated value. A candidate with a stated value that nothing carries fails like any other condition of the
+     action: the state is "choose" with the list it would have had, for reads and changes, whatever the action
+     takes. A pick settles the action, so the condition is not tested again after it. Measured reason: the
+     request "The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and
+     nothing else changed." got `set_network_ipv4` with the connection and the method only, shown as certain for
+     its confirmation (`docs/designs/dialogue-result.md`, "A stated value no argument carries"). **Cost:** a right
+     candidate for a request that names a value the action has no argument for ("list the files under /var/log",
+     "reload every profile under /etc/apparmor.d") loses certainty and costs the pick. The margin control holds
+     the condition off with the verb condition (`Mutant::MarginOnly`). Named tests:
+     `an_address_the_candidate_dropped_makes_it_a_choice`, `a_path_no_argument_carries_makes_the_candidate_a_choice`,
+     `an_address_the_candidate_carries_keeps_it_certain`.
    - Yes/no flag or fixed-list choice: the request contains one of the cue words the templates data file lists
      for that argument and value (for a flag, for example `on, enable, start` against `off, disable, stop`;
      for a list value, its name and listed synonyms). With no cue word, or cue words of both values, the
@@ -670,7 +700,7 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    So the right half's turn total under a margin minus its turn total under the wide margin (which rejects
    nothing) must equal that margin's rejected-right count. The margin check isolates the margin: it runs with
    the embedding reading held neutral by a test-only ranking (the stand-in's answer is ranked first for every request, so
-   condition (b) never rejects, and the verb condition of item 5 held off by `Mutant::NoVerbTest`, so that the replay differs from the computed counts by the margin alone; `embed_top` stays at its shipped value and the start check of "Settings" is not bypassed), with no system lists
+   condition (b) never rejects, and the verb condition of item 5 and the converse of grounding of item 3 held off by `Mutant::MarginOnly`, so that the replay differs from the computed counts by the margin alone; `embed_top` stays at its shipped value and the start check of "Settings" is not bypassed), with no system lists
    (every parameter that has a list key is then "Fill in" under every margin alike, so it cannot move a request differently under different margins), and `decline` set to `out_of_scope`; the requests are those whose right and wrong actions
    have only arguments the request grounds without lists (or none), as the half-selection above already requires, less the requests that redaction changes ("Prompt injection", item 5): the model reads the redacted text, so a scripted answer keyed on the original text of such a request is never asked for. The check still computes and replays equal counts for every margin on the requests it keeps. The embedding reading is a second
    gate on certainty and would change the counts computed from the code scores alone, which is why it is held neutral. Named test: a request the test builds from the words of the real templates, so that the right
@@ -703,7 +733,7 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    - *The family* of an action is one list of word forms in the language file of the language in use (`verb_families` in `data/templates/en.json`, key: the action's name; another language brings its own list in its own file; the code names no word). A family holds **verb forms only**, each one lowercase word of letters, every form written out (`delete`, `deletes`, `deleting`, `deleted`); a plural or gerund that is also a common noun (`updates`, `changes`, `drops`, `setting`) is left out on purpose, and so is a word on the named exclusion list of twelve forms (`go`, `goes`, `going`, `went`, `free`, `freed`, `frees`, `freeing`, `use`, `used`, `uses`, `using`, because they are common in requests that do not order the action; a test fails when a family holds a form of that list, and the list grows only as the bullet "What \"common in a request that does not order the action\" means" below says). The condition holds when at least one word of the request equals a form of the candidate action's family.
    - *Missing family:* every destructive action has a non-empty family. The program refuses to start (`Dialogue::new` returns an error naming the action) when one has none, and the data rule `verb_families` of `assistant check` reports it, a family with an entry that is not one lowercase word of letters, and a family of an action that is not destructive (dead data); the data reader refuses a family of an action the tool list does not have.
    - *What fails the condition:* the candidate is not certain and the state is the one this section gives for a candidate that fails a condition, "choose", with the list it would have had; the destructive action stays reachable from the list, and a destructive action is confirmed as always (the typed string). A pick or a "fill in" answer settles the action (the person's own choice), so the condition is not tested again after it and a pick of a destructive action from a list goes to confirmation without the verb.
-   - *Scope:* the 48 destructive actions and no other; reads and non-destructive changes are not tested. It is made in code, on any candidate however it was produced (the model's answer), and it holds under both values of the confirmation policy (`destructive_only` and `every_change`). The margin check below holds it off (the control isolates the margin), by the test-only parameter `Mutant::NoVerbTest`, which the shipped program never sets.
+   - *Scope:* the 48 destructive actions and no other; reads and non-destructive changes are not tested. It is made in code, on any candidate however it was produced (the model's answer), and it holds under both values of the confirmation policy (`destructive_only` and `every_change`). The margin check below holds it off (the control isolates the margin), by the test-only parameter `Mutant::MarginOnly` (the control that the condition is not vacuous uses `Mutant::NoVerbTest`), which the shipped program never sets.
    - *Identity:* the families are in the templates file, which is the "language" part of the running parts of the measurement identity ("Settings"), and the condition is in the program, the "program" part; a change to either voids the list `runs_unconfirmed` at start like any other running part.
    - **Stated misses.** The condition is necessary, not proof of intent. **A word that is both a verb of the action and something else** passes too: the family of `store_gc` holds `clean` and `empty`, which are also adjectives, so the question "is my nix store clean" passes the condition and garbage collection is shown as the single candidate with its confirmation screen. The words stay (decided by the coordinator after the review, finding F002: "clean the nix store" is the most natural order for that action); the test `a_question_with_a_word_that_is_also_a_verb_of_the_action_reaches_the_confirmation_screen` documents that the request reaches the confirmation screen and that nothing runs without the person's yes. A request that holds the verb but means something else still passes it and reaches the confirmation screen: a question about it ("did anyone rebuild the boot image yet"), a negation ("do not delete the snapshot"), a quotation. A family word that belongs to another noun phrase passes too ("the delete key" for an action whose family holds `delete`). The typed confirmation of the destructive set stands between each of these and a run.
    - **Cost.** A right destructive request whose wording uses no form of the family loses certainty and costs the person one more step (the pick) before the same confirmation. A family is a list somebody keeps, and a missing form costs that step. The measured cost is in `docs/designs/dialogue-result.md`, "Verb families for destructive actions".

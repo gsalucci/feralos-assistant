@@ -108,6 +108,9 @@ pub struct ArgInfo {
     pub list: Option<String>,
     /// The argument whose value this one copies (`confirm_device` copies `device`); it has no slot.
     pub derived_from: Option<String>,
+    /// ursine refuses the call without this argument when the named argument has that value
+    /// (`addresses` when `method` is `static`): it is then asked like a required one.
+    pub required_when: BTreeMap<String, Value>,
     pub allow_empty: bool,
     /// The text has several lines; the guided form ends them with a line that holds one dot.
     pub multiline: bool,
@@ -118,6 +121,17 @@ pub struct ArgInfo {
     /// The arguments of which a call names exactly one, this one among them (`uid`, `name`); empty
     /// for any other argument. The first is the one the guided form asks about.
     pub one_of: Vec<String>,
+}
+
+impl ArgInfo {
+    /// Required, or required because of a value these arguments hold (`required_when`).
+    pub fn required_with(&self, args: &Args) -> bool {
+        self.required
+            || self
+                .required_when
+                .iter()
+                .any(|(k, v)| args.get(k) == Some(v))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -222,6 +236,8 @@ struct StructArg {
     min: Option<u64>,
     max: Option<u64>,
     derived_from: Option<String>,
+    #[serde(default)]
+    required_when: BTreeMap<String, Value>,
     #[serde(default)]
     allow_empty: bool,
     #[serde(default)]
@@ -571,6 +587,7 @@ impl Catalog {
                     default_effect: la.default_effect.clone(),
                     list: sa.list.clone(),
                     derived_from: sa.derived_from.clone(),
+                    required_when: sa.required_when.clone(),
                     allow_empty: sa.allow_empty,
                     multiline: sa.multiline,
                     ask: la.ask.clone(),

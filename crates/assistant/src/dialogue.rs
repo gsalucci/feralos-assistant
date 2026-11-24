@@ -17,7 +17,7 @@ use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
 use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
-use crate::ground::{evaluate, Eval};
+use crate::ground::{evaluate, unclaimed, Eval};
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
@@ -172,6 +172,10 @@ pub enum Mutant {
     /// The shipped build without the verb condition of a destructive action (the control that
     /// the condition is not vacuous); never built by the shipped program.
     NoVerbTest,
+    /// The margin control: neither the verb condition nor the converse of grounding (a stated
+    /// value no argument carries), so that the replay differs from the computed counts by the
+    /// margin alone; never built by the shipped program.
+    MarginOnly,
 }
 
 impl Default for Params {
@@ -1207,14 +1211,33 @@ impl<'a> Dialogue<'a> {
             // its verb family
             let action = &cat.actions()[*i];
             let verb_ok = !action.destructive
-                || self.params.mutant == Mutant::NoVerbTest
+                || matches!(self.params.mutant, Mutant::NoVerbTest | Mutant::MarginOnly)
                 || action.verb_in(&self.verb_lines);
             let passes = !self.scorer.in_pair(*i)
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && embed_ok
                 && verb_ok;
             if passes {
-                return one(self, *i);
+                let o = opt_of(*i);
+                let ev = evaluate(cat, action, &o.proposed, shown, &self.lists);
+                // the converse of condition 3: a value the request states by its shape (an address,
+                // a path, a quoted text) is carried by an argument that is sent or is about to be
+                // asked; a candidate that dropped one is not certain
+                let asked = |a: &&crate::catalog::ArgInfo| {
+                    let first = a.one_of.first().unwrap_or(&a.name);
+                    ev.fill.contains(first)
+                };
+                let carried = ev.sent.values().chain(
+                    action
+                        .args
+                        .iter()
+                        .filter(asked)
+                        .filter_map(|a| o.proposed.get(&a.name)),
+                );
+                if self.params.mutant == Mutant::MarginOnly || unclaimed(shown, carried).is_empty()
+                {
+                    return Verdict::One(o, ev);
+                }
             }
         }
         Verdict::Choose(list.into_iter().map(opt_of).collect())

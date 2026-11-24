@@ -173,7 +173,7 @@ pub fn example_call(action: &ActionInfo, all: bool) -> Call {
         // of a group of which a call names exactly one, the first member stands in
         let group_head = a.one_of.first() == Some(&a.name);
         if a.derived_from.is_some()
-            || !(a.required || all || group_head)
+            || !(a.required_with(&call.args) || all || group_head)
             || (!a.one_of.is_empty() && !group_head)
         {
             continue;
@@ -380,4 +380,88 @@ pub fn drive(cat: &Catalog, form: &mut Form<'_>, call: &Call) -> (Vec<Screen>, C
         screens.push(feed(form, &input, step as u64));
     }
     panic!("the form did not finish: {}", screens.last().unwrap().text);
+}
+
+/// One message of a scripted conversation with `assistant ask`: its state, text and calls.
+pub struct Turn {
+    pub state: String,
+    pub text: String,
+    pub calls: Vec<String>,
+}
+
+/// Drive `assistant ask` (`bin`: `env!("CARGO_BIN_EXE_assistant")`) with scripted model answers
+/// (`proposals`, one JSON line each), system lists and the person's messages. The embedding
+/// ranking puts each scripted answer first. No model, clock or network.
+pub fn ask(bin: &str, proposals: &str, lists: &str, script: &str) -> Vec<Turn> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("assistant-turns-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let rankings: String = proposals
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter_map(|v| {
+            let action = v["answer"]["action"].as_str()?.to_string();
+            Some(format!(
+                "{}\n",
+                json!({"request": v["request"], "ranking": [action]})
+            ))
+        })
+        .collect();
+    let file = |name: &str, text: &str| {
+        let p = dir.join(name);
+        std::fs::write(&p, text).unwrap();
+        p
+    };
+    let mut child = Command::new(bin)
+        .arg("ask")
+        .arg("--proposals")
+        .arg(file("proposals.jsonl", proposals))
+        .arg("--rankings")
+        .arg(file("rankings.jsonl", &rankings))
+        .arg("--lists")
+        .arg(file("lists.json", lists))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(script.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    text.split("\n> ")
+        .map(|b| b.trim_start_matches("> "))
+        .filter(|b| !b.trim().is_empty())
+        .map(|block| {
+            let mut t = Turn {
+                state: String::new(),
+                text: String::new(),
+                calls: Vec::new(),
+            };
+            for l in block.lines().skip(1) {
+                if let Some(s) = l.strip_prefix("@state ") {
+                    t.state = s.to_string();
+                } else if let Some(c) = l.strip_prefix("@call ") {
+                    t.calls.push(c.to_string());
+                } else {
+                    t.text.push_str(l);
+                    t.text.push('\n');
+                }
+            }
+            t
+        })
+        .collect()
 }
