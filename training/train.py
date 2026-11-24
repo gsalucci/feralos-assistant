@@ -1,5 +1,6 @@
 """Low-rank adapter fine-tuning of the Hammer base weights, then merge, GGUF and Q4_K_M.
 
+BASE, REVISION, NAME and OUT (the output folder) come from the environment; the defaults are the Hammer values.
 Runs only inside the image of training/Containerfile; training/run.sh starts it.
 Reads /work/set/train.jsonl and valid.jsonl (written by `evalrun trainset`), writes /work/out/.
 Design note: docs/designs/training.md.
@@ -17,9 +18,9 @@ import torch
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-BASE = "MadeAgents/Hammer2.1-1.5b"
-REVISION = "62c20f5e1bfa567e9cb37fffe72428bfbf98270e"
-NAME = "Hammer2.1-1.5b-feralos"
+BASE = os.environ.get("BASE", "MadeAgents/Hammer2.1-1.5b")
+REVISION = os.environ.get("REVISION", "62c20f5e1bfa567e9cb37fffe72428bfbf98270e")
+NAME = os.environ.get("NAME", "Hammer2.1-1.5b-feralos")
 SEED = 1
 EPOCHS = 1  # round two: every frame comes about five times with other values in one pass
 BATCH = 2  # sequences per step; 8 steps are accumulated into one update of 16 sequences
@@ -32,7 +33,7 @@ MAX_TOKENS = 1024
 THREADS = 12
 
 DRY = os.environ.get("DRY") == "1"  # two steps on the processor: proves the pipeline, trains nothing
-OUT = "/work/dry-out" if DRY else "/work/out"
+OUT = "/work/dry-out" if DRY else os.environ.get("OUT", "/work/out")
 DEVICE = "cpu" if DRY else "cuda"
 
 
@@ -41,10 +42,10 @@ def load(path, tok):
     rows = []
     for line in open(path, encoding="utf-8"):
         messages = json.loads(line)["messages"]
-        prompt = tok.apply_chat_template(messages[:2], tokenize=False, add_generation_prompt=True)
+        prompt = tok.apply_chat_template(messages[:2], tokenize=False, add_generation_prompt=True, enable_thinking=False)
         answer = messages[2]["content"] + tok.eos_token
         # the product's server renders the same template: prompt and answer must be its prefix
-        assert tok.apply_chat_template(messages, tokenize=False).startswith(prompt + answer)
+        assert tok.apply_chat_template(messages, tokenize=False, enable_thinking=False).startswith(prompt + answer)
         p = tok(prompt, add_special_tokens=False).input_ids
         a = tok(answer, add_special_tokens=False).input_ids
         assert len(p) + len(a) <= MAX_TOKENS, f"{len(p) + len(a)} tokens"

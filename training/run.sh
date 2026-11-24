@@ -38,14 +38,14 @@ fi
 
 # train.py is mounted, not copied into the image, so an edit needs no rebuild; the container has
 # no account for the caller's number, and torch asks for a user name, so one is given
-common=(--rm --user "$(id -u):$(id -g)" -e HOME=/work -e USER=trainer
+common=(--rm -e BASE -e REVISION -e NAME -e OUT --user "$(id -u):$(id -g)" -e HOME=/work -e USER=trainer
   -v "$WORK:/work" -v "$ROOT/training/train.py:/opt/train.py:ro")
 
 # The one step that contacts the network: the base weights of the pinned revision, downloaded
 # once into $WORK/hf. The mark is written only after a download that ended well, so one that was
 # interrupted is made again.
-revision=$(sed -n 's/^REVISION = "\(.*\)"$/\1/p' "$ROOT/training/train.py")
-[ -n "$revision" ] || die "no REVISION in training/train.py"
+revision=${REVISION:-$(sed -n 's/^REVISION = os.environ.get("REVISION", "\(.*\)")$/\1/p' "$ROOT/training/train.py")}
+[ -n "$revision" ] || die "no REVISION in the environment or in training/train.py"
 mark="$WORK/hf/fetched-$revision"
 if [ ! -e "$mark" ]; then
   docker run "${common[@]}" --name fa-train-fetch -e FETCH=1 "$IMAGE" || die "cannot download the base weights"

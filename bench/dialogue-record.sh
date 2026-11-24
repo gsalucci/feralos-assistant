@@ -3,14 +3,17 @@
 # file, the blind wordings, the two live files and the easy file), through the engine at router threshold 0 so that every request
 # reaches the model of its top module. One container, named fa-c2-<tag>, removed at exit.
 # usage: bench/dialogue-record.sh <tag> <model file in /home/moze/Sources/feralos-assistant/models> <port 48730-48739>
+# FA_CORES (default 0-3) is the set of cores the server is pinned to; its threads equal their count.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tag=$1 file=$2 port=$3
+cores=${FA_CORES:-0-3}
+threads=$(awk -v s="$cores" 'BEGIN{n=split(s,p,",");t=0;for(i=1;i<=n;i++){m=split(p[i],r,"-");t+=(m==2)?r[2]-r[1]+1:1};print t}')
 name="${FA_PREFIX:-fa-c2}-$tag"
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
-docker run -d --name "$name" --cpuset-cpus 0-3 -p "127.0.0.1:$port:8080" \
+docker run -d --name "$name" --cpuset-cpus "$cores" -p "127.0.0.1:$port:8080" \
   -v /home/moze/Sources/feralos-assistant/models:/models:ro feralos-assistant-bench:edge \
-  llama-server -m "/models/$file" -t 4 -c 4096 --parallel 1 --load-mode none --cache-type-k f16 \
+  llama-server -m "/models/$file" -t "$threads" -c 4096 --parallel 1 --load-mode none --cache-type-k f16 \
   --cache-type-v f16 --jinja --chat-template-kwargs '{"enable_thinking":false}' --host 0.0.0.0 --port 8080 >/dev/null
 until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")" = 200 ]; do
   [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || { echo "server died"; exit 1; }
