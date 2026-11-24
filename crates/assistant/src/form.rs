@@ -9,7 +9,7 @@
 use serde_json::{json, Value};
 use unicode_security::confusable_detection::skeleton;
 
-use crate::catalog::{ActionInfo, ArgInfo, Args, Call, Catalog, Kind};
+use crate::catalog::{ActionInfo, ArgInfo, Args, Call, Catalog, Kind, Valid};
 use crate::confirm::{Confirmation, Verdict, Void};
 use crate::escape::{fence, NonAscii};
 use crate::lists::{ListEntry, SystemLists};
@@ -146,6 +146,15 @@ pub const MAX_NAME_CHARS: usize = 100;
 /// The longest name a confirmation shows whole; a longer one is refused (starting value, awaiting
 /// the owner).
 pub const MAX_CONFIRM_NAME_CHARS: usize = 1000;
+
+/// A typed value has the shape its parameter has, as a value the model proposed must
+/// (`ground_one`): one that ursine would refuse later is asked again now.
+fn shaped(arg: &ArgInfo, v: &str) -> Result<(), Reject> {
+    match &arg.valid {
+        Some(Valid::Shape(s)) if !crate::shape::ok(s, v) => Err(reject("reason_shape")),
+        _ => Ok(()),
+    }
+}
 
 fn canonical_number(s: &str) -> Option<u64> {
     let n: u64 = s.parse().ok()?;
@@ -820,6 +829,9 @@ impl<'a> Form<'a> {
                 if input.trim().is_empty() && !(arg.allow_empty && input.is_empty()) {
                     return Err(reject("reason_empty"));
                 }
+                if !input.is_empty() {
+                    shaped(arg, input)?;
+                }
                 Ok(Read::Value(json!(input)))
             }
             Kind::TextList => {
@@ -837,7 +849,10 @@ impl<'a> Form<'a> {
                     out.push(match &es {
                         Some(es) => self.pick(es, item)?,
                         None if item.is_empty() => return Err(reject("reason_empty")),
-                        None => json!(item),
+                        None => {
+                            shaped(arg, item)?;
+                            json!(item)
+                        }
                     });
                 }
                 Ok(Read::Value(Value::Array(out)))
@@ -922,8 +937,11 @@ impl<'a> Form<'a> {
         if t.is_empty() {
             return Err(reject("reason_empty"));
         }
-        if let Some(es) = entries {
-            self.pick(&es, t)?;
+        match entries {
+            Some(es) => {
+                self.pick(&es, t)?;
+            }
+            None => shaped(member(false), t)?,
         }
         Ok(Read::Named(member(false).name.clone(), json!(t)))
     }

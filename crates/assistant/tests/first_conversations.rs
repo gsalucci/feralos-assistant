@@ -151,3 +151,34 @@ fn a_failed_login_is_shown_alone_and_not_as_a_refusal_of_the_action() {
     );
     assert_eq!(d.audit().last().unwrap().outcome, "login failed");
 }
+
+/// A typed answer is checked for its shape as a value of the model is: "not an address" typed for
+/// the fixed addresses is asked again with the reason, and never reaches the confirmation.
+#[test]
+fn a_typed_answer_without_the_shape_of_its_parameter_is_asked_again() {
+    let cat = cat();
+    let mut form = support::new_form(&cat, Default::default());
+    let call = Call {
+        action: "set_network_ipv4".into(),
+        args: [
+            ("connection".to_string(), serde_json::json!("home")),
+            ("method".to_string(), serde_json::json!("static")),
+        ]
+        .into(),
+    };
+    let s = form.begin(call, vec!["addresses".into()], None, false, 1);
+    assert!(s.text.contains("192.168.1.20/24"), "{}", s.text);
+    let s = form.answer("not an address", 2);
+    assert!(
+        s.text.starts_with(
+            "Not accepted: that does not have the form the question asks for.\nFixed addresses"
+        ),
+        "{}",
+        s.text
+    );
+    assert!(
+        matches!(s.prompt, assistant::form::Prompt::Field { ref arg, .. } if arg == "addresses")
+    );
+    let s = form.answer("192.168.1.20/24, 10.0.0.2/8", 3);
+    assert!(!s.text.contains("Not accepted"), "{}", s.text);
+}

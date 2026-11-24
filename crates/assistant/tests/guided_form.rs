@@ -50,7 +50,7 @@ fn the_form_builds_what_the_person_chose_for_random_values_too() {
     let mut rng = Rng(42);
     for a in c.actions() {
         for _ in 0..5 {
-            let mut call = random_call(&mut rng, a);
+            let mut call = support::shaped(a, random_call(&mut rng, a));
             // free text with a line break or a comma cannot be typed into a one-line field or a list
             let single_line = |s: &str| {
                 !s.contains([

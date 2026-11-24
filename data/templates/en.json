@@ -197,7 +197,8 @@
   "check_unavailable": "A check of this request is not available right now, so nothing is treated as certain.",
   "prompt_rule": "--------------------------------",
   "message_cut": "Only the first {n} characters of that message were read.",
-  "reason_control": "that holds a control character or a line break"
+  "reason_control": "that holds a control character or a line break",
+  "reason_shape": "that does not have the form the question asks for"
   },
   "actions": {
     "status": {

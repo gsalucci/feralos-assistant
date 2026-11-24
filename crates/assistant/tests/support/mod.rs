@@ -166,6 +166,45 @@ pub fn random_call(rng: &mut Rng, action: &ActionInfo) -> Call {
     call
 }
 
+/// A value with the shape of a parameter that has one (the guided form refuses any other typed
+/// answer); `None` for a parameter without a shape.
+pub fn shaped_value(a: &ArgInfo) -> Option<Value> {
+    let Some(assistant::catalog::Valid::Shape(s)) = &a.valid else {
+        return None;
+    };
+    let one = match s.as_str() {
+        "word" | "package_name" | "word_or_path" | "username" => "example",
+        "path" => "/etc/example",
+        "device_path" => "/dev/sdb1",
+        "port_proto" => "8080/tcp",
+        "ip" => "10.1.2.1",
+        "cidr" => "10.1.2.40/24",
+        "uri" => "ipp://printer.example/ipp",
+        "url" => "https://example.org/repo",
+        "reverse_domain" => "org.example.App",
+        "job_id" => "9e1d44c07fa2b3a8",
+        "hex" => "6162",
+        "crontab" => "0 3 * * * /usr/bin/backup",
+        other => panic!("no example of the shape {other}"),
+    };
+    assert!(assistant::shape::ok(s, one), "{s}: {one}");
+    match a.kind {
+        Kind::Text => Some(json!(one)),
+        Kind::TextList => Some(json!([one])),
+        _ => None,
+    }
+}
+
+/// The call with every shaped value replaced by one that has its shape.
+pub fn shaped(action: &ActionInfo, mut call: Call) -> Call {
+    for (k, v) in call.args.iter_mut() {
+        if let Some(good) = action.arg(k).and_then(shaped_value) {
+            *v = good;
+        }
+    }
+    call
+}
+
 /// A call built from the tool list's examples: required arguments only, or every argument.
 pub fn example_call(action: &ActionInfo, all: bool) -> Call {
     let mut call = Call::new(&action.name);
@@ -191,7 +230,7 @@ pub fn example_call(action: &ActionInfo, all: bool) -> Call {
         };
         call.args.insert(a.name.clone(), v);
     }
-    call
+    shaped(action, call)
 }
 
 pub fn secret_names(action: &ActionInfo) -> Vec<&str> {
