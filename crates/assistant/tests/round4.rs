@@ -281,3 +281,35 @@ fn back_asks_the_question_before_again_and_cancels_at_the_first_question() {
     }
     assert!(r.calls.borrow().is_empty());
 }
+
+// ---- item 9: a name the request says whole wins over the entries a part of it points at
+
+#[test]
+fn a_listed_name_said_whole_with_its_dash_is_not_shortened_to_a_part() {
+    // "keygen" holds a cue word of a secret, so the line is redacted and the dash is written as
+    // a space: the name is still the one the request says, whatever the model made of it
+    for proposed in ["ssh", "ssh-keygen", ""] {
+        let services = entries(&["sshd", "ssh-keygen", "cupsd"]);
+        let all = lists(&[("list_services.services", services)]);
+        let mut answer = json!({"action": "service_action", "op": "enable"});
+        if !proposed.is_empty() {
+            answer["name"] = json!(proposed);
+        }
+        let mut r = rig(answer, all);
+        let c = r.ask("make ssh-keygen start at boot", "service_action");
+        assert_eq!(c.tag, Tag::Confirm, "{proposed:?}: {}", c.text);
+        assert!(
+            c.text.contains("‹Enable at boot› the service ‹ssh-keygen›"),
+            "{proposed:?}: {}",
+            c.text
+        );
+        assert!(r.calls.borrow().is_empty());
+    }
+    // a part of a name still offers the entries that hold it
+    let services = entries(&["sshd", "ssh-keygen", "cupsd"]);
+    let all = lists(&[("list_services.services", services)]);
+    let mut r = rig(json!({"action": "service_action", "op": "enable"}), all);
+    let q = r.ask("make ssh start at boot", "service_action");
+    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+    assert!(q.text.contains("1. ‹sshd›\n2. ‹ssh-keygen›"), "{}", q.text);
+}

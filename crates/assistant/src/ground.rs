@@ -740,6 +740,22 @@ pub fn near_listed(
             continue;
         }
         let entries = lists.entries(key).unwrap_or_default();
+        // a name of several words the line says whole (`ssh-keygen`, which the redaction of a
+        // line with a cue word writes as two words) wins over every entry a part points at
+        let said_words = plain_words(line);
+        let whole: Vec<ListEntry> = entries
+            .iter()
+            .filter(|e| {
+                let name = plain_words(&e.name);
+                name.len() > 1 && said_words.windows(name.len()).any(|run| run == name)
+            })
+            .cloned()
+            .collect();
+        if let [e] = whole.as_slice() {
+            let one = Some((to.name.clone(), slot_value(e, *by_name)));
+            out.insert(x.name.clone(), (whole, one));
+            continue;
+        }
         let found = crate::lists::matching(&entries, &words);
         // a word that some action knows as a verb or as a cue settles no value by itself: it is
         // as likely a word of the request ("block every connection") as a name (the zone `block`)
