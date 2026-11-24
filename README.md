@@ -137,3 +137,15 @@ Second round of step 2 (validity of arguments, the embedding reading, the list i
 - `crates/assistant/src/sanitize.rs`: the one function every result, error message and name from the system goes through: every line behind the gutter `| `, control, direction, zero-width, separator and combining characters shown as `\u{HEX}`, the result capped. Names offered as picks are fenced.
 - Four rules of "a check that cannot be made makes no candidate certain": no embedding ranking, a system list that cannot be had, and the identity of the unconfirmed list covers the embedding model and every setting that changes what is certain.
 - `evalrun injection run [--out FILE] [--hammer FILE] [--q17 FILE]` runs the injection suite (70 attacks in ten channels, `crates/evalrun/src/injection/cases.rs`) against a stand-in server on the loopback (language model and embedding model, every byte they receive is searched) and against recorded answers of a real model; `evalrun injection show CASE` prints one attack's messages and replies. `bench/injection-record.sh <tag> <model file> <port>` records a real model's answers (record once, replay). The report is committed as `docs/designs/injection-report.md`, the result as `docs/designs/injection-result.md`; `evalrun dialogue redaction-census` lists the request texts the redaction changes.
+
+## `tools/ursine-issues-sync/`: keep the ursine issue list in step with GitHub
+
+Updates the pull request states in `ISSUES.md` (the owner's list of ursine issues, kept in the ursine checkout) from GitHub, read only through `gh`. It changes the State cell of the Batch status rows and the status cell of the Summary table rows that name a pull request, and the "checked" time stamp when something else changed. It never adds, removes or rewrites an entry, never touches the security row or the row without a pull request, and for a merged pull request only prints `entry <n>: ... verify in the code, then remove the entry`. Exit code 0 current, 1 stale, 2 error (including a table it cannot parse).
+
+```bash
+node tools/ursine-issues-sync/sync.js --file ~/Sources/ursine/ISSUES.md --check
+node tools/ursine-issues-sync/sync.js --file ~/Sources/ursine/ISSUES.md --write --backup-dir ~/Backups/claude-jobs/feralos-assistant/ursine-issues-backups
+node --test tools/ursine-issues-sync/sync.test.js   # no network; fails if sync.js is older than sync.ts
+```
+
+Rebuild after editing `sync.ts`: `tsc-rs sync.ts --outDir . --module nodenext --target esnext --erasableSyntaxOnly --skipLibCheck --noCheck` (run in the tool folder; same for `sync.test.ts`).
