@@ -149,6 +149,12 @@ enum StepTwo {
     Ask(String),
 }
 
+/// Is the object step two's decline, `{"action": "none"}` and nothing else: no action of the
+/// module serves the request?
+pub fn is_decline(obj: &Map<String, Value>) -> bool {
+    obj.len() == 1 && obj.get("action").and_then(Value::as_str) == Some("none")
+}
+
 fn parse_step_two(text: &str, module: &str, tools: &ToolList) -> Option<StepTwo> {
     let obj = extract_object(text)?;
     let obj = obj.as_object()?;
@@ -224,6 +230,16 @@ pub fn grade(case: &Case, tools: &ToolList, step1: &str, step2: Option<&str>) ->
         }
         StepOne::Module(m) => m,
     };
+    // A decline in step two declines the request, as step one's does: right only when no action
+    // fits, otherwise the wrong kind of answer (in the product a choice, never a call).
+    let declines = |t| extract_object(t).is_some_and(|v| v.as_object().is_some_and(is_decline));
+    if step2.is_some_and(declines) {
+        return if case.kind == CaseKind::NoAction {
+            Verdict::Pass
+        } else {
+            Verdict::WrongKind
+        };
+    }
     let Some(two) = step2.and_then(|t| parse_step_two(t, &module, tools)) else {
         return Verdict::Invalid;
     };

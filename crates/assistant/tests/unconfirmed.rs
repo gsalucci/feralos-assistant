@@ -398,3 +398,25 @@ fn lists() -> StaticLists {
     );
     StaticLists(m)
 }
+
+/// The model's decline `{"action": "none"}` is "proposes nothing": the same choice among the
+/// code's own readings as no answer at all, and never a call, even for a listed action.
+#[test]
+fn a_decline_of_the_model_gives_the_choice_of_no_proposal_and_never_a_call() {
+    let mut silent = rig(Params::default(), &[WIFI_ACTION]);
+    let nothing = silent.d.message(WIFI, 0);
+    let mut r = rig(Params::default(), &[WIFI_ACTION]);
+    r.teach("network", WIFI, json!({"action": "none"}));
+    let declined = r.d.message(WIFI, 0);
+    assert_eq!(declined.tag, Tag::Choose, "{}", declined.text);
+    assert_eq!(declined.text, nothing.text);
+    assert_eq!(r.calls(), 0);
+    assert_eq!(
+        Proposal::from_value(
+            &Catalog::builtin().unwrap(),
+            "network",
+            &json!({"action": "none"})
+        ),
+        Proposal::Nothing
+    );
+}

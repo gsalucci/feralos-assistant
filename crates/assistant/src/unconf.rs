@@ -49,6 +49,9 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
             include_str!("../../../data/destructive-additions.json"),
             include_str!("../../../data/paste-markers.json"),
             include_str!("../../../data/prompts/step2.txt"),
+            // step two's answer grammar is built by toolgen at run time
+            include_str!("../../toolgen/src/lib.rs"),
+            include_str!("../../toolgen/src/ty.rs"),
             include_str!("catalog.rs"),
             include_str!("chat.rs"),
             include_str!("choose.rs"),

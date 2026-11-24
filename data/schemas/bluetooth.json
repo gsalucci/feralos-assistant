@@ -82,6 +82,18 @@
         "ask"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "none"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
     }
   ]
 }

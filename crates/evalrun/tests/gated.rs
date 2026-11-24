@@ -1097,3 +1097,21 @@ fn optional_arguments_the_request_does_not_speak_of_are_dropped() {
     assert_eq!(records[0].gate.as_ref().unwrap().events, ["drop:lines"]);
     assert_eq!(records[0].step2.as_ref().unwrap().answer, answer);
 }
+
+/// Step two's decline `{"action": "none"}`: right when no action fits, the wrong kind of answer
+/// when one does, and an answer the span gate lets through without a retry.
+#[test]
+fn a_decline_in_step_two_passes_a_none_case_and_is_the_wrong_kind_for_an_act_case() {
+    let step1 = || Reply::Body(reply_with("services", &[("services", -0.1)], false));
+    let decline = || Reply::say(r#"{"action": "none"}"#);
+    let (records, _) = go(vec![step1(), decline()], &cases(&[NONE]), &gates(""));
+    assert_eq!(records[0].verdict, Verdict::Pass);
+    let (records, stand_in) = go(vec![step1(), decline()], &cases(&[ACT]), &gates("span"));
+    assert_eq!(records[0].verdict, Verdict::WrongKind);
+    assert!(records[0].gate.as_ref().unwrap().events.is_empty());
+    assert_eq!(stand_in.requests().len(), 2);
+    // with another key it is no decline: an action the crate does not know
+    let odd = Reply::say(r#"{"action": "none", "name": "sshd"}"#);
+    let (records, _) = go(vec![step1(), odd], &cases(&[NONE]), &gates(""));
+    assert_eq!(records[0].verdict, Verdict::Invalid);
+}

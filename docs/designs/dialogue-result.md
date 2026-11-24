@@ -2,6 +2,12 @@
 
 Date: 2026-11-23, second round. Branch `fa-contract2`, rebased on the amended plan `docs/designs/interaction-contract.md` (read in full again for this round). Nothing here was run on `data/cases/test.jsonl`; `evalrun dialogue` refuses that file by name. The router tables, the synonym file and every prompt are unchanged; only thresholds were set, on the threshold half of the blind wordings. One earlier mistake of mine, in the report: while waiting for a server I ran `rm -f /tmp/tmp.*`, which removed files named `tmp.*` directly under `/tmp` that other sessions may have owned; directories were refused. Nothing in the repository was touched.
 
+## Note of 2026-11-24: the answer grammar of step two changed (branch `fa-none`)
+
+Since 2026-11-24 the schema of step two (`toolgen::module_schema`, `data/schemas/<module>.json`) has one more branch for every module, also for a module without parameters: the decline `{"action": "none"}`, "no action of this module serves the request". The engine reads it as "proposes nothing" (`Proposal::Nothing`): the screen is the choice among the code's own readings, never a call. The prompt `data/prompts/step2.txt` is unchanged.
+
+Every table in this document was recorded before that date, so it was measured with a grammar in which the model could not decline. The tables must be recorded again, for the untrained model and for the trained model, before any comparison between the two or with the figures below. No figure here was edited.
+
 ## Verb families for destructive actions (2026-11-24, branch `fa-engine`)
 
 The owner decided in writing on 2026-11-24: "change the engine first". The cause is in `docs/designs/destructive-certainty-diagnosis.md`: for an action that takes no arguments, every condition of the certainty rule is about the topic of the request and none reads its intent. This build adds condition 5 of "When is a candidate certain" in `docs/designs/interaction-contract.md`: a destructive action is a certain candidate only when the request holds a word of the action's verb family (`verb_families` in `data/templates/en.json`, whole words, no stemming, all redacted lines, any candidate however produced, both policies). **Chosen by the builder from the diagnosis, reviewed, awaiting the owner**; the owner decided only to change the engine.

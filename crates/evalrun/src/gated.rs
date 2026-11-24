@@ -430,7 +430,7 @@ pub fn span_gate(
 ) -> Result<(String, Option<String>), ()> {
     let obj = extract_object(text).ok_or(())?;
     let map = obj.as_object().ok_or(())?;
-    if map.contains_key("ask") {
+    if map.contains_key("ask") || crate::grade::is_decline(map) {
         return Ok((text.to_string(), None));
     }
     let tool = map

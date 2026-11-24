@@ -471,6 +471,15 @@ fn schemas_accept_example_calls_and_narrow() {
             !valid(&schema, &json!({ "ask": "no_such_parameter_anywhere" })),
             "{m}.json"
         );
+        // the decline, for a module with parameters and for one without; closed like every branch
+        assert!(
+            valid(&schema, &json!({ "action": "none" })),
+            "{m}.json refuses the decline"
+        );
+        assert!(
+            !valid(&schema, &json!({ "action": "none", "name": "x" })),
+            "{m}.json accepts a decline with an extra key"
+        );
         let other = MODULES[(i + 1) % MODULES.len()];
         let foreign = g
             .tools
@@ -487,6 +496,14 @@ fn schemas_accept_example_calls_and_narrow() {
     let services = schema_file(&g.dir, "services");
     assert!(valid(&services, &json!({ "ask": "name" })));
     assert!(!valid(&services, &json!({ "ask": "zone" })));
+    // a module without parameters cannot ask, and can still decline
+    let capabilities = schema_file(&g.dir, "capabilities");
+    assert!(!valid(&capabilities, &json!({ "ask": "name" })));
+    assert!(valid(&capabilities, &json!({ "action": "none" })));
+    assert!(!valid(
+        &capabilities,
+        &json!({ "action": "none", "ask": "name" })
+    ));
 }
 
 /// The small tool list the evalrun tests use (`tests/fixtures/tools.json`) must be a faithful

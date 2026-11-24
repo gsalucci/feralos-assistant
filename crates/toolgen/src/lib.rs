@@ -357,8 +357,9 @@ pub fn modules_schema(tools: &ToolList) -> Value {
     object_schema(None, [("module".to_string(), json!({"enum": names}), true)])
 }
 
-/// Schema of step two's answer for `module`: one of its actions with its parameters, or
-/// `{"ask": <one of the parameter names of the module>}`.
+/// Schema of step two's answer for `module`: one of its actions with its parameters,
+/// `{"ask": <one of the parameter names of the module>}`, or the decline `{"action": "none"}`
+/// (no action of the module serves the request).
 pub fn module_schema(tools: &ToolList, module: &str) -> Value {
     module_schema_with(tools, module, false)
 }
@@ -399,6 +400,8 @@ fn module_schema_with(tools: &ToolList, module: &str, nullable: bool) -> Value {
             [("ask".to_string(), json!({"enum": names}), true)],
         ));
     }
+    // The decline, for every module: without it a module without parameters could only act.
+    branches.push(object_schema(Some(("action", "none")), []));
     json!({"oneOf": branches})
 }
 
