@@ -276,3 +276,73 @@ fn an_action_whose_handler_refreshes_the_package_index_is_not_read_only() {
         "list_apk_updates runs apk update, which writes the index cache"
     );
 }
+
+/// No generated schema holds a numeric bound above 2^53, the largest integer a double holds
+/// exactly. llama.cpp reads the bounds as signed 64-bit integers when it builds the grammar, so
+/// `"maximum": 18446744073709551615` became -1 and the rule for a `u64` argument was
+/// `([0-9] | ([1-,] [0-9] | [-] [0-1]))`: a request for 2048 came back as 2.
+#[test]
+fn no_schema_has_a_bound_a_double_cannot_hold() {
+    fn walk(v: &Value, at: &str, bounds: &mut u32) {
+        match v {
+            Value::Object(o) => {
+                for (k, x) in o {
+                    if matches!(
+                        k.as_str(),
+                        "minimum" | "maximum" | "exclusiveMinimum" | "exclusiveMaximum"
+                    ) {
+                        let n = x.as_f64().expect("a numeric bound");
+                        assert!(n.abs() <= 9_007_199_254_740_992.0, "{at}: {k} = {x}");
+                        *bounds += 1;
+                    }
+                    walk(x, at, bounds);
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|x| walk(x, at, bounds)),
+            _ => {}
+        }
+    }
+    let tools = toolgen::generate(&workspace().join("vendor/ursine")).expect("generate");
+    let mut bounds = 0;
+    walk(
+        &serde_json::to_value(&tools).expect("tools"),
+        "tools",
+        &mut bounds,
+    );
+    for t in &tools {
+        walk(
+            &toolgen::module_schema(&tools, &t.module),
+            &t.module,
+            &mut bounds,
+        );
+    }
+    assert!(bounds > 10, "only {bounds} bounds found");
+}
+
+/// The schema of a `u64` argument has no upper bound (see the test above), so the crate is what
+/// refuses a number above `u64::MAX`; the schema still refuses a negative one.
+#[test]
+fn the_crate_checks_the_upper_bound_of_a_u64_argument() {
+    let tools = toolgen::generate(&workspace().join("vendor/ursine")).expect("generate");
+    let too_large: Value = serde_json::from_str("18446744073709551616").expect("number");
+    let mut checked = 0;
+    for t in &tools {
+        let schema = toolgen::module_schema(&tools, &t.module);
+        for p in t.params.iter().filter(|p| p.ty == "u64") {
+            let call = |v: Value| {
+                let mut call = toolgen::example_call(t);
+                call[&p.name] = v;
+                call
+            };
+            let at = format!("{}.{}", t.action, p.name);
+            let max = call(json!(u64::MAX));
+            assert!(valid(&schema, &max), "{at}: schema refuses u64::MAX");
+            assert!(serde_json::from_value::<Action>(max).is_ok(), "{at}");
+            let over = call(too_large.clone());
+            assert!(serde_json::from_value::<Action>(over).is_err(), "{at}");
+            assert!(!valid(&schema, &call(json!(-1))), "{at}: negative");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 3, "only {checked} u64 arguments found");
+}

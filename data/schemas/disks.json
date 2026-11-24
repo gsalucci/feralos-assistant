@@ -35,13 +35,11 @@
         },
         "start_mib": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 18446744073709551615
+          "minimum": 0
         },
         "end_mib": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 18446744073709551615
+          "minimum": 0
         },
         "confirm_device": {
           "type": "string"

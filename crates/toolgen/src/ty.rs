@@ -1,7 +1,8 @@
 //! The shape of a parameter type, and the JSON schema and example value built from it.
 //!
 //! The schemas are as strict as the ursine types: closed enums, required fields, no extra
-//! fields, integers with the bounds of their Rust type. Only the subset of JSON schema that
+//! fields, integers with the bounds of their Rust type (except the upper bound of `u64`, see
+//! `Ty::schema`). Only the subset of JSON schema that
 //! llama.cpp turns into a grammar is used (object, properties, required, enum, const, oneOf,
 //! anyOf, array, string, integer, boolean, null).
 
@@ -41,7 +42,9 @@ impl Ty {
             Ty::Str => json!({"type": "string"}),
             Ty::Bool => json!({"type": "boolean"}),
             Ty::U32 => json!({"type": "integer", "minimum": 0, "maximum": u32::MAX}),
-            Ty::U64 => json!({"type": "integer", "minimum": 0, "maximum": u64::MAX}),
+            // No "maximum": llama.cpp reads bounds as signed 64-bit integers, so `u64::MAX` became
+            // -1 and the grammar allowed one digit only. ursine checks the upper bound on read.
+            Ty::U64 => json!({"type": "integer", "minimum": 0}),
             Ty::Any => json!({}),
             Ty::Opt(t) => json!({"anyOf": [t.schema(), {"type": "null"}]}),
             Ty::List(t) => json!({"type": "array", "items": t.schema()}),

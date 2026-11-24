@@ -8,6 +8,8 @@ Since 2026-11-24 the schema of step two (`toolgen::module_schema`, `data/schemas
 
 Every table in this document was recorded before that date, so it was measured with a grammar in which the model could not decline. The tables must be recorded again, for the untrained model and for the trained model, before any comparison between the two or with the figures below. No figure here was edited.
 
+2026-11-24, later (branch `fa-u64`): the schemas changed again, for large unsigned numbers. A `u64` argument no longer has `"maximum": 18446744073709551615`, which llama.cpp turned into a grammar that allowed one digit only (a request for 2048 came back as 2); tables recorded before this are affected for the five requests with such arguments.
+
 ## Verb families for destructive actions (2026-11-24, branch `fa-engine`)
 
 The owner decided in writing on 2026-11-24: "change the engine first". The cause is in `docs/designs/destructive-certainty-diagnosis.md`: for an action that takes no arguments, every condition of the certainty rule is about the topic of the request and none reads its intent. This build adds condition 5 of "When is a candidate certain" in `docs/designs/interaction-contract.md`: a destructive action is a certain candidate only when the request holds a word of the action's verb family (`verb_families` in `data/templates/en.json`, whole words, no stemming, all redacted lines, any candidate however produced, both policies). **Chosen by the builder from the diagnosis, reviewed, awaiting the owner**; the owner decided only to change the engine.
