@@ -228,7 +228,15 @@
       "studio-pc",
       "lab-3",
       "pine64",
-      "kitchen-box"
+      "kitchen-box",
+      "nas",
+      "mediabox",
+      "thinkpad-x1",
+      "workstation",
+      "node7",
+      "homeserver",
+      "desk-2",
+      "lab-pc"
     ],
     "set_timezone.zone": [
       "Europe/Rome",
@@ -236,7 +244,15 @@
       "Asia/Tokyo",
       "America/New_York",
       "Europe/Lisbon",
-      "Australia/Sydney"
+      "Australia/Sydney",
+      "Europe/Berlin",
+      "America/Los_Angeles",
+      "Asia/Kolkata",
+      "Africa/Cairo",
+      "America/Sao_Paulo",
+      "Europe/London",
+      "Pacific/Auckland",
+      "Asia/Singapore"
     ],
     "bluetooth_action.op": [
       "pair",

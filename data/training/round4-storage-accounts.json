@@ -585,7 +585,25 @@
    "=service {name}",
    "+take care of the {name} daemon",
    "=toggle the {name} service",
-   "=the {name} service pls"
+   "=the {name} service pls",
+   {
+    "t": "+restart {name}, the service, not the whole computer",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "+restart only the {name} service, do not reboot the machine",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "+stop the {name} service, do not shut the computer down",
+    "plus": {
+     "op": "stop"
+    }
+   }
   ],
   "list_disks": [
    "=list disks[ pls|]",
@@ -2302,7 +2320,9 @@
     }
    },
    "=my son needs an account",
-   "=add another user to this pc"
+   "=add another user to this pc",
+   "+add a user called {name}, an account, not the name of the computer",
+   "+create the login {name}, the hostname stays as it is"
   ],
   "delete_user": [
    "=delete user {name}",
@@ -2888,10 +2908,6 @@
  },
  "unserved": {
   "services": [
-   "+reboot the laptop now",
-   "+restart the whole machine, not a service",
-   "+shut down the pc",
-   "=shutdown now",
    "+restart all services at once",
    "+stop every service on this box",
    "+kill process number 2871",

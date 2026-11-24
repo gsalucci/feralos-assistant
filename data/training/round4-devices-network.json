@@ -857,7 +857,9 @@
       "+set {zone} as the default zone, don't open anything in it",
       "+change the default zone to {zone}, i'm not asking which one it is",
       "=set defualt zone {zone}",
-      "=make {zone} the default zoen"
+      "=make {zone} the default zoen",
+      "+make {zone} the default firewall zone, i do not mean the time zone",
+      "+set the firewall's default zone to {zone}, the clock stays as it is"
     ],
     "add_firewall_service": [
       "=allow {service} in {zone}",
@@ -991,7 +993,11 @@
       "+open {port} in {zone}, not in {other_zone}",
       "+open {port} in the zone {zone}, don't create a service for it",
       "=open prot {port} in {zone}",
-      "=open port {port} in the {zone} zoen"
+      "=open port {port} in the {zone} zoen",
+      "=open port [8080|3000|25565]",
+      "=firewall: open [8080|5000|9090] in {zone}",
+      "=allow port [443|8443|2222] in zone {zone}",
+      "+open the port [8080|1194|51820] in {zone}, i don't know the protocol"
     ],
     "remove_firewall_port": [
       "=close {port} in {zone}",
@@ -1045,7 +1051,10 @@
       "+block {port} in {zone}, not in {other_zone}",
       "+close only {port} in the zone {zone}, keep the firewall as it is otherwise",
       "=close prot {port} in {zone}",
-      "=block port {port} in the {zone} zoen"
+      "=block port {port} in the {zone} zoen",
+      "=close port [8080|3000|25565]",
+      "=firewall: block [8080|5000|9090] in {zone}",
+      "+close port [443|8443|2222] in the {zone} zone"
     ],
     "set_firewall_enabled": [
       "=turn {enabled} firewall",
@@ -2376,7 +2385,6 @@
   "unserved": {
     "network": [
       "+show the wifi password of {ssid}",
-      "+rename this computer on the network to [studio|laptop2]",
       "+edit /etc/hosts and add an entry for [nas|mediabox]",
       "+download https://example.org/file.iso",
       "+open the router admin page",
