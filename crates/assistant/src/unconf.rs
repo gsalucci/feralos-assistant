@@ -48,6 +48,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
         hash(&[
             include_str!("../../../data/paste-markers.json"),
             include_str!("catalog.rs"),
+            include_str!("chat.rs"),
             include_str!("choose.rs"),
             include_str!("cli.rs"),
             include_str!("confirm.rs"),
@@ -56,6 +57,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
             include_str!("form.rs"),
             include_str!("ground.rs"),
             include_str!("lists.rs"),
+            include_str!("model.rs"),
             include_str!("render.rs"),
             include_str!("router.rs"),
             include_str!("rules.rs"),
@@ -63,6 +65,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
             include_str!("secret.rs"),
             include_str!("shape.rs"),
             include_str!("similar.rs"),
+            include_str!("socket.rs"),
             include_str!("text.rs"),
             include_str!("unconf.rs"),
         ]),

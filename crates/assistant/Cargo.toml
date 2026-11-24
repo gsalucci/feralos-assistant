@@ -16,6 +16,10 @@ unicode-script = "0.5"
 unicode-security = "0.1"
 unicode-general-category = "1"
 unicode-normalization = "0.1"
+# Echo off for the password prompt and hidden answers: a safe wrapper over libc (unsafe code is forbidden here).
+termios = "0.3"
+# Blocking client, plain http only: the model servers are on the loopback.
+ureq = { version = "3", default-features = false, features = ["json"] }
 
 [lints]
 workspace = true

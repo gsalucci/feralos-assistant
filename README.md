@@ -137,3 +137,28 @@ Second round of step 2 (validity of arguments, the embedding reading, the list i
 - `crates/assistant/src/sanitize.rs`: the one function every result, error message and name from the system goes through: every line behind the gutter `| `, control, direction, zero-width, separator and combining characters shown as `\u{HEX}`, the result capped. Names offered as picks are fenced.
 - Four rules of "a check that cannot be made makes no candidate certain": no embedding ranking, a system list that cannot be had, and the identity of the unconfirmed list covers the embedding model and every setting that changes what is certain.
 - `evalrun injection run [--out FILE] [--hammer FILE] [--q17 FILE]` runs the injection suite (70 attacks in ten channels, `crates/evalrun/src/injection/cases.rs`) against a stand-in server on the loopback (language model and embedding model, every byte they receive is searched) and against recorded answers of a real model; `evalrun injection show CASE` prints one attack's messages and replies. `bench/injection-record.sh <tag> <model file> <port>` records a real model's answers (record once, replay). The report is committed as `docs/designs/injection-report.md`, the result as `docs/designs/injection-result.md`; `evalrun dialogue redaction-census` lists the request texts the redaction changes.
+
+## Talking to the machine: `assistant chat` (step 4)
+
+`assistant chat` is the dialogue in a terminal against the real parts: ursine's daemon on its socket as the person who runs the command, a local `llama-server` for the language model and one for the embedding reading.
+
+```sh
+# the language model (Hammer 2.1 1.5B, the default model) and the embedding model, with the flags of
+# the measurements (`bench/lib.sh`, `bench/dialogue-embed.sh`), on the loopback
+llama-server -m models/Hammer2.1-1.5b.IQ4_XS.gguf -t 4 -c 4096 --parallel 1 --load-mode none \
+  --cache-type-k f16 --cache-type-v f16 --jinja --chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port 8080 &
+llama-server -m models/granite-embedding-30m-english-Q8_0.gguf -t 4 -c 4096 -b 4096 -ub 4096 \
+  --parallel 1 --embedding --host 127.0.0.1 --port 8081 &
+
+cargo build --release -p assistant
+target/release/assistant chat --socket /run/ursine.sock \
+  --model-endpoint http://127.0.0.1:8080 --embedding-endpoint http://127.0.0.1:8081
+```
+
+The three flags above show their defaults. A line typed is a message; the end of the input (Ctrl-D) ends the command.
+
+- `crates/assistant/src/socket.rs`: the daemon behind the trait `Ursine`, with ursine's own request, response and error types (`ursine-api`), one connection per request as ursine's own client does. The login is the owner of the process (by `/etc/passwd`, never the environment); the password is asked once, at the first request that needs the daemon, read with the terminal's echo off, kept in memory only, and asked again after a refused login. A session that ran out is renewed once with the password in memory. A reply of another protocol version is refused. Every result and error message of the daemon goes to the person through `sanitize.rs` and never to a model.
+- The system lists are read from the daemon when the dialogue asks for one, at most once per message, only through read actions (`SOURCES` in `socket.rs`: list key, read action, where the entries are in the result). A list that cannot be read makes no candidate certain. A message with a secret cue word reads every list, because the redaction keeps the names the system lists.
+- `crates/assistant/src/model.rs`: the prompt of step two, the request body, the reading of the answer and the embedding ranking. `evalrun` calls this same code, so the product and the measurements cannot drift.
+- Tests: `crates/assistant/tests/chat.rs` runs the command against a stand-in daemon (a unix socket speaking the real protocol) and a stand-in model server: a read runs directly, a destructive action sends one call after its typed string and none after `cancel` or `do it`, a wrong password, a daemon error, an escape sequence and a false prompt in a result, the password reaching only the daemon, another protocol version.
+- Not built yet: following a job a package action starts (the result shows its `job_id`; ask for its output), the audit file and the state directory of the exclusion list in `chat`, the model identity of the list `runs_unconfirmed` (the list is empty, so every change is confirmed), and a signal handler that restores the echo after Ctrl-C at a hidden prompt.

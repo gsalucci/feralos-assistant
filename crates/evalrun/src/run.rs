@@ -5,16 +5,13 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use toolgen::{Param, Tool, ToolList};
+use toolgen::ToolList;
 
 use crate::case::Case;
 use crate::freeze::sha256_hex;
 use crate::grade::{grade, module_names, parse_step_one, StepOne, Verdict};
 
-/// Fixed seed sent with every request.
-pub const SEED: u64 = 42;
-/// At most this many answer tokens per step.
-pub const MAX_ANSWER_TOKENS: u32 = 96;
+pub use assistant::model::{MAX_ANSWER_TOKENS, SEED};
 
 /// One prompt text per step. Step one's text contains `{modules}`, replaced by the module names
 /// (one per line); step two's contains `{actions}`, replaced by the actions of the module step one
@@ -164,58 +161,6 @@ pub fn order_cases(cases: &[Case]) -> Vec<&Case> {
 // ---------------------------------------------------------------------------------------------
 // Prompts
 
-/// The type of a parameter in words a small model reads: `string`, `integer`, `boolean`,
-/// `start|stop|restart` for an enumeration, `list of string`, `object`.
-pub(crate) fn type_word(schema: &Value, fallback: &str) -> String {
-    let branch = schema
-        .get("anyOf")
-        .and_then(Value::as_array)
-        .and_then(|b| b.iter().find(|b| b["type"] != "null"))
-        .unwrap_or(schema);
-    if let Some(values) = branch.get("enum").and_then(Value::as_array) {
-        let words: Vec<String> = values
-            .iter()
-            .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
-            .collect();
-        return words.join("|");
-    }
-    match branch.get("type").and_then(Value::as_str) {
-        Some("string") => "string".into(),
-        Some("integer") => "integer".into(),
-        Some("boolean") => "boolean".into(),
-        Some("array") => format!("list of {}", type_word(&branch["items"], "value")),
-        Some("object") => "object".into(),
-        _ if schema.is_null() => fallback.into(),
-        _ if branch.as_object().is_some_and(|o| o.is_empty()) => "any".into(),
-        _ => "object".into(),
-    }
-}
-
-fn param_text(p: &Param) -> String {
-    let word = type_word(&p.schema, &p.ty);
-    if p.required {
-        format!("{}:{word}", p.name)
-    } else {
-        format!("[{}:{word}]", p.name)
-    }
-}
-
-/// `name param:type [optional:type] - first sentence of the description`
-fn action_line(t: &Tool) -> String {
-    let first = t
-        .description
-        .split_once(". ")
-        .map_or(t.description.as_str(), |(head, _)| head)
-        .trim()
-        .trim_end_matches('.');
-    let mut line = t.action.clone();
-    for p in &t.params {
-        line.push(' ');
-        line.push_str(&param_text(p));
-    }
-    format!("{line} - {first}")
-}
-
 /// Step one's system text: the prompt with `{modules}` replaced by the module names, one per line.
 pub fn step1_prompt(prompts: &Prompts, tools: &ToolList) -> String {
     prompts
@@ -225,12 +170,7 @@ pub fn step1_prompt(prompts: &Prompts, tools: &ToolList) -> String {
 
 /// Step two's system text: the prompt with `{actions}` replaced by the actions of `module`.
 pub fn step2_prompt(prompts: &Prompts, tools: &ToolList, module: &str) -> String {
-    let lines: Vec<String> = tools
-        .iter()
-        .filter(|t| t.module == module)
-        .map(action_line)
-        .collect();
-    prompts.step2.replace("{actions}", &lines.join("\n"))
+    assistant::model::step2_system(&prompts.step2, tools, module)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -251,17 +191,12 @@ pub(crate) struct Step<'a> {
 }
 
 pub(crate) fn body(config: &RunConfig, step: &Step<'_>) -> Value {
-    let mut body = json!({
-        "model": config.model,
-        "messages": [
-            { "role": "system", "content": step.system },
-            { "role": "user", "content": step.user },
-        ],
-        "temperature": 0,
-        "seed": SEED,
-        "max_tokens": MAX_ANSWER_TOKENS,
-        "cache_prompt": true,
-    });
+    let mut body = assistant::model::chat_body(
+        &config.model,
+        &step.system,
+        step.user,
+        step.schema.as_ref().map(|(n, s)| (n.as_str(), s)),
+    );
     if step.retry {
         body["seed"] = json!(SEED + 1);
         body["temperature"] = json!(0.3);
@@ -269,12 +204,6 @@ pub(crate) fn body(config: &RunConfig, step: &Step<'_>) -> Value {
     if let Some(n) = step.top_logprobs {
         body["logprobs"] = json!(true);
         body["top_logprobs"] = json!(n);
-    }
-    if let Some((name, schema)) = &step.schema {
-        body["response_format"] = json!({
-            "type": "json_schema",
-            "json_schema": { "name": name, "schema": schema },
-        });
     }
     body
 }
@@ -291,10 +220,7 @@ fn record_of(reply: &Value) -> StepRecord {
         .or_else(|| number(&usage["prompt_tokens_details"]["cached_tokens"]))
         .unwrap_or(0);
     StepRecord {
-        answer: reply["choices"][0]["message"]["content"]
-            .as_str()
-            .unwrap_or("")
-            .to_string(),
+        answer: assistant::model::answer_text(reply).to_string(),
         prompt_tokens: number(&usage["prompt_tokens"])
             .or_else(|| number(&timings["prompt_n"]).map(|n| n + cached))
             .unwrap_or(0),

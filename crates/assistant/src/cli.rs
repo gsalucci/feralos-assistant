@@ -17,7 +17,7 @@ use crate::render::RenderOptions;
 use crate::rules;
 use crate::similar;
 
-const USAGE: &str = "usage: assistant ask [--proposals FILE] [--lists FILE] [--script FILE] [--threshold N] [--margin N]\n       assistant form [--lists FILE] [--script FILE]\n       assistant check\n       assistant similar-pairs\n\nform: answers come from standard input or --script, one per line; `@wait N` moves the clock N seconds,\n`@lists FILE` swaps the system lists; FILE is a JSON object of lists: {\"list_users.users\": [{\"name\": \"bob\", \"value\": 1001}]}";
+const USAGE: &str = "usage: assistant chat [--socket PATH] [--model-endpoint URL] [--embedding-endpoint URL] [--model NAME]\n       assistant ask [--proposals FILE] [--lists FILE] [--script FILE] [--threshold N] [--margin N]\n       assistant form [--lists FILE] [--script FILE]\n       assistant check\n       assistant similar-pairs\n\nform: answers come from standard input or --script, one per line; `@wait N` moves the clock N seconds,\n`@lists FILE` swaps the system lists; FILE is a JSON object of lists: {\"list_users.users\": [{\"name\": \"bob\", \"value\": 1001}]}";
 
 fn load_lists(path: &str) -> Result<StaticLists, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
@@ -125,6 +125,13 @@ pub fn run(args: Vec<String>) -> i32 {
             0
         }
         Some("ask") => match ask(&cat, &args[1..]) {
+            Ok(code) => code,
+            Err(e) => {
+                eprintln!("{e}");
+                2
+            }
+        },
+        Some("chat") => match crate::chat::chat(&cat, &args[1..]) {
             Ok(code) => code,
             Err(e) => {
                 eprintln!("{e}");
@@ -306,12 +313,17 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
             println!("@call {}", cat.masked_json(c));
         }
         println!();
-        hidden = r.tag == crate::dialogue::Tag::FillIn
-            && r.call
-                .as_ref()
-                .zip(r.asked.as_ref())
-                .and_then(|(c, a)| cat.action(&c.action)?.arg(a))
-                .is_some_and(|a| a.secret);
+        hidden = asks_secret(cat, &r);
     }
     Ok(0)
+}
+
+/// The reply asks for a secret value: the next line is the answer to a hidden prompt.
+pub(crate) fn asks_secret(cat: &Catalog, r: &crate::dialogue::Reply) -> bool {
+    r.tag == crate::dialogue::Tag::FillIn
+        && r.call
+            .as_ref()
+            .zip(r.asked.as_ref())
+            .and_then(|(c, a)| cat.action(&c.action)?.arg(a))
+            .is_some_and(|a| a.secret)
 }
