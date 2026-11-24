@@ -19,6 +19,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("readbacks", readbacks),
     ("secrets", secrets),
     ("default_effects", default_effects),
+    ("slot_words", slot_words),
     ("cues", cues),
     ("positions", positions),
     ("lists", lists),
@@ -448,6 +449,41 @@ fn secrets(cat: &Catalog) -> Vec<String> {
 const PLACEHOLDERS: &[&str] = &[
     "", "todo", "tbd", "default", "none", "n/a", "-", "unknown", "nothing",
 ];
+
+/// Every argument a sentence shows has the plain words a screen puts in its slot when it has no
+/// value: `noun` when it is still to be given, `unset` when it is optional and left out; and the
+/// `lead` these stand in for is what a sentence of the action says just before the slot.
+fn slot_words(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        for x in a.args.iter().filter(|x| x.derived_from.is_none()) {
+            let asked = x.required || !x.one_of.is_empty() || !x.required_when.is_empty();
+            if asked && x.noun.as_deref().is_none_or(|n| n.trim().is_empty()) {
+                out.push(format!("{}.{} has no noun", a.name, x.name));
+            }
+            let optional = !x.required && x.one_of.is_empty();
+            if optional && x.unset.as_deref().is_none_or(|n| n.trim().is_empty()) {
+                out.push(format!(
+                    "{}.{} is optional and has no unset",
+                    a.name, x.name
+                ));
+            }
+            let Some(lead) = &x.lead else { continue };
+            let sentences = std::iter::once(&a.segments).chain(a.alt.iter().map(|s| &s.1));
+            let led = sentences.flat_map(|s| s.windows(2)).any(|w| {
+                matches!(&w[0], Segment::Text(t) if t.ends_with(&format!("{lead} ")))
+                    && w[1] == Segment::Slot(x.name.clone())
+            });
+            if !led {
+                out.push(format!(
+                    "{}.{}: no sentence says the lead {lead:?} before the slot",
+                    a.name, x.name
+                ));
+            }
+        }
+    }
+    out
+}
 
 fn default_effects(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();

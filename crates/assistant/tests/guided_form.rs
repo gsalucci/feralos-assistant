@@ -433,7 +433,11 @@ fn an_optional_argument_is_left_unset_only_by_those_words_and_the_action_shows_i
     }
     let unset = form.answer("Leave it unset", 3);
     assert!(
-        !unset.text.contains("[printer]") && unset.text.contains("Not set: printer."),
+        !unset.text.contains("[printer]")
+            && unset
+                .text
+                .contains("Cancel the queued print jobs of every printer\n")
+            && !unset.text.contains("Not set"),
         "{}",
         unset.text
     );
@@ -743,10 +747,9 @@ fn the_module_and_action_menus_come_from_the_tool_list() {
         .map(|a| a.name.as_str())
         .collect();
     assert_eq!(names.iter().map(String::as_str).collect::<Vec<_>>(), want);
-    // each action is shown as its sentence with every slot unfilled
-    assert!(s.text.contains("Remove the Alpine package [package]") || true);
+    // each action is shown as its sentence with every slot in plain words
     for n in names {
-        let sentence = c.render(&Call::new(n), &Default::default());
+        let sentence = c.render_shown(&Call::new(n), &Default::default());
         assert!(
             s.text.contains(&sentence),
             "{n}: {sentence} not in {}",

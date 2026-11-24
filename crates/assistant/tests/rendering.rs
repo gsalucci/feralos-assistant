@@ -506,7 +506,7 @@ fn the_confirmation_shows_the_consequence_verbatim_after_the_sentence_and_binds_
     for a in c.actions().iter().filter(|a| !a.read_only) {
         let call = example_call(a, false);
         let body = c.confirmation_body(&call, &inputs);
-        let sentence = c.render_complete(&call, &latin());
+        let sentence = c.render_shown(&call, &latin());
         assert!(
             body.starts_with(&sentence),
             "{}: the body starts with the sentence\n{body}",
@@ -570,15 +570,16 @@ fn dropped_optional_arguments_are_listed_with_what_the_default_does() {
         .unwrap();
     assert!(!body.contains("[printer]"), "{body}");
     assert!(
-        body.contains(&format!("Not set: printer. {effect}")),
+        body.contains("of every printer\n") && body.matches(effect.as_str()).count() == 1,
         "{body}"
     );
+    assert!(!body.contains("Not set"), "{body}");
     // sent: no such line
     let sent = c.confirmation_body(
         &Call::new("cancel_printer_jobs").with("printer", json!("office")),
         &inputs,
     );
-    assert!(!sent.contains("Not set"), "{sent}");
+    assert!(!sent.contains(&effect), "{sent}");
     // every changing action: every optional argument not sent is on the screen with its default
     for a in c.actions().iter().filter(|a| !a.read_only) {
         let call = example_call(a, false);
@@ -588,9 +589,15 @@ fn dropped_optional_arguments_are_listed_with_what_the_default_does() {
             .iter()
             .filter(|x| !x.required && x.derived_from.is_none() && !call.args.contains_key(&x.name))
         {
+            // said once, in plain words: by the consequence line of that argument when there is
+            // one, never for the members of a group of which the call names one
+            let by_consequence = matches!(&a.consequence,
+                Some(assistant::catalog::Consequence::ByValue { arg, .. }) if *arg == x.name)
+                && c.consequence_line(&call).is_some();
             let eff = x.default_effect.as_ref().unwrap();
-            assert!(
-                body.contains(&format!("Not set: {}. {eff}", x.name)),
+            assert_eq!(
+                body.matches(eff.as_str()).count(),
+                usize::from(x.one_of.is_empty() && !by_consequence),
                 "{}: {body}",
                 a.name
             );

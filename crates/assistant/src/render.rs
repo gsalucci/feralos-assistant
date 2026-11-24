@@ -181,14 +181,16 @@ impl Catalog {
         self.render_as(call, opts, false)
     }
 
-    /// The sentence of an action that is complete (a confirmation, a result): an optional
-    /// argument that was not given reads as what its default does, in plain words between
-    /// parentheses, never as a bracketed name. Not read back by `parse`.
-    pub fn render_complete(&self, call: &Call, opts: &RenderOptions) -> String {
+    /// The sentence as a person reads it on a screen (an option of a choice, a confirmation, a
+    /// title, a result): a slot without a value never shows the name of its argument. An
+    /// argument still to be given reads as its plain-word slot ("a user"), an optional one that
+    /// was not given as what the action then does ("every printer"), both from the language file
+    /// and both in the place of the words that lead to the slot. Not read back by `parse`.
+    pub fn render_shown(&self, call: &Call, opts: &RenderOptions) -> String {
         self.render_as(call, opts, true)
     }
 
-    fn render_as(&self, call: &Call, opts: &RenderOptions, complete: bool) -> String {
+    fn render_as(&self, call: &Call, opts: &RenderOptions, shown: bool) -> String {
         let Some(a) = self.info(call) else {
             return format!("[unknown action {}]", call.action);
         };
@@ -211,17 +213,24 @@ impl Catalog {
                                 out.push_str(&fence(&format!("invalid: {v}"), NonAscii::Always))
                             }
                         },
-                        (Some(arg), None) if complete && !arg.required => {
-                            let unset = self.say("slot_not_set", &[]);
-                            let effect = arg.default_effect.as_deref().unwrap_or(&unset);
-                            let effect = effect.trim_end_matches('.');
-                            let mut first = effect.chars();
-                            let head: String = first
-                                .next()
-                                .into_iter()
-                                .flat_map(char::to_lowercase)
-                                .collect();
-                            out.push_str(&format!("({head}{})", first.as_str()));
+                        (Some(arg), None) if shown => {
+                            let asked = arg.required_with(&call.args) || !arg.one_of.is_empty();
+                            let (first, second) = if asked {
+                                (&arg.noun, &arg.unset)
+                            } else {
+                                (&arg.unset, &arg.noun)
+                            };
+                            match first.as_ref().or(second.as_ref()) {
+                                Some(words) => {
+                                    let lead = arg.lead.as_ref().map(|l| format!("{l} "));
+                                    if let Some(l) = lead.filter(|l| out.ends_with(l.as_str())) {
+                                        out.truncate(out.len() - l.len());
+                                    }
+                                    out.push_str(words);
+                                }
+                                // a gap of the language file, which the rule `slot_words` reports
+                                None => out.push_str(&format!("[{name}]")),
+                            }
                         }
                         _ => out.push_str(&format!("[{name}]")),
                     }
@@ -252,7 +261,7 @@ impl Catalog {
         format!(
             "{} {}",
             self.say("showing", &[]),
-            self.render_complete(call, opts)
+            self.render_shown(call, opts)
         )
     }
 
@@ -261,7 +270,7 @@ impl Catalog {
         format!(
             "{} {}",
             self.say("not_shown", &[]),
-            self.render_complete(call, opts)
+            self.render_shown(call, opts)
         )
     }
 
@@ -443,24 +452,44 @@ impl Catalog {
         let Some(a) = self.info(call) else {
             return String::new();
         };
-        let mut lines = vec![self.render_complete(call, &inputs.opts)];
+        let mut lines = vec![self.render_shown(call, &inputs.opts)];
         lines.extend(self.consequence_line(call));
-        for x in a
-            .args
-            .iter()
-            .filter(|x| !x.required && x.derived_from.is_none() && !call.args.contains_key(&x.name))
-        {
-            if let Some(effect) = &x.default_effect {
-                lines.push(self.say("not_set_line", &[("arg", &x.name), ("effect", effect)]));
-            }
+        // what an optional argument that was not given does, once: not for the members of a group
+        // of which a call names one, and not when the consequence line just said it
+        let said = match &a.consequence {
+            Some(Consequence::ByValue { arg, .. }) if lines.len() > 1 => Some(arg),
+            _ => None,
+        };
+        for x in a.args.iter().filter(|x| {
+            !x.required
+                && x.derived_from.is_none()
+                && x.one_of.is_empty()
+                && !call.args.contains_key(&x.name)
+                && said != Some(&x.name)
+        }) {
+            lines.extend(x.default_effect.clone());
         }
         for x in &a.args {
             let (Some(key), Some(v)) = (&x.list, call.args.get(&x.name)) else {
                 continue;
             };
+            // the value as the person reads it, never the name of its argument
+            let given: Vec<String> = match v {
+                Value::Array(items) => items.iter().collect(),
+                one => vec![one],
+            }
+            .into_iter()
+            .map(|w| {
+                fence(
+                    &w.as_str().map_or(w.to_string(), String::from),
+                    NonAscii::Always,
+                )
+            })
+            .collect();
+            let given = given.join(LIST_SEP);
             lines.push(match inputs.lists.entries(key) {
                 None => {
-                    let mut l = self.say("list_unchecked", &[("arg", &x.name)]);
+                    let mut l = self.say("list_unchecked", &[("names", &given)]);
                     // a number given for a user was taken as a number, never as a login name
                     if !x.one_of.is_empty() && matches!(x.kind, Kind::Number { .. }) {
                         l.push('\n');
@@ -494,11 +523,8 @@ impl Catalog {
                             lines[0].push_str(&note);
                             continue;
                         }
-                        Some(n) => self.say(
-                            "list_found",
-                            &[("arg", &x.name), ("names", &n.join(LIST_SEP))],
-                        ),
-                        None => self.say("list_missing", &[("arg", &x.name)]),
+                        Some(n) => self.say("list_found", &[("names", &n.join(LIST_SEP))]),
+                        None => self.say("list_missing", &[("names", &given)]),
                     }
                 }
             });

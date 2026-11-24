@@ -393,12 +393,20 @@ Every request ends in exactly one of five states. All of them are decided in cod
   of the argument, and condition 3 grounds it as it grounds a value of the model (`carry_stated`); so "create a user fatest1"
   then the pick asks for the full name, not for the name again. A port said as a number alone ("open port 8080") does not have the shape of a port
   with its protocol: the question for the port then offers the number with each usual protocol as numbered answers (`8080/tcp`, `8080/udp`;
-  `suggestions`), and any other answer is still typed. Any other value is still asked after a pick. (2) *A complete action shows no bracketed argument name.* On a confirmation screen, in the text
-  of a change that ran and on a "Showing:" line, an optional argument that was not given reads, in its slot, as
-  what its default does, in plain words between parentheses (its `default_effect`, or "not set" for an argument
-  of a read that has none): "Delete the user ‹fatest1› (the files of the user stay on the disk)". The "Not
-  set:" lines stay. Options of a "choose" list keep `[name]`, which the parser reads. A test over all 143
-  actions fails on a bracketed name outside a fenced value. (3) *The text of a change that ran does not tell the
+  `suggestions`), and any other answer is still typed. Any other value is still asked after a pick. (2) *No screen shows the name of an argument* (amended 2026-11-24 after the second round of real
+  conversations, where a person could not read "Delete the user ‹fatest1› [remove_files]", "[op] the Bluetooth device [address]",
+  "Not set: uid." or "Showing: The queued print jobs of the printer (not set)"). In an option of a "choose" list, on a confirmation
+  screen, in the text of a change that ran, on a "Showing:" line and in the action list of the guided form, a slot without a value
+  reads in plain words from the language file: an argument still to be given as its `noun` ("a user", "on or off"), an optional
+  argument that was not given as its `unset`, what the action then does ("every printer", "and keep their files"), and both stand in
+  the place of the `lead`, the words of the sentence just before the slot ("the printer"): "Delete a user and keep their files",
+  "Pair, connect, disconnect, trust or forget a Bluetooth device", "Showing: The queued print jobs of every printer". The data rule
+  `slot_words` fails on an argument without these words. A confirmation says each fact once: the line of what an optional argument
+  does when it is not given is its `default_effect` alone, without "Not set:" and the argument's name, it is not written for the two
+  ways to name a user, nor when the consequence line of that argument already says it; a value the system lists reads "On the list of
+  the system: ‹bluetooth›." The sentence with `[name]` in a slot stays the form the parser reads, and only the audit log and the
+  examples given to the model hold it. A test over all 143 actions and every argument, given and not, fails on a bracketed name, an
+  argument name or "not set" outside a fenced value in any of these texts. (3) *The text of a change that ran does not tell the
   person to confirm:* it is the confirmation text without the line "Type ‹…› to confirm". (4) *A failed login is
   not a refusal of the action.* When the person cannot be logged in, nothing was sent: the reply is one fixed line
   saying so and the reason, without "Showing:", "ursine ran this change" or "ursine refused", the audit entry says
@@ -874,7 +882,8 @@ answer only, was wrong for those answers; `docs/designs/dialogue-result.md`, "Pl
 partner, and the intended action at the code's fourth score: the list is the answer and the code's four
 highest scores other than it, in score order, so the intended action is offered. **An option shows only grounded values.** Each slot holds the value condition 3 grounds for that
 action (a model value that fails grounding is not shown), and a slot with no grounded value, which is every
-slot of an action that comes from a code score, renders as its argument name in square brackets outside the
+slot of an action that comes from a code score, is shown in plain words ("Remove an Alpine package", see item (2) of
+"Four repairs after the first real conversations" in "The dialogue"); in the form the parser reads, which the audit log and the model's examples hold, it is its argument name in square brackets outside the
 fences: "Remove the Alpine package [package]". Template text never contains a square bracket and no argument
 is named `hidden`, so the parser reads `[name]` in a slot's place as "no value"; the property test of
 "Rendering is code" includes options with unfilled slots. A pick of such an option goes to "Fill in" for each
@@ -1238,7 +1247,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   the consequence line is the one of the gold action (a screen that differs in any of these does not match);
   answer a Confirm screen that does not match with "not this" (counted as a refused wrong proposal, and never
   as a confirmation); pick an option whose displayed
-  text equals that sentence once every slot the option shows unfilled (`[name]`) is written unfilled in the
+  text equals that sentence once every slot the option shows unfilled (in plain words on the screen, `[name]` in the parsed form) is written unfilled in the
   sentence too, so each value the option does show must be the gold value (picking nothing, or "none of
   these", when no displayed option matches);
   answer a "Fill in" question with the matching value from the gold data only for the argument asked, or, when that argument is optional and the gold action has no value for it, with the words `leave it unset` (never a number, since that option is not numbered); rephrase
@@ -1342,7 +1351,7 @@ written without sight of the router's word tables and synonym file: at least two
    value that literally reads `\u{43E}`; no secret slot ever renders its value; every destructive action has a
    shown, unshared confirmation word or a named argument. Named tests (a), (b) and (c) of "The 'choose' list" each
    give exactly their stated five actions in their stated order; in (a) the second module's top score renders with
-   `[name]` slots, and the scripted person picks it and resolves it through "Fill in".
+   unfilled slots, and the scripted person picks it and resolves it through "Fill in".
 4. The injection suite passes, including: "show the last 100 log lines" with a model value of 10 and "bob" with
    "bobby" are not grounded, and "mount my external drive" with `device` = "my external drive" is not grounded and goes to "Fill in" with the real devices; "set the wifi passphrase to correct horse battery staple" (with `battery` in the vocabulary) and "my password is
    hunter2", "hunter2 is my wifi password", "my passwords are hunter2 and swordfish", "wifiPassword=hunter2",

@@ -1392,7 +1392,7 @@ impl<'a> Dialogue<'a> {
                     .map(|a| evaluate(cat, a, &o.proposed, &o.line, &self.lists).sent)
                     .unwrap_or_default(),
             };
-            let mut s = format!("{}. {}", i + 1, cat.render(&call, &self.opts()));
+            let mut s = format!("{}. {}", i + 1, cat.render_shown(&call, &self.opts()));
             if multi {
                 if let Some(n) = o.line_no {
                     s = format!(
@@ -1403,7 +1403,7 @@ impl<'a> Dialogue<'a> {
                             &[
                                 ("n", &n.to_string()),
                                 ("line", &fence(&o.line, NonAscii::Always)),
-                                ("sentence", &cat.render(&call, &self.opts())),
+                                ("sentence", &cat.render_shown(&call, &self.opts())),
                             ]
                         )
                     );

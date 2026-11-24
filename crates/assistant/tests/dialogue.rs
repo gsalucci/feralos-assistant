@@ -173,7 +173,11 @@ fn a_pick_whose_argument_is_not_grounded_ends_in_fill_in_and_runs_nothing() {
 "#;
     let t = ask(p, Some(LISTS), "remove the alpine package\n1\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
-    assert!(t[0].text.contains("[package]"), "{}", t[0].text);
+    assert!(
+        t[0].text.contains("1. Remove an Alpine package\n"),
+        "{}",
+        t[0].text
+    );
     assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
     assert_eq!(calls(&t), 0);
 }

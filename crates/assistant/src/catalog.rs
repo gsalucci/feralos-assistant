@@ -104,6 +104,15 @@ pub struct ArgInfo {
     pub cues: Vec<String>,
     /// What happens when the argument is not set (changing actions, optional arguments).
     pub default_effect: Option<String>,
+    /// What a screen shows in the slot of this argument while it is still to be given, in plain
+    /// words ("a user"): never the argument's name.
+    pub noun: Option<String>,
+    /// What a screen shows in the slot when the argument is optional and not given: what the
+    /// action then does, in plain words ("every printer").
+    pub unset: Option<String>,
+    /// The words of the sentence just before the slot that `noun` and `unset` stand in for
+    /// ("the printer" before the slot becomes "every printer").
+    pub lead: Option<String>,
     /// `<read action>.<what>`: the read that lists the values of this argument.
     pub list: Option<String>,
     /// The argument whose value this one copies (`confirm_device` copies `device`); it has no slot.
@@ -278,6 +287,9 @@ struct LangArg {
     #[serde(default)]
     cues: Vec<String>,
     default_effect: Option<String>,
+    noun: Option<String>,
+    unset: Option<String>,
+    lead: Option<String>,
     #[serde(default)]
     values: BTreeMap<String, LangValue>,
 }
@@ -585,6 +597,9 @@ impl Catalog {
                             v
                         }),
                     default_effect: la.default_effect.clone(),
+                    noun: la.noun.clone(),
+                    unset: la.unset.clone(),
+                    lead: la.lead.clone(),
                     list: sa.list.clone(),
                     derived_from: sa.derived_from.clone(),
                     required_when: sa.required_when.clone(),
@@ -810,7 +825,6 @@ pub const UI_KEYS: &[&str] = &[
     "word_guided_form",
     "word_leave_unset",
     "showing",
-    "not_set_line",
     "list_unchecked",
     "list_found",
     "list_name_note",

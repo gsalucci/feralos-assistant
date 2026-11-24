@@ -21,7 +21,12 @@ const USERS: &str = r#"{"list_users.users": [
 fn a_listed_name_the_request_states_is_carried_into_the_picked_action() {
     let t = ask(BIN, "", USERS, "delete the user fatest1\n1\ndeleteuser\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
-    assert!(t[0].text.contains("1. Delete the user"), "{}", t[0].text);
+    assert!(
+        t[0].text
+            .contains("1. Delete a user and keep their files\n"),
+        "{}",
+        t[0].text
+    );
     assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
     assert!(
         t[1].text.contains("Delete the user ‹fatest1›"),
@@ -53,7 +58,7 @@ fn a_name_is_not_carried_when_the_request_does_not_settle_it() {
 #[test]
 fn the_delete_confirmation_names_the_default_and_the_recap_asks_for_nothing() {
     let t = ask(BIN, "", USERS, "delete the user fatest1\n1\ndeleteuser\n");
-    let sentence = "Delete the user ‹fatest1› (the files of the user stay on the disk)";
+    let sentence = "Delete the user ‹fatest1› and keep their files";
     assert!(t[1].text.contains(sentence), "{}", t[1].text);
     assert!(
         t[1].text.contains("Type ‹deleteuser› to confirm"),
@@ -66,13 +71,63 @@ fn the_delete_confirmation_names_the_default_and_the_recap_asks_for_nothing() {
     assert!(!t[2].text.contains('['), "{}", t[2].text);
 }
 
-/// Every action, with its required arguments only: no confirmation text and no line of a result
-/// holds a bracketed argument name, and no text of a change that ran tells the person to confirm.
+/// Every one of the 143 actions and every one of its arguments, given or not (no argument, the
+/// required ones, all of them, all but one), with the system lists readable and not: no line of a
+/// choice, no confirmation, no text of a change that ran and no title holds a bracketed argument
+/// name, an argument name before a full stop or "not set"; and no text of a change that ran
+/// tells the person to confirm.
 #[test]
-fn no_confirmation_of_any_action_shows_an_unfilled_placeholder() {
+fn no_screen_of_any_action_shows_the_name_of_an_argument() {
     let cat = cat();
     let opts = RenderOptions::default();
+    let mut actions = 0;
     for a in cat.actions() {
+        actions += 1;
+        let full = example_call(a, true);
+        let mut calls = vec![Call::new(&a.name), example_call(a, false), full.clone()];
+        for name in full.args.keys() {
+            let mut less = full.clone();
+            less.args.remove(name);
+            calls.push(less);
+        }
+        for call in &calls {
+            let listed = lists_for(a, call);
+            let unlisted = assistant::lists::StaticLists::default();
+            let mut texts = vec![
+                cat.render_shown(call, &opts),
+                cat.showing_line(call, &opts),
+                cat.not_shown_line(call, &opts),
+            ];
+            for lists in [&listed, &unlisted] {
+                let inputs = ConfirmInputs {
+                    opts,
+                    lists,
+                    repeat: false,
+                };
+                texts.push(cat.confirmation_body(call, &inputs));
+                texts.push(cat.ran_body(call, &inputs));
+            }
+            for text in &texts {
+                // outside the fenced values, the only bracket is the mark of a hidden secret
+                let outside: String = text
+                    .split('‹')
+                    .map(|p| p.rsplit('›').next().unwrap())
+                    .collect();
+                assert!(
+                    !outside.replace("[hidden]", "").contains('['),
+                    "{}: {text}",
+                    a.name
+                );
+                assert!(
+                    !outside.to_lowercase().contains("not set"),
+                    "{}: {text}",
+                    a.name
+                );
+                for x in a.args.iter().filter(|x| x.name.contains('_')) {
+                    assert!(!outside.contains(&x.name), "{}: {text}", a.name);
+                }
+            }
+        }
         let call = example_call(a, false);
         let lists = lists_for(a, &call);
         let inputs = ConfirmInputs {
@@ -80,26 +135,120 @@ fn no_confirmation_of_any_action_shows_an_unfilled_placeholder() {
             lists: &lists,
             repeat: false,
         };
-        let asked = cat.confirmation_body(&call, &inputs);
-        let ran = cat.ran_body(&call, &inputs);
-        let shown = cat.showing_line(&call, &opts);
-        for text in [&asked, &ran, &shown] {
-            // outside the fenced values, the only bracket is the mark of a hidden secret
-            let outside: String = text
-                .split('‹')
-                .map(|p| p.rsplit('›').next().unwrap())
-                .collect();
-            assert!(
-                !outside.replace("[hidden]", "").contains('['),
-                "{}: {text}",
-                a.name
-            );
-        }
+        let (asked, ran) = (
+            cat.confirmation_body(&call, &inputs),
+            cat.ran_body(&call, &inputs),
+        );
         if let Some(typed) = cat.expected_typed(&call) {
             let line = cat.say("type_to_confirm", &[("value", &format!("‹{typed}›"))]);
             assert!(asked.contains(&line), "{}: {asked}", a.name);
             assert!(!ran.contains(&line), "{}: {ran}", a.name);
         }
+    }
+    assert_eq!(actions, 143);
+}
+
+/// The confirmation of the transcript says each fact once, in plain words: no "Not set:" line for
+/// the two ways to name the user, and the files line is the consequence line alone.
+#[test]
+fn the_delete_confirmation_says_each_fact_once() {
+    let cat = cat();
+    let call = Call::new("delete_user").with("name", serde_json::json!("fatest1"));
+    let users = assistant::lists::StaticLists(
+        [(
+            "list_users.users".to_string(),
+            vec![assistant::lists::ListEntry {
+                name: "fatest1".into(),
+                value: serde_json::json!(1001),
+            }],
+        )]
+        .into(),
+    );
+    let inputs = ConfirmInputs {
+        opts: RenderOptions::default(),
+        lists: &users,
+        repeat: false,
+    };
+    assert_eq!(
+        cat.confirmation_body(&call, &inputs),
+        "Delete the user ‹fatest1› and keep their files\n\
+         The home folder and all files of this user stay on the disk.\n\
+         This change cannot be undone.\n\
+         Type ‹deleteuser› to confirm"
+    );
+    // a name the system lists is said in plain words
+    let call = Call::new("service_action")
+        .with("name", serde_json::json!("bluetooth"))
+        .with("op", serde_json::json!("restart"));
+    let services = assistant::lists::StaticLists(
+        [(
+            "list_services.services".to_string(),
+            vec![assistant::lists::ListEntry {
+                name: "bluetooth".into(),
+                value: serde_json::json!("bluetooth"),
+            }],
+        )]
+        .into(),
+    );
+    let inputs = ConfirmInputs {
+        opts: RenderOptions::default(),
+        lists: &services,
+        repeat: false,
+    };
+    let body = cat.confirmation_body(&call, &inputs);
+    assert!(
+        body.contains("\nOn the list of the system: ‹bluetooth›."),
+        "{body}"
+    );
+}
+
+/// A title of a read whose optional argument was not given reads naturally.
+#[test]
+fn a_title_without_its_optional_argument_reads_naturally() {
+    let cat = cat();
+    let opts = RenderOptions::default();
+    assert_eq!(
+        cat.showing_line(&Call::new("printer_jobs"), &opts),
+        "Showing: The queued print jobs of every printer"
+    );
+    assert_eq!(
+        cat.showing_line(
+            &Call::new("search").with("query", serde_json::json!("firefox")),
+            &opts
+        ),
+        "Showing: The Nix packages that match ‹firefox› in the default registry"
+    );
+}
+
+/// The lines of a choice of the transcripts, in plain words.
+#[test]
+fn the_lines_of_a_choice_read_in_plain_words() {
+    let cat = cat();
+    let opts = RenderOptions::default();
+    for (action, line) in [
+        (
+            "create_user",
+            "Create a user with a full name as an administrator or a normal user",
+        ),
+        (
+            "set_bluetooth_power",
+            "Turn the Bluetooth adapter on or off",
+        ),
+        (
+            "bluetooth_action",
+            "Pair, connect, disconnect, trust or forget a Bluetooth device",
+        ),
+        ("pause_printer", "Pause or resume a printer"),
+        (
+            "list_flatpak_updates",
+            "The Flatpak updates available for your user only or the whole system",
+        ),
+        (
+            "set_password",
+            "Set a new password for a user: typed at a hidden prompt",
+        ),
+    ] {
+        assert_eq!(cat.render_shown(&Call::new(action), &opts), line);
     }
 }
 

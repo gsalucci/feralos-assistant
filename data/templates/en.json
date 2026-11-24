@@ -113,11 +113,10 @@
     "word_leave_unset": "leave it unset",
     "showing": "Showing:",
     "not_shown": "The read failed, nothing to show for:",
-    "not_set_line": "Not set: {arg}. {effect}",
-    "list_unchecked": "The system could not list {arg}, so the value is not checked.",
-    "list_found": "Listed by the system: {arg} is {names}.",
+    "list_unchecked": "The system could not give its list, so {names} is not checked.",
+    "list_found": "On the list of the system: {names}.",
     "list_name_note": "(login name on this system: {names})",
-    "list_missing": "Not in the system list: {arg}.",
+    "list_missing": "Not on the list of the system: {names}.",
     "repeat_line": "You ran this same change just before; run it again?",
     "destructive_notice": "This change cannot be undone.",
     "type_to_confirm": "Type {value} to confirm",
@@ -171,7 +170,6 @@
     "reported_success": "ursine reported success.",
     "reported_refusal": "ursine refused:\n{reason}",
     "login_failed": "You are not logged in to ursine, so nothing was run.\n{reason}",
-    "slot_not_set": "not set",
     "sent_change": "This change was sent to ursine:",
     "reported_unknown": "No answer came back, so it is not known whether the change ran. Check before trying again.\n{reason}",
     "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
@@ -212,6 +210,8 @@
       "sentence": "The progress log of the background job {job_id}, from byte {offset}",
       "args": {
         "job_id": {
+          "lead": "the background job",
+          "noun": "a background job",
           "ask": "Which background job? Give its identifier.",
           "cues": [
             "job",
@@ -220,6 +220,8 @@
           ]
         },
         "offset": {
+          "lead": "from byte",
+          "unset": "from its start",
           "ask": "From which byte of the log? (0 is the start)",
           "cues": [
             "offset",
@@ -250,6 +252,8 @@
       },
       "args": {
         "module": {
+          "lead": "the ursine module",
+          "noun": "an ursine module",
           "ask": "Which ursine module?",
           "values": {
             "packages_nix": {
@@ -382,6 +386,7 @@
           }
         },
         "value": {
+          "noun": "automatic, on or off",
           "ask": "Set it to automatic, on or off?",
           "values": {
             "auto": {
@@ -426,6 +431,7 @@
       },
       "args": {
         "manager": {
+          "noun": "Alpine, Flatpak or Nix",
           "ask": "For which package manager: Alpine, Flatpak or Nix?",
           "values": {
             "apk": {
@@ -452,6 +458,7 @@
           }
         },
         "enabled": {
+          "noun": "on or off",
           "ask": "Turn the automatic check on or off?",
           "values": {
             "true": {
@@ -490,6 +497,7 @@
       "sentence": "The Nix packages that match {query} in the registry entry {repo}",
       "args": {
         "query": {
+          "noun": "a search text",
           "ask": "What do you want to search for?",
           "cues": [
             "search",
@@ -500,6 +508,8 @@
           ]
         },
         "repo": {
+          "lead": "the registry entry",
+          "unset": "the default registry",
           "ask": "In which registry entry? (nixpkgs is the usual one)",
           "cues": [
             "registry",
@@ -516,6 +526,7 @@
       "sentence": "The Nix repositories of {system}",
       "args": {
         "system": {
+          "unset": "your user only",
           "ask": "Whose repositories: the whole system or your user only?",
           "values": {
             "true": {
@@ -550,6 +561,8 @@
       },
       "args": {
         "name": {
+          "lead": "the Nix repository",
+          "noun": "a Nix repository",
           "ask": "What is the repository called?",
           "cues": [
             "named",
@@ -559,6 +572,7 @@
           ]
         },
         "url": {
+          "noun": "an address",
           "ask": "At which address (flake reference or web address)?",
           "cues": [
             "url",
@@ -570,6 +584,7 @@
           ]
         },
         "system": {
+          "unset": "your user only",
           "ask": "For the whole system or for your user only?",
           "default_effect": "Your own repository list is changed, not the system's.",
           "values": {
@@ -606,6 +621,7 @@
       "confirm_word": "removenixrepo",
       "args": {
         "name": {
+          "noun": "you name",
           "ask": "Which repository?",
           "cues": [
             "named",
@@ -615,6 +631,7 @@
           ]
         },
         "system": {
+          "unset": "your user only",
           "ask": "From the whole system or from your own list?",
           "default_effect": "Your own list is changed, not the system's.",
           "values": {
@@ -637,6 +654,7 @@
           }
         },
         "source": {
+          "unset": "registry entry",
           "ask": "A registry entry or a channel?",
           "default_effect": "A registry entry is removed, not a channel.",
           "values": {
@@ -663,6 +681,8 @@
       "consequence": "none",
       "args": {
         "package": {
+          "lead": "the Nix package",
+          "noun": "a Nix package",
           "ask": "Which package do you want to install?"
         }
       }
@@ -673,6 +693,8 @@
       "confirm_word": "removenixpackage",
       "args": {
         "package": {
+          "lead": "the Nix package",
+          "noun": "a Nix package",
           "ask": "Which installed package?"
         }
       }
@@ -696,9 +718,12 @@
       "confirm_word": "removenixmatching",
       "args": {
         "pattern": {
+          "lead": "the pattern",
+          "noun": "a pattern",
           "ask": "Which pattern must the package names match?"
         },
         "dry_run": {
+          "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are removed for real, not only listed.",
           "values": {
@@ -733,10 +758,12 @@
       },
       "args": {
         "package": {
+          "unset": "none named",
           "ask": "Which package do you want to upgrade?",
           "default_effect": "No package is named, so ursine refuses unless every package is upgraded."
         },
         "all": {
+          "noun": "every package or only one",
           "ask": "Upgrade every package, or only the one you name?",
           "values": {
             "true": {
@@ -772,9 +799,12 @@
       "confirm_word": "upgradenixmatching",
       "args": {
         "pattern": {
+          "lead": "the pattern",
+          "noun": "a pattern",
           "ask": "Which pattern must the package names match?"
         },
         "dry_run": {
+          "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are upgraded for real, not only listed.",
           "values": {
@@ -812,6 +842,8 @@
       "confirm_word": "nixrollback",
       "args": {
         "generation": {
+          "lead": "the generation",
+          "unset": "the generation before the current one",
           "ask": "Back to which generation number?",
           "default_effect": "The profile goes back to the generation just before the current one."
         }
@@ -829,10 +861,13 @@
       "confirm_word": "wipenixhistory",
       "args": {
         "older_than": {
+          "lead": "older than",
+          "unset": "except the current one",
           "ask": "How old must a generation be? Digits and a unit, for example 30d for thirty days.",
           "default_effect": "Every generation except the current one is deleted, whatever its age."
         },
         "dry_run": {
+          "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
           "values": {
             "true": {
@@ -859,6 +894,8 @@
       "sentence": "The changes between the generations of your Nix profile, up to the generation {generation}",
       "args": {
         "generation": {
+          "lead": "up to the generation",
+          "unset": "up to the newest one",
           "ask": "Up to which generation number?"
         }
       }
@@ -881,6 +918,8 @@
       "confirm_word": "prunenixhistory",
       "args": {
         "keep": {
+          "lead": "the last",
+          "noun": "a number of the last",
           "ask": "How many of the newest generations do you keep? (1 to 1000)",
           "cues": [
             "keep",
@@ -890,6 +929,7 @@
           ]
         },
         "dry_run": {
+          "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
           "values": {
             "true": {
@@ -911,6 +951,7 @@
           }
         },
         "expected_current": {
+          "unset": "not given",
           "ask": "Which generation was current at the preview? (needed to apply)",
           "cues": [
             "current",
@@ -920,6 +961,7 @@
           "default_effect": "No preview value is given: a preview does not need it, but ursine refuses to apply the prune without it, so preview first."
         },
         "expected_delete": {
+          "unset": "not given",
           "ask": "Which generation numbers did the preview list for deletion, separated by commas?",
           "cues": [
             "delete",
@@ -939,6 +981,7 @@
       "sentence": "The Alpine packages that match {query}",
       "args": {
         "query": {
+          "noun": "a search text",
           "ask": "What do you want to search for?"
         }
       }
@@ -952,6 +995,8 @@
       "consequence": "Adds one line to the system's list of Alpine repositories and refreshes the package index afterwards; nothing is installed by it. If the address is already listed, its tag is replaced by the one given, or removed when none is given.",
       "args": {
         "url": {
+          "lead": "the Alpine package repository",
+          "noun": "an Alpine package repository",
           "ask": "At which address is the repository?",
           "cues": [
             "url",
@@ -962,6 +1007,8 @@
           ]
         },
         "tag": {
+          "lead": "with the tag",
+          "unset": "without a tag",
           "ask": "Which tag? A tagged repository is ignored unless a package asks for it.",
           "cues": [
             "tag",
@@ -978,6 +1025,8 @@
       "confirm_word": "removealpinerepo",
       "args": {
         "url": {
+          "lead": "the Alpine package repository",
+          "noun": "an Alpine package repository",
           "ask": "Which repository address?"
         }
       }
@@ -987,6 +1036,8 @@
       "consequence": "Packages it needs are installed as well.",
       "args": {
         "package": {
+          "lead": "the Alpine package",
+          "noun": "an Alpine package",
           "ask": "Which package do you want to install?"
         }
       }
@@ -995,6 +1046,8 @@
       "sentence": "What installing the Alpine package {package} would add, with the dependencies and sizes",
       "args": {
         "package": {
+          "lead": "the Alpine package",
+          "noun": "an Alpine package",
           "ask": "Which package?"
         }
       }
@@ -1005,6 +1058,8 @@
       "confirm_word": "removealpinepackage",
       "args": {
         "package": {
+          "lead": "the Alpine package",
+          "noun": "an Alpine package",
           "ask": "Which installed package?"
         }
       }
@@ -1026,6 +1081,8 @@
       "confirm_word": "upgradealpinepackage",
       "args": {
         "package": {
+          "lead": "the Alpine package",
+          "noun": "an Alpine package",
           "ask": "Which installed package?"
         }
       }
@@ -1043,9 +1100,12 @@
       "confirm_word": "removealpinematching",
       "args": {
         "pattern": {
+          "lead": "the pattern",
+          "noun": "a pattern",
           "ask": "Which pattern must the package names match?"
         },
         "dry_run": {
+          "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are removed for real, not only listed.",
           "values": {
@@ -1082,9 +1142,12 @@
       "confirm_word": "upgradealpinematching",
       "args": {
         "pattern": {
+          "lead": "the pattern",
+          "noun": "a pattern",
           "ask": "Which pattern must the package names match?"
         },
         "dry_run": {
+          "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are upgraded for real, not only listed.",
           "values": {
@@ -1112,6 +1175,7 @@
       "sentence": "The Flatpak applications and runtimes installed for {system}",
       "args": {
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1138,6 +1202,7 @@
       "sentence": "The Flatpak remotes of {system}",
       "args": {
         "system": {
+          "unset": "your user and the whole system",
           "ask": "Whose remotes: the whole system or your user only?",
           "values": {
             "true": {
@@ -1164,6 +1229,7 @@
       "sentence": "The Flatpak updates available for {system}",
       "args": {
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1197,6 +1263,8 @@
       },
       "args": {
         "name": {
+          "lead": "the Flatpak remote",
+          "noun": "a Flatpak remote",
           "ask": "What is the remote called?",
           "cues": [
             "named",
@@ -1206,6 +1274,7 @@
           ]
         },
         "url": {
+          "noun": "an address",
           "ask": "At which address is the remote?",
           "cues": [
             "url",
@@ -1216,6 +1285,7 @@
           ]
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1244,9 +1314,12 @@
       "confirm_word": "removeflatpakremote",
       "args": {
         "name": {
+          "lead": "the Flatpak remote",
+          "noun": "a Flatpak remote",
           "ask": "Which remote?"
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1273,9 +1346,11 @@
       "sentence": "The Flatpak applications that match {query} on your remotes, for {system}",
       "args": {
         "query": {
+          "noun": "a search text",
           "ask": "What do you want to search for?"
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1309,6 +1384,8 @@
       },
       "args": {
         "app_id": {
+          "lead": "the Flatpak application",
+          "noun": "a Flatpak application",
           "ask": "Which application? Give its identifier, for example org.mozilla.firefox.",
           "cues": [
             "application",
@@ -1318,6 +1395,7 @@
           ]
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1339,6 +1417,8 @@
           }
         },
         "remote": {
+          "lead": "the remote",
+          "unset": "the remote flathub",
           "ask": "From which remote? (flathub is the usual one)",
           "cues": [
             "from",
@@ -1353,6 +1433,8 @@
       "sentence": "The name, version and size of the Flatpak application {app_id} on the remote {remote}, for {system}",
       "args": {
         "app_id": {
+          "lead": "the Flatpak application",
+          "noun": "a Flatpak application",
           "ask": "Which application? Give its identifier.",
           "cues": [
             "application",
@@ -1361,6 +1443,8 @@
           ]
         },
         "remote": {
+          "lead": "on the remote",
+          "unset": "on its remote",
           "ask": "On which remote?",
           "cues": [
             "on",
@@ -1369,6 +1453,7 @@
           ]
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1397,9 +1482,12 @@
       "confirm_word": "removeflatpak",
       "args": {
         "app_id": {
+          "lead": "the Flatpak application",
+          "noun": "a Flatpak application",
           "ask": "Which installed application?"
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1435,9 +1523,12 @@
       "confirm_word": "removeflatpakmatching",
       "args": {
         "pattern": {
+          "lead": "the pattern",
+          "noun": "a pattern",
           "ask": "Which pattern must the names match?"
         },
         "dry_run": {
+          "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching applications and runtimes are removed for real, not only listed.",
           "values": {
@@ -1460,6 +1551,7 @@
           }
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1495,9 +1587,12 @@
       "confirm_word": "upgradeflatpakmatching",
       "args": {
         "pattern": {
+          "lead": "the pattern",
+          "noun": "a pattern",
           "ask": "Which pattern must the names match?"
         },
         "dry_run": {
+          "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching applications and runtimes are updated for real, not only listed.",
           "values": {
@@ -1520,6 +1615,7 @@
           }
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1548,6 +1644,7 @@
       "confirm_word": "updateflatpaks",
       "args": {
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1576,9 +1673,12 @@
       "confirm_word": "updateflatpakapp",
       "args": {
         "app_id": {
+          "lead": "the Flatpak application",
+          "noun": "a Flatpak application",
           "ask": "Which installed application?"
         },
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1607,6 +1707,7 @@
       "confirm_word": "removeorphans",
       "args": {
         "system": {
+          "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
           "values": {
             "true": {
@@ -1637,6 +1738,8 @@
       "sentence": "The queued print jobs of the printer {printer}",
       "args": {
         "printer": {
+          "lead": "the printer",
+          "unset": "every printer",
           "ask": "Which printer?",
           "cues": [
             "printer",
@@ -1651,6 +1754,8 @@
       "consequence": "none",
       "args": {
         "name": {
+          "lead": "the printer",
+          "noun": "a printer",
           "ask": "What is the printer called?",
           "cues": [
             "named",
@@ -1659,6 +1764,7 @@
           ]
         },
         "uri": {
+          "noun": "an address",
           "ask": "At which address is the printer? For example ipp://printer.local/ipp/print",
           "cues": [
             "address",
@@ -1669,6 +1775,8 @@
           ]
         },
         "description": {
+          "lead": "described as",
+          "noun": "with a description",
           "ask": "A short description of the printer (an empty line is allowed)",
           "cues": [
             "description",
@@ -1677,6 +1785,8 @@
           ]
         },
         "location": {
+          "lead": "located at",
+          "noun": "with a location",
           "ask": "Where is the printer? (an empty line is allowed)",
           "cues": [
             "location",
@@ -1693,6 +1803,8 @@
       "consequence": "With no driver and no printer description file, driverless printing is used; ursine refuses a driver and a description file together.",
       "args": {
         "name": {
+          "lead": "the printer",
+          "noun": "a printer",
           "ask": "What is the printer called?",
           "cues": [
             "named",
@@ -1701,6 +1813,7 @@
           ]
         },
         "uri": {
+          "noun": "an address",
           "ask": "At which address is the printer? For example socket://192.168.1.20",
           "cues": [
             "address",
@@ -1711,6 +1824,8 @@
           ]
         },
         "driver": {
+          "lead": "the driver",
+          "noun": "a driver",
           "ask": "Which driver? (an empty line is allowed when you give a description file)",
           "cues": [
             "driver",
@@ -1718,6 +1833,8 @@
           ]
         },
         "ppd": {
+          "lead": "the printer description file",
+          "noun": "a printer description file",
           "ask": "Which printer description file? (an empty line is allowed when you give a driver)",
           "cues": [
             "ppd",
@@ -1726,6 +1843,8 @@
           ]
         },
         "description": {
+          "lead": "described as",
+          "noun": "with a description",
           "ask": "A short description of the printer (an empty line is allowed)",
           "cues": [
             "description",
@@ -1734,6 +1853,8 @@
           ]
         },
         "location": {
+          "lead": "located at",
+          "noun": "with a location",
           "ask": "Where is the printer? (an empty line is allowed)",
           "cues": [
             "location",
@@ -1744,6 +1865,8 @@
           ]
         },
         "options": {
+          "lead": "the options",
+          "noun": "options",
           "ask": "Options as key=value, separated by commas (an empty line is allowed)",
           "cues": [
             "option",
@@ -1759,6 +1882,8 @@
       "confirm_word": "removeprinter",
       "args": {
         "name": {
+          "lead": "the printer",
+          "noun": "a printer",
           "ask": "Which printer?",
           "cues": [
             "printer",
@@ -1773,6 +1898,7 @@
       "consequence": "none",
       "args": {
         "name": {
+          "noun": "a printer",
           "ask": "Which printer?",
           "cues": [
             "printer",
@@ -1787,6 +1913,8 @@
       "consequence": "none",
       "args": {
         "name": {
+          "lead": "the printer",
+          "noun": "a printer",
           "ask": "Which printer?",
           "cues": [
             "printer",
@@ -1796,6 +1924,8 @@
           ]
         },
         "options": {
+          "lead": "the options",
+          "noun": "options",
           "ask": "Options as key=value, separated by commas, for example Duplex=DuplexNoTumble, media=A4",
           "cues": [
             "option",
@@ -1817,6 +1947,8 @@
       },
       "args": {
         "name": {
+          "lead": "the printer",
+          "noun": "a printer",
           "ask": "Which printer?",
           "cues": [
             "printer",
@@ -1825,6 +1957,7 @@
           ]
         },
         "pause": {
+          "noun": "Pause or resume",
           "ask": "Pause or resume the printer?",
           "values": {
             "true": {
@@ -1853,6 +1986,8 @@
       "confirm_word": "canceljobs",
       "args": {
         "printer": {
+          "lead": "the printer",
+          "unset": "every printer",
           "ask": "Which printer?",
           "cues": [
             "printer",
@@ -1876,6 +2011,8 @@
       "consequence": "The scanner configuration file is rewritten: only the manually added scanners and the automatic search setting are kept, and its comments and other options are dropped. The old file is kept as a backup copy.",
       "args": {
         "name": {
+          "lead": "the scanner",
+          "noun": "a scanner",
           "ask": "What is the scanner called?",
           "cues": [
             "named",
@@ -1884,6 +2021,7 @@
           ]
         },
         "address": {
+          "noun": "an address",
           "ask": "At which address is the scanner? For example http://192.168.1.30/eSCL",
           "cues": [
             "address",
@@ -1893,6 +2031,8 @@
           ]
         },
         "protocol": {
+          "lead": "the protocol",
+          "noun": "the protocol WSD or eSCL",
           "ask": "Which protocol: WSD (Web Services for Devices) or eSCL (a network scanning protocol)?",
           "values": {
             "WSD": {
@@ -1921,6 +2061,8 @@
       "confirm_word": "removescanner",
       "args": {
         "name": {
+          "lead": "the scanner",
+          "noun": "a scanner",
           "ask": "Which scanner?"
         }
       }
@@ -1936,6 +2078,7 @@
       },
       "args": {
         "enabled": {
+          "noun": "on or off",
           "ask": "Turn the automatic search on or off?",
           "values": {
             "true": {
@@ -1967,6 +2110,7 @@
       "consequence": "Connections that have no zone of their own follow the rules of this zone. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "zone": {
+          "noun": "a zone",
           "ask": "Which firewall zone?",
           "cues": [
             "zone",
@@ -1980,6 +2124,8 @@
       "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "zone": {
+          "lead": "the firewall zone",
+          "noun": "a firewall zone",
           "ask": "Which firewall zone?",
           "cues": [
             "zone",
@@ -1988,6 +2134,8 @@
           ]
         },
         "service": {
+          "lead": "the service",
+          "noun": "a service",
           "ask": "Which service, for example ssh or http?",
           "cues": [
             "service",
@@ -2003,6 +2151,8 @@
       "confirm_word": "closeservice",
       "args": {
         "zone": {
+          "lead": "the firewall zone",
+          "noun": "a firewall zone",
           "ask": "Which firewall zone?",
           "cues": [
             "zone",
@@ -2011,6 +2161,8 @@
           ]
         },
         "service": {
+          "lead": "the service",
+          "noun": "a service",
           "ask": "Which service?",
           "cues": [
             "service",
@@ -2025,6 +2177,8 @@
       "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "zone": {
+          "lead": "the firewall zone",
+          "noun": "a firewall zone",
           "ask": "Which firewall zone?",
           "cues": [
             "zone",
@@ -2033,6 +2187,8 @@
           ]
         },
         "port": {
+          "lead": "the port",
+          "noun": "a port",
           "ask": "Which port and protocol, for example 8080/tcp?",
           "cues": [
             "port",
@@ -2048,6 +2204,8 @@
       "confirm_word": "closeport",
       "args": {
         "zone": {
+          "lead": "the firewall zone",
+          "noun": "a firewall zone",
           "ask": "Which firewall zone?",
           "cues": [
             "zone",
@@ -2056,6 +2214,8 @@
           ]
         },
         "port": {
+          "lead": "the port",
+          "noun": "a port",
           "ask": "Which port and protocol, for example 8080/tcp?",
           "cues": [
             "port",
@@ -2077,6 +2237,7 @@
       "confirm_word": "firewallswitch",
       "args": {
         "enabled": {
+          "noun": "on or off",
           "ask": "Turn the filtering on or off?",
           "values": {
             "true": {
@@ -2104,6 +2265,8 @@
       "consequence": "The service is not open in any zone until you add it to one. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
       "args": {
         "service": {
+          "lead": "the firewall service",
+          "noun": "a firewall service",
           "ask": "What is the new service called?",
           "cues": [
             "service",
@@ -2113,6 +2276,8 @@
           ]
         },
         "ports": {
+          "lead": "with the ports",
+          "unset": "without any port",
           "ask": "Which ports, for example 8080/tcp, separated by commas?",
           "cues": [
             "port",
@@ -2128,6 +2293,8 @@
       "confirm_word": "deleteservice",
       "args": {
         "service": {
+          "lead": "the custom firewall service",
+          "noun": "a custom firewall service",
           "ask": "Which custom service?"
         }
       }
@@ -2156,6 +2323,8 @@
       },
       "args": {
         "name": {
+          "lead": "the service",
+          "noun": "a service",
           "ask": "Which service?",
           "cues": [
             "service",
@@ -2163,6 +2332,7 @@
           ]
         },
         "op": {
+          "noun": "Start, stop, restart, enable or disable",
           "ask": "What should happen to the service?",
           "values": {
             "start": {
@@ -2217,6 +2387,7 @@
       "confirm_word": "formatdisk",
       "args": {
         "device": {
+          "noun": "a disk or partition",
           "ask": "Which device, for example /dev/sdb1?",
           "cues": [
             "device",
@@ -2226,6 +2397,7 @@
           ]
         },
         "fstype": {
+          "noun": "a file system",
           "ask": "Which file system?",
           "values": {
             "ext4": {
@@ -2284,6 +2456,7 @@
       "confirm_word": "createpartition",
       "args": {
         "device": {
+          "noun": "a disk",
           "ask": "On which device, for example /dev/sdb?",
           "cues": [
             "device",
@@ -2292,6 +2465,8 @@
           ]
         },
         "start_mib": {
+          "lead": "from",
+          "noun": "from a start",
           "ask": "Where does it start, in mebibytes from the start of the disk? (1 or more)",
           "cues": [
             "from",
@@ -2302,6 +2477,8 @@
           ]
         },
         "end_mib": {
+          "lead": "to",
+          "noun": "to an end, in",
           "ask": "Where does it end, in mebibytes from the start of the disk? (more than the start)",
           "cues": [
             "to",
@@ -2320,6 +2497,7 @@
       "confirm_word": "deletepartition",
       "args": {
         "device": {
+          "noun": "a disk",
           "ask": "Which device, for example /dev/sdb?",
           "cues": [
             "device",
@@ -2329,6 +2507,8 @@
           ]
         },
         "number": {
+          "lead": "partition number",
+          "noun": "a partition",
           "ask": "Which partition number? (1 or more)",
           "cues": [
             "number",
@@ -2348,6 +2528,7 @@
       "consequence": "It is mounted where its entry in the fstab file says, or else in a new folder under /media/ursine.",
       "args": {
         "device": {
+          "noun": "a disk or partition",
           "ask": "Which device or partition?"
         }
       }
@@ -2358,6 +2539,7 @@
       "confirm_word": "unmountdisk",
       "args": {
         "device": {
+          "noun": "a disk or partition",
           "ask": "Which device or partition?"
         }
       }
@@ -2377,6 +2559,7 @@
       },
       "args": {
         "on": {
+          "noun": "on or off",
           "ask": "Turn the adapter on or off?",
           "values": {
             "true": {
@@ -2418,6 +2601,8 @@
       },
       "args": {
         "address": {
+          "lead": "the Bluetooth device",
+          "noun": "a Bluetooth device",
           "ask": "Which device? Give its address, for example AA:BB:CC:00:11:22.",
           "cues": [
             "device",
@@ -2427,6 +2612,7 @@
           ]
         },
         "op": {
+          "noun": "Pair, connect, disconnect, trust or forget",
           "ask": "What should be done with the device?",
           "values": {
             "pair": {
@@ -2488,6 +2674,7 @@
       },
       "args": {
         "enabled": {
+          "noun": "on or off",
           "ask": "Turn the Wi-Fi radio on or off?",
           "values": {
             "true": {
@@ -2515,6 +2702,8 @@
       "consequence": "The network is saved on this computer with its password, and it is joined again automatically later.",
       "args": {
         "ssid": {
+          "lead": "the Wi-Fi network",
+          "noun": "a Wi-Fi network",
           "ask": "Which Wi-Fi network? Give its name.",
           "cues": [
             "network",
@@ -2525,6 +2714,8 @@
           ]
         },
         "password": {
+          "lead": "the password",
+          "noun": "its password",
           "ask": "The password of the network (it is not shown; an empty line is allowed for an open network)",
           "cues": [
             "password",
@@ -2544,6 +2735,8 @@
       "consequence": "none",
       "args": {
         "device": {
+          "lead": "the network device",
+          "noun": "a network device",
           "ask": "Which network device?"
         }
       }
@@ -2553,6 +2746,8 @@
       "consequence": "Network traffic over this device stops, and the device does not connect again by itself until you connect it.",
       "args": {
         "device": {
+          "lead": "the network device",
+          "noun": "a network device",
           "ask": "Which network device?"
         }
       }
@@ -2563,6 +2758,8 @@
       "confirm_word": "forgetnetwork",
       "args": {
         "connection": {
+          "lead": "the saved network connection",
+          "noun": "a saved network connection",
           "ask": "Which saved connection?"
         }
       }
@@ -2578,9 +2775,12 @@
       },
       "args": {
         "connection": {
+          "lead": "the saved connection",
+          "noun": "a saved connection",
           "ask": "Which saved connection?"
         },
         "up": {
+          "noun": "on or off",
           "ask": "Turn the connection on or off?",
           "values": {
             "true": {
@@ -2615,6 +2815,8 @@
       "confirm_word": "changeaddress",
       "args": {
         "connection": {
+          "lead": "the connection",
+          "noun": "a connection",
           "ask": "Which saved connection?",
           "cues": [
             "connection",
@@ -2624,6 +2826,7 @@
           ]
         },
         "method": {
+          "noun": "automatic or fixed",
           "ask": "Automatic addresses or fixed addresses?",
           "values": {
             "dhcp": {
@@ -2647,6 +2850,9 @@
           }
         },
         "addresses": {
+          "lead": "addresses",
+          "noun": "addresses you give",
+          "unset": "no fixed addresses",
           "ask": "Fixed addresses with their prefix, separated by commas, for example 192.168.1.20/24",
           "cues": [
             "address",
@@ -2656,6 +2862,8 @@
           "default_effect": "No fixed address is set; ursine refuses a fixed setup without addresses."
         },
         "gateway": {
+          "lead": "gateway",
+          "unset": "no gateway",
           "ask": "The gateway address, for example 192.168.1.1",
           "cues": [
             "gateway",
@@ -2664,6 +2872,8 @@
           "default_effect": "The connection gets no gateway; one it had is removed."
         },
         "dns": {
+          "lead": "name servers",
+          "unset": "no name servers of its own",
           "ask": "The name servers, separated by commas, for example 1.1.1.1, 9.9.9.9",
           "cues": [
             "dns",
@@ -2688,6 +2898,8 @@
       "consequence": "A snapshot takes up disk space as the data changes. btrbk may also delete older snapshots that its keeping rules no longer ask for.",
       "args": {
         "section": {
+          "lead": "the btrbk volume, subvolume or group",
+          "unset": "every subvolume of the btrbk configuration",
           "ask": "Which volume, subvolume or group of the btrbk configuration?",
           "default_effect": "Every subvolume of the btrbk configuration is snapshotted."
         }
@@ -2705,6 +2917,8 @@
       "confirm_word": "rollback",
       "args": {
         "snapshot": {
+          "lead": "the snapshot",
+          "noun": "a snapshot",
           "ask": "Which snapshot?",
           "cues": [
             "snapshot",
@@ -2713,6 +2927,7 @@
           ]
         },
         "target": {
+          "noun": "a folder",
           "ask": "To which folder? For example /mnt/restored",
           "cues": [
             "to",
@@ -2723,6 +2938,7 @@
           ]
         },
         "dry_run": {
+          "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
           "values": {
             "true": {
@@ -2759,6 +2975,8 @@
       "consequence": "Every option that ursine manages in the btrbk configuration file is replaced by exactly the settings given: one that is not given is removed, so btrbk uses its own default for it. Nothing runs now; the settings apply from the next btrbk run, and shorter keeping times can make that run delete older snapshots.",
       "args": {
         "settings": {
+          "lead": "the btrbk settings",
+          "noun": "btrbk settings",
           "ask": "Which setting?",
           "cues": [
             "setting",
@@ -2775,6 +2993,8 @@
       "confirm_word": "deletesnapshot",
       "args": {
         "snapshot": {
+          "lead": "the snapshot",
+          "noun": "a snapshot",
           "ask": "Which snapshot?"
         }
       }
@@ -2785,6 +3005,8 @@
       "confirm_word": "deletesnapshots",
       "args": {
         "sources": {
+          "lead": "the source subvolumes",
+          "noun": "source subvolumes you name",
           "ask": "Which source subvolumes, separated by commas? Pick from the list."
         }
       }
@@ -2804,6 +3026,8 @@
       },
       "args": {
         "name": {
+          "lead": "the user",
+          "noun": "a user",
           "ask": "What is the user name? Lowercase letters and digits.",
           "cues": [
             "named",
@@ -2814,6 +3038,8 @@
           ]
         },
         "fullname": {
+          "lead": "the full name",
+          "noun": "a full name",
           "ask": "The full name of the person (an empty line is allowed)",
           "cues": [
             "full",
@@ -2823,6 +3049,7 @@
           ]
         },
         "admin": {
+          "noun": "an administrator or a normal user",
           "ask": "An administrator or a normal user?",
           "values": {
             "true": {
@@ -2861,6 +3088,8 @@
       "confirm_word": "deleteuser",
       "args": {
         "uid": {
+          "lead": "the user with the number",
+          "noun": "a user",
           "ask": "Which user? Give the login name or the number.",
           "cues": [
             "user",
@@ -2870,6 +3099,8 @@
           "default_effect": "The user is the one the login name says."
         },
         "name": {
+          "lead": "the user",
+          "noun": "a user",
           "ask": "The login name of the user.",
           "cues": [
             "user",
@@ -2880,6 +3111,7 @@
           "default_effect": "The user is the one the number says."
         },
         "remove_files": {
+          "unset": "and keep their files",
           "ask": "Delete the files of the user too, or keep them?",
           "default_effect": "The files of the user stay on the disk.",
           "values": {
@@ -2912,6 +3144,8 @@
       "confirm_word": "setpassword",
       "args": {
         "uid": {
+          "lead": "the user with the number",
+          "noun": "a user",
           "ask": "Which user? Give the login name or the number.",
           "cues": [
             "user",
@@ -2921,6 +3155,8 @@
           "default_effect": "The user is the one the login name says."
         },
         "name": {
+          "lead": "the user",
+          "noun": "a user",
           "ask": "The login name of the user.",
           "cues": [
             "user",
@@ -2931,6 +3167,7 @@
           "default_effect": "The user is the one the number says."
         },
         "new_password": {
+          "noun": "typed at a hidden prompt",
           "ask": "The new password (it is not shown)",
           "cues": [
             "password",
@@ -2957,6 +3194,8 @@
       "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed; an empty list removes the user from all of them. You cannot remove your own wheel membership.",
       "args": {
         "uid": {
+          "lead": "the user with the number",
+          "noun": "a user",
           "ask": "Which user? Give the login name or the number.",
           "cues": [
             "user",
@@ -2966,6 +3205,8 @@
           "default_effect": "The user is the one the login name says."
         },
         "name": {
+          "lead": "the user",
+          "noun": "a user",
           "ask": "The login name of the user.",
           "cues": [
             "user",
@@ -2976,6 +3217,7 @@
           "default_effect": "The user is the one the number says."
         },
         "groups": {
+          "noun": "groups you name",
           "ask": "Which groups, separated by commas? Pick from the list.",
           "cues": [
             "group",
@@ -2993,6 +3235,8 @@
       "sentence": "The result of checking the niri configuration {proposed} for errors, without saving it",
       "args": {
         "proposed": {
+          "lead": "the niri configuration",
+          "unset": "the saved niri configuration",
           "ask": "The configuration text to check. End it with a line that holds only a dot. (Leave it unset to check the saved file.)"
         }
       }
@@ -3002,6 +3246,8 @@
       "consequence": "The values are written to your niri configuration file only after niri accepts the result, and the old file is kept as a backup copy; a running niri normally reloads its configuration file by itself.",
       "args": {
         "section": {
+          "lead": "the niri configuration section",
+          "noun": "a niri configuration section",
           "ask": "Which section of the configuration?",
           "cues": [
             "section",
@@ -3009,6 +3255,7 @@
           ]
         },
         "value": {
+          "noun": "a value",
           "ask": "The values of the section, written as one line of JSON, for example {\"focus-follows-mouse\": true}"
         }
       }
@@ -3034,6 +3281,7 @@
       "confirm_word": "applytheme",
       "args": {
         "show_minimize": {
+          "unset": "shown",
           "ask": "Show the minimize button in window title bars, or hide it?",
           "default_effect": "The minimize button is shown.",
           "values": {
@@ -3065,6 +3313,8 @@
       "sentence": "Lines of the log file {file}: count {lines}, position {cursor}",
       "args": {
         "file": {
+          "lead": "the log file",
+          "noun": "a log file",
           "ask": "Which log file? Pick one from the list.",
           "cues": [
             "file",
@@ -3072,6 +3322,8 @@
           ]
         },
         "lines": {
+          "lead": "count",
+          "unset": "the usual count",
           "ask": "How many lines? (1 to 10000)",
           "cues": [
             "lines",
@@ -3080,6 +3332,8 @@
           ]
         },
         "cursor": {
+          "lead": "position",
+          "noun": "from a position",
           "ask": "From where in the file?"
         }
       }
@@ -3088,6 +3342,8 @@
       "sentence": "The lines of the log file {file} that contain {query}, at most {limit}",
       "args": {
         "file": {
+          "lead": "the log file",
+          "noun": "a log file",
           "ask": "Which log file? Pick one from the list.",
           "cues": [
             "file",
@@ -3096,6 +3352,7 @@
           ]
         },
         "query": {
+          "noun": "a text",
           "ask": "Which text do you search for?",
           "cues": [
             "contain",
@@ -3106,6 +3363,8 @@
           ]
         },
         "limit": {
+          "lead": "at most",
+          "unset": "up to the usual limit",
           "ask": "At most how many lines? (1 or more)",
           "cues": [
             "limit",
@@ -3126,6 +3385,8 @@
       "confirm_word": "replacecrontab",
       "args": {
         "content": {
+          "lead": "this text:",
+          "noun": "a text you give",
           "ask": "The new crontab, line by line. End it with a line that holds only a dot. A dot alone clears the crontab."
         }
       }
@@ -3139,6 +3400,8 @@
       "consequence": "The configuration file is changed; the change takes effect the next time the boot image is rebuilt.",
       "args": {
         "keys": {
+          "lead": "the boot image setting",
+          "noun": "boot image settings",
           "ask": "Which setting?",
           "cues": [
             "setting",
@@ -3172,6 +3435,8 @@
       "confirm_word": "changemode",
       "args": {
         "path": {
+          "lead": "the AppArmor profile",
+          "noun": "an AppArmor profile",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3180,6 +3445,8 @@
           ]
         },
         "mode": {
+          "lead": "the mode",
+          "noun": "a mode",
           "ask": "Which mode?",
           "values": {
             "enforce": {
@@ -3223,6 +3490,8 @@
       "consequence": "The profile of the file is applied to its programs now.",
       "args": {
         "path": {
+          "lead": "the file",
+          "noun": "a file",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3236,6 +3505,8 @@
       "sentence": "The syntax check of the AppArmor profile file {path}, without loading it",
       "args": {
         "path": {
+          "lead": "the AppArmor profile file",
+          "noun": "an AppArmor profile file",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3250,6 +3521,8 @@
       "consequence": "The programs these profiles confined run without them until the profile is loaded again; the profile file itself stays as it is.",
       "args": {
         "path": {
+          "lead": "the file",
+          "noun": "a file",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3278,6 +3551,8 @@
       "sentence": "The content of the AppArmor profile file {path}",
       "args": {
         "path": {
+          "lead": "the AppArmor profile file",
+          "noun": "an AppArmor profile file",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3292,6 +3567,8 @@
       "consequence": "The profile file is replaced after the new text passes a syntax check, and the old file is saved as a backup copy. The new profile is not loaded until it is loaded or reloaded.",
       "args": {
         "path": {
+          "lead": "the AppArmor profile file",
+          "noun": "an AppArmor profile file",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3301,6 +3578,8 @@
           ]
         },
         "content": {
+          "lead": "the content",
+          "noun": "content you give",
           "ask": "The new content of the profile. End it with a line that holds only a dot.",
           "cues": [
             "content",
@@ -3322,6 +3601,8 @@
       "confirm_word": "cleanprofile",
       "args": {
         "name": {
+          "lead": "the AppArmor profile",
+          "noun": "an AppArmor profile",
           "ask": "Which profile? Give its name or the program path."
         }
       }
@@ -3331,6 +3612,8 @@
       "consequence": "The AppArmor profile folder is copied to a backup first.",
       "args": {
         "path": {
+          "lead": "the AppArmor profile",
+          "noun": "an AppArmor profile",
           "ask": "Which profile file?",
           "cues": [
             "file",
@@ -3348,6 +3631,8 @@
       "sentence": "The text behind the encoded AppArmor log value {hex}",
       "args": {
         "hex": {
+          "lead": "the encoded AppArmor log value",
+          "noun": "an encoded AppArmor log value",
           "ask": "The encoded value from the log, in hexadecimal digits"
         }
       }
@@ -3356,6 +3641,8 @@
       "sentence": "A new AppArmor profile for the program {binary}, from the template {template}, the policy groups {policy_groups} and the template variables {template_vars}; nothing is written",
       "args": {
         "binary": {
+          "lead": "the program",
+          "noun": "a program",
           "ask": "For which program? Give its path.",
           "cues": [
             "program",
@@ -3365,6 +3652,8 @@
           ]
         },
         "template": {
+          "lead": "the template",
+          "unset": "the default template",
           "ask": "Which template?",
           "cues": [
             "template",
@@ -3372,6 +3661,8 @@
           ]
         },
         "policy_groups": {
+          "lead": "the policy groups",
+          "unset": "no policy groups",
           "ask": "Which policy groups, separated by commas?",
           "cues": [
             "group",
@@ -3380,6 +3671,8 @@
           ]
         },
         "template_vars": {
+          "lead": "the template variables",
+          "unset": "no template variables",
           "ask": "Which template variables, separated by commas? Each is an at sign, the name between curly brackets, an equals sign and the value.",
           "cues": [
             "variable",
@@ -3394,6 +3687,7 @@
       "sentence": "The available AppArmor {what}",
       "args": {
         "what": {
+          "noun": "templates or policy groups",
           "ask": "Templates or policy groups?",
           "values": {
             "templates": {

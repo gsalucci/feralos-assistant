@@ -297,7 +297,7 @@ impl<'a> Form<'a> {
             lines.push(format!(
                 "{}. {}",
                 i + 1,
-                self.cat.render(&Call::new(&a.name), &self.opts)
+                self.cat.render_shown(&Call::new(&a.name), &self.opts)
             ));
         }
         Screen {
