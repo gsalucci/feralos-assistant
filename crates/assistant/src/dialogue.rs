@@ -343,6 +343,9 @@ pub struct Dialogue<'a> {
     check_unavailable: bool,
     audit_file: Option<std::path::PathBuf>,
     audit_error: Option<String>,
+    /// The last result shown, as readable text, and how many of its lines were shown: what
+    /// "more" pages through. In memory only, and never sent to a model.
+    last_result: Option<(String, usize)>,
 }
 
 /// One unconfirmed change that ran, numbered for the session ("wrong run 2").
@@ -439,6 +442,7 @@ impl<'a> Dialogue<'a> {
             check_unavailable: false,
             audit_file: None,
             audit_error: None,
+            last_result: None,
         };
         d.install_direct_rule();
         d.refresh_list();
@@ -681,6 +685,9 @@ impl<'a> Dialogue<'a> {
                 if is_word(self.cat, raw, "word_cancel") {
                     return Reply::new(Tag::Info, self.cat.say("form_cancelled", &[]));
                 }
+                if is_word(self.cat, raw, "word_more") {
+                    return Reply::new(Tag::Info, self.next_page());
+                }
                 self.rounds = 0;
                 self.request(raw, now)
             }
@@ -758,6 +765,27 @@ impl<'a> Dialogue<'a> {
             request: String::new(),
         });
         Reply::new(Tag::Info, text)
+    }
+
+    /// The result of a read as the person sees it: readable text (`crate::result`), every line
+    /// behind the gutter and through the sanitizer, the first page of it; when lines are left,
+    /// one line of the assistant says how to see them.
+    fn result_block(&mut self, text: &str) -> String {
+        self.last_result = Some((crate::result::readable(text), 0));
+        self.next_page()
+    }
+
+    fn next_page(&mut self) -> String {
+        let Some((text, shown)) = &mut self.last_result else {
+            return self.cat.say("more_none", &[]);
+        };
+        let (page, left) = crate::sanitize::frame_from(text, *shown);
+        *shown += crate::sanitize::MAX_LINES;
+        if left == 0 {
+            self.last_result = None;
+            return page;
+        }
+        format!("{page}\n{}", self.cat.say("more_hint", &[]))
     }
 
     fn open_guided(&mut self) -> Reply {
@@ -923,17 +951,17 @@ impl<'a> Dialogue<'a> {
             );
         }
         let unknown = result.is_err() && self.ursine.outcome_unknown();
-        let framed = |r: &Result<String, String>| match r {
-            Ok(t) => crate::sanitize::frame(t),
-            Err(e) => crate::sanitize::frame(&format!("ursine refused: {e}")),
-        };
         let mut text = if read {
+            let framed = match &result {
+                Ok(t) => self.result_block(t),
+                Err(e) => crate::sanitize::frame(&format!("ursine refused: {e}")),
+            };
             // a read ursine refused shows nothing: its title says so
             let title = match &result {
                 Ok(_) => cat.showing_line(&call, &self.opts()),
                 Err(_) => cat.not_shown_line(&call, &self.opts()),
             };
-            format!("{title}\n{}", framed(&result))
+            format!("{title}\n{framed}")
         } else {
             // a change: what ran, its consequence, what ursine said, then the state read back
             let inputs = ConfirmInputs {
@@ -1043,7 +1071,7 @@ impl<'a> Dialogue<'a> {
             Ok(t) => format!(
                 "{}\n{}",
                 cat.showing_line(&read, &self.opts()),
-                crate::sanitize::frame(&t)
+                self.result_block(&t)
             ),
             Err(_) => cat.say("check_failed", &[]),
         }

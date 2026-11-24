@@ -199,7 +199,10 @@
   "reason_control": "that holds a control character or a line break",
     "reason_shape": "that does not have the form the question asks for",
     "waiting_model": "Thinking…",
-    "waiting_ursine": "Asking ursine…"
+    "waiting_ursine": "Asking ursine…",
+    "word_more": "more",
+    "more_hint": "Say more to see the next lines.",
+    "more_none": "There is nothing more to show."
   },
   "actions": {
     "status": {

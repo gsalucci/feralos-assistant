@@ -912,6 +912,9 @@ pub const UI_KEYS: &[&str] = &[
     "not_shown",
     "waiting_model",
     "waiting_ursine",
+    "word_more",
+    "more_hint",
+    "more_none",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

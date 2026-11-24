@@ -15,6 +15,7 @@ pub mod ground;
 pub mod lists;
 pub mod model;
 pub mod render;
+pub mod result;
 pub mod router;
 pub mod rules;
 pub mod sanitize;

@@ -35,16 +35,21 @@ fn one_line(line: &str) -> String {
 
 /// A multi-line result: every line behind the gutter, escaped, capped.
 pub fn frame(text: &str) -> String {
+    frame_from(text, 0).0
+}
+
+/// One page of a result, after its first `skip` lines, framed as `frame` frames it, and the
+/// number of lines that follow the page (the page says it in its last line).
+pub fn frame_from(text: &str, skip: usize) -> (String, usize) {
     let mut lines = split_breaks(text);
     if lines.len() > 1 && lines.last().is_some_and(String::is_empty) {
         lines.pop();
     }
-    let mut out: Vec<String> = lines.iter().take(MAX_LINES).map(|l| one_line(l)).collect();
-    if lines.len() > MAX_LINES {
-        out.push(format!(
-            "{GUTTER}... ({} more lines)",
-            lines.len() - MAX_LINES
-        ));
+    let page = lines.iter().skip(skip).take(MAX_LINES);
+    let mut out: Vec<String> = page.map(|l| one_line(l)).collect();
+    let left = lines.len().saturating_sub(skip + MAX_LINES);
+    if left > 0 {
+        out.push(format!("{GUTTER}... ({left} more lines)"));
     }
-    out.join("\n")
+    (out.join("\n"), left)
 }

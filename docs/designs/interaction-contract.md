@@ -945,6 +945,14 @@ messages, names from scans and lists.
   the result ends with one line that counts the lines left out, so nothing is dropped without being said. Named test: a
   result of 10,000 lines of 5,000 characters each gives a screen of at most 200 gutter-prefixed lines of at most 400
   characters of the result, the two counts, and nothing else.
+- **Results are readable, and the rest can be seen** (added 2026-11-24 after the second round of real conversations, where results were
+  the raw data format cut at 200 lines with no way to see the rest). A result that is an object or a list is shown as text made by code,
+  the same for every action (`crates/assistant/src/result.rs`): an object as `key: value` lines, a list of objects as a table of the fields
+  that fit on a line, a text with its line breaks as lines of its own. That text is still untrusted: it goes through the sanitizer, the
+  cap and the gutter exactly as the raw result did; named test: an escape sequence, a fake prompt, a fake option and a fake line of the
+  assistant inside nested values all stand escaped behind the gutter. When a result is cut, one line of the assistant under it says
+  "Say more to see the next lines."; the typed word `more`, with no dialogue open, shows the next page of the last result, which is kept
+  in memory only and is never sent to a model.
 - **Results are framed.** Every line of a result is printed with a fixed gutter prefix the prompts never
   use, and a result never shares a line with a prompt. The confirmation prompt, the numbered options and the
   "do it" words are drawn by code after the result, from a screen state the result cannot write into, and

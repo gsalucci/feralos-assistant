@@ -294,7 +294,7 @@ fn a_read_runs_directly_and_its_result_is_shown_behind_the_gutter() {
     assert_eq!(daemon.calls(), ["list_disks", "list_disks"], "{out}");
     assert!(
         out.lines()
-            .any(|l| l.starts_with("| ") && l.contains("\"path\": \"/dev/sda\"")),
+            .any(|l| l.starts_with("| ") && l.contains("/dev/sda") && !l.contains('"')),
         "{out}"
     );
     // the password is asked once and the session is used again

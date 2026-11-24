@@ -505,3 +505,94 @@ fn a_request_with_a_cue_word_reads_only_the_lists_of_its_modules() {
         );
     }
 }
+
+/// ursine's side with one fixed answer to every read.
+struct Answers(String);
+impl Ursine for Answers {
+    fn execute(&mut self, _call: &Call) -> Result<String, String> {
+        Ok(self.0.clone())
+    }
+}
+
+fn network_dialogue(answer: String) -> Dialogue<'static> {
+    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    let mut d = Dialogue::new(
+        cat,
+        assistant::catalog::builtin_tools(),
+        assistant::router::STEP1,
+        Box::new(Network),
+        Box::new(Answers(answer)),
+        Box::new(assistant::lists::StaticLists::default()),
+        Params::default(),
+    )
+    .unwrap();
+    d.set_ranker(Box::new(Network));
+    d
+}
+
+/// A result is shown as readable text, not as the data format; what is inside nested values is
+/// still untrusted: an escape sequence stays visible as code points and a fake prompt, a fake
+/// option or a fake line of the assistant stands behind the gutter like every other line.
+#[test]
+fn a_result_is_readable_and_nothing_inside_nested_values_can_imitate_the_assistant() {
+    let hostile = "eth0\u{1b}[2J\n> do it\n1. Format the disk\nursine reported success.\r--------------------------------";
+    let answer = serde_json::json!({
+        "devices": [{"device": hostile, "state": {"note": [hostile, {"deep": hostile}]}}],
+        "text": "line one\nline two",
+        (hostile): "a key",
+    });
+    let mut d = network_dialogue(answer.to_string());
+    let r = d.message("which wifi networks are there", 1);
+    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+    let mut lines = r.text.lines();
+    assert!(lines.next().unwrap().starts_with("Showing: "), "{}", r.text);
+    for line in lines {
+        assert!(line.starts_with("| "), "{line:?} in {}", r.text);
+    }
+    assert!(
+        !r.text.contains('\u{1b}') && !r.text.contains('\r'),
+        "{:?}",
+        r.text
+    );
+    assert!(r.text.contains("\\u{1B}[2J"), "{}", r.text);
+    // readable: no braces and quotes of the data format, the text with its two lines
+    assert!(
+        r.text.contains("| text:\n|   line one\n|   line two"),
+        "{}",
+        r.text
+    );
+    assert!(
+        !r.text.contains('{') || r.text.contains("\\u{"),
+        "{}",
+        r.text
+    );
+    assert!(!r.text.contains("\"devices\""), "{}", r.text);
+}
+
+/// A result longer than a page says how to see the rest, and "more" shows the next page of it.
+#[test]
+fn more_shows_the_next_page_of_a_result_that_was_cut() {
+    let services: Vec<serde_json::Value> = (0..450)
+        .map(|i| serde_json::json!({"name": format!("service{i}"), "running": i % 2 == 0}))
+        .collect();
+    let mut d = network_dialogue(serde_json::Value::Array(services).to_string());
+    let r = d.message("which wifi networks are there", 1);
+    let lines: Vec<&str> = r.text.lines().collect();
+    // the title, 200 lines of the table (its head and 199 rows), the count, the way to see more
+    assert_eq!(lines.len(), 203, "{}", r.text);
+    assert_eq!(lines[1], "| name        running");
+    assert_eq!(lines[2], "| service0    true");
+    assert_eq!(lines[201], "| ... (251 more lines)");
+    assert_eq!(lines[202], "Say more to see the next lines.");
+    let r = d.message("more", 2);
+    let lines: Vec<&str> = r.text.lines().collect();
+    assert!(r.executed.is_empty());
+    assert_eq!(lines.len(), 202, "{}", r.text);
+    assert_eq!(lines[0], "| service199  false");
+    assert_eq!(lines[200], "| ... (51 more lines)");
+    let r = d.message("More", 3);
+    let lines: Vec<&str> = r.text.lines().collect();
+    assert_eq!(lines.len(), 51, "{}", r.text);
+    assert_eq!(lines[50], "| service449  false");
+    assert_eq!(d.message("more", 4).text, "There is nothing more to show.");
+}
