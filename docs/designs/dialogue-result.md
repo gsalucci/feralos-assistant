@@ -1511,6 +1511,10 @@ The tables of `hammer-q4-ask` and `hammer-ft3` under `results/dialogue/` were ma
 
 No count of a wrong candidate shown as certain changed, and none of "no action serves, shown as certain". A first version of the matching settled a value from any word of the request and showed one new such candidate on the held-out set with the untrained model ("Block every connection coming from the country of Atlantis", zone `block`); a word that some action has as a verb or a cue now settles no value by itself and is only offered. One held-out request per model now ends in the guided form that did not before; it was not looked into. With the careless person (who accepts every proposal, measurement only), the wrong changes executed under "every non-destructive action unconfirmed" move by one: 2 to 1 on development, 11 to 12 held out, 3 to 4 on the threshold half for hammer-q4-ask; unchanged for hammer-ft3.
 
+## 2026-11-24, after the fourth round of real conversations (branch `fa-screen2`)
+
+The engine changed in three places that a replay could show: a listed name of several words that the request says whole is the one meant ("ssh-keygen"), a word of the action's own texts is no listed name the request states ("block port 23" does not take the zone `block`), and an argument with a default list takes its one entry when the request says no value (the default zone of the firewall; the lists of the replay hold no such list, so nothing is taken there). The tables of `hammer-q4-ask` and `hammer-ft3` under `results/dialogue/` were made again with `bench/dialogue-report.sh`; no answer of a model was recorded again. Every file came out the same, byte for byte: no count changed, for either model, on any set. The other repairs of the round (a page that fits the terminal, `more`, the entries in the state asked for, dates and sizes, the wordings) change what a screen shows and nothing the replay counts.
+
 ## Commands
 
 ```

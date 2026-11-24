@@ -1048,7 +1048,9 @@ messages, names from scans and lists.
   rows of 100 characters. `more`, with no dialogue open, shows the lines not shown yet, after the last one shown; above the entries
   of a list a later page says again the line that opens the list and the names of its columns. The last line of a page that leaves
   something says how much: "... (80 more entries)" when only entries of lists are left, else "... (26 more lines)". A list of one
-  line that the first screen cut is shown whole on the next page. A new request ends the paging of the result before it.
+  line that the first screen cut is shown whole on the next page. A new request ends the paging of the result before it. The list
+  of a question is paged for the same terminal: its page is four lines shorter than the page of a result, for the lines of the
+  question around it.
 - **A list answers the question that was asked** (added 2026-11-24, fourth round, where "what services failed?" showed 87 services
   that began with boot targets). What differs from one read to another is data, `data/templates/results.json`, by action; no model
   reads a result, and what the daemon returns is not changed. `states` names the words of a request that ask for a state, each with
