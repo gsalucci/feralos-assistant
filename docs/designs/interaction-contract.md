@@ -448,7 +448,8 @@ Every request ends in exactly one of five states. All of them are decided in cod
   entries whose name holds it ("cups": `cupsd` and `cups-browsed`). An entry named whole by a word stands alone.
   Several entries are the short numbered choice of the question for that argument, the entry that begins with the
   word first, then the shorter name, with the count of the list and the word `list` for all of it. One entry is put
-  into the action without a question, which is the one case where a listed value is neither said whole by the person
+  into the action without a question, unless the word that points at it is a verb or a cue word of some action
+  ("block every connection" does not settle the zone `block`; the entry is then offered as a choice of one), which is the one case where a listed value is neither said whole by the person
   nor picked: a read with it runs, a change with it never runs directly, even when its action is on
   `runs_unconfirmed`, and its confirmation shows the value.
   (b) *"my", "me", "mine", "myself"* (`own_user`). The user an action asks for is the login user of the conversation
