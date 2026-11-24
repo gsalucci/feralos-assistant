@@ -1080,8 +1080,8 @@ messages, names from scans and lists.
   again at its first step); at the first question they cancel the request, as `cancel` does. `stop`, `never mind` and `abort` cancel
   in every state, as before, except where they are the answer: a hidden value, a choice the question offers, the string of a
   destructive confirmation, and, where any text is asked (a search text, a comment: an argument with `valid: free`), the word typed
-  in quotes (`"stop"` searches for stop). The question says so in its hint lines: "Say back to answer the question before again."
-  from the second question on, and "To give a word like stop or cancel as the text, type it in quotes." where any text is asked.
+  in quotes (`"stop"` searches for stop; the cancel word itself always cancels). The question says so in its hint lines: "Say back to answer the question before again."
+  from the second question on, and "To give a word like stop or back as the text, type it in quotes." where any text is asked.
 - **A default the system has is taken, and a change that would do nothing is said at once** (added 2026-11-24, fourth round, where
   "block port 23" needed three answers before the assistant said that nothing was to do). An argument of `structure.json` may name
   a `default_list`, a system list of one entry (`get_firewall.default_zone`, the zone the firewall marks as its default, for the

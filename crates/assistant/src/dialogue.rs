@@ -768,7 +768,9 @@ impl<'a> Dialogue<'a> {
             .iter()
             .find_map(|q| t.strip_prefix(*q)?.strip_suffix(*q))?;
         let word = inner.trim().to_lowercase();
-        (STOP_WORDS.contains(&word.as_str()) || is_word(self.cat, inner, "word_cancel"))
+        // the cancel word itself always cancels: the form reads it before any value
+        STOP_WORDS
+            .contains(&word.as_str())
             .then(|| inner.to_string())
     }
 

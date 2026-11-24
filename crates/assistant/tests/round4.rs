@@ -245,7 +245,7 @@ fn back_asks_the_question_before_again_and_cancels_at_the_first_question() {
     assert_eq!(q.asked.as_deref(), Some("query"), "{}", q.text);
     assert!(
         q.text.contains(
-            "\nSay back to answer the question before again.\nTo give a word like stop or cancel as the text, type it in quotes.\nSay cancel to stop"
+            "\nSay back to answer the question before again.\nTo give a word like stop or back as the text, type it in quotes.\nSay cancel to stop"
         ),
         "{}",
         q.text
