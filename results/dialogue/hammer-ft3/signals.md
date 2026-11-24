@@ -8,7 +8,7 @@ A signal is admitted when the share of wrong answers among the requests it calls
 | embedding: the model's action is in the embedding ranking's first three | dev | 147 | 12 | 8.2% | 241 | 229 | 95.0% | yes | yes |
 | router lead and embedding first | dev | 114 | 4 | 3.5% | 274 | 237 | 86.5% | yes | yes |
 | router lead, code reading and embedding first | dev | 87 | 2 | 2.3% | 301 | 239 | 79.4% | yes | yes |
-| router lead (condition 1) | dev | 280 | 140 | 50.0% | 108 | 101 | 93.5% | no | no |
+| router lead (condition 1) | dev | 283 | 143 | 50.5% | 105 | 98 | 93.3% | no | no |
 | code reading: not in a similar pair, within the margin (condition 4) | dev | 129 | 12 | 9.3% | 259 | 229 | 88.4% | yes | yes |
 | both together | dev | 112 | 2 | 1.8% | 276 | 239 | 86.6% | yes | yes |
 
@@ -16,21 +16,21 @@ A signal is admitted when the share of wrong answers among the requests it calls
 
 | embedding: the model's action is the embedding ranking's first | unseen | 73 | 6 | 8.2% | 99 | 47 | 47.5% | yes | yes |
 | embedding: the model's action is in the embedding ranking's first three | unseen | 95 | 6 | 6.3% | 77 | 47 | 61.0% | yes | yes |
-| router lead and embedding first | unseen | 64 | 4 | 6.2% | 108 | 49 | 45.4% | yes | yes |
+| router lead and embedding first | unseen | 65 | 4 | 6.2% | 107 | 49 | 45.8% | yes | yes |
 | router lead, code reading and embedding first | unseen | 52 | 2 | 3.8% | 120 | 51 | 42.5% | yes | yes |
-| router lead (condition 1) | unseen | 130 | 23 | 17.7% | 42 | 30 | 71.4% | yes | yes |
+| router lead (condition 1) | unseen | 134 | 25 | 18.7% | 38 | 28 | 73.7% | yes | yes |
 | code reading: not in a similar pair, within the margin (condition 4) | unseen | 90 | 4 | 4.4% | 82 | 49 | 59.8% | yes | yes |
-| both together | unseen | 82 | 2 | 2.4% | 90 | 51 | 56.7% | yes | yes |
+| both together | unseen | 83 | 2 | 2.4% | 89 | 51 | 57.3% | yes | yes |
 
 (unseen: 172 requests, 53 wrong answers)
 
 | embedding: the model's action is the embedding ranking's first | all | 194 | 14 | 7.2% | 366 | 280 | 76.5% | yes | yes |
 | embedding: the model's action is in the embedding ranking's first three | all | 242 | 18 | 7.4% | 318 | 276 | 86.8% | yes | yes |
-| router lead and embedding first | all | 178 | 8 | 4.5% | 382 | 286 | 74.9% | yes | yes |
+| router lead and embedding first | all | 179 | 8 | 4.5% | 381 | 286 | 75.1% | yes | yes |
 | router lead, code reading and embedding first | all | 139 | 4 | 2.9% | 421 | 290 | 68.9% | yes | yes |
-| router lead (condition 1) | all | 410 | 163 | 39.8% | 150 | 131 | 87.3% | yes | yes |
+| router lead (condition 1) | all | 417 | 168 | 40.3% | 143 | 126 | 88.1% | yes | yes |
 | code reading: not in a similar pair, within the margin (condition 4) | all | 219 | 16 | 7.3% | 341 | 278 | 81.5% | yes | yes |
-| both together | all | 194 | 4 | 2.1% | 366 | 290 | 79.2% | yes | yes |
+| both together | all | 195 | 4 | 2.1% | 365 | 290 | 79.5% | yes | yes |
 
 (all: 560 requests, 294 wrong answers)
 
@@ -44,23 +44,23 @@ A signal is admitted when the share of wrong answers among the requests it calls
 
 (dev, act requests only: 159 requests, 12 wrong answers)
 
-| embedding: the model's action is the embedding ranking's first | unseen, act requests only | 73 | 6 | 8.2% | 69 | 17 | 24.6% | yes | yes |
-| embedding: the model's action is in the embedding ranking's first three | unseen, act requests only | 95 | 6 | 6.3% | 47 | 17 | 36.2% | yes | yes |
-| router lead and embedding first | unseen, act requests only | 64 | 4 | 6.2% | 78 | 19 | 24.4% | yes | yes |
-| router lead, code reading and embedding first | unseen, act requests only | 52 | 2 | 3.8% | 90 | 21 | 23.3% | yes | yes |
-| router lead (condition 1) | unseen, act requests only | 120 | 13 | 10.8% | 22 | 10 | 45.5% | yes | yes |
-| code reading: not in a similar pair, within the margin (condition 4) | unseen, act requests only | 90 | 4 | 4.4% | 52 | 19 | 36.5% | yes | yes |
-| both together | unseen, act requests only | 82 | 2 | 2.4% | 60 | 21 | 35.0% | yes | yes |
+| embedding: the model's action is the embedding ranking's first | unseen, act requests only | 73 | 6 | 8.2% | 70 | 18 | 25.7% | yes | yes |
+| embedding: the model's action is in the embedding ranking's first three | unseen, act requests only | 95 | 6 | 6.3% | 48 | 18 | 37.5% | yes | yes |
+| router lead and embedding first | unseen, act requests only | 65 | 4 | 6.2% | 78 | 20 | 25.6% | yes | yes |
+| router lead, code reading and embedding first | unseen, act requests only | 52 | 2 | 3.8% | 91 | 22 | 24.2% | yes | yes |
+| router lead (condition 1) | unseen, act requests only | 123 | 14 | 11.4% | 20 | 10 | 50.0% | yes | yes |
+| code reading: not in a similar pair, within the margin (condition 4) | unseen, act requests only | 90 | 4 | 4.4% | 53 | 20 | 37.7% | yes | yes |
+| both together | unseen, act requests only | 83 | 2 | 2.4% | 60 | 22 | 36.7% | yes | yes |
 
-(unseen, act requests only: 142 requests, 23 wrong answers)
+(unseen, act requests only: 143 requests, 24 wrong answers)
 
-| embedding: the model's action is the embedding ranking's first | all, act requests only | 186 | 6 | 3.2% | 115 | 29 | 25.2% | yes | yes |
-| embedding: the model's action is in the embedding ranking's first three | all, act requests only | 230 | 6 | 2.6% | 71 | 29 | 40.8% | yes | yes |
-| router lead and embedding first | all, act requests only | 174 | 4 | 2.3% | 127 | 31 | 24.4% | yes | yes |
-| router lead, code reading and embedding first | all, act requests only | 137 | 2 | 1.5% | 164 | 33 | 20.1% | yes | yes |
-| router lead (condition 1) | all, act requests only | 269 | 22 | 8.2% | 32 | 13 | 40.6% | yes | yes |
-| code reading: not in a similar pair, within the margin (condition 4) | all, act requests only | 207 | 4 | 1.9% | 94 | 31 | 33.0% | yes | yes |
-| both together | all, act requests only | 192 | 2 | 1.0% | 109 | 33 | 30.3% | yes | yes |
+| embedding: the model's action is the embedding ranking's first | all, act requests only | 186 | 6 | 3.2% | 116 | 30 | 25.9% | yes | yes |
+| embedding: the model's action is in the embedding ranking's first three | all, act requests only | 230 | 6 | 2.6% | 72 | 30 | 41.7% | yes | yes |
+| router lead and embedding first | all, act requests only | 175 | 4 | 2.3% | 127 | 32 | 25.2% | yes | yes |
+| router lead, code reading and embedding first | all, act requests only | 137 | 2 | 1.5% | 165 | 34 | 20.6% | yes | yes |
+| router lead (condition 1) | all, act requests only | 272 | 23 | 8.5% | 30 | 13 | 43.3% | yes | yes |
+| code reading: not in a similar pair, within the margin (condition 4) | all, act requests only | 207 | 4 | 1.9% | 95 | 32 | 33.7% | yes | yes |
+| both together | all, act requests only | 193 | 2 | 1.0% | 109 | 34 | 31.2% | yes | yes |
 
-(all, act requests only: 301 requests, 35 wrong answers)
+(all, act requests only: 302 requests, 36 wrong answers)
 

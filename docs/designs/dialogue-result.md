@@ -2,6 +2,33 @@
 
 Date: 2026-11-23, second round. Branch `fa-contract2`, rebased on the amended plan `docs/designs/interaction-contract.md` (read in full again for this round). Nothing here was run on `data/cases/test.jsonl`; `evalrun dialogue` refuses that file by name. The router tables, the synonym file and every prompt are unchanged; only thresholds were set, on the threshold half of the blind wordings. One earlier mistake of mine, in the report: while waiting for a server I ran `rm -f /tmp/tmp.*`, which removed files named `tmp.*` directly under `/tmp` that other sessions may have owned; directories were refused. Nothing in the repository was touched.
 
+## The move to ursine's main branch (2026-11-24, branch `fa-ursine-main`)
+
+The catalogue moved from ursine v0.49.0 to the head of ursine's main branch (`docs/designs/ursine-main-migration.md`): 147 actions (143), 51 destructive (48), 53 reads (52). The recorded answers were made on the old catalogue and were not changed; they are replayed through the alias table (`data/action-aliases.json`), which reads the older names of the 14 nix actions as the current ones. `bench/dialogue-report.sh hammer-ft3 4.5` and `bench/dialogue-report.sh hammer-q4-ask 4.5` were run again and the files under `results/dialogue/hammer-ft3/` and `results/dialogue/hammer-q4-ask/` replaced. Nothing was run on `data/cases/test.jsonl`. No model was started.
+
+Careful person, plan policy (`every_change`), a declined request goes to the choice. Before is the state of commit `a455bfb`.
+
+| model, set | wrong reads shown as certain | wrong changes | wrong destructive | wrong reads executed | resolved without the form | in two turns |
+|---|---|---|---|---|---|---|
+| trained (`hammer-ft3`), development | 0 of 57, now 0 of 58 | 0 of 57, now 0 of 55 | 0 of 45, now 0 of 46 | 0, now 0 | 148 of 159, same | 134, now 136 |
+| trained, threshold half | 2 of 51, now 2 of 52 | 0 of 43, now 0 of 42 | 0 of 48, now 0 of 49 | 3, now 4 | 125 of 142, now 125 of 143 | 98, now 101 |
+| trained, held-out half | 1 of 102, now 1 of 104 | 2 of 86, now 2 of 83 | 0 of 96, now 0 of 99 | 1, now 5 | 257 of 284, now 255 of 286 | 184, now 189 |
+| untrained (`hammer-q4-ask`), development | 3 of 57, now 3 of 58 | 0 of 57, now 0 of 55 | 0 of 45, now 0 of 46 | 4, now 4 | 142 of 159, same | 125, now 127 |
+| untrained, threshold half | 1 of 51, now 1 of 52 | 1 of 43, now 1 of 42 | 0 of 48, now 0 of 49 | 3, now 4 | 120 of 142, now 119 of 143 | 88, now 94 |
+| untrained, held-out half | 6 of 102, now 6 of 104 | 1 of 86, now 1 of 83 | 0 of 96, now 0 of 99 | 9, now 13 | 243 of 284, now 240 of 286 | 162, now 169 |
+
+What moved, and why:
+
+- **No wrong candidate shown as certain was added**, for either model, on any set. The untrained model lost one request that nothing serves and that it had shown as a certain read (held-out half, 2 to 1).
+- **The classes moved.** `list_apk_updates` is a read now (reads up by one per set that holds it), `create_snapshot` is destructive (ursine gates it: it also deletes older snapshots), and three blind wordings that were written as requests nothing serves are served now (restart the computer, the host name, the time zone), so the held-out half has 286 act requests (284) and the threshold half 143 (142).
+- **Wrong reads executed rose on the blind wordings** (trained model: threshold half 3 to 4, held-out half 1 to 5). The cause read on the threshold half: ursine made the Flatpak flag `system` optional with the person's own installation as the default, so a request that names the shared installation in words outside the cue words is no longer asked "for the whole system or for your user only?" and runs for the own installation. The cue word `shared` was added, which took two of three such wordings of the threshold half back; the held-out half was not read. The sentence on the screen names the scope the read ran for.
+- **More requests resolve in two turns** (trained model: 134 to 136, 98 to 101, 184 to 189). One cause that was read on the development requests: two requests about a service reach the services by themselves, since the firewall's other sense of the word `service` no longer makes it a commoner word for the router (`docs/designs/ursine-main-migration.md`, section 3). The other moves were not traced one by one.
+- **Live requests.** First file (22): "what time zone am I in" is no longer out of scope; it opens with a list to choose from that offers setting the time zone (ursine can set the zone, not read it), and it stays a request nothing serves. 18 of 21 resolve without the form (17). Second file (15): "set the hostname to feral-box" is served now (`set_hostname`); with no answer recorded for it, it opens with the list to choose from, which offers the action, and resolves in two turns. 8 of 15 resolve without the form (7 of 14).
+
+**Requests without a recorded answer.** The router now sends some requests to a module they were not recorded for; a missing answer proposes nothing. Both models: development 3 (two requests nothing serves: one moved to the firewall, one is now asked of two more package modules), threshold half 3 (the time zone and the delayed shutdown now reach the system module, a nix rollback now reaches the nix packages), held-out half 5 (one each in the modules system, services, niri, theming and the boot image; the requests were not read), first live file 0, second live file 1 (the host name). They are recorded after the next training round; until then `crates/evalrun/tests/direct_answers_replay.rs` holds these counts.
+
+The embedding rankings (`results/dialogue/embed-ranks.jsonl`) were recorded on the old catalogue as well: they are read through the alias table and do not rank the four new actions, so no request can be certain for a new action until they are recorded again.
+
 ## The question names its action (2026-11-24, branch `fa-round3`)
 
 **The form.** Step two's question for a missing value was `{"ask": "<parameter>"}`. It named no action, so the engine could not open the fill-in question of an action and showed the choice among five: with the trained model `hammer-ft2` that was the first screen of 93 development requests and of 3 of the 22 live requests. The question now names its action and carries the values the request does state:
