@@ -163,6 +163,9 @@ pub enum Mutant {
     None,
     /// Proposes the first candidate of the list as certain every time.
     FirstIsCertain,
+    /// The shipped build without the verb condition of a destructive action (the control that
+    /// the condition is not vacuous); never built by the shipped program.
+    NoVerbTest,
 }
 
 impl Default for Params {

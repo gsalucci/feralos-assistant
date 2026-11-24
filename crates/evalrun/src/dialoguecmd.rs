@@ -160,8 +160,11 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
         Some("listed") => params.reads = ReadPolicy::Listed,
         Some(o) => return Err(format!("--reads: direct or listed, not {o}")),
     }
-    if f.get("mutant") == Some("first") {
-        params.mutant = Mutant::FirstIsCertain;
+    match f.get("mutant") {
+        None => {}
+        Some("first") => params.mutant = Mutant::FirstIsCertain,
+        Some("no-verb-test") => params.mutant = Mutant::NoVerbTest,
+        Some(o) => return Err(format!("--mutant: first or no-verb-test, not {o}")),
     }
     let lists = match f.get("lists") {
         Some("none") => Default::default(),

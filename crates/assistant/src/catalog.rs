@@ -168,6 +168,9 @@ pub struct ActionInfo {
     /// `None` is "missing", which the rules reject for a changing action.
     pub consequence: Option<Consequence>,
     pub readback: Option<ReadbackSpec>,
+    /// The verb forms a person may use for what the action does (`verb_families` of the language
+    /// file): lowercase whole words. The certainty rule of a destructive action reads them.
+    pub verb_family: BTreeSet<String>,
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
     pub confirm_word: Option<String>,
@@ -229,6 +232,8 @@ struct LangFile {
     language: String,
     #[serde(default)]
     stopwords: Vec<String>,
+    #[serde(default)]
+    verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     modules: BTreeMap<String, String>,
     #[serde(default)]
@@ -474,6 +479,18 @@ fn kind_of(
     })
 }
 
+impl ActionInfo {
+    /// The request holds a word of the action's verb family: whole words, lowercased, cut at every
+    /// character that is not a letter or a digit (the cut of `words`), no stemming and no stop
+    /// list. `lines` are all the redacted lines of the request.
+    pub fn verb_in<S: AsRef<str>>(&self, lines: &[S]) -> bool {
+        lines
+            .iter()
+            .flat_map(|l| words(l.as_ref()))
+            .any(|w| self.verb_family.contains(&w))
+    }
+}
+
 impl Catalog {
     /// The data files compiled into the program.
     pub fn builtin() -> Result<Catalog, Vec<String>> {
@@ -490,6 +507,13 @@ impl Catalog {
         let lang: LangFile =
             serde_json::from_str(language).map_err(|e| vec![format!("language file: {e}")])?;
         let mut errors = Vec::new();
+        for name in lang.verb_families.keys() {
+            if !tools.iter().any(|t| &t.action == name) {
+                errors.push(format!(
+                    "verb_families: {name} is no action of the tool list"
+                ));
+            }
+        }
         for name in structure.actions.keys().chain(lang.actions.keys()) {
             if !tools.iter().any(|t| &t.action == name) {
                 errors.push(format!("{name} is no action of the tool list"));
@@ -577,6 +601,11 @@ impl Catalog {
                 args,
                 consequence: None,
                 readback: None,
+                verb_family: lang
+                    .verb_families
+                    .get(&t.action)
+                    .map(|f| f.iter().flat_map(|w| words(w)).collect())
+                    .unwrap_or_default(),
                 confirm_target: s.and_then(|s| s.confirm_target.clone()),
                 confirm_word: l.and_then(|l| l.confirm_word.clone()),
             };
