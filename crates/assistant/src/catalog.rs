@@ -896,6 +896,8 @@ pub const UI_KEYS: &[&str] = &[
     "reason_control",
     "reason_shape",
     "not_shown",
+    "waiting_model",
+    "waiting_ursine",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

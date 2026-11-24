@@ -199,7 +199,9 @@
   "prompt_rule": "--------------------------------",
   "message_cut": "Only the first {n} characters of that message were read.",
   "reason_control": "that holds a control character or a line break",
-    "reason_shape": "that does not have the form the question asks for"
+    "reason_shape": "that does not have the form the question asks for",
+    "waiting_model": "Thinking…",
+    "waiting_ursine": "Asking ursine…"
   },
   "actions": {
     "status": {

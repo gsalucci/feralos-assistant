@@ -64,6 +64,9 @@ struct Lost {
 /// no answer.
 pub type AskPassword = Box<dyn FnMut(&str) -> Option<String>>;
 
+/// Runs one exchange with the daemon; `assistant chat` puts its notice of a long wait around it.
+pub type Awaiting = Box<dyn Fn(&mut dyn FnMut())>;
+
 /// The login and what was read in the turn of one message.
 pub struct Session {
     path: PathBuf,
@@ -77,6 +80,7 @@ pub struct Session {
     reads: BTreeMap<usize, Option<Vec<ListEntry>>>,
     /// The last call was a change whose answer was lost after the request went out.
     unknown: bool,
+    awaiting: Option<Awaiting>,
 }
 
 fn say(e: &ApiError) -> String {
@@ -101,7 +105,38 @@ impl Session {
             login_error: None,
             reads: BTreeMap::new(),
             unknown: false,
+            awaiting: None,
         }
+    }
+
+    /// Every exchange with the daemon from now on runs inside `f` (the password is asked
+    /// outside it, before the login is sent).
+    pub fn set_awaiting(&mut self, f: Awaiting) {
+        self.awaiting = Some(f);
+    }
+
+    fn roundtrip(
+        &self,
+        token: Option<SessionToken>,
+        body: RequestBody,
+        limit: Duration,
+    ) -> Result<ResponseBody, Lost> {
+        let Some(awaiting) = &self.awaiting else {
+            return self.roundtrip_now(token, body, limit);
+        };
+        let mut request = Some((token, body));
+        let mut answer = None;
+        awaiting(&mut || {
+            if let Some((token, body)) = request.take() {
+                answer = Some(self.roundtrip_now(token, body, limit));
+            }
+        });
+        answer.unwrap_or_else(|| {
+            Err(Lost {
+                sent: false,
+                why: "the request to ursine was not made".into(),
+            })
+        })
     }
 
     /// A new message of the person: the lists are read again, and a failed login may be retried.
@@ -121,7 +156,7 @@ impl Session {
         self.unknown
     }
 
-    fn roundtrip(
+    fn roundtrip_now(
         &self,
         token: Option<SessionToken>,
         body: RequestBody,

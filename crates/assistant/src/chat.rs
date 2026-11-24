@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use crate::catalog::Catalog;
-use crate::dialogue::{Dialogue, Params};
+use crate::dialogue::{Dialogue, Params, Proposal, Proposer, Ranker};
 use crate::model::{HttpProposer, HttpRanker};
 use crate::socket::{LiveLists, Session, SocketUrsine, DEFAULT_SOCKET};
 
@@ -21,6 +21,81 @@ const MODEL_TIMEOUT_SECS: u64 = 120;
 
 /// The interrupt key (Ctrl-C) as a byte of the line read.
 const INTERRUPT: u8 = 3;
+
+/// Seconds a call may take before the terminal says that it is awaited.
+const NOTICE_AFTER_SECS: u64 = 1;
+
+/// Removes the line the cursor is on.
+const ERASE_LINE: &str = "\r\x1b[2K";
+
+/// Waits for the delay or for the end of the call (a message on the channel); true when the delay
+/// passed first.
+type Late = Box<dyn Fn(&std::sync::mpsc::Receiver<()>) -> bool + Send + Sync>;
+
+/// One short line on the terminal while a call of a model or of ursine is awaited. What is
+/// written is a function of two events, the delay passing and the call ending, whichever comes
+/// first: the line is written when the delay passes first, and removed when the call ends. The
+/// delay is given from outside (`late`), so no test waits on a clock.
+struct Notice {
+    late: Late,
+    out: std::sync::Mutex<Box<dyn Write + Send>>,
+}
+
+impl Notice {
+    fn on_terminal() -> Notice {
+        Notice {
+            late: Box::new(|ended| {
+                let delay = std::time::Duration::from_secs(NOTICE_AFTER_SECS);
+                ended.recv_timeout(delay).is_err()
+            }),
+            out: std::sync::Mutex::new(Box::new(std::io::stdout())),
+        }
+    }
+
+    fn write(&self, text: &str) {
+        if let Ok(mut out) = self.out.lock() {
+            let _ = out.write_all(text.as_bytes());
+            let _ = out.flush();
+        }
+    }
+
+    /// Run `call`; while it runs past the delay, `text` stands on the terminal.
+    fn during<T>(&self, text: &str, call: impl FnOnce() -> T) -> T {
+        let (end, ended) = std::sync::mpsc::channel();
+        std::thread::scope(|s| {
+            let shown = s.spawn(move || {
+                let late = (self.late)(&ended);
+                if late {
+                    self.write(text);
+                }
+                late
+            });
+            let result = call();
+            let _ = end.send(());
+            if shown.join().unwrap_or(false) {
+                self.write(ERASE_LINE);
+            }
+            result
+        })
+    }
+}
+
+/// A model client whose calls are awaited under a notice.
+struct Awaited<T>(T, Rc<Notice>, String);
+
+impl<P: Proposer> Proposer for Awaited<P> {
+    fn propose(&mut self, module: &str, request: &str) -> Proposal {
+        let Awaited(inner, notice, text) = self;
+        notice.during(text, || inner.propose(module, request))
+    }
+}
+
+impl<R: Ranker> Ranker for Awaited<R> {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        let Awaited(inner, notice, text) = self;
+        notice.during(text, || inner.rank(request))
+    }
+}
 
 /// One line of `input` without its line end; `None` at the end of the input. With `interrupt` the
 /// byte 0x03 ends the line too, and the line then counts as not given (`Err`): the terminal hands
@@ -178,17 +253,45 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         }),
     )));
     let tools = crate::catalog::builtin_tools();
-    let mut d = Dialogue::new(
+    let proposer = HttpProposer::new(
         cat,
         tools.clone(),
+        &model_endpoint,
+        &model,
+        MODEL_TIMEOUT_SECS,
+    );
+    let ranker = HttpRanker::new(
+        embedding_endpoint.trim_end_matches('/'),
+        cat,
+        MODEL_TIMEOUT_SECS,
+    );
+    // the notice of a call that takes long is for a person at a terminal, never for a pipe
+    let notice = std::io::stdout()
+        .is_terminal()
+        .then(|| Rc::new(Notice::on_terminal()));
+    let (proposer, ranker): (Box<dyn Proposer>, Box<dyn Ranker>) = match &notice {
+        Some(n) => {
+            let thinking = cat.say("waiting_model", &[]);
+            let (n, asking) = (n.clone(), cat.say("waiting_ursine", &[]));
+            session
+                .borrow_mut()
+                .set_awaiting(Box::new(move |call| n.during(&asking, call)));
+            (
+                Box::new(Awaited(
+                    proposer,
+                    notice.clone().expect("checked"),
+                    thinking.clone(),
+                )),
+                Box::new(Awaited(ranker, notice.clone().expect("checked"), thinking)),
+            )
+        }
+        None => (Box::new(proposer), Box::new(ranker)),
+    };
+    let mut d = Dialogue::new(
+        cat,
+        tools,
         crate::router::STEP1,
-        Box::new(HttpProposer::new(
-            cat,
-            tools,
-            &model_endpoint,
-            &model,
-            MODEL_TIMEOUT_SECS,
-        )),
+        proposer,
         Box::new(SocketUrsine {
             cat,
             session: session.clone(),
@@ -196,11 +299,7 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         Box::new(LiveLists(session.clone())),
         Params::default(),
     )?;
-    d.set_ranker(Box::new(HttpRanker::new(
-        embedding_endpoint.trim_end_matches('/'),
-        cat,
-        MODEL_TIMEOUT_SECS,
-    )));
+    d.set_ranker(ranker);
     let started = Instant::now();
     let mut hidden = false;
     loop {
@@ -274,6 +373,43 @@ mod tests {
         // outside a hidden prompt the byte is a character like another
         let mut shown = Typed(vec![b"a\x03b\n"]);
         assert_eq!(take_line(&mut shown, false), Ok(Some("a\u{3}b".into())));
+    }
+
+    /// What a notice wrote, shared with the test.
+    #[derive(Clone, Default)]
+    struct Written(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl Write for Written {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_notice_of_a_slow_call_is_written_once_and_removed_and_a_fast_call_writes_nothing() {
+        // no clock: the delay is an event given from outside
+        let slow = Written::default();
+        let notice = Notice {
+            late: Box::new(|_| true),
+            out: std::sync::Mutex::new(Box::new(slow.clone())),
+        };
+        assert_eq!(notice.during("Thinking…", || 7), 7);
+        assert_eq!(
+            String::from_utf8(slow.0.lock().unwrap().clone()).unwrap(),
+            "Thinking…\r\x1b[2K"
+        );
+        // the call ends before the delay: the wait sees the end, nothing is written
+        let fast = Written::default();
+        let notice = Notice {
+            late: Box::new(|ended| ended.recv().is_err()),
+            out: std::sync::Mutex::new(Box::new(fast.clone())),
+        };
+        assert_eq!(notice.during("Asking ursine…", || "answer"), "answer");
+        assert!(fast.0.lock().unwrap().is_empty());
     }
 
     #[test]
