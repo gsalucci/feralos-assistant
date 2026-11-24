@@ -1,0 +1,273 @@
+//! The training set generator (`evalrun trainset`, docs/designs/training.md).
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use assistant::catalog::{Call, Catalog};
+use assistant::dialogue::Proposal;
+use evalrun::grade::extract_object;
+use evalrun::run::{step2_prompt, Prompts};
+use evalrun::trainset::{
+    chat_line, forbidden_hashes, generate, overlap, split, Example, Kind, DESTRUCTIVE, FLOOR,
+    NIRI_SECTION,
+};
+use serde_json::Value;
+
+/// Seed 1 and seed 2, each generated once for all the tests.
+fn sets() -> &'static [Vec<Example>; 2] {
+    static SETS: OnceLock<[Vec<Example>; 2]> = OnceLock::new();
+    SETS.get_or_init(|| [1, 2].map(|seed| generate(seed).expect("the set generates").0))
+}
+
+fn set() -> Vec<Example> {
+    sets()[0].clone()
+}
+
+fn own(e: &Example) -> bool {
+    matches!(e.kind, Kind::Act | Kind::Ask)
+}
+
+#[test]
+fn the_set_is_a_function_of_the_seed() {
+    assert_eq!(generate(1).unwrap().0, sets()[0]);
+    assert_ne!(sets()[0], sets()[1]);
+    let (train, valid) = split(set(), 1);
+    assert_eq!((train.clone(), valid.clone()), split(set(), 1));
+    assert!(!valid.is_empty() && valid.len() * 10 < train.len());
+}
+
+/// Compared by hash, typed and redacted form, against `dev` and both halves of the blind wordings.
+/// `data/cases/test.jsonl` is frozen and may not be read or hashed, so it is not part of the check.
+#[test]
+fn no_generated_request_equals_a_request_of_a_case_file() {
+    let forbidden = forbidden_hashes().unwrap();
+    assert!(
+        forbidden.len() > 800,
+        "dev and the blind wordings were read"
+    );
+    for set in sets() {
+        assert_eq!(overlap(set, &forbidden), 0);
+    }
+}
+
+#[test]
+fn every_action_reaches_its_floor() {
+    let cat = Catalog::builtin().unwrap();
+    let mut count: BTreeMap<String, usize> = BTreeMap::new();
+    for e in set().iter().filter(|e| own(e)) {
+        *count.entry(e.action.clone().unwrap()).or_default() += 1;
+    }
+    assert_eq!(cat.actions().len(), 143);
+    for a in cat.actions() {
+        let floor = match (a.name.as_str(), a.destructive) {
+            ("set_niri_section", _) => NIRI_SECTION,
+            (_, true) => DESTRUCTIVE,
+            _ => FLOOR,
+        };
+        let n = count.get(&a.name).copied().unwrap_or(0);
+        assert!(n >= floor, "{}: {n} examples, floor {floor}", a.name);
+    }
+}
+
+/// Every answer is read by the product's own parser as what the generator meant, and every action
+/// answer is a call ursine's types accept.
+#[test]
+fn the_product_parser_reads_every_answer() {
+    let cat = Catalog::builtin().unwrap();
+    let tools = assistant::catalog::builtin_tools();
+    for e in set() {
+        let v = extract_object(&e.answer).unwrap_or_else(|| panic!("no object: {}", e.answer));
+        let proposal = Proposal::from_value(&cat, &e.module, &v);
+        match (&e.kind, proposal) {
+            (Kind::Act, Proposal::Action { action, args }) => {
+                assert_eq!(Some(&action), e.action.as_ref());
+                assert_eq!(args.len() + 1, v.as_object().unwrap().len(), "{}", e.answer);
+                let call = Call { action, args };
+                cat.to_action(&call)
+                    .unwrap_or_else(|err| panic!("{}: {err}", e.answer));
+            }
+            (Kind::Ask, Proposal::Ask(p)) => {
+                let tool = tools
+                    .iter()
+                    .find(|t| Some(&t.action) == e.action.as_ref())
+                    .unwrap();
+                assert!(
+                    tool.params.iter().any(|x| x.name == p && x.required),
+                    "{}: {p} is not a required parameter",
+                    tool.action
+                );
+            }
+            (Kind::Misrouted | Kind::Unserved | Kind::OutOfScope, Proposal::Nothing) => {}
+            (kind, other) => panic!("{kind:?} read as {other:?}: {}", e.answer),
+        }
+    }
+}
+
+#[test]
+fn a_line_is_the_products_prompt_the_request_and_the_answer() {
+    let tools = assistant::catalog::builtin_tools();
+    let prompts = Prompts {
+        step1: std::fs::read_to_string("../../data/prompts/step1.txt").unwrap(),
+        step2: std::fs::read_to_string("../../data/prompts/step2.txt").unwrap(),
+    };
+    for e in set().iter().step_by(97) {
+        let line: Value = serde_json::from_str(&chat_line(&prompts, &tools, e)).unwrap();
+        let m = line["messages"].as_array().unwrap();
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[0]["content"], step2_prompt(&prompts, &tools, &e.module));
+        assert_eq!(
+            (m[1]["role"].as_str(), m[1]["content"].as_str()),
+            (Some("user"), Some(e.request.as_str()))
+        );
+        assert_eq!(
+            (m[2]["role"].as_str(), m[2]["content"].as_str()),
+            (Some("assistant"), Some(e.answer.as_str()))
+        );
+    }
+}
+
+/// The sections and keys `apply_section` accepts with plain values
+/// (vendor/ursine/src/ursine-core/src/modules/niri/kdl.rs, lines 50 to 365).
+const NIRI: &[(&str, &[&str])] = &[
+    (
+        "layout",
+        &[
+            "gaps",
+            "border_width",
+            "focus_ring_width",
+            "strut_left",
+            "strut_right",
+            "strut_top",
+            "strut_bottom",
+        ],
+    ),
+    (
+        "input.keyboard",
+        &[
+            "layout",
+            "repeat_delay",
+            "repeat_rate",
+            "track_layout",
+            "numlock",
+        ],
+    ),
+    ("screenshot", &["path"]),
+    ("hotkey-overlay", &["skip_at_startup"]),
+    (
+        "animations",
+        &[
+            "off",
+            "slowdown",
+            "window_open_ms",
+            "window_open_curve",
+            "window_close_ms",
+            "window_close_curve",
+        ],
+    ),
+    (
+        "input.touchpad",
+        &[
+            "tap",
+            "natural_scroll",
+            "dwt",
+            "accel_speed",
+            "accel_profile",
+        ],
+    ),
+    (
+        "input.mouse",
+        &["accel_speed", "accel_profile", "natural_scroll"],
+    ),
+    ("cursor", &["size", "theme"]),
+];
+
+#[test]
+fn niri_sections_and_keys_are_the_ones_ursine_accepts() {
+    let mut seen = 0;
+    for e in set().iter().filter(|e| e.kind == Kind::Act) {
+        if e.action.as_deref() != Some("set_niri_section") {
+            continue;
+        }
+        let v = extract_object(&e.answer).unwrap();
+        let section = v["section"].as_str().unwrap();
+        let keys = NIRI
+            .iter()
+            .find(|(s, _)| *s == section)
+            .unwrap_or_else(|| panic!("section {section}"))
+            .1;
+        let value = v["value"].as_object().expect("an object");
+        assert!(!value.is_empty());
+        for k in value.keys() {
+            assert!(keys.contains(&k.as_str()), "{section}: key {k}");
+        }
+        seen += 1;
+    }
+    assert!(seen >= 100, "{seen} niri answers with values");
+}
+
+fn leaves(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Array(a) => a.iter().for_each(|x| leaves(x, out)),
+        Value::Object(o) => o.values().for_each(|x| leaves(x, out)),
+        Value::String(s) => out.push(s.clone()),
+        Value::Number(n) => out.push(n.to_string()),
+        _ => {}
+    }
+}
+
+/// The aim of the training: a text or number in an answer is in the request, or in the action list
+/// of the prompt (a fixed choice), or is a niri section name or a log position word.
+#[test]
+fn no_answer_holds_a_value_that_the_model_was_not_given() {
+    let tools = assistant::catalog::builtin_tools();
+    let prompts = Prompts {
+        step1: String::new(),
+        step2: "{actions}".into(),
+    };
+    for e in set().iter().filter(|e| e.kind == Kind::Act) {
+        let v = extract_object(&e.answer).unwrap();
+        let listed = step2_prompt(&prompts, &tools, &e.module);
+        let request = e.request.to_lowercase();
+        let mut values = Vec::new();
+        v.as_object()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| *k != "action")
+            .for_each(|(_, x)| leaves(x, &mut values));
+        for x in values {
+            let known = NIRI.iter().any(|(s, _)| *s == x) || x == "end" || x == "from";
+            assert!(
+                known || request.contains(&x.to_lowercase()) || listed.contains(&x),
+                "{} is not in: {}",
+                x,
+                e.request
+            );
+        }
+    }
+}
+
+/// The certainty rule shows a destructive action as certain only when the request holds a word of
+/// its verb family; a typo or the redaction may take the word away, so not every wording has one.
+#[test]
+fn destructive_wordings_use_the_verb_families() {
+    let cat = Catalog::builtin().unwrap();
+    let mut per: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for e in set().iter().filter(|e| e.kind == Kind::Act) {
+        let a = cat.action(e.action.as_deref().unwrap()).unwrap();
+        if a.destructive {
+            let n = per.entry(a.name.clone()).or_default();
+            n.0 += usize::from(a.verb_in(&[&e.request]));
+            n.1 += 1;
+        }
+    }
+    // a new password is always hidden from the model, so that action is only ever asked about
+    assert_eq!(cat.actions().iter().filter(|a| a.destructive).count(), 48);
+    assert_eq!(per.len(), 47);
+    assert!(!per.contains_key("set_password"));
+    for (action, (with, all)) in per {
+        assert!(
+            with * 10 >= all * 9,
+            "{action}: {with} of {all} hold a family word"
+        );
+    }
+}
