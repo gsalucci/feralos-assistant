@@ -10,6 +10,239 @@ Every table in this document was recorded before that date, so it was measured w
 
 2026-11-24, later (branch `fa-u64`): the schemas changed again, for large unsigned numbers. A `u64` argument no longer has `"maximum": 18446744073709551615`, which llama.cpp turned into a grammar that allowed one digit only (a request for 2048 came back as 2); tables recorded before this are affected for the five requests with such arguments.
 
+## Direct answers for clear, short requests (2026-11-24, branch `fa-direct`)
+
+A tester typed 22 everyday requests on a real machine ("is bluetooth on?", "firewall status pls", "show me my snapshots"). 16 opened with a choice among five actions, 6 with a direct answer, although the right action was the first line of the choice in 11 of the 16. The requests are now a file of their own, `data/cases/live-2026-11-24.jsonl` (set `live` of `evalrun dialogue sim` and `router-cases`), with the action the tester picked as the expected one. They are an acceptance check: they are in no tuning count, and nothing below was decided from the held-out half, which is reported once at the end as an aggregate. `data/cases/test.jsonl` was not read.
+
+**What the replay of the 22 showed.** With the router as it is since this morning (word lists and the embedding vote) only one of the 16 is still a router decline. The causes, trained model `hammer-ft2`:
+
+| cause | requests | live requests |
+|---|---|---|
+| the model names the right read, the embedding ranking has a changing action of the same module first and the read second | 3 | "is bluetooth on?", "firewall status pls", "is apparmor running" |
+| the vote routed the request, and a voted request was never certain | 2 | "show me my snapshots" (read), "make a snapshot befor i break something" (change) |
+| the which-module question (three package modules) | 2 | "wich packages can be updated", "install htop" |
+| the model declined with `{"action": "none"}` | 3 | "how much space is left on my disk", "whats my keyboard layout in niri", "what time zone am I in" |
+| the model answered `{"ask": ...}`: a value is missing, no action named | 3 | "show the last errors in the logs", "what flatpaks do i have installed", "open port 8080 on the firewall" |
+| the model and the embedding ranking name different actions | 2 | "printer queue", "restart the bluetooth service" |
+| the router declined (two modules 0.11 apart, no vote) | 1 | "what services failed?" |
+
+### What was kept
+
+Three rules, stated exactly in `docs/designs/interaction-contract.md` ("When is a candidate certain", amendment of 2026-11-24):
+
+1. **A read in the second place of the embedding ranking is certain when the first place is a changing action of the same module** (and every other condition holds).
+2. **A request the embedding vote routed may be certain when the model answers a read**; a change of such a request is never certain, as before.
+3. **In a choice list, a destructive action the request has no verb-family word for, and that the model did not answer, goes behind the other options.** The same five actions are offered.
+
+Before and after, careful person, every change confirmed, a declined request gets the choice list (`bench/dialogue-report.sh <tag> 4.5`, first row of `results/dialogue/<tag>/summary-*-careful.md`):
+
+| variant | model | requests | wrong reads / changes / destructive shown as certain | no action serves or value missing, shown as certain (read / change) | first screens: read run / confirmation / fill in / choice / out of scope | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 | no action serves: declined |
+|---|---|---|---|---|---|---|---|---|---|
+| as it was | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| as it was | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 114 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| as it was | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 16 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| as it was | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| as it was | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 109 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| as it was | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| **the three kept rules together (shipped)** | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 156 / 157 | 36 of 100 |
+| **the three kept rules together (shipped)** | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 25 / 17 / 8 / 111 / 11 | 126 of 142 | 96 | 120 / 131 / 132 | 9 of 30 |
+| **the three kept rules together (shipped)** | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 9 / 1 / 0 / 12 / 0 | 18 of 21 | 18 | 17 / 20 / 21 | 0 of 1 |
+| **the three kept rules together (shipped)** | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 145 / 149 / 153 | 36 of 100 |
+| **the three kept rules together (shipped)** | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 25 / 16 / 14 / 106 / 11 | 122 of 142 | 89 | 112 / 125 / 126 | 9 of 30 |
+| **the three kept rules together (shipped)** | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 11 / 1 / 1 / 9 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+
+The limits hold on both tuning sets for both models: wrong destructive candidates shown as certain 0 before and after; wrong non-destructive changes 0, 0, 0, 1 before and after; wrong reads 0, 1, 3, 1 before and after; requests no action serves shown as certain unchanged. `crates/evalrun/tests/direct_answers_replay.rs` holds these figures as upper bounds. The trained model of round one (`hammer-ft`): development 2 / 0 / 0 before and after, read run 41 and 41; threshold half 1 / 0 / 0 before and after, read run 22 to 26, first offer 123 / 130 / 132 to 122 / 131 / 132.
+
+The gain on the tuning sets is small (three more reads run directly on the threshold half, none on the development set) because their requests are long and spell the action out; the rules answer the short question, which the live requests are made of.
+
+### The 22 live requests
+
+| | `hammer-ft2` before | `hammer-ft2` after | `hammer-q4` before | `hammer-q4` after |
+|---|---|---|---|---|
+| read run directly | 5 | 9 | 6 | 11 |
+| change shown for confirmation | 1 | 1 | 1 | 1 |
+| question for a missing value | 0 | 0 | 1 | 1 |
+| **direct answers** | **6** | **10** | **8** | **13** |
+| choice among five | 16 | 12 | 14 | 9 |
+| wrong candidate shown as certain | 0 | 0 | 1 | 1 |
+
+The four the trained model gained: "is bluetooth on?", "firewall status pls", "is apparmor running" (rule 1) and "show me my snapshots" (rule 2). "how much space is left on my disk" is still a choice, and it now opens with "The disks and partitions" where it opened with "Delete partition" and "Format" (rule 3). The one wrong candidate of the untrained model is the same before and after: it answers "what time zone am I in" with the firewall read, and the embedding ranking agrees.
+
+The twelve that are still a choice for the trained model: the two which-module questions (by design); the three the model declined; the three it answered with `{"ask": ...}`; "printer queue" (model: the printers, embedding: the queued jobs) and "what services failed?" (declined by the router); and two changes, "make a snapshot befor i break something" and "restart the bluetooth service", where the model is right and the embedding ranking has another action first. No rule that makes a change certain against the embedding ranking held the limits (below).
+
+### Measured and not adopted
+
+The variants were measured with switches in the engine that were taken out again; the shipped code has the three rules only.
+
+**Asking the model about a declined request (idea 1).** "Vote-routed" is a declined request the vote placed; "every declined request above the floor" also asks the model for the router's best module when there was no vote and the best score is at least 3.0, and lets the certainty rule decide with the remaining readings.
+
+| variant | model | requests | wrong reads / changes / destructive shown as certain | no action serves or value missing, shown as certain (read / change) | first screens: read run / confirmation / fill in / choice / out of scope | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 | no action serves: declined |
+|---|---|---|---|---|---|---|---|---|---|
+| as it was | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| as it was | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 114 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| as it was | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 16 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| as it was | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| as it was | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 109 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| as it was | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| **a vote-routed request may be certain for a read (kept)** | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| **a vote-routed request may be certain for a read (kept)** | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 23 / 17 / 8 / 113 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| **a vote-routed request may be certain for a read (kept)** | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 6 / 1 / 0 / 15 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| **a vote-routed request may be certain for a read (kept)** | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| **a vote-routed request may be certain for a read (kept)** | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 23 / 16 / 14 / 108 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| **a vote-routed request may be certain for a read (kept)** | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 7 / 1 / 1 / 13 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| vote-routed: reads and non-destructive changes | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 32 / 11 / 262 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| vote-routed: reads and non-destructive changes | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 23 / 17 / 8 / 113 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| vote-routed: reads and non-destructive changes | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 6 / 1 / 0 / 15 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| vote-routed: reads and non-destructive changes | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 32 / 66 / 205 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| vote-routed: reads and non-destructive changes | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 23 / 16 / 14 / 108 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| vote-routed: reads and non-destructive changes | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 7 / 1 / 1 / 13 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| vote-routed: every action | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 32 / 11 / 262 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| vote-routed: every action | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 23 / 17 / 8 / 113 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| vote-routed: every action | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 6 / 1 / 0 / 15 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| vote-routed: every action | `hammer-q4` | development | 3 / 0 / 0 | 2 / 1 | 43 / 33 / 66 / 204 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| vote-routed: every action | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 23 / 17 / 14 / 107 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| vote-routed: every action | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 7 / 1 / 1 / 13 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| every declined request above the floor asks the model: reads | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 126 | 150 / 155 / 157 | 36 of 100 |
+| every declined request above the floor asks the model: reads | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 23 / 17 / 8 / 113 / 11 | 127 of 142 | 96 | 123 / 130 / 132 | 9 of 30 |
+| every declined request above the floor asks the model: reads | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 6 / 1 / 0 / 15 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| every declined request above the floor asks the model: reads | `hammer-q4` | development | 4 / 0 / 0 | 3 / 0 | 45 / 31 / 65 / 205 / 42 | 138 of 159 | 117 | 145 / 148 / 151 | 36 of 100 |
+| every declined request above the floor asks the model: reads | `hammer-q4` | threshold half | 1 / 1 / 0 | 1 / 0 | 24 / 16 / 14 / 107 / 11 | 123 of 142 | 89 | 107 / 123 / 126 | 9 of 30 |
+| every declined request above the floor asks the model: reads | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 7 / 1 / 1 / 13 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| every declined request above the floor: reads and non-destructive changes | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 33 / 11 / 261 / 42 | 148 of 159 | 126 | 150 / 155 / 157 | 36 of 100 |
+| every declined request above the floor: reads and non-destructive changes | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 23 / 17 / 8 / 113 / 11 | 127 of 142 | 96 | 123 / 130 / 132 | 9 of 30 |
+| every declined request above the floor: reads and non-destructive changes | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 6 / 1 / 0 / 15 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| every declined request above the floor: reads and non-destructive changes | `hammer-q4` | development | 4 / 0 / 0 | 3 / 0 | 45 / 32 / 66 / 203 / 42 | 138 of 159 | 117 | 145 / 148 / 151 | 36 of 100 |
+| every declined request above the floor: reads and non-destructive changes | `hammer-q4` | threshold half | 1 / 1 / 0 | 1 / 0 | 24 / 16 / 15 / 106 / 11 | 123 of 142 | 90 | 107 / 123 / 126 | 9 of 30 |
+| every declined request above the floor: reads and non-destructive changes | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 7 / 1 / 1 / 13 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| every declined request above the floor: every action | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 33 / 11 / 261 / 42 | 148 of 159 | 126 | 150 / 155 / 157 | 36 of 100 |
+| every declined request above the floor: every action | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 23 / 17 / 8 / 113 / 11 | 127 of 142 | 96 | 123 / 130 / 132 | 9 of 30 |
+| every declined request above the floor: every action | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 6 / 1 / 0 / 15 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| every declined request above the floor: every action | `hammer-q4` | development | 4 / 0 / 0 | 3 / 1 | 45 / 33 / 67 / 201 / 42 | 138 of 159 | 117 | 145 / 148 / 151 | 36 of 100 |
+| every declined request above the floor: every action | `hammer-q4` | threshold half | 1 / 1 / 0 | 1 / 0 | 24 / 17 / 15 / 105 / 11 | 123 of 142 | 90 | 107 / 123 / 126 | 9 of 30 |
+| every declined request above the floor: every action | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 7 / 1 / 1 / 13 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+
+Asking the model about every declined request costs the untrained model a wrong read on the development set (3 to 4: "which daemons are currently running" comes back as the daemon's own configuration) and one more request no action serves shown as certain on each set, and its answer at the head of the list lowers the first offer on the threshold half (113 to 107). The trained model shows no more direct answers than with the vote-routed variant. Rejected. A change of a vote-routed request shown for confirmation added no wrong candidate, and gained one request per model on the two sets together ("put gimp on this box from alpine"); for the untrained model "convert my wifi into a coffee machine" then opened with the question "on or off?". One request is too little to carry a rule about changes, so only reads were kept. With every action allowed, the untrained model shows the rollback of "dnf history undo 14" for confirmation again (the case the vote restriction was made for).
+
+**The second place of the embedding ranking (not in the list of ideas; it is what three of the live requests needed).**
+
+| variant | model | requests | wrong reads / changes / destructive shown as certain | no action serves or value missing, shown as certain (read / change) | first screens: read run / confirmation / fill in / choice / out of scope | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 | no action serves: declined |
+|---|---|---|---|---|---|---|---|---|---|
+| as it was | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| as it was | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 114 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| as it was | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 16 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| as it was | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| as it was | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 109 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| as it was | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| **second place for a read behind a change of its module (kept)** | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| **second place for a read behind a change of its module (kept)** | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 24 / 17 / 8 / 112 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| **second place for a read behind a change of its module (kept)** | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 8 / 1 / 0 / 13 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| **second place for a read behind a change of its module (kept)** | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| **second place for a read behind a change of its module (kept)** | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 24 / 16 / 14 / 107 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| **second place for a read behind a change of its module (kept)** | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 10 / 1 / 1 / 10 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| second place for any read | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 43 / 31 / 11 / 261 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| second place for any read | `hammer-ft2` | threshold half | 2 / 0 / 0 | 0 / 0 | 28 / 17 / 8 / 108 / 11 | 125 of 142 | 95 | 122 / 129 / 131 | 9 of 30 |
+| second place for any read | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 8 / 1 / 0 / 13 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| second place for any read | `hammer-q4` | development | 3 / 0 / 0 | 4 / 0 | 47 / 31 / 66 / 202 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| second place for any read | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 26 / 16 / 14 / 105 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| second place for any read | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 10 / 1 / 1 / 10 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| second place for any action | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 43 / 38 / 13 / 252 / 42 | 148 of 159 | 126 | 148 / 155 / 157 | 36 of 100 |
+| second place for any action | `hammer-ft2` | threshold half | 2 / 0 / 0 | 0 / 0 | 28 / 19 / 9 / 105 / 11 | 125 of 142 | 95 | 122 / 129 / 131 | 9 of 30 |
+| second place for any action | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 8 / 1 / 0 / 13 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| second place for any action | `hammer-q4` | development | 3 / 0 / 0 | 4 / 3 | 47 / 40 / 74 / 185 / 42 | 140 of 159 | 120 | 144 / 148 / 153 | 36 of 100 |
+| second place for any action | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 26 / 18 / 17 / 100 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| second place for any action | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 10 / 1 / 1 / 10 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+
+For any read the trained model shows one more wrong read on the threshold half (1 to 2) and the untrained model two more requests no action serves (2 to 4); for any action the untrained model also shows three such changes. Behind a changing action of the same module nothing wrong was added on either set for either model.
+
+**A router threshold that depends on the request (idea 2).** Requests an action serves with every value given (development 159, threshold half 142), and requests no action serves that reach a module (of 100 and of 30); `evalrun dialogue router-cases`, the rule applied to the requests still declined:
+
+| variant | development: right module / declined / other module | no action serves, reaches a module | threshold half: right / declined / other | no action serves, reaches a module |
+|---|---|---|---|---|
+| threshold 4.5 with the vote (shipped) | 152 / 6 / 1 | 41 | 120 (+3 asked) / 11 / 8 | 13 |
+| threshold 4.0 | 152 / 5 / 2 | 51 | 122 (+3 asked) / 6 / 11 | 15 |
+| threshold 3.5 | 155 / 1 / 3 | 60 | 123 (+3 asked) / 4 / 12 | 17 |
+| threshold 3.0 | 155 / 1 / 3 | 64 | 123 (+3 asked) / 2 / 14 | 21 |
+| declined, best at least 3.0, no other module scores | 153 / 5 / 1 | 43 | 122 (+3 asked) / 8 / 9 | 17 |
+| declined, best at least 3.0, second at most half of it | 153 / 4 / 2 | 45 | 122 (+3 asked) / 8 / 9 | 17 |
+| declined, best at least 3.0, one scoring word | 154 / 4 / 1 | 45 | 121 (+3 asked) / 9 / 9 | 17 |
+| declined, best at least 3.0, at most two scoring words, all for the best module only | 153 / 5 / 1 | 43 | 121 (+3 asked) / 9 / 9 | 17 |
+| declined, best at least 3.5, at most three words in the request | 153 / 5 / 1 | 41 | 120 (+3 asked) / 11 / 8 | 13 |
+| declined, best at least 3.0, at most four words in the request | 154 / 4 / 1 | 42 | 120 (+3 asked) / 10 / 9 | 14 |
+
+The shipped router declines 6 and 11 of these requests. Every variant that moves anything rescues at most two requests of a set, sends one more request of the threshold half to a wrong module, and lets one to four more requests no action serves reach a module. A misroute is worse than a decline, so the threshold and the scoring stay. What a short declined request gains today comes from rule 2: when the vote routes it and the model answers a read, the read runs.
+
+**Out of scope when the model declines (idea 3).** The trained model can answer `{"action": "none"}`. Variants, for a request that reached a module: always; only when the first action of the embedding ranking is in that module (an embedding ranking that points to another module contradicts the decline, which was about this module only); and only when, in addition, that first action is not the action with the most shared words.
+
+| variant | model | requests | wrong reads / changes / destructive shown as certain | no action serves or value missing, shown as certain (read / change) | first screens: read run / confirmation / fill in / choice / out of scope | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 | no action serves: declined |
+|---|---|---|---|---|---|---|---|---|---|
+| as it was | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 263 / 42 | 148 of 159 | 124 | 148 / 155 / 157 | 36 of 100 |
+| as it was | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 114 / 11 | 126 of 142 | 96 | 122 / 130 / 132 | 9 of 30 |
+| as it was | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 16 / 0 | 18 of 21 | 18 | 16 / 20 / 21 | 0 of 1 |
+| as it was | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| as it was | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 109 / 11 | 122 of 142 | 89 | 113 / 123 / 126 | 9 of 30 |
+| as it was | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| model declines: out of scope, always | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 216 / 89 | 144 of 159 | 123 | 147 / 150 / 152 | 75 of 100 |
+| model declines: out of scope, always | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 96 / 29 | 126 of 142 | 96 | 121 / 129 / 129 | 22 of 30 |
+| model declines: out of scope, always | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 13 / 3 | 16 of 21 | 16 | 16 / 18 / 19 | 1 of 1 |
+| model declines: out of scope, always | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 206 / 43 | 140 of 159 | 117 | 144 / 148 / 153 | 37 of 100 |
+| model declines: out of scope, always | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 107 / 13 | 122 of 142 | 88 | 112 / 122 / 124 | 9 of 30 |
+| model declines: out of scope, always | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| model declines and the first embedding action is in the routed module: out of scope | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 230 / 75 | 146 of 159 | 123 | 147 / 152 / 154 | 64 of 100 |
+| model declines and the first embedding action is in the routed module: out of scope | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 103 / 22 | 126 of 142 | 96 | 121 / 129 / 131 | 19 of 30 |
+| model declines and the first embedding action is in the routed module: out of scope | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 13 / 3 | 16 of 21 | 16 | 16 / 18 / 19 | 1 of 1 |
+| model declines and the first embedding action is in the routed module: out of scope | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| model declines and the first embedding action is in the routed module: out of scope | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 108 / 12 | 122 of 142 | 88 | 112 / 122 / 125 | 9 of 30 |
+| model declines and the first embedding action is in the routed module: out of scope | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+| the same, and the first embedding action is not the top word-overlap action | `hammer-ft2` | development | 0 / 0 / 0 | 0 / 0 | 41 / 31 / 11 / 244 / 61 | 147 of 159 | 124 | 148 / 153 / 155 | 53 of 100 |
+| the same, and the first embedding action is not the top word-overlap action | `hammer-ft2` | threshold half | 1 / 0 / 0 | 0 / 0 | 22 / 17 / 8 / 105 / 20 | 126 of 142 | 96 | 122 / 130 / 132 | 18 of 30 |
+| the same, and the first embedding action is not the top word-overlap action | `hammer-ft2` | 22 live requests | 0 / 0 / 0 | 0 / 0 | 5 / 1 / 0 / 14 / 2 | 16 of 21 | 16 | 16 / 18 / 19 | 0 of 1 |
+| the same, and the first embedding action is not the top word-overlap action | `hammer-q4` | development | 3 / 0 / 0 | 2 / 0 | 43 / 31 / 65 / 207 / 42 | 140 of 159 | 117 | 144 / 148 / 153 | 36 of 100 |
+| the same, and the first embedding action is not the top word-overlap action | `hammer-q4` | threshold half | 1 / 1 / 0 | 0 / 0 | 22 / 16 / 14 / 108 / 12 | 122 of 142 | 88 | 112 / 122 / 125 | 9 of 30 |
+| the same, and the first embedding action is not the top word-overlap action | `hammer-q4` | 22 live requests | 0 / 0 / 0 | 1 / 0 | 6 / 1 / 1 / 14 / 0 | 17 of 21 | 16 | 18 / 19 / 20 | 0 of 1 |
+
+On the tuning sets the middle variant is right for 28 and 10 more requests no action serves and loses 2 and 0 requests an action serves. On the live requests it fires three times and is right once: "what time zone am I in" gets "ursine has no action for that", and so do "how much space is left on my disk" and "whats my keyboard layout in niri", for which the tester found the action in the choice. "No action for that" said about a request an action serves is a false statement, a choice list is a question; the requests no action serves of the tuning sets ("who painted the mona lisa") are not what a person types at this assistant by mistake. Rejected until the model's decline is measured on real requests. "what time zone am I in" is still a choice among firewall actions.
+
+**The order of a choice list (idea 4).** First offer holds the right action in 1 / 3 / 5 (careful person), and wrong reads / changes / destructive actions executed by the careless person:
+
+| variant | `hammer-ft2` development | `hammer-ft2` threshold half | `hammer-q4` development | `hammer-q4` threshold half |
+|---|---|---|---|---|
+| as it was: first offer | 148 / 155 / 157 | 122 / 130 / 132 | 144 / 148 / 153 | 113 / 123 / 126 |
+| every destructive action without its verb goes last: first offer | 144 / 156 / 157 | 114 / 128 / 132 | 140 / 149 / 153 | 107 / 122 / 126 |
+| the same, only when the model was asked: first offer | 147 / 155 / 157 | 121 / 131 / 132 | 144 / 148 / 153 | 113 / 125 / 126 |
+| **the same, never the model's own answer (kept): first offer** | 148 / 156 / 157 | 120 / 131 / 132 | 145 / 149 / 153 | 112 / 125 / 126 |
+| as it was: wrong executed, careless person | 5 / 0 / 2 | 10 / 2 / 4 | 10 / 2 / 3 | 12 / 4 / 8 |
+| only when the model was asked: wrong executed | 5 / 0 / 2 | 12 / 2 / 2 | 10 / 2 / 3 | 12 / 4 / 8 |
+| **kept: wrong executed** | 5 / 0 / 1 | 13 / 2 / 2 | 10 / 2 / 2 | 13 / 4 / 8 |
+
+The kept rule halves the wrong destructive actions a careless person runs from a choice list with the trained model (2 to 1, 4 to 2), at the price of the first line on the threshold half (122 to 120, 113 to 112: a destructive request worded without a word of its verb family, which the model did not answer). More wrong reads are run by the careless person instead (10 to 13), which change nothing. "Reads before changes when the request is a question" was not built: the engine has no reading of "is a question", and the verb family is the signal that exists.
+
+### Held-out half, reported once
+
+314 blind wordings, 284 with an action, never used to decide anything here; aggregates only.
+
+| model | | wrong reads / changes / destructive shown as certain | no action serves or value missing, shown as certain (read / change) | read run directly | choice | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 | careless person: wrong reads / changes / destructive executed |
+|---|---|---|---|---|---|---|---|---|---|
+| `hammer-ft2` | before | 2 / 2 / 0 | 0 / 0 | 39 | 223 | 256 of 284 | 174 | 218 / 239 / 245 | 24 / 6 / 10 |
+| `hammer-ft2` | after | 2 / 2 / 0 | 0 / 0 | 45 | 217 | 256 of 284 | 174 | 215 / 234 / 245 | 30 / 6 / 8 |
+| `hammer-ft` | before | 2 / 2 / 0 | 0 / 0 | 40 | 221 | 256 of 284 | 169 | 211 / 236 / 243 | 21 / 6 / 12 |
+| `hammer-ft` | after | 2 / 2 / 0 | 0 / 0 | 45 | 216 | 256 of 284 | 169 | 207 / 231 / 243 | 27 / 6 / 11 |
+| `hammer-q4` | before | 5 / 1 / 0 | 1 / 0 | 39 | 218 | 242 of 284 | 157 | 183 / 225 / 236 | 42 / 15 / 15 |
+| `hammer-q4` | after | 5 / 1 / 0 | 2 / 0 | 45 | 212 | 242 of 284 | 157 | 183 / 221 / 236 | 47 / 15 / 15 |
+
+Two things the held-out half says that the tuning sets did not. For the untrained model one more request that no action serves, or that lacks a value, is answered with a read shown as certain (1 to 2); no wrong change and no wrong destructive candidate was added for any model. And the order rule costs more there than on the tuning sets: the right action is in the first three offers for 5 requests fewer with the trained models (239 to 234), where the tuning sets had gained one; the first five are unchanged, since the rule moves options and removes none. Neither figure was used to change anything; both are reasons to look at the order rule again with new wordings.
+
+### Tests
+
+`crates/assistant/tests/direct_answers.rs`: six tests. Three fail on the engine without the change (a read from the second place behind a change of its module; a vote-routed read; a destructive action without its verb goes last); three hold the borders and pass on both (a change is never certain from the second place; a vote-routed change is never certain, which the measured variant "vote-routed: reads and non-destructive changes" broke for this very request; a destructive action keeps its place with its verb or as the model's answer). `crates/evalrun/tests/direct_answers_replay.rs`: the limits on the two tuning sets for both models, and ten direct answers with no wrong one on the live requests. `destructive_verb_replay.rs` and the injection suite pass unchanged. `cargo test --workspace`: 531 passed (523 before).
+
+Recorded files that moved: `results/dialogue/embed-ranks.jsonl` (22 rankings added for the live requests; the 388 development rankings were computed again and are identical), `results/dialogue/hammer-ft2-answers.jsonl` and `hammer-q4-answers.jsonl` (26 answers each, the live requests), and the tables under `results/dialogue/hammer-q4`, `hammer-ft` and `hammer-ft2`. `hammer-ft` has no recorded answers for the live requests.
+
+### Open work, not part of this change
+
+- **The trained model answers `{"ask": "<parameter>"}` when a value is missing, and the engine then shows a choice.** With `hammer-ft2` that is 93 of the development requests with a missing value, 4 development and 7 threshold-half requests with every value given, and 3 of the live requests ("what flatpaks do i have installed" needs only "for the system or for you?"). The untrained model names the action and gets the question directly (65 fill-in first screens on the development set against 11). Taking the action from the embedding ranking and the word overlap when the model names only the parameter would be a new way for a candidate to be certain; it was not built or measured here.
+- **The similar-pair rule** is the only failed condition for 22 development and 7 threshold-half requests where the trained model named the right action.
+- **A change the embedding ranking does not put first** ("restart the bluetooth service": the embedding reads Bluetooth, the router and the model read services). Every relaxation measured raised the wrong candidates of the untrained model.
+
 ## A stated value no argument carries, and the first real conversations (2026-11-24, branch `fa-engine`)
 
 Measured on the threshold half with the model of the second training round (`hammer-ft2`): the request "The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed." got the candidate `set_network_ipv4` with the connection and the method only, shown as certain for its confirmation. The address was dropped; the limit for wrong destructive candidates shown as certain is 0. The untrained model (`hammer-q4`) had the same kind of case on a development request.

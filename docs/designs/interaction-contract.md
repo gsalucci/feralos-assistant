@@ -521,6 +521,41 @@ is "choose", whatever the arguments. Only a candidate whose action passes all of
 and grounding is "choose" first and, after the pick, "fill in". A pick or a "fill in" answer settles the
 action, so from then on only condition 3 is tested again.
 
+**Amendment of 2026-11-24: direct answers for clear, short requests (branch `fa-direct`).** Three rules
+change, each measured in `docs/designs/dialogue-result.md` ("Direct answers for clear, short requests") and
+each with a named test in `crates/assistant/tests/direct_answers.rs` that fails without it. Everything else
+in this section stands as written.
+(a) **A read in the second place of the embedding ranking.** Condition 4 (b) asks that the model's action is
+the first action of the embedding ranking. It is also met when all three of these hold: the model's action
+is a read (`read_only`); it is the second action of the embedding ranking; and the first action of the
+embedding ranking is not a read and belongs to the same module as the model's action. The two readings then
+agree on the module and differ only in "show it" against "change it", and the small embedding model ranks
+"Turn the Bluetooth adapter on" over "The Bluetooth adapter and the known devices" for "is bluetooth on?".
+The exception never applies to a change or a destructive action, never to the third place or lower, and
+never when the first action is a read or belongs to another module. Every other condition (the margin, the
+similar-pair rule, validity, grounding, the stated-value rule) is tested as before.
+(b) **A request the embedding vote routed may be certain for a read.** A request the router declines and
+`router::second_vote` places in the router's best module (the first two actions of the embedding ranking
+both belong to it) was never certain. It is now tested like a request the router routed itself when the
+model's action is a read, and only then; a change or a destructive action of such a request is never
+certain, as before, because the embedding reading has given its vote to the routing and a wrong change is
+not harmless. A request that stays declined (no vote) is unchanged: the model is not asked, the request is
+never certain, the state is "Choose" or "out of scope". Condition 1 reads accordingly: "a request the router
+declines and the vote does not route is never certain and the model is not asked about it".
+(c) **The place of a destructive action in the choice list.** After the list of "The 'choose' list" is built
+and cut to five, every destructive action that is not the model's answer in a top module and whose verb
+family (condition 5) has no word in the request is moved behind the other options; the order is kept
+otherwise, among the moved actions too, and the same five actions are offered. So "how much space is left on
+my disk" opens with "The disks and partitions" and no longer with "Delete partition" and "Format".
+Measured and not adopted, with their tables in the same section: asking the model about every declined
+request whose best score is at least the out-of-scope floor (the untrained model showed more wrong reads as
+certain); a change of a vote-routed request shown for confirmation (one request gained on the two tuning
+sets together, too little to carry a rule about changes); the second place of the embedding ranking for
+any read or for any action (wrong reads and unserved requests shown as certain rose); a router threshold
+that depends on the length of the request (every variant sent one more request to a wrong module for one or
+two rescued); "out of scope" when the trained model declines with `{"action": "none"}` (right on the tuning
+sets, wrong for two of the three real requests it fired on).
+
 1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule; the
    threshold is set on the unseen-wording figure of "How it is measured", never on the tuned one). A request
    the router declines is never certain and the model is not asked about it; it is "choose" or "out of scope"
