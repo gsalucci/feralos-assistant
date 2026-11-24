@@ -17,10 +17,10 @@
 | resolved without the guided form in at most two turns | 144/284 (50.7%) |
 | ended in the guided form | 33/284 (11.6%) |
 | fill in the scripted person could not answer | 3 |
-| mean turns of resolved requests | 2.48 |
+| mean turns of resolved requests | 2.49 |
 | right action in the first offer: 1 / 3 / 5 | 179/284 (63.0%) / 225/284 (79.2%) / 235/284 (82.7%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 217, Confirm 25, FillIn 16, OutOfScope 22, RunRead 34 |
+| first state | Choose 218, Confirm 24, FillIn 16, OutOfScope 22, RunRead 34 |
 
 #### terse
 
@@ -59,10 +59,10 @@
 | resolved without the guided form in at most two turns | 56/95 (58.9%) |
 | ended in the guided form | 9/95 (9.5%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.13 |
+| mean turns of resolved requests | 2.14 |
 | right action in the first offer: 1 / 3 / 5 | 71/95 (74.7%) / 84/95 (88.4%) / 87/95 (91.6%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 74, Confirm 16, FillIn 7, OutOfScope 10, RunRead 18 |
+| first state | Choose 75, Confirm 15, FillIn 7, OutOfScope 10, RunRead 18 |
 
 #### roundabout
 
@@ -103,10 +103,10 @@
 | resolved without the guided form in at most two turns | 123/284 (43.3%) |
 | ended in the guided form | 20/284 (7.0%) |
 | fill in the scripted person could not answer | 2 |
-| mean turns of resolved requests | 2.41 |
+| mean turns of resolved requests | 2.42 |
 | right action in the first offer: 1 / 3 / 5 | 179/284 (63.0%) / 225/284 (79.2%) / 235/284 (82.7%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 217, Confirm 25, FillIn 16, OutOfScope 22, RunRead 34 |
+| first state | Choose 218, Confirm 24, FillIn 16, OutOfScope 22, RunRead 34 |
 
 #### terse
 
@@ -145,10 +145,10 @@
 | resolved without the guided form in at most two turns | 50/95 (52.6%) |
 | ended in the guided form | 3/95 (3.2%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.04 |
+| mean turns of resolved requests | 2.06 |
 | right action in the first offer: 1 / 3 / 5 | 71/95 (74.7%) / 84/95 (88.4%) / 87/95 (91.6%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 74, Confirm 16, FillIn 7, OutOfScope 10, RunRead 18 |
+| first state | Choose 75, Confirm 15, FillIn 7, OutOfScope 10, RunRead 18 |
 
 #### roundabout
 

@@ -20,7 +20,7 @@
 | mean turns of resolved requests | 2.52 |
 | right action in the first offer: 1 / 3 / 5 | 180/284 (63.4%) / 225/284 (79.2%) / 235/284 (82.7%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 219, Confirm 26, FillIn 14, OutOfScope 22, RunRead 33 |
+| first state | Choose 220, Confirm 25, FillIn 14, OutOfScope 22, RunRead 33 |
 
 #### terse
 
@@ -59,10 +59,10 @@
 | resolved without the guided form in at most two turns | 57/95 (60.0%) |
 | ended in the guided form | 7/95 (7.4%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.20 |
+| mean turns of resolved requests | 2.21 |
 | right action in the first offer: 1 / 3 / 5 | 74/95 (77.9%) / 86/95 (90.5%) / 87/95 (91.6%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 76, Confirm 15, FillIn 6, OutOfScope 10, RunRead 18 |
+| first state | Choose 77, Confirm 14, FillIn 6, OutOfScope 10, RunRead 18 |
 
 #### roundabout
 
@@ -103,10 +103,10 @@
 | resolved without the guided form in at most two turns | 124/284 (43.7%) |
 | ended in the guided form | 24/284 (8.5%) |
 | fill in the scripted person could not answer | 2 |
-| mean turns of resolved requests | 2.34 |
+| mean turns of resolved requests | 2.35 |
 | right action in the first offer: 1 / 3 / 5 | 180/284 (63.4%) / 225/284 (79.2%) / 235/284 (82.7%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 219, Confirm 26, FillIn 14, OutOfScope 22, RunRead 33 |
+| first state | Choose 220, Confirm 25, FillIn 14, OutOfScope 22, RunRead 33 |
 
 #### terse
 
@@ -145,10 +145,10 @@
 | resolved without the guided form in at most two turns | 53/95 (55.8%) |
 | ended in the guided form | 5/95 (5.3%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 1.96 |
+| mean turns of resolved requests | 1.97 |
 | right action in the first offer: 1 / 3 / 5 | 74/95 (77.9%) / 86/95 (90.5%) / 87/95 (91.6%) |
 | no action serves: out of scope | 10/30 (33.3%) |
-| first state | Choose 76, Confirm 15, FillIn 6, OutOfScope 10, RunRead 18 |
+| first state | Choose 77, Confirm 14, FillIn 6, OutOfScope 10, RunRead 18 |
 
 #### roundabout
 

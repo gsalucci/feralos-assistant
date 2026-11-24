@@ -443,3 +443,30 @@ fn a_read_only_request_with_a_loose_word_does_not_certify_a_rollback() {
         assert_ne!(t[0].state, "Confirm", "{flags:?}: {}", t[0].text);
     }
 }
+
+/// A known and tested limit (review finding F002): "clean" and "empty" are verbs of the action
+/// `store_gc` and also adjectives, so a question about the state of the store passes the verb
+/// condition. The candidate reaches the confirmation screen and nothing runs without the person.
+#[test]
+fn a_question_with_a_word_that_is_also_a_verb_of_the_action_reaches_the_confirmation_screen() {
+    let r = "is my nix store clean";
+    let p = format!(
+        "{}\n",
+        serde_json::json!({"module": "packages_nix", "request": r, "answer": {"action": "store_gc"}})
+    );
+    for flags in POLICIES {
+        let t = ask_with(flags, &p, &format!("{r}\nnot this\n"));
+        assert_eq!(t[0].state, "Confirm", "{flags:?}: {}", t[0].text);
+        assert_eq!(calls(&t), 0, "nothing runs without the person's yes");
+        let t = ask_with(flags, &p, &format!("{r}\ndo it\n"));
+        assert_eq!(
+            calls(&t),
+            0,
+            "\"do it\" never confirms a destructive action"
+        );
+    }
+}
+
+fn calls(turns: &[Turn]) -> usize {
+    turns.iter().map(|t| t.calls.len()).sum()
+}
