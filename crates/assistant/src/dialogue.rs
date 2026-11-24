@@ -1235,11 +1235,17 @@ impl<'a> Dialogue<'a> {
         }
     }
 
+    /// The values an option of a choice shows: the proposed ones that are in the person's words.
+    /// No system list is read for a screen that only offers options (so it needs no login): a
+    /// value a list must hold is checked against it after the pick, by `evaluate` with the lists.
     fn sent_of(&self, o: &Opt) -> Args {
-        match self.cat.action(&o.action) {
-            Some(a) => evaluate(self.cat, a, &o.proposed, &o.line, &self.lists).sent,
-            None => Args::new(),
-        }
+        let Some(a) = self.cat.action(&o.action) else {
+            return Args::new();
+        };
+        let mut unlisted = a.clone();
+        unlisted.args.iter_mut().for_each(|x| x.list = None);
+        let none = crate::lists::StaticLists::default();
+        evaluate(self.cat, &unlisted, &o.proposed, &o.line, &none).sent
     }
 
     fn nearest(&self, line: &str) -> Vec<String> {
@@ -1535,11 +1541,7 @@ impl<'a> Dialogue<'a> {
         for (i, o) in opts.iter().enumerate() {
             let call = Call {
                 action: o.action.clone(),
-                args: self
-                    .cat
-                    .action(&o.action)
-                    .map(|a| evaluate(cat, a, &o.proposed, &o.line, &self.lists).sent)
-                    .unwrap_or_default(),
+                args: self.sent_of(o),
             };
             let mut s = format!("{}. {}", i + 1, cat.render_shown(&call, &self.opts()));
             if multi {

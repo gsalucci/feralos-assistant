@@ -580,8 +580,13 @@ pub fn redact_message(
             lines,
         };
     }
+    // a listed name only keeps a word that the vocabulary does not hold: when every word of the
+    // lines is in the vocabulary, no list can change the result, and none is read (a request
+    // like "change my password" then needs no login before its first screen)
+    let known = |x: &Tok| x.sym || vocab.words.contains(&x.text) || vocab.plain.contains(&x.text);
+    let all_known = read_lines(&raw_lines).iter().all(|l| l.r.iter().all(known));
     let mut names = Vec::new();
-    for key in cat.list_keys() {
+    for key in cat.list_keys().into_iter().filter(|_| !all_known) {
         for e in lists.entries(&key).unwrap_or_default() {
             if clean
                 .iter()

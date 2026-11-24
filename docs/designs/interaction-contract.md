@@ -419,6 +419,15 @@ Every request ends in exactly one of five states. All of them are decided in cod
   not a refusal of the action.* When the person cannot be logged in, nothing was sent: the reply is one fixed line
   saying so and the reason, without "Showing:", "ursine ran this change" or "ursine refused", the audit entry says
   "login failed", and the change counts neither for the rate limit nor as the last change.
+- **Repairs after the third round of real conversations (added 2026-11-24, awaiting review; tests in
+  `crates/assistant/tests/round3.rs`).**
+  *A screen that only offers options reads no system list*, so it never asks for the login: an option of a
+  "choose" list shows a proposed value when it is in the words of the person, and whether a system list holds it is
+  checked after the pick, by condition 3 with the list read then (a value the list does not hold is asked for, as
+  before). The redaction reads the system lists only when a line with a secret cue word holds a word that the
+  vocabulary does not hold: no listed name can change the result otherwise. Read counts of the transcripts, before
+  and after: "restart the bluetooth service" then its pick 2 and 1, "change my password" 3 before the first screen and
+  0, "make sshd start at boot" 1 before the first screen and 0.
 - **What runs without the person confirming the rendered action.** Reads run directly: a read that is certain runs
   at once, with the sentence of what was understood shown with the result, and is not confirmed (owner decision,
   2026-11-24), except a read on the list of reads confirmed anyway ("Settings", "What a read is"). Under

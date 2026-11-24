@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use assistant::catalog::{builtin_tools, Call, Catalog};
 use assistant::dialogue::*;
-use assistant::lists::{ListEntry, StaticLists};
+use assistant::lists::{ListEntry, StaticLists, SystemLists};
 use serde_json::{json, Value};
 
 struct Model(Value);
@@ -33,6 +33,16 @@ impl Ursine for Socket {
     fn execute(&mut self, call: &Call) -> Result<String, String> {
         self.0.borrow_mut().push(call.clone());
         Ok(self.1.clone())
+    }
+}
+
+/// Lists that count how often each one is asked for.
+#[derive(Clone)]
+struct Counted(StaticLists, Rc<RefCell<Vec<String>>>);
+impl SystemLists for Counted {
+    fn entries(&self, key: &str) -> Option<Vec<ListEntry>> {
+        self.1.borrow_mut().push(key.to_string());
+        self.0.entries(key)
     }
 }
 
@@ -67,25 +77,39 @@ fn services() -> Vec<ListEntry> {
 struct Rig {
     d: Dialogue<'static>,
     calls: Rc<RefCell<Vec<Call>>>,
+    /// The keys of the system lists that were asked for, in order.
+    reads: Rc<RefCell<Vec<String>>>,
     t: u64,
 }
 
 fn rig_with(answer: Value, lists: StaticLists, result: &str) -> Rig {
+    let action = answer["action"].as_str().unwrap_or_default().to_string();
+    rig_ranked(answer, lists, result, &action)
+}
+
+/// As `rig_with`; the embedding reading puts `first` first, so that another action than the
+/// model's makes the request a choice.
+fn rig_ranked(answer: Value, lists: StaticLists, result: &str, first: &str) -> Rig {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let calls = Rc::new(RefCell::new(Vec::new()));
-    let action = answer["action"].as_str().unwrap_or_default().to_string();
+    let reads = Rc::new(RefCell::new(Vec::new()));
     let mut d = Dialogue::new(
         cat,
         builtin_tools(),
         assistant::router::STEP1,
         Box::new(Model(answer)),
         Box::new(Socket(calls.clone(), result.to_string())),
-        Box::new(lists),
+        Box::new(Counted(lists, reads.clone())),
         Params::default(),
     )
     .unwrap();
-    d.set_ranker(Box::new(First(action)));
-    Rig { d, calls, t: 0 }
+    d.set_ranker(Box::new(First(first.to_string())));
+    Rig {
+        d,
+        calls,
+        reads,
+        t: 0,
+    }
 }
 
 fn rig(answer: Value, lists: StaticLists) -> Rig {
@@ -244,4 +268,74 @@ fn an_answer_to_an_empty_list_is_refused_because_the_list_is_empty() {
         a.text
     );
     assert!(!a.text.contains("not in the list"), "{}", a.text);
+}
+
+// ---- item 3: a screen that only offers options reads no system list, so it needs no login
+
+fn users() -> Vec<ListEntry> {
+    let user = |name: &str, number: u64| ListEntry {
+        name: name.into(),
+        value: json!(number),
+    };
+    vec![user("skea999", 1000), user("fatest1", 1001)]
+}
+
+#[test]
+fn a_choice_reads_no_list_and_the_pick_checks_the_stated_value_against_the_list() {
+    let all = || lists(&[("list_services.services", services())]);
+    let answer = |name: &str| json!({"action": "service_action", "op": "restart", "name": name});
+    let mut r = rig_ranked(answer("bluetooth"), all(), "ok", "list_services");
+    let c = r.say("restart the bluetooth service");
+    assert_eq!(c.tag, Tag::Choose, "{}", c.text);
+    // the option shows what the person said, and no list was read for it
+    assert!(
+        c.text.contains("‹Restart› the service ‹bluetooth›"),
+        "{}",
+        c.text
+    );
+    assert!(r.reads.borrow().is_empty(), "{:?}", r.reads.borrow());
+    let i = c.options.iter().position(|o| o.action == "service_action");
+    let p = r.say(&(i.unwrap() + 1).to_string());
+    assert_eq!(p.tag, Tag::Confirm, "{}", p.text);
+    assert!(r
+        .reads
+        .borrow()
+        .iter()
+        .any(|k| k == "list_services.services"));
+    // a name the system does not list is shown as said, and asked for after the pick
+    let mut r = rig_ranked(answer("nosuch"), all(), "ok", "list_services");
+    let c = r.say("restart the nosuch service");
+    assert!(
+        c.text.contains("‹Restart› the service ‹nosuch›"),
+        "{}",
+        c.text
+    );
+    assert!(r.reads.borrow().is_empty());
+    let i = c.options.iter().position(|o| o.action == "service_action");
+    let p = r.say(&(i.unwrap() + 1).to_string());
+    assert_eq!(p.tag, Tag::FillIn, "{}", p.text);
+    assert_eq!(p.asked.as_deref(), Some("name"));
+    assert!(r.calls.borrow().is_empty());
+}
+
+#[test]
+fn a_request_with_a_secret_cue_and_only_known_words_reads_no_list() {
+    let all = lists(&[("list_users.users", users())]);
+    let mut r = rig_ranked(json!({"action": "set_password"}), all, "ok", "list_users");
+    let c = r.say("change my password");
+    assert_eq!(c.tag, Tag::Choose, "{}", c.text);
+    assert!(r.reads.borrow().is_empty(), "{:?}", r.reads.borrow());
+    // the redaction is the same with and without the lists; a word no template knows still
+    // makes the lists be read, and a listed name is kept as before
+    let cat = Catalog::builtin().unwrap();
+    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
+    let reads = Rc::new(RefCell::new(Vec::new()));
+    let counted = Counted(lists(&[("list_users.users", users())]), reads.clone());
+    let m = assistant::secret::redact_message(&cat, &vocab, &counted, "change my password");
+    assert_eq!(m.redacted, ["change my password"]);
+    assert!(reads.borrow().is_empty());
+    let line = "set the password of fatest1 to hunter2";
+    let m = assistant::secret::redact_message(&cat, &vocab, &counted, line);
+    assert_eq!(m.redacted, ["set the password of fatest1 to [hidden]"]);
+    assert!(!reads.borrow().is_empty());
 }
