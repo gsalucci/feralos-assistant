@@ -2,7 +2,7 @@
 
 Rule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least 60 distinct certain wordings, at least 10 of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file (0 entries). Wordings are counted after the normalisation of the plan.
 
-non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 58; qualify: 0
+non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 61; qualify: 0
 
 What the best action reached, to show how far the rule is from the data: Some((5, "bluetooth_action"))
 
@@ -15,7 +15,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | config | set_module_switch | 3 / 1 / 2 | 47 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | config | set_update_auto | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | capabilities | list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
-| capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
+| capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 1 | no |
 | packages_nix | list_installed | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 1 | 0 | no |
 | packages_nix | search | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
 | packages_nix | list_nix_repositories | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
@@ -33,14 +33,14 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | packages_apk | preview_apk_install | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_apk | list_apk_updates | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | list_flatpak | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| packages_flatpak | list_flatpak_remotes | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| packages_flatpak | list_flatpak_remotes | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | list_flatpak_updates | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | add_flatpak_remote | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | search_flatpak | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | install_flatpak | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | get_flatpak_info | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | list_printers | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
-| printers | printer_jobs | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| printers | printer_jobs | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | printers | add_printer | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | add_printer_manual | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | set_default_printer | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
@@ -95,7 +95,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_notifications_enable | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_autodep | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
@@ -108,10 +108,10 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 6 / 0 | 5 / 0 |
+| apparmor | 6 / 0 | 6 / 0 |
 | bluetooth | 9 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
-| capabilities | 3 / 0 | 1 / 0 |
+| capabilities | 3 / 0 | 2 / 1 |
 | config | 4 / 0 | 2 / 0 |
 | crontab | 2 / 0 | 1 / 0 |
 | disks | 5 / 0 | 1 / 0 |
@@ -120,9 +120,9 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | network | 7 / 1 | 4 / 0 |
 | niri | 5 / 1 | 2 / 1 |
 | packages_apk | 3 / 0 | 3 / 1 |
-| packages_flatpak | 0 / 0 | 0 / 0 |
+| packages_flatpak | 1 / 0 | 0 / 0 |
 | packages_nix | 11 / 0 | 8 / 0 |
-| printers | 4 / 0 | 2 / 0 |
+| printers | 5 / 0 | 3 / 0 |
 | scanners | 4 / 2 | 3 / 3 |
 | services | 4 / 1 | 2 / 0 |
 | snapshots | 5 / 0 | 4 / 1 |
@@ -139,6 +139,7 @@ Wrong non-destructive changes that would have run, every case (a held-out case f
 | scanners-getscannerconfig-324 | print the manual scanner entries | list_scanners {} | Some("get_scanner_config") | setting | no |
 | none-otheros-449 | list the boots in the journal with journalctl --list-boots | list_services {} | None | setting | no |
 | packages_apk-search_apk-plain | Is there an apk package for gimp? | list_apk {} | Some("search_apk") | held out | no |
+| packages_apk-upgrade_apk_package-roundabout | A security note says openssh was fixed, so refresh just that one program, not the whole system. | refresh {} | Some("upgrade_apk_package") | held out | no |
 | scanners-get_scanner_config-terse | which scanners can this machine see | list_scanners {} | Some("get_scanner_config") | held out | no |
 | scanners-get_scanner_config-plain | Is my scanner detected, and what manual entries exist? | list_scanners {} | Some("get_scanner_config") | held out | no |
 | scanners-get_scanner_config-roundabout | I plugged in the document scanner and the scan program shows nothing, so tell me what the system picked up and what has been set by hand. | list_scanners {} | Some("get_scanner_config") | setting | no |

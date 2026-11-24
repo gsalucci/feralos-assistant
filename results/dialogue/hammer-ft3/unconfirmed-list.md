@@ -2,7 +2,7 @@
 
 Rule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least 60 distinct certain wordings, at least 10 of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file (0 entries). Wordings are counted after the normalisation of the plan.
 
-non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 61; qualify: 0
+non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 64; qualify: 0
 
 What the best action reached, to show how far the rule is from the data: Some((5, "bluetooth_action"))
 
@@ -29,18 +29,18 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | packages_apk | search_apk | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | packages_apk | list_apk_repositories | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | packages_apk | add_apk_repository | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| packages_apk | install_apk | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
+| packages_apk | install_apk | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | packages_apk | preview_apk_install | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 2 | 0 | no |
 | packages_apk | list_apk_updates | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | list_flatpak | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| packages_flatpak | list_flatpak_remotes | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| packages_flatpak | list_flatpak_remotes | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | list_flatpak_updates | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | add_flatpak_remote | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | search_flatpak | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | install_flatpak | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_flatpak | get_flatpak_info | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | list_printers | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
-| printers | printer_jobs | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| printers | printer_jobs | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | printers | add_printer | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | add_printer_manual | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | printers | set_default_printer | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
@@ -95,7 +95,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
+| apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_notifications_enable | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_autodep | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
@@ -108,7 +108,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 6 / 0 | 5 / 0 |
+| apparmor | 6 / 0 | 6 / 0 |
 | bluetooth | 9 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
 | capabilities | 3 / 0 | 1 / 0 |
@@ -119,10 +119,10 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | logs | 3 / 0 | 4 / 0 |
 | network | 6 / 0 | 5 / 0 |
 | niri | 4 / 0 | 3 / 2 |
-| packages_apk | 4 / 0 | 6 / 0 |
-| packages_flatpak | 0 / 0 | 0 / 0 |
+| packages_apk | 5 / 0 | 6 / 0 |
+| packages_flatpak | 1 / 0 | 0 / 0 |
 | packages_nix | 13 / 1 | 9 / 0 |
-| printers | 4 / 0 | 3 / 0 |
+| printers | 6 / 0 | 4 / 0 |
 | scanners | 3 / 1 | 1 / 1 |
 | services | 3 / 0 | 2 / 0 |
 | snapshots | 5 / 0 | 4 / 0 |

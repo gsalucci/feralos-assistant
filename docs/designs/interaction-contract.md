@@ -644,6 +644,52 @@ that depends on the length of the request (every variant sent one more request t
 two rescued); "out of scope" when the trained model declines with `{"action": "none"}` (right on the tuning
 sets, wrong for two of the three real requests it fired on).
 
+**Amendment of 2026-11-24, later: easy requests (branch `fa-easy`).** Four rules change, each measured in
+`docs/designs/routed-strategy.md` ("Easy requests, 2026-11-24") on a file of 131 easy requests written from the
+catalogue (`data/cases/easy-2026-11-24.jsonl`), and each with a named test in
+`crates/assistant/tests/easy_requests.rs` or `crates/assistant/src/router.rs` that fails without it. Everything
+else in this section stands as written, the amendment above included.
+**Words.** The *content words* of a request are the words the router scores (lowercase, split at every
+character that is not a letter or a digit, the router's stop words out, stemmed, the pairs of a hardware address
+out) less the *asking words*, the `~asking:` line of `data/router-synonyms.txt` (`list get see display view tell
+give which`). The *name words* of an action are the words of its name (split at the underscores, stemmed) less
+the asking words; when none is left, they are the words of the name of its module. A request **is the name of a
+read** when exactly one action that is a read (`read_only`) and takes no required argument has both: every name
+word of the action is a content word of the request, and every content word of the request is a name word of the
+action or a word of the name of its module. So `list users`, `users` and `what users do i have` are the name of
+`list_users`, `nix generations` of `generations`, `capabilities` of `list` in the capabilities module; `delete
+users`, `users of the wheel group` and `niri config check` are the name of no read.
+(a) **The easy case of the router (condition 1).** A request the router declines (its best score is under the
+threshold, the which-module rule does not ask and no cue decides) and whose best score is above zero goes to the
+router's best module when one of these holds: the request is the name of a read of that module; or the request
+has at most three content words, one of them is a word of the name of exactly one module (a word that is in the
+names of several modules, `packages`, names none), no content word names another module, and the module named is
+the best one. This is decided before the embedding vote of the amendment above, so the embedding reading has not
+voted on the route and counts in condition 4 (b) as written. Such a request is tested like a request the router
+routed itself when the model's action is a read or a change that is not destructive. **A destructive action of
+such a request is never certain**, whatever the readings say: the request is under the threshold all the same,
+the state is "choose" with the list it would have had, and a pick goes to the confirmation as always.
+(b) **The name of a read is a reading.** When the model's action is a read and the request is the name of that
+read, condition 4 (b) is met whatever the embedding ranking says, and the similar-pair rule does not apply to it
+(no other read has that name). This holds for any request, routed by the scores, by (a) or by the vote. It never
+applies to a change or a destructive action, and never when the model answers another action than the one named.
+The word-overlap reading with its margin (4 (a)), validity, grounding and the stated-value rule are tested as
+before.
+(c) **A read paired with changes only.** The similar-pair rule does not apply to a read all of whose similar-pair
+partners are not reads, when that read is the first action of the embedding ranking (the first place itself,
+not the second place of the amendment above). The model and the embedding model then both read "show it" where
+the pair differs in "show it" against "change it". Today three reads: `printer_jobs`, `apparmor_profile_get`,
+`get_flatpak_info`. A read with a read among its partners, and every change, stays "choose" between the pair.
+Measured: of the 131 easy requests the first screen was the answer for 94 with the trained model and 90 with the
+untrained one, and is for 113 and 106; wrong candidates shown as certain did not rise on the development set or
+the threshold half for either model (wrong destructive 0 everywhere). Measured and not adopted, with their
+figures in the same section: a request whose content words all belong to one module alone (one request gained on
+the tuning sets, none on the easy file); the same with words no module has counted as names (four more requests
+that nothing serves reached a module); a read of the module the request names in place of the embedding reading
+(the untrained model showed more wrong reads as certain); a destructive action of an easy route shown for
+confirmation (one request gained, too little to carry a rule about destructive actions); `check` as an asking
+word (it is what `validate_niri_config` does).
+
 1. The router gives one module, clearly ahead (the existing threshold and the ask-which-module rule; the
    threshold is set on the unseen-wording figure of "How it is measured", never on the tuned one). A request
    the router declines is never certain and the model is not asked about it; it is "choose" or "out of scope"

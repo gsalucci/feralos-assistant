@@ -1515,6 +1515,10 @@ No count of a wrong candidate shown as certain changed, and none of "no action s
 
 The engine changed in three places that a replay could show: a listed name of several words that the request says whole is the one meant ("ssh-keygen"), a word of the action's own texts is no listed name the request states ("block port 23" does not take the zone `block`), and an argument with a default list takes its one entry when the request says no value (the default zone of the firewall; the lists of the replay hold no such list, so nothing is taken there). The tables of `hammer-q4-ask` and `hammer-ft3` under `results/dialogue/` were made again with `bench/dialogue-report.sh`; no answer of a model was recorded again. Every file came out the same, byte for byte: no count changed, for either model, on any set. The other repairs of the round (a page that fits the terminal, `more`, the entries in the state asked for, dates and sizes, the wordings) change what a screen shows and nothing the replay counts.
 
+## 2026-11-24, easy requests (branch `fa-easy`)
+
+The tables of `hammer-q4-ask` and `hammer-ft3` under `results/dialogue/` were made again with `bench/dialogue-report.sh` after the rules for easy requests (`docs/designs/routed-strategy.md`, "Easy requests, 2026-11-24"; `docs/designs/interaction-contract.md`, the amendment "easy requests"), with a new table for the easy file (`sim-easy-every-change.md`). The answers of both models to the 131 easy requests were recorded, and the embedding rankings were recorded again as a whole. On the development set and the threshold half no count of a wrong candidate shown as certain changed for either model, and none of "no action serves, shown as certain". On the held-out half the trained model is unchanged (1, 2, 0) and the untrained model shows one more wrong read as certain (6 to 7, changes 1, destructive 0); that one comes from the new ranking file, not from the rules (the same build with the earlier ranking file gives 6), as the section named above explains.
+
 ## Commands
 
 ```

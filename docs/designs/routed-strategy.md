@@ -582,3 +582,163 @@ bench/dialogue-report.sh hammer-ft3 4.5                    # and hammer-q4-ask
 `--requests FILE` lists the router for any wordings, one per line. Recorded again for each of the two models: 28 answers of the tuning and held-out requests whose route changed, 2 of the first live file, 19 of the second, 1 under the router of before. Files that moved: `data/cases/dev-router-decisions.tsv`, `docs/designs/injection-report.md` (two traces; all 70 cases as expected), `results/dialogue/embed-ranks.jsonl` (15 new lines, the 896 old ones unchanged), the tables under `results/dialogue/hammer-ft3/` and `results/dialogue/hammer-q4-ask/`. The tables of the older recordings were not written again. The training data is generated through the router and has to be generated again before a next round.
 
 Tests: `router.rs` (`a_verb_alone_counts_for_its_family_only`, `a_word_inside_a_phrase_of_another_sense_scores_nothing`, `a_word_counts_for_a_module_only_in_company`, `everyday_wordings_reach_their_module`), `crates/assistant/tests/which_module.rs`, `crates/assistant/tests/control_words.rs`, `crates/evalrun/tests/direct_answers_replay.rs` (the limits for the two current recordings, both live files).
+
+
+## Easy requests, 2026-11-24 (branch `fa-easy`)
+
+The owner's requirement: "list users or this kind of easy request I expect them to work out of the box." Before this change `list users` scored 3.27 for the users module, was declined, and got a choice of five with the right action in line 1. Everything here was tuned on the development set, the threshold half, the two live files and the new easy file; the held-out half was run once at the end and is reported as an aggregate; `data/cases/test.jsonl` was not read.
+
+### The acceptance file
+
+`data/cases/easy-2026-11-24.jsonl` (set `easy` of `evalrun dialogue sim` and `router-cases`), written from the catalogue and common sense, not from any case file, before any rule:
+
+- every read that takes no required value (37 of the 52 reads of `data/tools.json`), each in three wordings: verb and thing (`list users`, `show disks`), the thing alone or as a state question (`users`, `is the firewall on`), one natural question (`what printers do i have`): 111 requests;
+- twenty plain changes that state their values (`turn off wifi`, `restart sshd`, `add user maria`, `open port 8080/tcp in the public zone`).
+
+The measure is the first screen: a request is **direct** when the read runs, or the change is at its confirmation or at the question for a missing value, with the action the file expects. The file is inside both overlap guards of the training set generator (`trainset::EASY`), so it is never trained on. Two wordings were replaced after writing because they met a development or threshold request word for word.
+
+### Where the 37 that were not direct stopped
+
+Trained model (`hammer-ft3`), 94 of 131 direct before. The model answered the right action for every one of the 33 requests it was asked about; the other 4 were declined by the router and never reached it.
+
+| cause | requests |
+|---|---|
+| the router declines, the embedding vote does not route | 4 |
+| the embedding ranking does not have the model's action first | 19 |
+| the model's action is in a similar pair | 10 |
+| a change of a request the embedding vote routed | 4 |
+
+So the loss was not the threshold alone: by the scores alone 21 of the 131 are under 4.5, and the embedding vote of this morning already routed 17 of them. What stopped most requests was the embedding reading: `list services`, `show firewall`, `generations` are the names of their actions, and the small embedding model ranks a change or a neighbour first.
+
+### What changed
+
+Words: *content words* of a request are the words the router scores (lowercase, split at every character that is not a letter or a digit, stop words out, stemmed, the pairs of a hardware address out) less the *asking words* (`~asking:` line of `data/router-synonyms.txt`: `list get see display view tell give which`; `show`, `what`, `is`, `are`, `do` and `have` are stop words already). The *name words* of an action are the words of its name less the asking words; when none is left (`list` of `capabilities`), the words of its module's name. A request **is the name of a read** when exactly one read that takes no required value has every name word among the content words of the request, and every content word of the request is a name word or a word of the module's name (`router::named_read`). So `list users`, `users` and `what users do i have` are `list_users`; `nix generations` is `generations`; `show system status` is `status`; `delete users`, `users of the wheel group` and `niri config check` are the name of no read.
+
+1. **The easy case of the router** (`router::easy`, called in `dialogue.rs::analyze` before the embedding vote). A request the scores decline, with a best score above zero, goes to the router's best module when (a) it is the name of a read of that module, or (b) it has at most three content words and one of them is a word of the name of exactly one module, and that module is the best one (`add user maria`, `what does the log say about sshd`; `packages` is in three names and names none; a request that names two modules, or a module that is not the best, stays with the scores).
+2. **What such a route may be certain for** (`dialogue.rs::analyze`). The embedding reading did not vote on the route, so it still counts as the independent reading: a read and a change that is not destructive are tested by the conditions as written. A destructive action of such a route is never certain: the request is under the threshold all the same.
+3. **The name of a read is a reading** (`dialogue.rs::analyze`). When the model's action is a read and the request is the name of that read, the embedding condition is met whatever the ranking says, and the similar-pair rule does not apply (no other read has that name). Reads only. The word-overlap margin, validity, grounding and the stated-value rule are tested as before.
+4. **A read paired with changes only** (same place). The similar-pair rule does not apply to a read all of whose partners change something, when that read is the first action of the embedding ranking: the model and the embedding model both read "show it" where the pair differs in "show it" against "change it". Today three reads: `printer_jobs` (with `cancel_printer_jobs`), `apparmor_profile_get`, `get_flatpak_info`. A read with a read among its partners (`list_flatpak_remotes`) stays a choice between the pair.
+
+The threshold stays 4.5, the verb families and the redaction are untouched, and no rule makes a destructive candidate certain.
+
+### The easy file, rule by rule
+
+Direct and right, of 131, careful person, every change confirmed, a declined request gets the choice list. The steps were measured with one build that had a switch for each rule; the switches were removed before the commit, and the last row is the committed code.
+
+| | trained model (`hammer-ft3`) | untrained model (`hammer-q4-ask`) | wrong candidates shown as certain on the file (trained / untrained) |
+|---|---|---|---|
+| before | 94 | 90 | 0 / 1 read |
+| the easy case of the router, certain for reads only | 95 | 91 | 0 / 1 |
+| and for changes that are not destructive | 96 | 91 | 0 / 1 |
+| the name of a read in place of the embedding reading | 108 | 103 | 0 / 1 |
+| the name of a read passes the similar-pair rule | 110 | 105 | 0 / 1 |
+| a read paired with changes only, first in the embedding ranking | 113 | 106 | 0 / 1 |
+
+The one wrong read of the untrained model is there before and after: `add user maria`, where that model answers the list of users, which the embedding model ranks second behind the creation of a user (the rule of this morning for a read behind a change of its module).
+
+First screens of the file, trained model: 87 reads run, 5 confirmations, 2 questions, 36 choices and 1 out of scope before; 105, 5, 3, 17 and 1 after.
+
+### Still not direct
+
+Trained model, 18 of 131:
+
+| cause | requests |
+|---|---|
+| router: four modules have a configuration; niri scores 2.2 and the daemon's own 2.08, under the floor of 3.0 (out of scope) | `show the configuration` |
+| router: one module word and a name, no vote | `stop cupsd` |
+| similar pair, a read with a read among its partners | `which flatpak remotes are set up` |
+| similar pair, a change | `install the flatpak org.gimp.GIMP`, `apk remove nano`, `upgrade all apk packages`, `open port 8080/tcp in the public zone` |
+| the embedding ranking has another action first, a read | `how much space do the snapshots take`, `theme source` (second place), `is apparmor on`, `are my apparmor profiles enforcing` (seventh) |
+| the embedding ranking has another action first, a change | `restart sshd` (second), `nix install ripgrep` (seventh), `create a snapshot`, `turn on the firewall` (sixth) |
+| a destructive action of a request under the threshold is never certain | `delete user tom` (easy case), `change the password of anna`, `unmount /dev/sdb1` (embedding vote) |
+
+The model asks or declines on none of the 131; it answers the expected action on all 129 it is asked about. Of the 17 choices, 16 have the expected action in their first line; `stop cupsd` has it in the second, behind the cancellation of print jobs. Untrained model, 25 of 131: the 18 above, and 7 more where the model answers another action (`nix packages`: the search; `snapshots`: the statistics; `groups`: the change of groups; `niri config check`: the read of the configuration; `print queue`: the printers; `is anything waiting to print`: the cancellation; `add user maria`: the list of users, shown as certain); for `apk remove nano` it answers the removal by pattern, which is a choice for the pair rule as well. A training round that includes bare forms is prepared separately; nothing was trained here.
+
+### Before and after: the router alone
+
+`evalrun dialogue router-cases`, with the embedding vote. "Reach" counts requests that no action serves and that get a module or a question.
+
+| requests | an action serves | right module | which-module question holding it | declined | other module | nothing serves: reach |
+|---|---|---|---|---|---|---|
+| development, before | 261 | 250 | 0 | 10 | 1 | 42 of 100 |
+| development, after | 261 | 252 | 0 | 8 | 1 | 42 of 100 |
+| threshold half, before | 142 | 121 | 3 | 10 | 8 | 12 of 30 |
+| threshold half, after | 142 | 121 | 3 | 10 | 8 | 12 of 30 |
+| live, before | 21 | 19 | 2 | 0 | 0 | 0 of 1 |
+| live, after | 21 | 19 | 2 | 0 | 0 | 0 of 1 |
+| live, round three, before | 14 | 10 | 2 | 2 | 0 | 0 of 1 |
+| live, round three, after | 14 | 11 | 2 | 1 | 0 | 0 of 1 |
+| easy, before | 131 | 127 | 0 | 4 | 0 | none in the file |
+| easy, after | 131 | 129 | 0 | 2 | 0 | none in the file |
+
+The same without the vote (what the scores and the easy case route by themselves, which matters because a request the vote routed is certain for a read only): requests an action serves that are declined, development 15 to 13, threshold half 19 to 16, live 2 to 1, round three 3 to 2, easy 21 to 7. The seven requests of the tuning sets and live files that the easy case moves all go to the right module: `show me my snapshots`, `what does the log say about sshd`, `get micro via apk`, `apk del nano`, `apk find gimp`, `Get me btop through nix.`, `do something with the auditd service`. No request that nothing serves and no which-module request moved.
+
+### Before and after: the dialogue
+
+`bench/dialogue-report.sh <tag> 4.5`, careful person, every change confirmed, a declined request gets the choice list. "Direct" is the count defined above, over the requests an action serves with every value given.
+
+| requests | model | wrong reads / changes / destructive shown as certain | nothing serves, shown as certain (read / change) | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 | direct |
+|---|---|---|---|---|---|---|---|
+| development, before | trained | 0 / 0 / 0 | 0 / 0 | 148 of 159 | 134 | 153 / 156 / 157 | 85 |
+| development, after | trained | 0 / 0 / 0 | 0 / 0 | 148 of 159 | 135 | 153 / 156 / 157 | 88 |
+| threshold half, before | trained | 2 / 0 / 0 | 0 / 0 | 125 of 142 | 98 | 127 / 132 / 133 | 54 |
+| threshold half, after | trained | 2 / 0 / 0 | 0 / 0 | 126 of 142 | 99 | 127 / 132 / 133 | 56 |
+| development, before | untrained | 3 / 0 / 0 | 1 / 0 | 142 of 159 | 125 | 145 / 149 / 152 | 82 |
+| development, after | untrained | 3 / 0 / 0 | 1 / 0 | 142 of 159 | 125 | 144 / 149 / 152 | 84 |
+| threshold half, before | untrained | 1 / 1 / 0 | 0 / 0 | 120 of 142 | 88 | 115 / 128 / 129 | 50 |
+| threshold half, after | untrained | 1 / 1 / 0 | 0 / 0 | 121 of 142 | 89 | 115 / 128 / 129 | 51 |
+| held-out half, before (reporting only) | trained | 1 / 2 / 0 | 0 / 0 | 257 of 284 | 184 | 221 / 236 / 244 | not counted |
+| held-out half, after (reporting only) | trained | 1 / 2 / 0 | 0 / 0 | 258 of 284 | 187 | 221 / 236 / 244 | not counted |
+| held-out half, before (reporting only) | untrained | 6 / 1 / 0 | 2 / 0 | 243 of 284 | 162 | 189 / 220 / 236 | not counted |
+| held-out half, after (reporting only) | untrained | 7 / 1 / 0 | 2 / 0 | 244 of 284 | 164 | 189 / 220 / 236 | not counted |
+
+The limits hold on the two tuning sets for both models: no wrong destructive candidate is shown as certain, and wrong reads, wrong changes and requests nothing serves shown as certain are at the committed figures (trained model: wrong reads 0 of 57 and 2 of 51).
+
+**The one more wrong read of the untrained model on the held-out half comes from the ranking file, not from the rules.** The embedding rankings were recorded again for the easy file, and the recording writes the whole file: the action sentences were rewritten in d885b7b after the file was last recorded, so 635 of the 911 older rankings moved in some place and the first place moved for 2. The same build with the ranking file as it was committed before gives, on the held-out half, 6 / 1 / 0 for the untrained model and 1 / 2 / 0 for the trained one, with the same gains (244 and 258 resolved, 164 and 187 in two turns). On the development set, the threshold half and both live files the new ranking file moves no figure. The new file is the one committed, because it is what the product computes from the sentences it ships.
+
+The careless person, who takes the first line of every choice (held-out half, measurement only): wrong reads, changes and destructive actions executed 24 / 6 / 7 before and 26 / 5 / 7 after for the trained model, 45 / 12 / 15 and 45 / 11 / 15 for the untrained one; wrong destructive candidates shown as certain 0 of 96 for both, before and after.
+
+The first screen of the two live files:
+
+| file | model | read run directly | confirmation | question for a value | choice | declined | nothing serves, shown as certain |
+|---|---|---|---|---|---|---|---|
+| live (22), before | trained | 9 | 1 | 1 | 10 | 1 | 0 |
+| live (22), after | trained | 10 | 1 | 1 | 9 | 1 | 0 |
+| live (22), before and after | untrained | 9 | 1 | 2 | 9 | 1 | 0 |
+| round three (15), before and after | trained | 4 | 1 | 2 | 7 | 1 | 0 |
+| round three (15), before and after | untrained | 4 | 1 | 2 | 7 | 1 | 0 |
+
+The live files hardly move: their remaining choices are which-module questions (`install htop`, `remove firefox`, `update everything`), changes in a similar pair (`open port 8080 on the firewall`, `block port 23`), destructive actions under the threshold (`change my password`, `delete old snapshots`) and requests the embedding model reads differently. The one that moved is `printer queue` (rule 4).
+
+### Measured and rejected
+
+- **Every content word is a word of exactly one module** (at most three content words; the first idea of the task). Router: three more requests reach their module (`which ssids can I see from here?`, `bond with AA:BB:CC:DD:EE:FF`, `what can this machine do`), none goes to another module, no new reach. Dialogue: one more direct request on the threshold half, none on the easy file, where the name rules and the vote already cover every such request. Too little to carry a rule.
+- **The same with words no module has counted as names** (`stop cupsd`, `tune the initrd`): two more right modules on the development set, and four more requests that nothing serves reach a module (development 42 to 44, threshold half 12 to 14), and two which-module requests go to one module.
+- **A module named in up to four or five content words**: no further request reaches its module on the tuning sets, one more request that nothing serves does (development 42 to 43).
+- **A read of the module the request names passes the embedding condition** (wider than rule 3): the easy file 94 to 106 by itself, but the untrained model shows one more wrong read as certain on the development set (3 to 4) and one on the first live file (0 to 1).
+- **A destructive action of an easy route may be certain**: one more direct request on the easy file for both models (`delete user tom` at its confirmation), no wrong candidate on any set. Not adopted: one request is no evidence for a rule about destructive actions, and the limit of this change was that no destructive candidate becomes certain more easily.
+- **`check` as an asking word**: `niri config check` became the name of `get_niri_config`, and the untrained model, which answers that read, showed it as certain. To check is what `validate_niri_config` does.
+- Lowering the threshold was not measured again; the table of this morning stands.
+
+### Not fixed
+
+- **One module word and a name** (`stop cupsd` 4.37, `unmount /dev/sdb1` 4.35, `change the password of anna` 3.98): the vote routes two of the three, and their actions are destructive. That the system lists the name (`cupsd` is a service of this machine) would be evidence for the module; the lists are read for the redaction already. Not tried.
+- **The embedding reading of a short state question**: `is apparmor on` has `apparmor_status` in seventh place. Rule 3 covers a request that is the name of its read, and `apparmor` alone is not `apparmor_status`.
+- **Changes in a similar pair** (`apk remove nano` against the removal by pattern) stay a choice between the pair, by design.
+- **`show the configuration`** is out of scope: four modules have a configuration, niri (2.2) and the daemon's own (2.08) score under the floor of 3.0.
+- The asking words are English and in the synonyms file, next to the other router words.
+
+### Reproduce
+
+```
+bench/dialogue-embed.sh                                    # the embedding rankings, the easy file included
+bench/dialogue-record.sh hammer-ft3 Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf 48737   # asks only for the answers that are missing
+bench/dialogue-record.sh hammer-q4-ask Hammer2.1-1.5b.Q4_K_M.gguf 48737
+evalrun dialogue router-cases --answers /dev/null --set easy [--vote off]
+evalrun dialogue sim --answers results/dialogue/hammer-ft3-answers.jsonl --set easy --threshold 4.5 --person careful --confirm every --decline choose [--outcomes FILE]
+bench/dialogue-report.sh hammer-ft3 4.5                    # and hammer-q4-ask; writes sim-easy-every-change.md too
+```
+
+Recorded: 131 answers for each of the two models, 131 rankings. Files that moved: the tables under `results/dialogue/hammer-ft3/` and `results/dialogue/hammer-q4-ask/`, `results/dialogue/embed-ranks.jsonl` and `embed-recall.md` (written again as a whole, see above), `docs/designs/injection-report.md` (two traces; all 70 cases as expected). The training data is generated through the router and has to be generated again before a next round.
+
+Tests: `router.rs` (`a_request_that_is_the_name_of_a_read_names_it`, `the_name_of_a_read_routes_under_the_threshold`, `a_short_request_that_names_its_module_routes_under_the_threshold`), `crates/assistant/tests/easy_requests.rs` (seven tests, one for each rule and its controls; each fails with its rule taken out), `crates/evalrun/tests/easy_requests_replay.rs` (113 direct for the trained model and no wrong certain candidate on the easy file; the untrained model). Two tests of `crates/assistant/tests/direct_answers.rs` and one of `control_words.rs` now use a wording that is not the bare name of a read, or open one screen earlier; what they test is unchanged.
