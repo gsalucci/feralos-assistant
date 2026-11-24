@@ -15,14 +15,14 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | config | set_module_switch | 3 / 1 / 2 | 47 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | config | set_update_auto | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | capabilities | list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
-| capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
-| packages_nix | list_installed | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 1 | 0 | no |
+| capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
+| packages_nix | list_installed | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 0 | 1 | 0 | no |
 | packages_nix | search | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
 | packages_nix | list_nix_repositories | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | packages_nix | add_nix_repository | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | packages_nix | install | 3 / 1 / 2 | 47 / 9 / 8 | 2 | 0 | 0 | 0 | 0 | no |
 | packages_nix | upgrade | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| packages_nix | list_nix_updates | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 2 | 1 | 1 | 0 | no |
+| packages_nix | list_nix_updates | 1 / 1 / 2 | 49 / 9 / 8 | 3 | 2 | 1 | 2 | 0 | no |
 | packages_nix | generations | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | packages_nix | diff_closures | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 2 | 0 | no |
 | packages_apk | list_apk | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 2 | 0 | no |
@@ -57,7 +57,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | firewall | create_firewall_service | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | services | list_services | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | services | service_action | 5 / 1 / 2 | 45 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
-| disks | list_disks | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 1 | 0 | no |
+| disks | list_disks | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 0 | 1 | 0 | no |
 | disks | mount_disk | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | bluetooth | get_bluetooth | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | bluetooth | set_bluetooth_power | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
@@ -79,7 +79,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | users | create_user | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | users | list_groups | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | niri | get_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| niri | validate_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
+| niri | validate_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 2 | 2 | no |
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
@@ -94,7 +94,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | apparmor | apparmor_check | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_notifications_enable | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
@@ -108,20 +108,20 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 6 / 0 | 6 / 0 |
+| apparmor | 7 / 0 | 6 / 0 |
 | bluetooth | 8 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
-| capabilities | 2 / 0 | 0 / 0 |
+| capabilities | 3 / 0 | 0 / 0 |
 | config | 4 / 0 | 2 / 0 |
 | crontab | 2 / 0 | 1 / 0 |
-| disks | 4 / 0 | 1 / 0 |
+| disks | 5 / 0 | 1 / 0 |
 | firewall | 3 / 0 | 3 / 0 |
 | logs | 3 / 0 | 1 / 0 |
 | network | 6 / 0 | 3 / 0 |
-| niri | 4 / 0 | 4 / 2 |
+| niri | 4 / 0 | 3 / 2 |
 | packages_apk | 3 / 0 | 5 / 0 |
 | packages_flatpak | 0 / 0 | 0 / 0 |
-| packages_nix | 11 / 1 | 7 / 0 |
+| packages_nix | 12 / 1 | 8 / 0 |
 | printers | 4 / 0 | 3 / 0 |
 | scanners | 3 / 1 | 2 / 2 |
 | services | 3 / 0 | 1 / 0 |

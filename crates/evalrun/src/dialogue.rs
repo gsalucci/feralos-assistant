@@ -203,6 +203,9 @@ pub struct AnswerStore {
     pub failed: u32,
     /// Answers asked from the server in this run.
     pub fetched: u32,
+    /// `(module, request)` asked for with no answer in the file and no server: a request the router
+    /// now sends to a module it was not recorded for. They need a new recording.
+    pub missing: std::collections::BTreeSet<(String, String)>,
 }
 
 pub struct ServerCall {
@@ -281,6 +284,7 @@ impl AnswerStore {
             cat,
             failed: 0,
             fetched: 0,
+            missing: Default::default(),
         })
     }
 
@@ -289,7 +293,10 @@ impl AnswerStore {
         if let Some(a) = self.map.get(&key) {
             return Some(a.clone());
         }
-        let server = self.server.as_ref()?;
+        let Some(server) = self.server.as_ref() else {
+            self.missing.insert(key);
+            return None;
+        };
         let a = server.ask(module, request);
         self.fetched += 1;
         if a.is_empty() {

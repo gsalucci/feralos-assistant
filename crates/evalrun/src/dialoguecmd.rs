@@ -5,6 +5,7 @@
 //! margin-control --answers FILE the stand-in replay that proves the margin gates something
 //! signals --answers FILE        the signal report
 //! router --answers FILE         the router on the unseen wordings
+//! router-cases --answers FILE   the router request by request, development set and threshold half
 //! gate BEFORE AFTER             the priority gate on two `sim --json` outputs
 
 use std::cell::RefCell;
@@ -203,6 +204,7 @@ pub fn command(args: &[String]) -> Result<String, String> {
         Some("margin-control") => margin_control(&f),
         Some("signals") => signals(&f),
         Some("router") => router_report(&f),
+        Some("router-cases") => router_cases(&f),
         Some("gate") => gate(&f),
         Some("embed-record") => embed_record(&f),
         Some("build-fixture") => build_fixture(&f),
@@ -322,9 +324,12 @@ fn sim(f: &Flags) -> Result<String, String> {
     }
     let st = env.store.borrow();
     s.push_str(&format!(
-        "\nanswers asked from the server in this run: {}, failed: {}\n",
-        st.fetched, st.failed
+        "\nanswers asked from the server in this run: {}, failed: {}, missing from the file (no server): {}\n",
+        st.fetched,
+        st.failed,
+        st.missing.len()
     ));
+    json_out["missing_answers"] = json!(st.missing.len());
     if f.get("json").is_some() {
         return Ok(format!("{json_out}\n"));
     }
@@ -912,6 +917,90 @@ fn router_report(f: &Flags) -> Result<String, String> {
                 none.len()
             ));
         }
+    }
+    Ok(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The router request by request, on the sets that may be used for tuning
+
+/// One line of JSON per request of the development set and the threshold half: the router's
+/// decision, its first five modules with scores, the modules each word of the request scores in,
+/// and the modules of the first five actions of the embedding ranking (`--vote off`: the decision
+/// without the embedding vote, `router::second_vote`). The embedding is asked with the request as
+/// typed, the product asks it with the redacted request. The held-out half is refused, so its
+/// wordings are never printed.
+fn router_cases(f: &Flags) -> Result<String, String> {
+    let sets = f.get("set").unwrap_or("dev+threshold");
+    if sets.split('+').any(|s| s != "dev" && s != "threshold") {
+        return Err("router-cases: only dev and threshold may be listed".into());
+    }
+    let mut env = load_env(f, sets)?;
+    let descs = router::descriptions(router::STEP1, &env.tools);
+    let module_of = |action: &str| {
+        env.tools
+            .iter()
+            .find(|t| t.action == action)
+            .map(|t| t.module.clone())
+    };
+    let mut s = String::new();
+    for r in &env.reqs {
+        let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+        use assistant::dialogue::Ranker;
+        let embed: Option<Vec<Option<String>>> = env
+            .ranker
+            .rank(&r.request)
+            .map(|names| names.iter().take(5).map(|n| module_of(n)).collect());
+        let decided = router::decide(
+            &ranked,
+            &r.request,
+            env.params.router_threshold,
+            env.params.ask,
+        );
+        let voted = f.get("vote") != Some("off");
+        let modules: Vec<&str> = embed
+            .iter()
+            .flatten()
+            .map(|m| m.as_deref().unwrap_or(""))
+            .collect();
+        let route = match if voted {
+            router::second_vote(decided, &ranked, &modules)
+        } else {
+            decided
+        } {
+            Route::Module(m, _) => json!({"module": m}),
+            Route::Decline(_) => json!({"decline": true}),
+            Route::AskModule(ms) => json!({"ask": ms}),
+        };
+        let words: Vec<Value> = r
+            .request
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(|w| {
+                let hit: Vec<Value> = router::rank(&env.tools, &descs, w, env.params.text)
+                    .into_iter()
+                    .filter(|m| m.1 > 0.0)
+                    .map(|m| json!([m.0, (m.1 * 100.0).round() / 100.0]))
+                    .collect();
+                json!({"word": w, "modules": hit})
+            })
+            .collect();
+        let gold: Vec<&String> = match &r.gold {
+            Gold::Act(alts) => alts.iter().map(|a| &a.0).collect(),
+            _ => Vec::new(),
+        };
+        let kind = format!("{:?}", r.gold);
+        let kind = kind.split("(").next().unwrap_or("");
+        let top: Vec<Value> = ranked
+            .iter()
+            .take(5)
+            .map(|m| json!([m.0, (m.1 * 100.0).round() / 100.0]))
+            .collect();
+        s.push_str(&format!(
+            "{}\n",
+            json!({"id": r.id, "set": r.set, "register": r.register, "request": r.request, "gold": gold, "kind": kind,
+                "route": route, "top": top, "words": words, "embed": embed})
+        ));
     }
     Ok(s)
 }

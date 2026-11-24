@@ -258,7 +258,13 @@ pub fn rank(
             *df.entry(t).or_default() += 1.0;
         }
     }
-    let query = terms(request);
+    // the pairs of a hardware address are not words: `AA` would count for the `aa` of AppArmor
+    let query = terms(
+        &raw_words(request)
+            .filter(|w| !is_device_address(w))
+            .collect::<Vec<_>>()
+            .join(" "),
+    );
     let mut scored: Vec<(String, f64)> = docs
         .iter()
         .map(|(m, d)| {
@@ -481,11 +487,44 @@ pub fn ask_set(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Option
     }
 }
 
-/// The router's decision for one request: the ask when `rule` says so, else the best module, or a
-/// decline when its score is under `threshold`. `ranked` comes from [`rank`].
+/// The one member of a group the request has a cue of, when the modules scoring at least `ratio`
+/// times the best score (two or more, best score at least `floor`) all belong to that group: the
+/// cue tells the alternatives apart, so the scores do not have to. `None` when no member or more
+/// than one has a cue, and under any rule but [`AskRule::Group`].
+pub fn cued_member(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Option<String> {
+    let AskRule::Group { ratio, floor } = rule else {
+        return None;
+    };
+    let best = ranked.first()?.1;
+    let close: Vec<&str> = ranked
+        .iter()
+        .filter(|r| r.1 >= ratio * best)
+        .map(|r| r.0.as_str())
+        .collect();
+    if best < floor || close.len() < 2 {
+        return None;
+    }
+    let group = groups()
+        .into_iter()
+        .find(|g| close.iter().all(|m| g.iter().any(|x| x.module == *m)))?;
+    let request_terms = terms(request);
+    let mut cued = group
+        .into_iter()
+        .filter(|m| has_cue(m, request, &request_terms));
+    let only = cued.next()?;
+    cued.next().is_none().then_some(only.module)
+}
+
+/// The router's decision for one request: the ask when `rule` says so; the member of a group the
+/// request has a cue of ([`cued_member`]); else the best module, or a decline when its score is
+/// under `threshold`. `ranked` comes from [`rank`].
 pub fn decide(ranked: &[(String, f64)], request: &str, threshold: f64, rule: AskRule) -> Route {
     if let Some(modules) = ask_set(rule, ranked, request) {
         return Route::AskModule(modules);
+    }
+    if let Some(module) = cued_member(rule, ranked, request) {
+        let score = ranked.iter().find(|r| r.0 == module).map_or(0.0, |r| r.1);
+        return Route::Module(module, score);
     }
     let (module, score) = ranked[0].clone();
     if score < threshold {
@@ -495,9 +534,112 @@ pub fn decide(ranked: &[(String, f64)], request: &str, threshold: f64, rule: Ask
     }
 }
 
+/// The second reading as a module vote for a request the router declined: when the router's best
+/// module has a score at all and the first two actions of the embedding ranking both belong to it
+/// (`embedding`: the modules of the ranked actions, best first), the request goes to that module.
+/// Any other route is returned as it is. Measured in docs/designs/routed-strategy.md ("Router,
+/// 2026-11-24"): with one agreeing action instead of two, a wrong module came through.
+pub fn second_vote(route: Route, ranked: &[(String, f64)], embedding: &[&str]) -> Route {
+    match (&route, ranked.first(), embedding) {
+        (Route::Decline(score), Some((module, _)), [first, second, ..])
+            if *score > 0.0 && first == module && second == module =>
+        {
+            Route::Module(module.clone(), *score)
+        }
+        _ => route,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{is_device_address, is_flake_reference, is_reverse_domain, terms};
+    use super::{
+        cued_member, decide, is_device_address, is_flake_reference, is_reverse_domain, rank,
+        second_vote, terms, AskRule, Route, Text, STEP1,
+    };
+
+    const RULE: AskRule = AskRule::Group {
+        ratio: 0.7,
+        floor: 1.0,
+    };
+
+    fn ranked(scores: &[(&str, f64)]) -> Vec<(String, f64)> {
+        scores.iter().map(|(m, s)| (m.to_string(), *s)).collect()
+    }
+
+    /// The three package modules score alike and the request names a Flatpak application: the
+    /// identifier decides, where the scores alone gave the first module or a decline.
+    #[test]
+    fn a_cue_picks_its_member_of_a_group() {
+        let close = ranked(&[
+            ("packages_apk", 1.4),
+            ("packages_flatpak", 1.2),
+            ("packages_nix", 1.1),
+            ("users", 0.0),
+        ]);
+        let request = "uninstall org.videolan.VLC";
+        assert_eq!(
+            cued_member(RULE, &close, request).as_deref(),
+            Some("packages_flatpak")
+        );
+        assert_eq!(
+            decide(&close, request, 4.5, RULE),
+            Route::Module("packages_flatpak".into(), 1.2)
+        );
+        // no cue: the question; cues of two members, or a module outside the group as close: the scores
+        assert!(matches!(
+            decide(&close, "uninstall vlc", 4.5, RULE),
+            Route::AskModule(_)
+        ));
+        assert_eq!(cued_member(RULE, &close, "apk or flatpak"), None);
+        let outside = ranked(&[("users", 1.4), ("packages_flatpak", 1.2)]);
+        assert_eq!(cued_member(RULE, &outside, request), None);
+        assert_eq!(decide(&outside, request, 4.5, RULE), Route::Decline(1.4));
+        assert_eq!(cued_member(AskRule::Off, &close, request), None);
+        // under the floor of the rule nothing is picked
+        let low = ranked(&[("packages_apk", 0.9), ("packages_flatpak", 0.8)]);
+        assert_eq!(cued_member(RULE, &low, request), None);
+    }
+
+    /// The pairs of a hardware address are not words of the request.
+    #[test]
+    fn a_device_address_scores_nothing() {
+        let tools = crate::catalog::builtin_tools();
+        let descs = super::descriptions(STEP1, &tools);
+        let with = rank(&tools, &descs, "pair with AA:BB:CC:DD:EE:FF", Text::Full);
+        let without = rank(&tools, &descs, "pair with", Text::Full);
+        assert_eq!(with, without);
+        assert_eq!(with[0].0, "bluetooth");
+    }
+
+    #[test]
+    fn the_second_reading_routes_a_declined_request_only_when_two_actions_agree() {
+        let r = ranked(&[("printers", 2.5), ("system", 0.0)]);
+        let vote = |route, emb: &[&str]| second_vote(route, &r, emb);
+        assert_eq!(
+            vote(Route::Decline(2.5), &["printers", "printers", "disks"]),
+            Route::Module("printers".into(), 2.5)
+        );
+        for emb in [
+            &["printers", "disks"][..],
+            &["disks", "printers"],
+            &["disks", "disks"],
+            &["printers"],
+            &[],
+        ] {
+            assert_eq!(vote(Route::Decline(2.5), emb), Route::Decline(2.5));
+        }
+        // a router that scored nothing has no module to confirm
+        let zero = ranked(&[("system", 0.0)]);
+        assert_eq!(
+            second_vote(Route::Decline(0.0), &zero, &["system", "system"]),
+            Route::Decline(0.0)
+        );
+        // a route or a question is never changed
+        let ask = Route::AskModule(vec!["a".into(), "b".into()]);
+        assert_eq!(vote(ask.clone(), &["printers", "printers"]), ask);
+        let other = Route::Module("system".into(), 5.0);
+        assert_eq!(vote(other.clone(), &["printers", "printers"]), other);
+    }
 
     /// A plural and its singular must give the same terms, because the router matches terms by
     /// equality: the hand stemmer this replaced split these (`themes` gave `them`, `theme` stayed).

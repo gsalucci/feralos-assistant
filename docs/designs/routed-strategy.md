@@ -383,3 +383,86 @@ The default 5.0 had been chosen on the fit half only, on a margin of one case; 4
 | `ambiguous` (parameter and module asks) | 63 of 129 | |
 
 Verdicts: pass 248, wrong_kind 114, wrong_module 1, wrong_action 6, wrong_arguments 19. A first run with this command had used a binary built before the threshold change (its header said `threshold=5`: 247 of 388); it was discarded and the run repeated with the rebuilt binary.
+
+## Router, 2026-11-24
+
+The diagnosis of the trained model (`docs/designs/training.md`, "Round two") found the router to be the largest loss: of the 560 requests that may be used for tuning (388 development cases, 172 wordings of the threshold half), 62 that an action serves never reached the right module. Everything here was tuned on those two sets alone. The held-out half was dropped by the split before anything was listed, and `data/cases/test.jsonl` was not run.
+
+Reproduce: `evalrun dialogue router-cases --answers results/dialogue/hammer-ft-answers.jsonl [--vote off]` prints one line per request of the two sets (decision, first five modules with scores, the modules each word scores in, the modules of the first five embedding actions). It refuses any other set.
+
+### Why the 62 were lost
+
+| reason | development | threshold half |
+|---|---|---|
+| the right module is first, its score is under 4.5 | 10 | 19 |
+| a stronger word of another module | 8 | 15 |
+| no word of the right module scores, another module has one | 0 | 6 |
+| no word scores for any module | 2 | 2 |
+| redaction hid the deciding word | 0 | 0 |
+
+Redaction cannot hide a word from the router: the router reads the line as typed, only the model and the embedding model read the redacted one. The first row is a property of the scoring, not of the word lists: one word that only one module has scores at most about 4 (`apk` 3.79, `nix` 3.81, `account` 3.91), so a terse request with one domain word and one name is declined by construction.
+
+### What changed
+
+1. **Words** (`data/router-synonyms.txt`): ordinary words by kind, each with its siblings, for 16 modules (for example `block allow deny port tcp udp http` for the firewall, `hold pause resume pending` for printers, `offline online interface airplane` for the network, `point checkpoint retention keep` for snapshots, `update outdated newer installed inventory` for the three package modules). Taken out again after measuring: `supported` and `hardware` (capabilities took a booster request), `plugged` (disks took a network request), `stick`, `pendrive`, `pages`, `sheets`, `latest` (each sent a request that no action serves to a module or to the which-module question), `mouse`, `controller`, `earbuds` (a which-module question became a wrong pick), `info` and `information` (a pasted log line that starts with `[info]` scored for the system module).
+2. **A cue decides inside its group** (`router::cued_member`): when the close modules all belong to one group of `data/router-groups.txt` and the request has a cue of exactly one member, that member is the route. Before, a cue only suppressed the which-module question and the scores decided, so `uninstall org.videolan.VLC` was declined although the identifier says Flatpak.
+3. **A hardware address is not words** (`router::rank`): the pairs of `AA:BB:CC:DD:EE:FF` were scored as words, and `AA` met the `aa` of AppArmor.
+4. **The embedding reading votes on a declined request** (`router::second_vote`, called in `dialogue.rs`): when the router declines, its best module has a score at all, and the first two actions of the embedding ranking both belong to that module, the request goes to that module. Such a request is never shown as certain, because the embedding reading has spent its vote on the routing and cannot count again as the independent reading of the action. The model is asked, and its answer leads the choice list of the right module.
+
+The threshold stays 4.5. Lowering it was measured and rejected, as were looser votes (requests an action serves, before the changes above; "kept" counts requests that no action serves and that reach a module):
+
+| variant | development: right / declined / other module | kept | threshold half: right / declined / other module | kept |
+|---|---|---|---|---|
+| threshold 4.5 (shipped) | 241 / 19 / 1 | 35 | 97 / 29 / 13 | 11 |
+| threshold 4.0 | 243 / 14 / 4 | 47 | 104 / 18 / 17 | 13 |
+| threshold 3.5 | 247 / 9 / 5 | 55 | 110 / 11 / 18 | 15 |
+
+The vote, measured after changes 1 to 3 on the requests still declined:
+
+| vote | development: rescued / new other module | newly kept | threshold half: rescued / new other module | newly kept |
+|---|---|---|---|---|
+| first embedding action in the router's best module | 8 / 1 | 11 | 11 / 0 | 3 |
+| **first two embedding actions in the router's best module** | 4 / 0 | 7 | 8 / 0 | 2 |
+| first three embedding actions in one module, whatever the router says | 4 / 0 | 8 | 9 / 0 | 2 |
+| first embedding action alone, whatever the router says | 12 / 3 | 65 | 17 / 2 | 19 |
+
+### Before and after
+
+Requests an action serves (development: 159 with every value given and 102 with a value missing; threshold half: 142):
+
+| | development (261) | | | threshold half (142) | | | |
+|---|---|---|---|---|---|---|---|
+| | right module | declined | other module | right module | which-module question holding the right one | declined | other module |
+| before | 241 | 19 | 1 | 97 | 3 | 29 | 13 |
+| words and scoring (changes 1 to 3) | 245 | 15 | 1 | 112 | 3 | 19 | 8 |
+| with the vote (change 4) | 249 | 11 | 1 | 120 | 3 | 11 | 8 |
+
+No request moved from the right module to a decline or to another module, and no request moved from a decline to another module. Requests that no action serves and that reach a module: development 35 before, 33 after changes 1 to 3, 40 with the vote (of 100); threshold half 11, 11, 13 (of 30). The seven and two the vote adds are requests in a module's own domain (`print three copies of my cv`), and they are never certain.
+
+The dialogue, replayed from the recorded answers of the trained model (`bench/dialogue-report.sh hammer-ft 4.5`, careful person, every change confirmed, a declined request gets the choice list):
+
+| | wrong reads shown as certain | wrong changes | wrong destructive | no action serves, shown as certain (read / change) | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 |
+|---|---|---|---|---|---|---|---|
+| development, before | 2 of 57 | 0 of 57 | 0 of 45 | 0 / 0 | 143 of 159 | 119 | 147 / 152 / 154 |
+| development, after | 2 of 57 | 0 of 57 | 0 of 45 | 0 / 0 | 145 of 159 | 121 | 147 / 153 / 156 |
+| threshold half, before | 1 of 51 | 0 of 43 | 0 of 48 | 0 / 0 | 120 of 142 | 83 | 110 / 119 / 124 |
+| threshold half, after | 1 of 51 | 0 of 43 | 0 of 48 | 0 / 0 | 124 of 142 | 90 | 120 / 130 / 132 |
+
+Wrong certain candidates did not rise on either set. The careless person on the threshold half: resolved without the form 111 to 116, in two turns 76 to 86, wrong reads executed 13 to 10, wrong changes 2 to 2, wrong destructive actions executed 4 to 6. The two more come from choice lists, not from certain candidates (wrong destructive candidates shown as certain stay 0 of 48); whether the missing answers below play a part was not separated.
+
+Why a voted request is never certain: with the vote counted twice, the replay of the untrained model showed a wrong destructive candidate as certain (`dnf history undo 14`, no action serves it, went to the Nix module and came back as a rollback to generation 14 that the embedding reading also ranked first). `crates/evalrun/tests/destructive_verb_replay.rs` caught it and passes with the rule above.
+
+**Answers to record again.** The recorded answers are keyed by module and request, so a request that now goes to a module it was never asked about has no answer and falls to a choice list. `evalrun dialogue sim` now counts them ("missing from the file"): for `hammer-ft` 4 on the development set, 8 on the threshold half and 12 on the held-out half (a count only). The tables above hold until a new recording fills them.
+
+Other recorded files that moved: `data/cases/dev-router-decisions.tsv` (written again, the scores of every line move with the word lists), `docs/designs/injection-report.md` (one trace: two lines that got a choice list are now out of scope; all 70 cases as expected), the tables under `results/dialogue/hammer-ft/`. `results/dialogue/router-unseen.md` and the tables of the other recorded models were not written again. The training set of `docs/designs/training.md` is generated through the router, so it changes with these lists and has to be generated again.
+
+### Not fixed
+
+Development 12 (11 declined, 1 other module), threshold half 19 (11 declined, 8 other module):
+
+- **A roundabout request whose words belong to other modules** (the 9 that go to another module, and most of the rest): `Before I commit disk space to libreoffice I want to see what apk would pull along` scores for disks, `let the machine do the checking on its own` names no setting. Word lists cannot fix these without taking requests from the other module, and the embedding reading does not help either: it has the right module first for 1 of the 9.
+- **One domain word, and the embedding reading does not agree twice**: `start fail2ban now` (the embedding reads the firewall), `which ssids can I see from here?` (scanners), `bond with AA:BB:CC:DD:EE:FF`, `nix revert to number 12`, `tune the initrd`, `what can this machine do`. They stay declined, which is the safe side.
+- **A Flatpak identifier next to a word of another module**: `update org.blender.Blender only, for my account` (`account` scores for users, so the close modules are not one group and the cue does not apply). Letting an identifier shape decide against the scores was not tried: a host name of three parts has the same shape.
+- **No word at all**: `bring org.krita.Krita up to date, only for me`. The vote needs a router score, so that a request about nothing the machine does is not routed by the embedding reading alone.
+- **`service` scores higher for the firewall than for services** (4.31 against 4.2): `do something with the auditd service` is declined. The firewall's own services are a real meaning of the word.
+

@@ -1077,6 +1077,23 @@ impl<'a> Dialogue<'a> {
             .collect()
     }
 
+    /// The embedding reading of the redacted line, when there is one: action indexes, best first.
+    /// No ranker, no ranking for this request, or no text to rank: the reading gives nothing.
+    fn embedding(&mut self, shown: &str) -> Vec<usize> {
+        let cat = self.cat;
+        self.ranker
+            .as_mut()
+            .filter(|_| !shown.trim().is_empty())
+            .and_then(|r| r.rank(shown))
+            .map(|names| {
+                names
+                    .iter()
+                    .filter_map(|n| cat.actions().iter().position(|a| a.name == *n))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// The router's modules for a line, the model's answers, and the verdict of the rules.
     /// `line` is what the person typed (the router and the code score read it); `shown` is the
     /// redacted line, the only text the model, the embedding model, the grounding and the screens
@@ -1085,6 +1102,25 @@ impl<'a> Dialogue<'a> {
         let cat = self.cat;
         let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
         let route = router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
+        // a declined request the second reading places in the router's best module goes there, and
+        // is then never certain: the embedding reading has given its vote to the routing and cannot
+        // count a second time as the independent reading of the action (measured: with the vote
+        // counted twice an untrained model showed a wrong destructive candidate as certain). Any
+        // other request is read by the embedding model after the language model, as before.
+        let mut early: Option<Vec<usize>> = None;
+        let declined_by_router = matches!(route, Route::Decline(_));
+        let route = if declined_by_router {
+            let emb = self.embedding(shown);
+            let modules: Vec<&str> = emb
+                .iter()
+                .map(|&i| cat.actions()[i].module.as_str())
+                .collect();
+            let route = router::second_vote(route, &ranked, &modules);
+            early = Some(emb);
+            route
+        } else {
+            route
+        };
         let score_of = |m: &str| ranked.iter().find(|r| r.0 == m).map_or(0.0, |r| r.1);
         let tops: Vec<String> = match &route {
             Route::Decline(_) => Vec::new(),
@@ -1120,20 +1156,10 @@ impl<'a> Dialogue<'a> {
             .collect();
         let req = Scorer::request_words(cat, line);
         let idx: Vec<Option<usize>> = answers.iter().map(|a| a.as_ref().map(|x| x.0)).collect();
-        // the embedding reading, when there is one: action indexes, best first
-        // no ranker, no ranking for this request, or no text to rank: the reading gives nothing
-        let emb: Vec<usize> = self
-            .ranker
-            .as_mut()
-            .filter(|_| !shown.trim().is_empty())
-            .and_then(|r| r.rank(shown))
-            .map(|names| {
-                names
-                    .iter()
-                    .filter_map(|n| cat.actions().iter().position(|a| a.name == *n))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let emb = match early {
+            Some(emb) => emb,
+            None => self.embedding(shown),
+        };
         // a second reading that cannot be had (no embedding model, server down, no ranking, an
         // empty text) is a check that cannot be made: no candidate is certain, the screen says so
         if emb.is_empty() {
@@ -1168,7 +1194,9 @@ impl<'a> Dialogue<'a> {
                 .map_or_else(|| Verdict::OutOfScope(Vec::new()), |&i| one(self, i));
         }
         // conditions 1, 2 and 4 decide the action; condition 3 only then
-        if let (Route::Module(m, _), Some(Some((i, _)))) = (&route, answers.first()) {
+        if let (Route::Module(m, _), Some(Some((i, _))), false) =
+            (&route, answers.first(), declined_by_router)
+        {
             let top = self
                 .scorer
                 .ranked(cat, m, &req)
