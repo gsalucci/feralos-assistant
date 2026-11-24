@@ -32,7 +32,7 @@ pub enum Gold {
     /// are right to ask for).
     Ask(Vec<(String, Vec<String>)>),
     /// Which module is meant is not said.
-    AskModule,
+    AskModule(Vec<String>),
 }
 
 #[derive(Debug, Clone)]
@@ -64,12 +64,11 @@ fn gold_of(case: &Case) -> Gold {
                 .collect(),
         ),
         CaseKind::Ambiguous => {
-            if case
-                .expect
-                .iter()
-                .any(|e| matches!(e, Expect::AskModule { .. }))
-            {
-                Gold::AskModule
+            if let Some(modules) = case.expect.iter().find_map(|e| match e {
+                Expect::AskModule { modules } => Some(modules.clone()),
+                _ => None,
+            }) {
+                Gold::AskModule(modules)
             } else {
                 Gold::Ask(
                     case.expect
@@ -613,7 +612,7 @@ impl Sim<'_> {
                 Gold::Act(_) => "act",
                 Gold::NoAction => "none",
                 Gold::Ask(_) => "ask",
-                Gold::AskModule => "ask_module",
+                Gold::AskModule(_) => "ask_module",
             },
             class: gold_act.as_deref().map_or("none", |a| class_of(cat, a)),
             first: Tag::Info,

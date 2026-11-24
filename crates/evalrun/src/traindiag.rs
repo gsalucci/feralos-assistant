@@ -29,8 +29,10 @@ pub const ASKED: &str = "asked although the value was stated";
 pub const DECLINED: &str = "declined although an action serves";
 pub const PROPOSED: &str = "proposed although nothing serves";
 pub const INVENTED: &str = "proposed an action although a required value is missing";
+pub const WRONG_MODULE_SET: &str = "asked which module, but over the wrong modules";
+pub const STALE_GOLD: &str = "asks an optional value with a default (the expectation is stale)";
 pub const OTHER: &str =
-    "not diagnosed (several lines, no recorded answer, or which module is the question)";
+    "not diagnosed (several lines or no recorded answer)";
 
 /// One request's verdict: the class, the expected action (or `-`), what the model answered.
 pub struct Verdict {
@@ -122,9 +124,9 @@ impl Diagnosis {
         } else {
             route
         };
-        let routed = match route {
-            Route::Module(m, _) => vec![m],
-            Route::AskModule(ms) => ms,
+        let routed = match &route {
+            Route::Module(m, _) => vec![m.clone()],
+            Route::AskModule(ms) => ms.clone(),
             Route::Decline(_) => Vec::new(),
         };
         // the module whose answer counts: the gold's when the router reached it, else the first
@@ -133,7 +135,7 @@ impl Diagnosis {
             _ => Vec::new(),
         };
         let module = match &req.gold {
-            Gold::AskModule => return v(OTHER, &gold_action, "which module"),
+            Gold::AskModule(want) => return v(which_module_class(want, &route), &gold_action, &format!("routed to {routed:?}")),
             Gold::Act(_) => match routed.iter().find(|m| wanted.contains(&m.as_str())) {
                 Some(m) => m.clone(),
                 None => return v(ROUTER, &gold_action, &format!("routed to {routed:?}")),
@@ -172,9 +174,11 @@ impl Diagnosis {
             (Gold::Act(_), Proposal::Nothing) => DECLINED,
             (Gold::NoAction, Proposal::Nothing) | (Gold::Ask(_), Proposal::Ask { .. }) => RIGHT,
             (Gold::NoAction, _) => PROPOSED,
-            (Gold::Ask(_), Proposal::Action { .. }) => INVENTED,
+            (Gold::Ask(alts), Proposal::Action { action, args }) => {
+                ask_class(&self.cat, alts, &action, &args, shown)
+            }
             (Gold::Ask(_), Proposal::Nothing) => DECLINED,
-            (Gold::AskModule, _) => OTHER,
+            (Gold::AskModule(_), _) => OTHER,
         };
         // the model cannot copy a value it was not shown
         let class = match (&req.gold, class) {
@@ -187,6 +191,48 @@ impl Diagnosis {
             got: format!("{text}\tthe model read: {seen}"),
             ..v(class, &gold_action, "")
         }
+    }
+}
+
+/// The router's own screen against the modules the case expects the person to be asked about.
+fn which_module_class(want: &[String], route: &Route) -> &'static str {
+    match route {
+        Route::AskModule(ms) => {
+            let (mut a, mut b) = (ms.clone(), want.to_vec());
+            a.sort();
+            b.sort();
+            if a == b {
+                RIGHT
+            } else {
+                WRONG_MODULE_SET
+            }
+        }
+        _ => ROUTER,
+    }
+}
+
+/// A question was expected and the model proposed an action: the engine asks the value itself when
+/// the action's own grounding leaves it to fill in; an expected value that is optional is stale.
+fn ask_class(
+    cat: &Catalog,
+    alts: &[(String, Vec<String>)],
+    action: &str,
+    args: &assistant::catalog::Args,
+    line: &str,
+) -> &'static str {
+    let Some(info) = cat.action(action) else {
+        return INVENTED;
+    };
+    let names = alts.iter().flat_map(|a| a.1.iter());
+    let ev = assistant::ground::evaluate(cat, info, args, line, &StaticLists::default());
+    if names.clone().any(|n| ev.fill.contains(n)) {
+        RIGHT
+    } else if names.clone().next().is_some()
+        && names.clone().all(|n| info.args.iter().any(|a| a.name == *n && !a.required))
+    {
+        STALE_GOLD
+    } else {
+        INVENTED
     }
 }
 
@@ -236,6 +282,8 @@ pub fn command(args: &[String]) -> Result<String, String> {
         DECLINED,
         PROPOSED,
         INVENTED,
+        WRONG_MODULE_SET,
+        STALE_GOLD,
         REDACTED,
         ROUTER,
         OTHER,
@@ -258,4 +306,44 @@ pub fn command(args: &[String]) -> Result<String, String> {
         out.push_str(&listed);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn which_module_question_over_the_gold_modules_is_right() {
+        let want = names(&["packages_apk", "packages_nix"]);
+        let same = Route::AskModule(names(&["packages_nix", "packages_apk"]));
+        assert_eq!(which_module_class(&want, &same), RIGHT);
+        let other = Route::AskModule(names(&["packages_nix", "packages_flatpak"]));
+        assert_eq!(which_module_class(&want, &other), WRONG_MODULE_SET);
+        let one = Route::Module("packages_nix".into(), 9.0);
+        assert_eq!(which_module_class(&want, &one), ROUTER);
+    }
+
+    #[test]
+    fn asking_an_optional_value_with_a_default_is_stale_not_invented() {
+        let cat = Catalog::builtin().unwrap();
+        let (action, optional) = cat
+            .actions()
+            .iter()
+            .find_map(|a| {
+                let all_required = a.args.iter().filter(|x| x.derived_from.is_none());
+                let opt = all_required.clone().find(|x| !x.required)?;
+                // every required argument must be stated, so only the optional one is open
+                all_required.clone().all(|x| !x.required).then_some(())?;
+                Some((a.name.clone(), opt.name.clone()))
+            })
+            .expect("an action with only optional arguments");
+        let alts = vec![(String::new(), vec![optional])];
+        let got = ask_class(&cat, &alts, &action, &Default::default(), "do it");
+        assert_eq!(got, STALE_GOLD);
+        assert_eq!(ask_class(&cat, &alts, "no_such_action", &Default::default(), ""), INVENTED);
+    }
 }
