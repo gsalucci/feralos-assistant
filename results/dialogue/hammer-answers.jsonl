@@ -950,3 +950,4 @@
 {"module":"users","request":"set up a [hidden] login [hidden] to [hidden] my [hidden]","answer":"{\"action\": \"create_user\", \"name\": \"hidden\", \"fullname\": \"hidden\", \"admin\": true}"}
 {"module":"users","request":"user [hidden] the login [hidden] please [hidden] that account the new one [hidden]","answer":"{\"action\": \"create_user\", \"name\": \"hidden\", \"fullname\": \"hidden\", \"admin\": true}"}
 {"module":"users","request":"Write a python script that sorts a list of names.","answer":"{\"action\": \"list_users\"}"}
+{"module":"network","request":"[hidden] is the key for the network guestnet join it","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"guestnet\", \"password\": \"[hidden]\"}"}

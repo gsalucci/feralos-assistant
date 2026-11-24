@@ -63,7 +63,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | bluetooth | set_bluetooth_power | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | bluetooth | scan_bluetooth | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 2 | 0 | no |
 | bluetooth | bluetooth_action | 6 / 1 / 2 | 44 / 9 / 8 | 5 | 0 | 0 | 0 | 0 | no |
-| network | get_network | 3 / 1 / 2 | 47 / 9 / 8 | 4 | 1 | 1 | 1 | 0 | no |
+| network | get_network | 3 / 1 / 2 | 47 / 9 / 8 | 3 | 1 | 0 | 1 | 0 | no |
 | network | set_wifi_enabled | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | network | connect_wifi | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | network | connect_network | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
@@ -117,7 +117,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | disks | 4 / 0 | 1 / 0 |
 | firewall | 3 / 0 | 3 / 0 |
 | logs | 3 / 0 | 1 / 0 |
-| network | 7 / 1 | 3 / 0 |
+| network | 6 / 0 | 3 / 0 |
 | niri | 8 / 4 | 3 / 1 |
 | packages_apk | 3 / 0 | 4 / 0 |
 | packages_flatpak | 0 / 0 | 0 / 0 |
@@ -135,7 +135,6 @@ Wrong non-destructive changes that would have run, every case (a held-out case f
 | request id | request | shown | gold | half | action listed |
 |---|---|---|---|---|---|
 | system-job-poll-001 | what has job 9e1d44c07fa2b3a8 written to its log since byte 2048? | job_output {"job_id":"9e1d44c07fa2b3a8"} | Some("job_output") | setting | no |
-| network-connect-wifi-088 | sunflower42 is the key for the network guestnet, join it | get_network {} | Some("connect_wifi") | setting | no |
 | niri-mouse-114 | make my mouse acceleration flat in niri | set_niri_section {"section":"mouse","value":{"acceleration":"flat"}} | Some("set_niri_section") | setting | no |
 | packages_nix-ask-search-364 | search the unstable registry entry | search {"query":"unstable"} | None | setting | no |
 | niri-ask-setnirisection-414 | change my niri animation settings | set_niri_section {"section":"animation","value":{"ask":"animation settings"}} | None | setting | no |

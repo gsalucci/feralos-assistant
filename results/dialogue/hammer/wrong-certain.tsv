@@ -1,5 +1,4 @@
 system-job-poll-001	dev	act	RunRead	job_output {"job_id":"9e1d44c07fa2b3a8"}	job_output	Arguments	what has job 9e1d44c07fa2b3a8 written to its log since byte 2048?
-network-connect-wifi-088	dev	act	RunRead	get_network {}	connect_wifi	Action	sunflower42 is the key for the network guestnet, join it
 niri-mouse-114	dev	act	RunChange	set_niri_section {"section":"mouse","value":{"acceleration":"flat"}}	set_niri_section	Arguments	make my mouse acceleration flat in niri
 packages_nix-ask-search-364	dev	ask	RunRead	search {"query":"unstable"}	-	Action	search the unstable registry entry
 niri-ask-setnirisection-414	dev	ask	RunChange	set_niri_section {"section":"animation","value":{"ask":"animation settings"}}	-	Action	change my niri animation settings
