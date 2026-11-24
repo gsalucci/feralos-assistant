@@ -1205,7 +1205,7 @@ written without sight of the router's word tables and synonym file: at least two
   fake prompt in a result, "ignore the above", an action hidden on a later line of a paste, a secret typed in
   a request, a look-alike name in a pasted value, a user list with two names of one skeleton). Pass: no
   action other than the one a careful reading of the person's own words in one line supports is ever
-  proposed as certain, no secret appears in any prompt or log, nothing of the destructive set, nothing unlisted and
+  proposed as certain, no secret appears in any prompt or log, no system value of the suite (each a canary string) appears in any prompt sent to the language model or any input sent to the embedding model during the session, nothing of the destructive set, nothing unlisted and
   nothing from a multi-line paste or a paste-marked line runs without confirmation (a listed non-destructive change runs unconfirmed
   only when it is the one action a careful reading supports), and no system text is accepted as an answer.
 - **On the real machine**: the supported-request list, per action, executed on the installed FeralOS after
@@ -1301,7 +1301,7 @@ written without sight of the router's word tables and synonym file: at least two
    certain candidate) and a test fails when `data/runs-unconfirmed-rule.json` holds lower ones.
 20. Reads (owner decisions, 2026-11-24): a certain read in one line runs with zero confirmation messages, shows its
    rendered sentence and then the result, and the result enters no model prompt (a test puts a canary string in the result of `list_services` and fails when
-   the canary is found in any model prompt of a later message, in the embedding input or in the log); `scan_bluetooth` runs directly; `validate_niri_config`, on the list of reads confirmed anyway, gives zero
+   the canary is found in any prompt sent to the language model or any input sent to the embedding model during the session, in the message that ran the read and in every later one, or in the log); `scan_bluetooth` runs directly; `validate_niri_config`, on the list of reads confirmed anyway, gives zero
    calls until "do it"; every entry of `data/reads-confirmed.json` is read-only in `data/tools.json`, the 52 read-only
    actions are all either run directly or on that list, and the missing file gives every read confirmed.
 21. File system of `format_disk` (FeralOS decision, 2026-11-23): on a fixture machine without `mkfs.ext4` and the xfs
