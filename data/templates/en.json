@@ -225,8 +225,9 @@
     "no_effect_stopped": "That service is not running, so there is nothing to stop.",
     "no_effect_enabled": "That service already starts at boot.",
     "no_effect_disabled": "That service is already set not to start at boot.",
-    "more_lists": "Each long list shows its first {n} entries. Say more to see all of it, or type a part of a name to see the lines with it.",
-    "result_lines": "The lines of the last result with {word}:"
+    "more_lists": "Say more for the rest, or type a part of a name to see its lines.",
+    "result_lines": "The lines of the last result with {word}:",
+    "result_lines_leave": "Say a new request to move on."
   },
   "actions": {
     "status": {

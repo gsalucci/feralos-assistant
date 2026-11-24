@@ -1057,6 +1057,7 @@ pub const UI_KEYS: &[&str] = &[
     "no_effect_enabled",
     "no_effect_disabled",
     "result_lines",
+    "result_lines_leave",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

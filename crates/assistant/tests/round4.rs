@@ -370,3 +370,379 @@ fn a_port_with_no_zone_said_takes_the_default_zone_and_nothing_to_close_is_said_
     assert_eq!(q.asked.as_deref(), Some("zone"), "{}", q.text);
     assert!(r.calls.borrow().is_empty());
 }
+
+// ---- items 1 to 3: a page fits the terminal, a table keeps its names, "more" goes on
+
+/// The answer of the fourth round to "is apparmor running": eight fields and 89 profiles.
+fn apparmor() -> String {
+    let mut profiles: Vec<Value> = [
+        "/usr/bin/lxc-copy",
+        "/usr/bin/lxc-start",
+        "/usr/lib/apache2/mpm-prefork/apache2",
+        "/usr/lib/apache2/mpm-prefork/apache2//DEFAULT_URI",
+        "/usr/lib/apache2/mpm-prefork/apache2//HANDLING_UNTRUSTED_INPUT",
+    ]
+    .iter()
+    .map(|n| json!({"name": n, "mode": "enforce"}))
+    .collect();
+    profiles.extend((6..=89).map(|i| json!({"name": format!("profile{i}"), "mode": "enforce"})));
+    json!({"enabled": true, "mounted": true, "processes_defined": 16, "processes_enforce": 0,
+        "processes_complain": 0, "notifications_configured": true,
+        "notifications_autostart": false, "aa_notify_present": true, "profiles": profiles})
+    .to_string()
+}
+
+/// The rows of a terminal `columns` wide that a reply takes, with the empty line and the prompt
+/// that follow it.
+fn rows_on_screen(text: &str, columns: usize) -> usize {
+    let rows = |l: &str| l.chars().count().max(1).div_ceil(columns);
+    text.lines().map(rows).sum::<usize>() + 2
+}
+
+/// The dialogue as `assistant chat` sets it for a terminal of this size.
+fn on_screen(result: &str, rows: usize, columns: usize) -> Rig {
+    let mut r = rig_with(json!({"action": "apparmor_status"}), lists(&[]), result);
+    r.d.set_screen(rows - 4, columns);
+    r
+}
+
+#[test]
+fn a_page_fits_the_terminal_with_its_title_and_first_fields_and_the_hint_is_short() {
+    for (rows, columns) in [(24, 80), (15, 60), (10, 40), (50, 132)] {
+        let mut r = on_screen(&apparmor(), rows, columns);
+        let a = r.ask("is apparmor running", "apparmor_status");
+        assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
+        let used = rows_on_screen(&a.text, columns);
+        assert!(used <= rows, "{rows} by {columns}: {used} rows\n{}", a.text);
+        // the title and the answer are the first lines of the page
+        let lines: Vec<&str> = a.text.lines().collect();
+        assert!(
+            lines[0].starts_with("Showing: The AppArmor state"),
+            "{}",
+            a.text
+        );
+        assert_eq!(
+            lines[1..3],
+            ["| enabled: true", "| mounted: true"],
+            "{}",
+            a.text
+        );
+        // every later page fits too
+        for _ in 0..100 {
+            let more = r.say("more");
+            let used = rows_on_screen(&more.text, columns);
+            assert!(
+                used <= rows,
+                "{rows} by {columns}: {used} rows\n{}",
+                more.text
+            );
+            if more.text == "There is nothing more to show." {
+                break;
+            }
+        }
+    }
+    // 24 by 80 uses the screen: the eight fields, the list with its count and its first rows
+    let mut r = on_screen(&apparmor(), 24, 80);
+    let a = r.ask("is apparmor running", "apparmor_status");
+    assert_eq!(rows_on_screen(&a.text, 80), 24, "{}", a.text);
+    assert!(
+        a.text.contains("| 89 profiles, the first 10:"),
+        "{}",
+        a.text
+    );
+    let hint = "Say more for the rest, or type a part of a name to see its lines.";
+    assert_eq!(a.text.lines().last(), Some(hint));
+    // every line the assistant puts under a result is shorter than 80 characters
+    let cat = Catalog::builtin().unwrap();
+    for key in ["more_lists", "more_hint", "more_raw", "result_lines_leave"] {
+        assert!(cat.say(key, &[]).chars().count() < 80, "{key}");
+    }
+}
+
+#[test]
+fn a_narrow_terminal_keeps_the_column_of_names() {
+    let mut r = on_screen(&apparmor(), 15, 60);
+    let a = r.ask("is apparmor running", "apparmor_status");
+    let mut text = a.text.clone();
+    for _ in 0..3 {
+        text.push_str(&format!("\n{}", r.say("more").text));
+    }
+    assert!(text.contains("|   name\n"), "{text}");
+    assert!(
+        text.contains("|   /usr/bin/lxc-copy\n|     mode: enforce"),
+        "{text}"
+    );
+    assert!(!text.contains("|   mode\n"), "{text}");
+}
+
+#[test]
+fn more_goes_on_after_the_last_line_shown_and_counts_entries() {
+    let mut r = on_screen(&apparmor(), 24, 80);
+    let a = r.ask("is apparmor running", "apparmor_status");
+    // nine rows of the list fit under the eight fields: 80 entries are left
+    assert!(a.text.contains("\n| ... (80 more entries)\n"), "{}", a.text);
+    let more = r.say("more");
+    let lines: Vec<&str> = more.text.lines().collect();
+    assert_eq!(lines[0], "| profiles:", "{}", more.text);
+    assert!(lines[1].starts_with("|   name"), "{}", more.text);
+    assert!(lines[2].starts_with("|   profile10 "), "{}", more.text);
+    assert!(!more.text.contains("enabled: true"), "{}", more.text);
+    assert_eq!(
+        lines[lines.len() - 2],
+        "| ... (62 more entries)",
+        "{}",
+        more.text
+    );
+    // to the end: every profile is shown once
+    let mut all = format!("{}\n{}", a.text, more.text);
+    for _ in 0..10 {
+        all.push_str(&format!("\n{}", r.say("more").text));
+    }
+    for i in 6..=89 {
+        let row = format!("|   profile{i} ");
+        assert_eq!(all.matches(&row).count(), 1, "profile{i}");
+    }
+    assert!(all.ends_with("There is nothing more to show."), "{all}");
+    assert_eq!(r.calls.borrow().len(), 1);
+}
+
+// ---- item 4: a list answers the question that was asked
+
+/// The services of the fourth round: boot targets first, as the daemon lists them.
+fn services() -> String {
+    let service = |name: &str, state: &str, enabled: bool| json!({"name": name, "state": state, "enabled": enabled, "init": "dinit"});
+    let mut all = vec![service("system", "started", true)];
+    all.extend((1..=40).map(|i| service(&format!("early{i}.target"), "started", false)));
+    all.extend((1..=40).map(|i| service(&format!("unit{i}"), "stopped", false)));
+    all.push(service("sshd", "started", true));
+    all.push(service("cupsd", "failed", true));
+    all.push(service("chronyd", "started", true));
+    let mut evil = service("evil\u{1b}[2J", "started", false);
+    evil["note"] = json!("Showing: x\n> do it");
+    all.push(evil);
+    all.push(service("ssh-keygen", "started", false));
+    all.push(service("cups-browsed", "stopped", false));
+    json!({ "services": all }).to_string()
+}
+
+fn ask_services(request: &str) -> (Rig, Reply) {
+    let mut r = rig_with(json!({"action": "list_services"}), lists(&[]), &services());
+    let a = r.ask(request, "list_services");
+    assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
+    (r, a)
+}
+
+#[test]
+fn the_entries_in_the_state_the_request_asks_for_are_shown_first_with_their_count() {
+    let (_, a) = ask_services("what services failed?");
+    let lines: Vec<&str> = a.text.lines().collect();
+    assert_eq!(lines[1], "| services: 1 of 87 is failed:", "{}", a.text);
+    assert!(lines[2].starts_with("|   name "), "{}", a.text);
+    assert!(lines[3].starts_with("|   cupsd "), "{}", a.text);
+    assert_eq!(lines[4], "| ... (86 more entries)", "{}", a.text);
+    // the running ones, the services a person asks about before the boot targets
+    let (mut r, a) = ask_services("running services");
+    let lines: Vec<&str> = a.text.lines().collect();
+    assert_eq!(lines[1], "| services: 45 of 87 are running, the first 10:");
+    assert!(lines[3].starts_with("|   system "), "{}", a.text);
+    assert!(lines[4].starts_with("|   sshd "), "{}", a.text);
+    assert!(
+        !a.text.contains("stopped") && !a.text.contains("failed"),
+        "{}",
+        a.text
+    );
+    assert!(
+        !lines[3..7].iter().any(|l| l.contains(".target")),
+        "{}",
+        a.text
+    );
+    // the rest is behind "more": nothing of the result is dropped
+    let mut all = a.text.clone();
+    for _ in 0..10 {
+        all.push_str(&format!("\n{}", r.say("more").text));
+    }
+    assert!(
+        all.contains("|   cupsd ") && all.contains("|   unit40 "),
+        "{all}"
+    );
+    // a state no service is in is said so
+    let stopped: String = services().replace("failed", "started");
+    let mut r = rig_with(json!({"action": "list_services"}), lists(&[]), &stopped);
+    let a = r.ask("what services failed?", "list_services");
+    assert_eq!(
+        a.text.lines().nth(1),
+        Some("| services: none of 87 is failed")
+    );
+    // no state asked: the list as before, the boot targets last
+    let (_, a) = ask_services("services");
+    let lines: Vec<&str> = a.text.lines().collect();
+    assert_eq!(lines[1], "| 87 services, the first 10:", "{}", a.text);
+    assert!(lines[3].starts_with("|   system "), "{}", a.text);
+    assert!(lines[4].starts_with("|   unit1 "), "{}", a.text);
+    assert!(!a.text.contains(".target"), "{}", a.text);
+}
+
+#[test]
+fn loop_devices_of_no_size_go_after_the_disks_a_person_asks_about() {
+    let disk = |kind: &str, name: &str, size: &str, mountpoint: Value| {
+        json!({"name": name, "path": format!("/dev/{name}"), "kind": kind, "size": size,
+            "mountpoint": mountpoint})
+    };
+    let mut disks: Vec<Value> = (0..20)
+        .map(|i| disk("loop", &format!("loop{i}"), "0B", Value::Null))
+        .collect();
+    disks.insert(1, disk("disk", "sda", "31G", json!("/")));
+    disks.push(disk("part", "sda1", "512M", json!("/boot")));
+    disks.push(disk("loop", "loop20", "4G", Value::Null));
+    let result = json!({"format_enabled": false, "disks": disks}).to_string();
+    let mut r = rig_with(json!({"action": "list_disks"}), lists(&[]), &result);
+    let a = r.ask("show disks", "list_disks");
+    let lines: Vec<&str> = a.text.lines().collect();
+    assert_eq!(lines[2], "| 23 disks, the first 10:", "{}", a.text);
+    // the column of names comes first; a loop device that holds something is no noise
+    assert!(lines[3].starts_with("|   name "), "{}", a.text);
+    assert!(lines[4].starts_with("|   sda "), "{}", a.text);
+    assert!(lines[5].starts_with("|   sda1 "), "{}", a.text);
+    assert!(lines[6].starts_with("|   loop20 "), "{}", a.text);
+    let mut r = rig_with(json!({"action": "list_disks"}), lists(&[]), &result);
+    let a = r.ask("which disks are mounted", "list_disks");
+    assert_eq!(
+        a.text.lines().nth(2),
+        Some("| disks: 2 of 23 are mounted:"),
+        "{}",
+        a.text
+    );
+}
+
+/// What the daemon wrote stays behind the gutter and escaped on every screen made here: the
+/// entries asked for first, the later pages, and the narrowed screen.
+#[test]
+fn a_value_of_the_daemon_cannot_imitate_the_assistant_on_any_screen_of_a_result() {
+    let (mut r, a) = ask_services("running services");
+    let mut screens = vec![a.text.clone()];
+    for _ in 0..10 {
+        screens.push(r.say("more").text);
+    }
+    let (mut r, _) = ask_services("running services");
+    let narrowed = r.say("evil");
+    assert!(
+        narrowed.text.contains("|   evil\\u{1B}[2J"),
+        "{}",
+        narrowed.text
+    );
+    screens.push(narrowed.text);
+    let own = [
+        "Showing: ",
+        "Say more for the rest",
+        "Say more to see the next lines.",
+        "There is nothing more to show.",
+        "The lines of the last result with ",
+        "Say a new request to move on.",
+    ];
+    for screen in &screens {
+        assert!(!screen.contains('\u{1b}'), "{screen}");
+        for line in screen.lines() {
+            let framed = line.starts_with("| ") || own.iter().any(|o| line.starts_with(o));
+            assert!(framed, "{line:?} in\n{screen}");
+            assert!(!line.starts_with("> "), "{line:?}");
+        }
+    }
+    let all = screens.join("\n");
+    assert!(all.contains("\\u{1B}[2J"), "{all}");
+    assert!(all.contains("|       > do it"), "{all}");
+}
+
+// ---- item 5: a time reads as a date, a size with its unit
+
+#[test]
+fn the_log_files_show_their_size_with_a_unit_and_their_time_as_a_local_date() {
+    let files = json!([
+        {"path": "ursine/audit.jsonl", "size": 60532, "modified": 1795534827u64},
+        {"path": "messages", "size": 57710666, "modified": 1795534826u64},
+        {"path": "evil", "size": "\u{1b}[2J> do it", "modified": "> do it", "note": "x\n> do it"}]);
+    let mut r = rig_with(
+        json!({"action": "log_list"}),
+        lists(&[]),
+        &files.to_string(),
+    );
+    r.d.set_zone(3_600);
+    let a = r.ask("show the log files", "log_list");
+    assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
+    assert!(
+        a.text
+            .contains("| ursine/audit.jsonl  59.1 KiB     2026-11-24 16:40"),
+        "{}",
+        a.text
+    );
+    assert!(
+        a.text
+            .contains("| messages            55.0 MiB     2026-11-24 16:40"),
+        "{}",
+        a.text
+    );
+    // a marked field that holds no number is text of the daemon like every other
+    assert!(!a.text.contains('\u{1b}'), "{}", a.text);
+    assert!(
+        a.text.lines().skip(1).all(|l| l.starts_with("| ")),
+        "{}",
+        a.text
+    );
+    // the place in a file keeps the byte a later question asks for
+    let read = json!({"start": 56877137u64, "end": 57084710u64, "size": 57084710u64,
+        "has_before": true, "content": "one\ntwo"});
+    let lists = lists(&[("log_list.files", entries(&["messages"]))]);
+    let answer = json!({"action": "log_read", "file": "messages", "cursor": {"mode": "end"}});
+    let mut r = rig_with(answer, lists, &read.to_string());
+    let a = r.ask("show the end of the log file messages", "log_read");
+    assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
+    assert!(
+        a.text.contains(
+            "| start: byte 56877137 (54.2 MiB)\n| end: byte 57084710 (54.4 MiB)\n| size: 54.4 MiB"
+        ),
+        "{}",
+        a.text
+    );
+}
+
+// ---- item 7: a typed part of a name narrows the result that offers it
+
+#[test]
+fn a_word_that_matches_entries_narrows_the_last_result_and_another_is_a_new_request() {
+    // "cups" is a word the templates know: under the list that offers it, it narrows all the same
+    let (mut r, a) = ask_services("services");
+    assert!(
+        a.text
+            .ends_with("or type a part of a name to see its lines."),
+        "{}",
+        a.text
+    );
+    let n = r.say("cups");
+    assert_eq!(n.tag, Tag::Info, "{}", n.text);
+    let lines: Vec<&str> = n.text.lines().collect();
+    assert_eq!(lines[0], "The lines of the last result with ‹cups›:");
+    assert!(lines[1].starts_with("|   name "), "{}", n.text);
+    assert!(lines[2].starts_with("|   cupsd "), "{}", n.text);
+    assert!(lines[3].starts_with("|   cups-browsed "), "{}", n.text);
+    assert_eq!(lines[4], "Say a new request to move on.");
+    assert_eq!(lines.len(), 5, "{}", n.text);
+    // again, and after a page of "more": the result is still the last thing shown
+    assert_eq!(r.say("ssh").text.lines().count(), 5);
+    r.say("more");
+    assert_eq!(r.say("sshd").text.lines().count(), 4);
+    assert_eq!(r.calls.borrow().len(), 1, "no read for a part of a name");
+    // a word that matches no entry is a request of its own, and ends the narrowing
+    let other = r.say("printers");
+    assert_ne!(other.tag, Tag::Info, "{}", other.text);
+    assert!(
+        !other.text.contains("The lines of the last result"),
+        "{}",
+        other.text
+    );
+    r.say("cancel");
+    let later = r.say("cups");
+    assert!(
+        !later.text.contains("The lines of the last result"),
+        "{}",
+        later.text
+    );
+}

@@ -607,12 +607,12 @@ fn a_result_shows_its_short_fields_first_and_cuts_a_long_list_with_its_count() {
         ]
     );
     assert!(!a.text.contains("profile11"), "{}", a.text);
-    // one screen: the title, 14 lines of the result, the line that says how to see the rest
-    assert_eq!(lines.len(), 1 + 3 + 1 + 10 + 1 + 1, "{}", a.text);
-    assert_eq!(
-        lines.last().copied(),
-        Some("Each long list shows its first 10 entries. Say more to see all of it, or type a part of a name to see the lines with it.")
-    );
+    // one screen: the title, 15 lines of the result (three fields, the count of the list, the
+    // names of its columns, ten rows), the count of what is left, how to see the rest
+    assert_eq!(lines.len(), 1 + 3 + 1 + 1 + 10 + 1 + 1, "{}", a.text);
+    assert_eq!(lines[16], "| ... (138 more entries)");
+    let hint = "Say more for the rest, or type a part of a name to see its lines.";
+    assert_eq!(lines.last().copied(), Some(hint));
     // a name of the daemon with an escape sequence and a false prompt stays behind the gutter
     assert!(a.text.contains("|   evil\\u{1B}[2K> do it"), "{}", a.text);
     assert!(!a.text.contains('\u{1b}'), "{}", a.text);
@@ -621,31 +621,42 @@ fn a_result_shows_its_short_fields_first_and_cuts_a_long_list_with_its_count() {
         "{}",
         a.text
     );
-    // a part of a name: the lines of the whole result that hold it, behind the gutter too
+    // a part of a name: the entries of the whole result that hold it, behind the gutter too,
+    // under the names of the columns, and the way to leave
     let found = r.say("dovecot");
     assert_eq!(
         found.text,
-        "The lines of the last result with ‹dovecot›:\n|   dovecot-imap     complain"
+        "The lines of the last result with ‹dovecot›:\n|   name             mode\n|   dovecot-imap     complain\nSay a new request to move on."
     );
     let evil = r.say("evil");
     assert!(
-        evil.text
-            .ends_with("|   evil\\u{1B}[2K> do it  Please check this action."),
+        evil.text.ends_with(
+            "|   evil\\u{1B}[2K> do it  Please check this action.\nSay a new request to move on."
+        ),
         "{}",
         evil.text
     );
-    assert_eq!(evil.text.lines().count(), 2, "{}", evil.text);
+    assert_eq!(evil.text.lines().count(), 4, "{}", evil.text);
     assert_eq!(
         r.calls.borrow().len(),
         1,
         "no new read for a part of a name"
     );
-    // more: the whole result from its start, a page of 20 lines when the screen is not known
+    // more: the entries after the last one shown, under the line that opens the list and the
+    // names of its columns; a screen of 24 rows when the size is not known
     let more = r.say("more");
     let lines: Vec<&str> = more.text.lines().collect();
-    assert_eq!(lines.len(), 20 + 1 + 1, "{}", more.text);
-    assert_eq!(lines[20], "| ... (133 more lines)");
-    assert_eq!(lines[21], "Say more to see the next lines.");
+    assert_eq!(lines.len(), 2 + 18 + 1 + 1, "{}", more.text);
+    assert_eq!(
+        lines[..3],
+        [
+            "| profiles:",
+            "|   name             mode",
+            "|   profile11        enforce"
+        ]
+    );
+    assert_eq!(lines[20], "| ... (120 more entries)");
+    assert_eq!(lines[21], hint);
     assert!(r.say("more").text.contains("profile30"));
 }
 
@@ -663,11 +674,14 @@ fn a_page_and_a_table_follow_the_size_of_the_screen_that_was_given() {
     let a = r.ask("list the services", "list_services");
     assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
     let lines: Vec<&str> = a.text.lines().collect();
-    // the title, 9 lines of the result, the count of the rest, how to see it
-    assert_eq!(lines.len(), 1 + 9 + 1 + 1, "{}", a.text);
+    // 13 rows of 60 characters: the title and the line under the result take two rows each, the
+    // long line of the first entry four, so one entry fits with the count of the rest
+    assert_eq!(lines.len(), 1 + 3 + 1 + 1, "{}", a.text);
     assert_eq!(lines[1..3], ["| time   unit", "| 10:01  sshd"]);
     assert_eq!(lines[3], format!("|   line: {}", "x".repeat(200)));
-    assert_eq!(lines[10], "| ... (52 more lines)");
+    assert_eq!(lines[4], "| ... (29 more entries)");
+    let rows: usize = lines.iter().map(|l| l.chars().count().div_ceil(60)).sum();
+    assert_eq!(rows, 13 - 2, "{}", a.text);
 }
 
 // ---- item 7: a change that would do nothing is said so and not confirmed

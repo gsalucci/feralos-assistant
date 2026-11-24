@@ -544,14 +544,14 @@ fn a_result_is_readable_and_nothing_inside_nested_values_can_imitate_the_assista
     let mut d = network_dialogue(answer.to_string());
     let mut r = d.message("which wifi networks are there", 1);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
-    // a page is 20 lines: the rest of the result is one more page
-    let more = "\nSay more to see the next lines.";
-    assert!(r.text.ends_with(more), "{}", r.text);
-    r.text = format!(
-        "{}\n{}",
-        r.text.trim_end_matches(more),
-        d.message("more", 2).text
-    );
+    // the result page by page to its end, without the line of the assistant under each page
+    let more = "\nSay more for the rest, or type a part of a name to see its lines.";
+    for turn in 2..10 {
+        if let Some(page) = r.text.clone().strip_suffix(more) {
+            r.text = format!("{page}\n{}", d.message("more", turn).text);
+        }
+    }
+    assert!(!r.text.ends_with(more), "{}", r.text);
     let mut lines = r.text.lines();
     assert!(lines.next().unwrap().starts_with("Showing: "), "{}", r.text);
     for line in lines {
@@ -586,24 +586,29 @@ fn more_shows_the_next_page_of_a_result_that_was_cut() {
     let mut d = network_dialogue(serde_json::Value::Array(services).to_string());
     let r = d.message("which wifi networks are there", 1);
     let lines: Vec<&str> = r.text.lines().collect();
-    // the title, 20 lines of the table (its head and 19 rows), the count, the way to see more
-    assert_eq!(lines.len(), 23, "{}", r.text);
+    // a screen of 24 rows: the title, the names of the columns and 18 rows, the count of the
+    // entries that are left, the way to see more, and two rows for the empty line and the prompt
+    assert_eq!(lines.len(), 22, "{}", r.text);
     assert_eq!(lines[1], "| name        running");
     assert_eq!(lines[2], "| service0    true");
-    assert_eq!(lines[21], "| ... (431 more lines)");
-    assert_eq!(lines[22], "Say more to see the next lines.");
+    assert_eq!(lines[20], "| ... (432 more entries)");
+    let hint = "Say more for the rest, or type a part of a name to see its lines.";
+    assert_eq!(lines[21], hint);
+    // more goes on after the last row shown, under the names of the columns again
     let r = d.message("more", 2);
     let lines: Vec<&str> = r.text.lines().collect();
     assert!(r.executed.is_empty());
     assert_eq!(lines.len(), 22, "{}", r.text);
-    assert_eq!(lines[0], "| service19   false");
-    assert_eq!(lines[20], "| ... (411 more lines)");
+    assert_eq!(lines[0], "| name        running");
+    assert_eq!(lines[1], "| service18   true");
+    assert_eq!(lines[20], "| ... (413 more entries)");
+    assert_eq!(lines[21], hint);
     // a screen of 500 lines shows the rest at once
     d.set_screen(500, 100);
     let r = d.message("More", 3);
     let lines: Vec<&str> = r.text.lines().collect();
-    assert_eq!(lines.len(), 411, "{}", r.text);
-    assert_eq!(lines[410], "| service449  false");
+    assert_eq!(lines.len(), 1 + 413, "{}", r.text);
+    assert_eq!(lines[413], "| service449  false");
     assert_eq!(d.message("more", 4).text, "There is nothing more to show.");
 }
 

@@ -10,5 +10,55 @@
       "say": "The theme is not ready yet: set a wallpaper once."
     }
   ],
-  "actions": {}
+  "actions": {
+    "list_services": {
+      "id": "name",
+      "states": {
+        "running": ["state", "started"],
+        "started": ["state", "started"],
+        "stopped": ["state", "stopped"],
+        "failed": ["state", "failed"],
+        "enabled": ["enabled", true],
+        "disabled": ["enabled", false]
+      },
+      "noise": [
+        {"name": "*.target"}
+      ]
+    },
+    "list_disks": {
+      "id": "name",
+      "states": {
+        "mounted": ["mountpoint", "*"]
+      },
+      "noise": [
+        {"kind": "loop", "size": "0B"}
+      ]
+    },
+    "get_bluetooth": {
+      "id": "name",
+      "states": {
+        "connected": ["connected", true],
+        "paired": ["paired", true]
+      }
+    },
+    "scan_bluetooth": {
+      "id": "name",
+      "states": {
+        "connected": ["connected", true],
+        "paired": ["paired", true]
+      }
+    },
+    "log_list": {
+      "id": "path",
+      "sizes": ["size"],
+      "times": ["modified"]
+    },
+    "log_read": {
+      "sizes": ["size"],
+      "positions": ["start", "end"]
+    },
+    "log_search": {
+      "positions": ["offset"]
+    }
+  }
 }

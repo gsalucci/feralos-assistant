@@ -368,13 +368,17 @@ pub struct Dialogue<'a> {
     check_unavailable: bool,
     audit_file: Option<std::path::PathBuf>,
     audit_error: Option<String>,
-    /// The last result shown, as readable text, and how many of its lines were shown: what
-    /// "more" pages through. In memory only, and never sent to a model.
-    last_result: Option<(String, usize)>,
+    /// The last result shown, laid out, and which of its lines were shown: what "more" pages
+    /// through. In memory only, and never sent to a model.
+    last_result: Option<crate::result::Pager>,
     /// "Fill in": the action and the argument now asked, to tell a control word from a value.
     fill_arg: Option<(String, String)>,
-    /// The whole text of the last result, for the lines a typed part of a name asks for.
-    last_text: Option<String>,
+    /// The whole last result, for the lines a typed part of a name asks for, and whether its
+    /// screen said that a part of a name can be typed.
+    last_doc: Option<crate::result::Doc>,
+    narrow: bool,
+    /// The local time, in seconds east of Greenwich (`set_zone`): how a time of a result reads.
+    zone: i64,
     /// Lines of a result or of a list on one screen, and the characters of a line (`set_screen`).
     page: usize,
     width: usize,
@@ -495,7 +499,9 @@ impl<'a> Dialogue<'a> {
             audit_error: None,
             last_result: None,
             fill_arg: None,
-            last_text: None,
+            last_doc: None,
+            narrow: false,
+            zone: 0,
             page: crate::form::PAGE_LINES,
             width: SCREEN_COLUMNS,
             login_user: None,
@@ -680,6 +686,12 @@ impl<'a> Dialogue<'a> {
         self.form.set_page(self.page);
     }
 
+    /// The local time of the person, in seconds east of Greenwich; without this call a time of
+    /// a result reads as the time at Greenwich.
+    pub fn set_zone(&mut self, seconds_east: i64) {
+        self.zone = seconds_east;
+    }
+
     /// The login name of the person who talks: the user "my", "me" and "mine" mean.
     pub fn set_login_user(&mut self, name: &str) {
         self.login_user = Some(name.to_string());
@@ -832,7 +844,7 @@ impl<'a> Dialogue<'a> {
                     return Reply::new(Tag::Info, self.cat.say("form_cancelled", &[]));
                 }
                 if is_word(self.cat, raw, "word_more") {
-                    return Reply::new(Tag::Info, self.next_page());
+                    return Reply::new(Tag::Info, self.page_text(None, 0));
                 }
                 if let Some(lines) = self.result_lines(raw) {
                     return Reply::new(Tag::Info, lines);
@@ -916,64 +928,72 @@ impl<'a> Dialogue<'a> {
         Reply::new(Tag::Info, text)
     }
 
-    /// The result of a read as the person sees it: readable text (`crate::result`), every line
-    /// behind the gutter and through the sanitizer, the first page of it; when lines are left,
-    /// one line of the assistant says how to see them.
-    ///
-    /// A list inside the result is cut to its first entries on that first screen, under a line
-    /// with its count; "more" then shows the whole result from its start, page by page.
-    fn result_block(&mut self, text: &str) -> String {
-        use crate::result::{laid_out, Layout, LIST_FIRST};
-        let width = self.width;
-        let whole = laid_out(text, Layout { width, first: None });
-        let first = Some(LIST_FIRST);
-        let brief = laid_out(text, Layout { width, first });
-        self.last_text = Some(whole.clone());
-        if brief == whole {
-            self.last_result = Some((whole, 0));
-            return self.next_page();
-        }
-        self.last_result = Some((whole, 0));
-        let (page, _) = crate::sanitize::frame_from(&brief, 0, self.page);
-        let n = LIST_FIRST.to_string();
-        format!("{page}\n{}", self.cat.say("more_lists", &[("n", &n)]))
-    }
-
-    fn next_page(&mut self) -> String {
-        let Some((text, shown)) = &mut self.last_result else {
-            return self.cat.say("more_none", &[]);
+    /// The result of the read `action` under its `title`, as the person sees it: readable text
+    /// (`crate::result`) laid out for the request and for what the data says of the action, every
+    /// line behind the gutter and through the sanitizer, the first page of it. `above` rows of
+    /// the same reply stand over the title.
+    fn result_block(&mut self, action: &str, text: &str, title: &str, above: usize) -> String {
+        let view = crate::result::View {
+            width: self.width,
+            hints: crate::result::hints().actions.get(action),
+            request: &self.cur_request,
+            zone: self.zone,
         };
-        let (page, left) = crate::sanitize::frame_from(text, *shown, self.page);
-        *shown += self.page;
-        if left == 0 {
-            self.last_result = None;
-            return page;
-        }
-        format!("{page}\n{}", self.cat.say("more_hint", &[]))
+        let doc = crate::result::document(text, &view);
+        self.last_doc = Some(doc.clone());
+        self.last_result = Some(crate::result::Pager::new(doc));
+        self.narrow = false;
+        self.page_text(Some(title), above)
     }
 
-    /// The lines of the last result that hold what was typed, when the message is one word that
-    /// the templates do not know (so it is no request of its own) and a line holds it: the way to
-    /// find an entry of a long list without paging through it.
+    /// The next page of the last result, with its title above the first one. The page fits the
+    /// screen: the rows of the title, of the result, of the line that says how to go on, the
+    /// empty line and the prompt are the height of the terminal, and a line longer than the
+    /// screen counts for the rows it takes. When lines are left, one line of the assistant says
+    /// how to see them.
+    fn page_text(&mut self, title: Option<&str>, above: usize) -> String {
+        let cat = self.cat;
+        let Some(pager) = &mut self.last_result else {
+            return cat.say("more_none", &[]);
+        };
+        let lists = pager.doc().lists > 0;
+        let hint = cat.say(if lists { "more_lists" } else { "more_hint" }, &[]);
+        let rows = |t: &str| crate::result::rows_of(t, self.width);
+        // the page of `set_screen` leaves four rows: the title, the hint, the empty line, the prompt
+        let taken = title.map_or(0, rows) + rows(&hint) + above;
+        let (page, left) = pager.page((self.page + 2).saturating_sub(taken).max(3), self.width);
+        let mut lines: Vec<&str> = title.into_iter().collect();
+        lines.push(&page);
+        if left {
+            lines.push(&hint);
+            self.narrow = lists;
+        } else {
+            self.last_result = None;
+        }
+        lines.join("\n")
+    }
+
+    /// The entries of the last result that hold what was typed, when the message is one word and
+    /// an entry holds it: the way to find an entry of a long list without paging through it.
+    /// While the screen of the result says that a part of a name can be typed, any word narrows;
+    /// else only a word the templates do not know (so it is no request of its own).
     fn result_lines(&self, raw: &str) -> Option<String> {
         let word = raw.trim().to_lowercase();
         let known = self.vocab.words.contains(&word) || self.vocab.plain.contains(&word);
-        if word.chars().count() < 3 || word.contains(char::is_whitespace) || known {
+        let request = known && !self.narrow;
+        if word.chars().count() < 3 || word.contains(char::is_whitespace) || request {
             return None;
         }
-        let text = self.last_text.as_ref()?;
-        let held: Vec<&str> = text
-            .lines()
-            .filter(|l| l.to_lowercase().contains(&word))
-            .collect();
+        let held = self.last_doc.as_ref()?.holding(&word);
         if held.is_empty() {
             return None;
         }
         let (page, _) = crate::sanitize::frame_from(&held.join("\n"), 0, self.page);
         let shown = fence(raw.trim(), NonAscii::Always);
         Some(format!(
-            "{}\n{page}",
-            self.cat.say("result_lines", &[("word", &shown)])
+            "{}\n{page}\n{}",
+            self.cat.say("result_lines", &[("word", &shown)]),
+            self.cat.say("result_lines_leave", &[])
         ))
     }
 
@@ -1152,21 +1172,24 @@ impl<'a> Dialogue<'a> {
             // ursine wrote is kept for "more"
             let known = result.as_ref().err().and_then(|e| {
                 let say = crate::result::known_message(e)?;
-                self.last_result = Some((format!("ursine refused: {e}"), 0));
-                self.last_text = None;
+                let raw = crate::result::Doc::plain(&format!("ursine refused: {e}"));
+                self.last_result = Some(crate::result::Pager::new(raw));
+                (self.last_doc, self.narrow) = (None, false);
                 Some(format!("{say}\n{}", cat.say("more_raw", &[])))
             });
-            let framed = match (&result, known.clone()) {
-                (_, Some(plain)) => plain,
-                (Ok(t), _) => self.result_block(t),
-                (Err(e), _) => crate::sanitize::frame(&format!("ursine refused: {e}")),
-            };
             // a read ursine refused shows nothing: its title says so
             let title = match &result {
                 Err(_) if known.is_none() => cat.not_shown_line(&call, &self.opts()),
                 _ => cat.showing_line(&call, &self.opts()),
             };
-            format!("{title}\n{framed}")
+            match (&result, known) {
+                (_, Some(plain)) => format!("{title}\n{plain}"),
+                (Ok(t), _) => self.result_block(&call.action, t, &title, 0),
+                (Err(e), _) => {
+                    let refusal = crate::sanitize::frame(&format!("ursine refused: {e}"));
+                    format!("{title}\n{refusal}")
+                }
+            }
         } else {
             // a change: what ran, its consequence, what ursine said, then the state read back
             let inputs = ConfirmInputs {
@@ -1190,7 +1213,8 @@ impl<'a> Dialogue<'a> {
             format!("{}\n{body}\n{said}", cat.say(head, &[]))
         };
         if !read && result.is_ok() {
-            text.push_str(&format!("\n{}", self.read_back(&call)));
+            let above = crate::result::rows_of(&text, self.width);
+            text.push_str(&format!("\n{}", self.read_back(&call, above)));
         }
         let tag = match (read, confirmed) {
             (true, false) => Tag::RunRead,
@@ -1252,7 +1276,7 @@ impl<'a> Dialogue<'a> {
 
     /// The read of the action's `readback` field, run at once as the same person, framed under its
     /// own sentence; or the plain statement that the effect cannot be shown by a read.
-    fn read_back(&mut self, call: &Call) -> String {
+    fn read_back(&mut self, call: &Call, above: usize) -> String {
         let cat = self.cat;
         let Some(ReadbackSpec::Read(rb)) =
             cat.action(&call.action).and_then(|a| a.readback.clone())
@@ -1273,11 +1297,14 @@ impl<'a> Dialogue<'a> {
             args,
         };
         match self.ursine.execute(&read) {
-            Ok(t) => format!(
-                "{}\n{}",
-                cat.showing_line(&read, &self.opts()),
-                self.result_block(&t)
-            ),
+            Ok(t) => {
+                let title = cat.showing_line(&read, &self.opts());
+                // the state read back answers no question: no state word of the request sorts it
+                let request = std::mem::take(&mut self.cur_request);
+                let block = self.result_block(&read.action, &t, &title, above);
+                self.cur_request = request;
+                block
+            }
             Err(_) => cat.say("check_failed", &[]),
         }
     }
@@ -1288,6 +1315,8 @@ impl<'a> Dialogue<'a> {
         self.now = now;
         self.refresh_list();
         self.check_unavailable = false;
+        // a new request: the result before it is no longer the last thing shown
+        (self.last_result, self.last_doc, self.narrow) = (None, None, false);
         let crate::secret::Message {
             lines,
             redacted: red,

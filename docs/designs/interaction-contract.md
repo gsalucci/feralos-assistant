@@ -1033,13 +1033,42 @@ messages, names from scans and lists.
   in memory only and is never sent to a model. **A result is laid out for one screen** (added 2026-11-24, third round of real
   conversations, where "is apparmor running" printed 250 lines and the answer "enabled: true" scrolled away). In an object the fields of
   one line come first and the lists after them. A list of more than 10 entries inside an object shows its first 10 under a line with
-  its count ("148 profiles, the first 10:"), and the line under the result says "Each long list shows its first 10 entries. Say more to
-  see all of it, or type a part of a name to see the lines with it."; `more` then shows the whole result from its start, page by page.
-  A message of one word of at least three letters that no template knows, sent with no dialogue open while a line of the last result
-  holds it, shows those lines of the whole result, framed like every result, and is not read as a request; any other message is a
-  request as before. A table wider than the screen gives up its widest column, again and again until it fits or one column is left, and
-  the values of a column that left stand under each row as `field: value` (the simplest rule: nothing is cut, and a long text gets
-  lines of its own). An empty list reads "none". Every one of these lines is text of the result: sanitized and behind the gutter.
+  its count ("148 profiles, the first 10:"), and the line under the result says "Say more for the rest, or type a part of a name to
+  see its lines." (amended 2026-11-24, fourth round: the line was 128 characters and wrapped; every line the assistant puts under a
+  result is now shorter than 80 characters). A table wider than the screen gives up its widest column, again and again until it fits
+  or one column is left, and the values of a column that left stand under each row as `field: value` (the simplest rule: nothing is
+  cut, and a long text gets lines of its own); the column that names the entries never leaves (amended, fourth round: at 60 columns
+  the table of profiles showed the modes without the names): it is the field the data marks (`id`), which then comes first, else the
+  first field. An empty list reads "none". Every one of these lines is text of the result: sanitized and behind the gutter.
+- **A page fits the terminal, and `more` goes on** (added 2026-11-24, fourth round, where a page for 24 rows took 26 and the answer
+  scrolled off, and `more` started again from the top). A page is counted in rows of the screen, not in lines of text: a line longer
+  than the width counts for the rows it takes, and the title, the result, the line that says how many entries are left, the line of
+  the assistant under it, the empty line and the prompt together are the height of the terminal, so the title and the first fields
+  are on the screen. A terminal that reports 0 rows or 0 columns is taken as 24 by 80; when the output is no terminal the page is 24
+  rows of 100 characters. `more`, with no dialogue open, shows the lines not shown yet, after the last one shown; above the entries
+  of a list a later page says again the line that opens the list and the names of its columns. The last line of a page that leaves
+  something says how much: "... (80 more entries)" when only entries of lists are left, else "... (26 more lines)". A list of one
+  line that the first screen cut is shown whole on the next page. A new request ends the paging of the result before it.
+- **A list answers the question that was asked** (added 2026-11-24, fourth round, where "what services failed?" showed 87 services
+  that began with boot targets). What differs from one read to another is data, `data/templates/results.json`, by action; no model
+  reads a result, and what the daemon returns is not changed. `states` names the words of a request that ask for a state, each with
+  the field and the value an entry in that state has (`running`: `state` is `started`). When the request holds such a word and the
+  list has that field, the entries in that state come first and are the ones the first screen shows, under a line with their count
+  ("services: 3 of 87 are failed:", with "the first 10" when there are more, "services: none of 87 is failed" when there are none);
+  the other entries follow behind `more`. `noise` names the entries a person seldom asks about (a loop device of size 0, a boot
+  target): they go last. `times`, `sizes` and `positions` name the fields that hold seconds since 1970 or bytes: a time reads as
+  the local date and time ("2026-11-24 16:40", the offset of the machine now for every date), a size with a binary unit and one
+  decimal ("55.0 MiB"), a place in a file as the byte and its size ("byte 56877137 (54.2 MiB)", so the byte a later question asks
+  for is still there). A marked field that holds no number is shown as it came. Every line made this way is text of the result:
+  sanitized and behind the gutter; named test: an escape sequence and a false prompt in a name and in a value stay escaped behind
+  the gutter on the first screen, on every later page and on the narrowed screen.
+- **A typed part of a name narrows the result that offers it** (amended 2026-11-24, fourth round, where "cups" under the list of
+  services ran the read of the printers). A message of one word of at least three letters, sent with no dialogue open, that an entry
+  of the last result holds, shows those entries (each whole, under the names of the columns of its list), framed like every
+  result, and is not read as a request. While the screen of that result said that a part of a name can be typed, every such word
+  narrows, also one the templates know; under a result that did not say so, only a word no template knows, as before. A word no
+  entry holds is a request as before. The narrowed screen ends with "Say a new request to move on.". After a new request the result
+  before it is no longer narrowed.
 - **A refusal that only means "nothing there" is said plainly** (added 2026-11-24, fourth round of real conversations, where a
   computer without a printer answered "ursine refused: command failed: lpstat: No destinations added. (internal)"). The data file
   `data/templates/results.json` holds a table of known messages of the daemon (`known_messages`: a part of the message, and the plain

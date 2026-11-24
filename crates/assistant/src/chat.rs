@@ -217,12 +217,46 @@ fn login_name() -> Result<String, String> {
 /// to go on, the empty line and the prompt.
 const SCREEN_MARGIN: usize = 4;
 
+/// The size taken for a terminal that reports none.
+const UNSIZED_ROWS: usize = 24;
+const UNSIZED_COLUMNS: usize = 80;
+
 /// The lines of a page and the characters of a line for a terminal whose size `stty size` wrote
 /// ("rows columns"); `None` when that is no size.
 fn screen_of(stty: &str) -> Option<(usize, usize)> {
     let mut numbers = stty.split_whitespace().map(|n| n.parse::<usize>().ok());
     let (rows, columns) = (numbers.next()??, numbers.next()??);
-    (rows > 0 && columns > 0).then(|| (rows.saturating_sub(SCREEN_MARGIN).max(5), columns))
+    // a terminal that reports no size (0 rows, 0 columns) is taken as the usual one
+    let (rows, columns) = match (rows, columns) {
+        (0, _) | (_, 0) => (UNSIZED_ROWS, UNSIZED_COLUMNS),
+        sized => sized,
+    };
+    Some((rows.saturating_sub(SCREEN_MARGIN).max(5), columns))
+}
+
+/// The local time in seconds east of Greenwich, from what `date +%z` wrote (`+0100`).
+fn zone_of(date: &str) -> Option<i64> {
+    let t = date.trim();
+    let sign = match t.chars().next()? {
+        '+' => 1,
+        '-' => -1,
+        _ => return None,
+    };
+    let digits = t.get(1..).filter(|d| d.len() == 4)?;
+    let (hours, minutes): (i64, i64) = (digits[..2].parse().ok()?, digits[2..].parse().ok()?);
+    Some(sign * (hours * 3_600 + minutes * 60))
+}
+
+/// The local time of this machine now, asked from `date` (no library of this build reads the
+/// time zone); `None` when nothing says it, and a time of a result then reads as at Greenwich.
+// shortcut: the offset of now is used for every date, so a time on the other side of a change to
+// or from summer time reads one hour off; read the zone rules when a result shows old dates
+fn local_zone() -> Option<i64> {
+    let date = std::process::Command::new("date")
+        .arg("+%z")
+        .output()
+        .ok()?;
+    zone_of(&String::from_utf8_lossy(&date.stdout))
 }
 
 /// The size of the terminal the replies are written to, asked from `stty` (no library of this
@@ -329,6 +363,9 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
     )?;
     d.set_ranker(ranker);
     d.set_login_user(&user);
+    if let Some(zone) = local_zone() {
+        d.set_zone(zone);
+    }
     let started = Instant::now();
     let mut hidden = false;
     loop {
@@ -451,8 +488,21 @@ mod tests {
         assert_eq!(screen_of("50 132\n"), Some((46, 132)));
         // a very low window still shows a few lines; what is no size is no size
         assert_eq!(screen_of("6 80"), Some((5, 80)));
-        for none in ["", "0 0", "stty: not a terminal", "24"] {
+        // a terminal that reports no size is one of 24 rows by 80 columns
+        assert_eq!(screen_of("0 0"), Some((20, 80)));
+        assert_eq!(screen_of("0 132"), Some((20, 80)));
+        for none in ["", "stty: not a terminal", "24"] {
             assert_eq!(screen_of(none), None, "{none}");
+        }
+    }
+
+    #[test]
+    fn the_local_time_is_read_from_the_offset_date_writes() {
+        assert_eq!(zone_of("+0100\n"), Some(3_600));
+        assert_eq!(zone_of("-0930"), Some(-34_200));
+        assert_eq!(zone_of("+0000"), Some(0));
+        for none in ["", "UTC", "+01", "+01:00", "0100"] {
+            assert_eq!(zone_of(none), None, "{none}");
         }
     }
 
