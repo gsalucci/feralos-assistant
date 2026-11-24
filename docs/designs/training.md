@@ -222,3 +222,29 @@ training/run.sh        # the real run, on the RTX 3060; keep the model fleet idl
 **Estimated duration: 45 to 55 minutes.** One pass of 5.19 million tokens at the 2,000 to 2,400 tokens per second measured in round one is 36 to 43 minutes; the one validation (563 lines, each with a generated answer) about 6; merge, conversion and quantization about 2. The log prints the measured rate and the minutes left after the first 160 steps. A second pass would bring the run to about 95 minutes, over the limit of 90, which is one more reason to start with one.
 
 The result overwrites `out/` of the work folder (`~/Backups/claude-jobs/feralos-assistant/training/out/`): copy round one's file and adapter away first if they are still needed. Then evaluate as in "How to evaluate", with a new tag (`hammer-ft2`), and run `evalrun traindiag --answers results/dialogue/hammer-ft2-answers.jsonl` to get this section's table for the new file.
+
+### Round two measured, 2026-11-24
+
+All three files recorded again under the code of commit `b56e9d8` (router of 2026-11-24, decline answer, large
+numbers fixed), careful person, every change confirmed. Round two's file is
+`Hammer2.1-1.5b-feralos-r2.Q4_K_M.gguf` (`results/dialogue/hammer-ft2/`); on its 563 validation lines, from
+frames the training never saw, 94.3% of the answers are exactly right.
+
+| Set | Model | Wrong reads shown as certain | Wrong non-destructive changes | Wrong destructive | Resolved without the form | In two turns | Ended in the form |
+|---|---|---|---|---|---|---|---|
+| development | untrained | 3 of 57 | 0 of 57 | 1 of 45 | 139 of 159 | 115 | 9 |
+| development | round one | 2 of 57 | 0 of 57 | 0 of 45 | 145 of 159 | 122 | 4 |
+| development | round two | 0 of 57 | 0 of 57 | 0 of 45 | 148 of 159 | 122 | 4 |
+| threshold half | untrained | 1 of 51 | 1 of 43 | 0 of 48 | 122 of 142 | 85 | 13 |
+| threshold half | round one | 1 of 51 | 0 of 43 | 0 of 48 | 125 of 142 | 94 | 10 |
+| threshold half | round two | 1 of 51 | 0 of 43 | 1 of 48 | 126 of 142 | 93 | 11 |
+| held-out half (reporting only) | untrained | 5 of 102 | 3 of 86 | 0 of 96 | 242 of 284 | 149 | 29 |
+| held-out half (reporting only) | round one | 2 of 102 | 2 of 86 | 0 of 96 | 256 of 284 | 164 | 19 |
+| held-out half (reporting only) | round two | 2 of 102 | 2 of 86 | 0 of 96 | 256 of 284 | 171 | 20 |
+
+Round two against round one: better on the development set, level elsewhere, and one wrong destructive
+candidate shown as certain on the threshold half, against a limit of 0: `network-set_network_ipv4-roundabout`,
+where the model proposes `set_network_ipv4` with the right connection and `method: static` but leaves out the
+address the request states. The engine does not notice a stated value that no argument carries. Round two's
+set was generated with the router of before `898edea`; the five requests with large numbers in the older two
+recordings were answered under the grammar of before `32daece`.

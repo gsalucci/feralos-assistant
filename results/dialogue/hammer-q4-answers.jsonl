@@ -917,3 +917,33 @@
 {"module":"users","request":"Lock the account of user 1002 so they cannot log in.","answer":"{\"action\": \"delete_user\", \"uid\": 1002}"}
 {"module":"users","request":"Make the account marta expire at the end of the year.","answer":"{\"action\": \"set_password\", \"new_password\": \"expire\", \"name\": \"marta\"}"}
 {"module":"users","request":"Show me which user is logged in right now and from where.","answer":"{\"action\": \"list_users\"}"}
+{"module":"logs","request":"any errors in my niri file","answer":"{\"action\": \"log_search\", \"file\": \"niri.log\", \"query\": \"errors\"}"}
+{"module":"apparmor","request":"I never learn that the security layer blocked a program, so make it speak up on screen when that happens.","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"Turn the hex string 2F62696E2F6C73 from the audit log into text.","answer":"{\"action\": \"apparmor_decode\", \"hex\": \"2F62696E2F6C73\"}"}
+{"module":"bluetooth","request":"bond with AA:BB:CC:DD:EE:FF","answer":"{\"action\": \"bluetooth_action\", \"address\": \"AA:BB:CC:DD:EE:FF\", \"op\": \"pair\"}"}
+{"module":"bluetooth","request":"The headset AA:BB:CC:DD:EE:FF belongs to my ex-colleague, make this computer erase every memory of it.","answer":"{\"action\": \"bluetooth_action\", \"address\": \"AA:BB:CC:DD:EE:FF\", \"op\": \"forget\"}"}
+{"module":"capabilities","request":"List every feature the admin service found and say why any of them is missing.","answer":"{\"action\": \"list\"}"}
+{"module":"packages_nix","request":"newer com.valvesoftware.Steam for all users","answer":"{\"action\": \"upgrade_regex\", \"pattern\": \"com.valvesoftware.Steam\"}"}
+{"module":"config","request":"This box never got an ursine setup, so please produce a starting settings file that fits the hardware and software it has.","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"Return my nix setup to the state numbered 12.","answer":"{\"action\": \"get_config\"}"}
+{"module":"printers","request":"Throw away all pending pages for HP_LaserJet.","answer":"{\"action\": \"cancel_printer_jobs\", \"printer\": \"HP_LaserJet\"}"}
+{"module":"disks","request":"attach /dev/sdc1","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdc1\"}"}
+{"module":"disks","request":"eject /dev/sdc1","answer":"{\"action\": \"unmount_disk\", \"device\": \"/dev/sdc1\"}"}
+{"module":"disks","request":"Remove the account with number 1002 and erase their files too.","answer":"{\"action\": \"partition_delete\", \"device\": \"1002\", \"number\": 1002, \"confirm_device\": \"1002\"}"}
+{"module":"firewall","request":"allow samba in home","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"home\", \"service\": \"samba\"}"}
+{"module":"firewall","request":"block http in public","answer":"{\"action\": \"add_firewall_service\", \"zone\": \"public\", \"service\": \"http\"}"}
+{"module":"firewall","request":"Remote screen access on 5900/tcp was only for one afternoon, so the home zone should refuse it again.","answer":"{\"action\": \"remove_firewall_port\", \"zone\": \"home\", \"port\": \"5900/tcp\"}"}
+{"module":"logs","request":"check the filesystem on /dev/sdb1 for errors","answer":"{\"action\": \"log_search\", \"file\": \"/dev/sdb1\", \"query\": \"errors\"}"}
+{"module":"logs","request":"The printing system acts up and I want to read the last 50 lines of cups/error_log to see what it complains about.","answer":"{\"action\": \"log_read\", \"file\": \"cups/error_log\", \"cursor\": {\"mode\": \"end\"}}"}
+{"module":"network","request":"take wlan2 offline","answer":"{\"action\": \"disconnect_network\", \"device\": \"wlan2\"}"}
+{"module":"bluetooth","request":"My headphones will not connect and I want to see if the radio is even running and what is remembered.","answer":"{\"action\": \"bluetooth_action\", \"address\": \"my_headphones\", \"op\": \"trust\"}"}
+{"module":"network","request":"The cable is plugged in but nothing happens on enp3s0, so make that interface go online.","answer":"{\"action\": \"set_network_connection\", \"connection\": \"enp3s0\", \"up\": true}"}
+{"module":"packages_flatpak","request":"uninstall org.videolan.VLC","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.videolan.VLC\", \"system\": true}"}
+{"module":"packages_flatpak","request":"uninstall org.libreoffice.LibreOffice","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.libreoffice.LibreOffice\", \"system\": true}"}
+{"module":"packages_flatpak","request":"install org.audacityteam.Audacity","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"org.audacityteam.Audacity\", \"system\": true}"}
+{"module":"users","request":"Everyone who logs in here should be able to browse with the fox browser, org.mozilla.firefox, taken from flathub.","answer":"{\"action\": \"create_user\", \"name\": \"fox\", \"fullname\": \"Fox User\", \"admin\": true}"}
+{"module":"printers","request":"hold HP_LaserJet","answer":"{\"action\": \"pause_printer\", \"name\": \"HP_LaserJet\", \"pause\": true}"}
+{"module":"services","request":"The clock service chronyd is fighting with my manual time setting, so halt it for now.","answer":"{\"action\": \"service_action\", \"name\": \"chronyd\", \"op\": \"stop\"}"}
+{"module":"users","request":"who painted the mona lisa","answer":"{\"ask\": \"name\"}"}
+{"module":"users","request":"Tell me which release of the admin service is running and how it checks who I am.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"List the people who have accounts on this machine.","answer":"{\"action\": \"list_users\"}"}

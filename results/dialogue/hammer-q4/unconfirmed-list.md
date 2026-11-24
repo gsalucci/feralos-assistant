@@ -10,12 +10,12 @@ What the best action reached, to show how far the rule is from the data: Some((5
 |---|---|---|---|---|---|---|---|---|---|
 | system | status | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | system | job_output | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 1 | 0 | 0 | no |
-| config | init | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| config | init | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | config | get_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | config | set_module_switch | 3 / 1 / 2 | 47 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | config | set_update_auto | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| capabilities | list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
-| capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| capabilities | list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | packages_nix | list_installed | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 1 | 0 | no |
 | packages_nix | search | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 1 | 2 | 0 | no |
 | packages_nix | list_nix_repositories | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
@@ -57,7 +57,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | firewall | create_firewall_service | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | services | list_services | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 1 | 1 | 0 | no |
 | services | service_action | 5 / 1 / 2 | 45 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
-| disks | list_disks | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 0 | 1 | 0 | no |
+| disks | list_disks | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 0 | 1 | 0 | no |
 | disks | mount_disk | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | bluetooth | get_bluetooth | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | bluetooth | set_bluetooth_power | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
@@ -75,16 +75,16 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | snapshots | get_btrbk_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 1 | no |
 | snapshots | init_btrbk_config | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | snapshots | set_btrbk_config | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| users | list_users | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| users | list_users | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | users | create_user | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | users | list_groups | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | niri | get_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| niri | validate_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
+| niri | validate_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 1 | 1 | 1 | 1 | no |
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
-| logs | log_read | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 1 | 1 | 1 | no |
+| logs | log_read | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 1 | 2 | 2 | no |
 | logs | log_search | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | crontab | crontab_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | booster | booster_config_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
@@ -94,13 +94,13 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | apparmor | apparmor_check | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 2 | 1 | no |
-| apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_notifications_enable | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_autodep | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
 | apparmor | apparmor_features_abi | 0 / 1 / 2 | 50 / 9 / 8 | 1 | 1 | 0 | 2 | 0 | no |
-| apparmor | apparmor_decode | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| apparmor | apparmor_decode | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | apparmor | apparmor_easyprof | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_easyprof_list | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 
@@ -108,17 +108,17 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 6 / 0 | 7 / 2 |
+| apparmor | 8 / 0 | 7 / 2 |
 | bluetooth | 9 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
-| capabilities | 2 / 0 | 0 / 0 |
-| config | 3 / 0 | 2 / 0 |
+| capabilities | 3 / 0 | 1 / 0 |
+| config | 4 / 0 | 2 / 0 |
 | crontab | 2 / 0 | 1 / 0 |
-| disks | 4 / 0 | 1 / 0 |
+| disks | 5 / 0 | 1 / 0 |
 | firewall | 3 / 0 | 3 / 0 |
-| logs | 3 / 1 | 1 / 1 |
+| logs | 3 / 1 | 2 / 2 |
 | network | 7 / 1 | 3 / 0 |
-| niri | 5 / 1 | 3 / 1 |
+| niri | 5 / 1 | 2 / 1 |
 | packages_apk | 3 / 0 | 4 / 0 |
 | packages_flatpak | 0 / 0 | 0 / 0 |
 | packages_nix | 11 / 1 | 7 / 0 |
@@ -128,7 +128,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | snapshots | 5 / 0 | 4 / 1 |
 | system | 3 / 1 | 0 / 0 |
 | theming | 4 / 0 | 2 / 0 |
-| users | 3 / 0 | 1 / 0 |
+| users | 3 / 0 | 2 / 0 |
 
 Wrong non-destructive changes that would have run, every case (a held-out case for a listed action removes it from the list):
 
@@ -146,6 +146,7 @@ Wrong non-destructive changes that would have run, every case (a held-out case f
 | niri-set_niri_section-plain | Make the mouse pointer in niri bigger, size 32, in the cursor section. | set_niri_section {"section":"cursor","value":{"size":32}} | Some("set_niri_section") | held out | no |
 | niri-set_niri_section-roundabout | Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section. | set_niri_section {"section":"touchpad","value":"enable tap"} | Some("set_niri_section") | setting | no |
 | logs-log_read-terse | last 100 lines of messages | log_read {"cursor":{"mode":"end"},"file":"messages"} | Some("log_read") | held out | no |
+| logs-log_read-roundabout | The printing system acts up and I want to read the last 50 lines of cups/error_log to see what it complains about. | log_read {"cursor":{"mode":"end"},"file":"cups/error_log"} | Some("log_read") | held out | no |
 | apparmor-apparmor_load-terse | activate /etc/apparmor.d/usr.bin.firefox | apparmor_reload_all {} | Some("apparmor_load") | held out | no |
 | apparmor-apparmor_profile_set-plain | Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo { }. | apparmor_load {"path":"/etc/apparmor.d/usr.bin.foo"} | Some("apparmor_profile_set") | held out | no |
 | none-54 | Scan a page and save it as scan.png. | list_scanners {} | None | held out | no |

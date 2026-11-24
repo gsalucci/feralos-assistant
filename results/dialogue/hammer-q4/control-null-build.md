@@ -45,4 +45,4 @@
 | no action serves: out of scope | 0/100 (0.0%) |
 | first state | GuidedOffer 388 |
 
-answers asked from the server in this run: 0, failed: 0
+answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

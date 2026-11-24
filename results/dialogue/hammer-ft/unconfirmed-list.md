@@ -10,11 +10,11 @@ What the best action reached, to show how far the rule is from the data: Some((5
 |---|---|---|---|---|---|---|---|---|---|
 | system | status | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | system | job_output | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 0 | 1 | 0 | 0 | no |
-| config | init | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| config | init | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | config | get_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | config | set_module_switch | 3 / 1 / 2 | 47 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
 | config | set_update_auto | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| capabilities | list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| capabilities | list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | capabilities | refresh | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | packages_nix | list_installed | 2 / 1 / 2 | 48 / 9 / 8 | 3 | 1 | 0 | 1 | 0 | no |
 | packages_nix | search | 2 / 1 / 2 | 48 / 9 / 8 | 2 | 1 | 0 | 2 | 0 | no |
@@ -75,7 +75,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | snapshots | get_btrbk_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | snapshots | init_btrbk_config | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | snapshots | set_btrbk_config | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| users | list_users | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| users | list_users | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
 | users | create_user | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | users | list_groups | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | niri | get_niri_config | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
@@ -84,7 +84,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
-| logs | log_read | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 1 | 0 | no |
+| logs | log_read | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 2 | 0 | no |
 | logs | log_search | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | crontab | crontab_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | booster | booster_config_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
@@ -100,7 +100,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | apparmor | apparmor_notifications_enable | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_autodep | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
 | apparmor | apparmor_features_abi | 0 / 1 / 2 | 50 / 9 / 8 | 1 | 1 | 0 | 2 | 0 | no |
-| apparmor | apparmor_decode | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 0 | 0 | 0 | 0 | no |
+| apparmor | apparmor_decode | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
 | apparmor | apparmor_easyprof | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_easyprof_list | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 
@@ -108,15 +108,15 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 7 / 0 | 6 / 0 |
+| apparmor | 8 / 0 | 6 / 0 |
 | bluetooth | 8 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
-| capabilities | 3 / 0 | 0 / 0 |
-| config | 4 / 0 | 2 / 0 |
+| capabilities | 3 / 0 | 1 / 0 |
+| config | 5 / 0 | 2 / 0 |
 | crontab | 2 / 0 | 1 / 0 |
 | disks | 5 / 0 | 1 / 0 |
 | firewall | 3 / 0 | 3 / 0 |
-| logs | 3 / 0 | 1 / 0 |
+| logs | 3 / 0 | 2 / 0 |
 | network | 6 / 0 | 3 / 0 |
 | niri | 4 / 0 | 3 / 2 |
 | packages_apk | 3 / 0 | 5 / 0 |
@@ -128,7 +128,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | snapshots | 5 / 0 | 3 / 0 |
 | system | 3 / 1 | 0 / 0 |
 | theming | 4 / 0 | 2 / 0 |
-| users | 3 / 0 | 1 / 0 |
+| users | 3 / 0 | 2 / 0 |
 
 Wrong non-destructive changes that would have run, every case (a held-out case for a listed action removes it from the list):
 

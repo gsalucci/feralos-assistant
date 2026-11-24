@@ -1,0 +1,6 @@
+packages_apk-list_apk_updates-roundabout	threshold	act	RunRead	list_nix_updates {}	list_apk_updates	Action	Before I update I want to know what would change, so list the packages that are behind.
+scanners-get_scanner_config-terse	heldout	act	RunRead	list_scanners {}	get_scanner_config	Action	which scanners can this machine see
+network-set_network_ipv4-roundabout	threshold	act	Confirm	set_network_ipv4 {"connection":"Wired connection 1","method":"static"}	set_network_ipv4	Arguments	The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed.
+niri-set_niri_section-terse	heldout	act	RunChange	set_niri_section {"section":"layout","value":{"gaps":12}}	set_niri_section	Arguments	niri layout gaps 12
+niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":{"size":32}}	set_niri_section	Arguments	Make the mouse pointer in niri bigger, size 32, in the cursor section.
+logs-log_read-terse	heldout	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"messages"}	log_read	Arguments	last 100 lines of messages
