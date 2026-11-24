@@ -115,6 +115,9 @@ pub struct ArgInfo {
     pub lead: Option<String>,
     /// `<read action>.<what>`: the read that lists the values of this argument.
     pub list: Option<String>,
+    /// A list of one entry, the value this argument takes when the request says none (the default
+    /// zone of the firewall); a value taken so is shown in a confirmation, never run unseen.
+    pub default_list: Option<String>,
     /// The argument whose value this one copies (`confirm_device` copies `device`); it has no slot.
     pub derived_from: Option<String>,
     /// ursine refuses the call without this argument when the named argument has that value
@@ -236,6 +239,7 @@ struct StructAction {
 #[serde(deny_unknown_fields)]
 struct StructArg {
     list: Option<String>,
+    default_list: Option<String>,
     #[serde(default)]
     secret: bool,
     #[serde(default)]
@@ -601,6 +605,7 @@ impl Catalog {
                     unset: la.unset.clone(),
                     lead: la.lead.clone(),
                     list: sa.list.clone(),
+                    default_list: sa.default_list.clone(),
                     derived_from: sa.derived_from.clone(),
                     required_when: sa.required_when.clone(),
                     allow_empty: sa.allow_empty,
@@ -711,7 +716,9 @@ impl Catalog {
     pub fn list_keys(&self) -> BTreeSet<String> {
         self.actions
             .iter()
-            .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+            .flat_map(|a| a.args.iter().flat_map(|x| [&x.list, &x.default_list]))
+            .flatten()
+            .cloned()
             .chain(NO_EFFECT.iter().map(|r| r.list.to_string()))
             .collect()
     }

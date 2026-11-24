@@ -830,7 +830,8 @@
       "args": {
         "zone": {
           "list": "get_firewall.zones",
-          "valid": "list"
+          "valid": "list",
+          "default_list": "get_firewall.default_zone"
         },
         "service": {
           "list": "get_firewall.services",
@@ -846,7 +847,8 @@
       "args": {
         "zone": {
           "list": "get_firewall.zones",
-          "valid": "list"
+          "valid": "list",
+          "default_list": "get_firewall.default_zone"
         },
         "service": {
           "list": "get_firewall.services",
@@ -863,7 +865,8 @@
       "args": {
         "zone": {
           "list": "get_firewall.zones",
-          "valid": "list"
+          "valid": "list",
+          "default_list": "get_firewall.default_zone"
         },
         "port": {
           "valid": "shape:port_proto"
@@ -878,7 +881,8 @@
       "args": {
         "zone": {
           "list": "get_firewall.zones",
-          "valid": "list"
+          "valid": "list",
+          "default_list": "get_firewall.default_zone"
         },
         "port": {
           "valid": "shape:port_proto"

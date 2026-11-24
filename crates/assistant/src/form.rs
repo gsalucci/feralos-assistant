@@ -928,9 +928,50 @@ impl<'a> Form<'a> {
             Kind::Settings { .. } => Part::SettingsKey,
             _ => Part::Whole,
         };
+        // the last value asked, when every answer the question would offer changes nothing: that
+        // is said now, not after the answer
+        if fill.idx + 1 == fill.asked.len() && fill.part == Part::Whole {
+            if let Some(screen) = self.no_effect_for_all(&fill, arg) {
+                return screen;
+            }
+        }
         let screen = self.field_screen(&fill, note);
         self.state = State::Fill(fill);
         screen
+    }
+
+    /// The end of a question whose every offered answer (`suggested`: a port with each usual
+    /// protocol) gives a change that would do nothing: each such change, and why nothing is run.
+    fn no_effect_for_all(&mut self, fill: &Fill, arg: &ArgInfo) -> Option<Screen> {
+        let cat = self.cat;
+        let offered = self.suggested.get(&arg.name).filter(|o| !o.is_empty())?;
+        let calls: Vec<Call> = offered
+            .iter()
+            .map(|v| {
+                let mut args = fill.args.clone();
+                args.insert(arg.name.clone(), json!(v));
+                cat.complete(&Call {
+                    action: fill.action.clone(),
+                    args,
+                })
+            })
+            .collect();
+        let whys: Vec<&str> = calls
+            .iter()
+            .map(|c| self.no_effect(c))
+            .collect::<Option<_>>()?;
+        let mut lines: Vec<String> = calls
+            .iter()
+            .map(|c| cat.render_shown(c, &self.opts))
+            .collect();
+        lines.push(format!(
+            "{} {}",
+            cat.say(whys[0], &[]),
+            cat.say("nothing_run", &[])
+        ));
+        let mut s = self.ended(Outcome::NoEffect, "nothing_run");
+        s.text = lines.join("\n");
+        Some(s)
     }
 
     fn answer_fill(&mut self, mut fill: Fill, input: &str, now: u64) -> Result<Screen, Reject> {

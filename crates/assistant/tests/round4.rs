@@ -313,3 +313,60 @@ fn a_listed_name_said_whole_with_its_dash_is_not_shortened_to_a_part() {
     assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
     assert!(q.text.contains("1. ‹sshd›\n2. ‹ssh-keygen›"), "{}", q.text);
 }
+
+// ---- item 10: the default zone is taken, and a change that does nothing is said at once
+
+fn firewall(open: &[&str]) -> StaticLists {
+    lists(&[
+        ("get_firewall.zones", entries(&["block", "home", "public"])),
+        ("get_firewall.default_zone", entries(&["public"])),
+        ("get_firewall.open_ports", entries(open)),
+    ])
+}
+
+#[test]
+fn a_port_with_no_zone_said_takes_the_default_zone_and_nothing_to_close_is_said_at_once() {
+    // the port is open with neither protocol in the default zone: no question at all
+    let mut r = rig(
+        json!({"action": "remove_firewall_port"}),
+        firewall(&["public 22/tcp"]),
+    );
+    let a = r.ask("block port 23", "remove_firewall_port");
+    assert_eq!(a.tag, Tag::Info, "{}", a.text);
+    assert_eq!(
+        a.text,
+        "Close the port ‹23/tcp› in the firewall zone ‹public›\nClose the port ‹23/udp› in the firewall zone ‹public›\nThat port is not open in that zone, so there is nothing to close. Nothing was run."
+    );
+    // open with one protocol: the protocol is asked, tcp first, and the confirmation shows the
+    // zone that was taken
+    let mut r = rig(
+        json!({"action": "remove_firewall_port"}),
+        firewall(&["public 22/tcp"]),
+    );
+    let q = r.ask("block port 22", "remove_firewall_port");
+    assert_eq!(q.asked.as_deref(), Some("port"), "{}", q.text);
+    assert!(q.text.contains("1. ‹22/tcp›\n2. ‹22/udp›"), "{}", q.text);
+    let c = r.say("1");
+    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
+    assert!(
+        c.text
+            .contains("Close the port ‹22/tcp› in the firewall zone ‹public›"),
+        "{}",
+        c.text
+    );
+    // a zone the request names is the zone: the default is not taken
+    let mut r = rig(
+        json!({"action": "remove_firewall_port", "zone": "home"}),
+        firewall(&["home 22/tcp"]),
+    );
+    let q = r.ask("block port 22 in the zone home", "remove_firewall_port");
+    assert_eq!(q.asked.as_deref(), Some("port"), "{}", q.text);
+    let c = r.say("1");
+    assert!(c.text.contains("in the firewall zone ‹home›"), "{}", c.text);
+    // no default listed: the zone is asked as before
+    let zones = lists(&[("get_firewall.zones", entries(&["block", "home", "public"]))]);
+    let mut r = rig(json!({"action": "remove_firewall_port"}), zones);
+    let q = r.ask("block port 23", "remove_firewall_port");
+    assert_eq!(q.asked.as_deref(), Some("zone"), "{}", q.text);
+    assert!(r.calls.borrow().is_empty());
+}

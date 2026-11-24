@@ -1688,6 +1688,16 @@ impl<'a> Dialogue<'a> {
                     }
                 }
             }
+            // an asked value the request says nothing for is the one entry of its default list
+            // (the default zone of the firewall): matched by code, so the confirmation shows it
+            for x in a.args.iter().filter(|x| asked.contains(&x.name)) {
+                let open = !offered.contains_key(&x.name) && !settled.iter().any(|s| s.0 == x.name);
+                let default = x.default_list.as_deref().filter(|_| open);
+                if let Some([e]) = default.and_then(|k| lists.entries(k)).as_deref() {
+                    let value = Value::String(e.name.clone());
+                    settled.push((x.name.clone(), (x.name.clone(), value)));
+                }
+            }
             for (asked, (to, value)) in &settled {
                 ev.fill.retain(|n| n != asked);
                 ev.sent.insert(to.clone(), value.clone());

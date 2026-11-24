@@ -427,6 +427,14 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "",
     ),
     (
+        "get_firewall.default_zone",
+        "get_firewall",
+        "{}",
+        "zones",
+        "name?default=true",
+        "",
+    ),
+    (
         "get_firewall.open_ports",
         "get_firewall",
         "{}",

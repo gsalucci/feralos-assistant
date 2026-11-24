@@ -1053,6 +1053,15 @@ messages, names from scans and lists.
   destructive confirmation, and, where any text is asked (a search text, a comment: an argument with `valid: free`), the word typed
   in quotes (`"stop"` searches for stop). The question says so in its hint lines: "Say back to answer the question before again."
   from the second question on, and "To give a word like stop or cancel as the text, type it in quotes." where any text is asked.
+- **A default the system has is taken, and a change that would do nothing is said at once** (added 2026-11-24, fourth round, where
+  "block port 23" needed three answers before the assistant said that nothing was to do). An argument of `structure.json` may name
+  a `default_list`, a system list of one entry (`get_firewall.default_zone`, the zone the firewall marks as its default, for the
+  zone of the four actions that open or close a port or a service). When the request says no value for that argument and points
+  at no entry of its list, the argument takes that entry; a value taken so is matched by code, so the change never runs unseen:
+  its confirmation shows the zone. Without a default listed the zone is asked as before. A word of the action's own texts ("block")
+  is no listed name the request states. A port said without a protocol is offered with tcp first, then udp; a protocol said with the
+  port is the only one offered. When the last value asked has such offers and every one of them gives a change the system shows to
+  do nothing, the assistant says so at once, one line for each such change, and asks nothing.
 - **Results are framed.** Every line of a result is printed with a fixed gutter prefix the prompts never
   use, and a result never shares a line with a prompt. The confirmation prompt, the numbered options and the
   "do it" words are drawn by code after the result, from a screen state the result cannot write into, and

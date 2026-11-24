@@ -514,6 +514,7 @@ pub fn carry_listed(
             .collect()
     };
     let key_of = |x: &ArgInfo| group(x).iter().find_map(|y| y.list.clone());
+    let own = own_words(action);
     let mut changed = false;
     for x in fill.iter().filter_map(|n| action.arg(n)) {
         let members = group(x);
@@ -532,6 +533,8 @@ pub fn carry_listed(
             .unwrap_or_default()
             .into_iter()
             .filter(|e| !spans(line, &e.name).is_empty())
+            // a word of the action's own texts ("block port 23") is no name the request states
+            .filter(|e| !own.contains(&e.name.to_lowercase()))
             .collect();
         let ([e], 1) = (said.as_slice(), shared) else {
             continue;
@@ -609,15 +612,18 @@ pub fn suggestions(
     let [port] = ports.as_slice() else {
         return Default::default();
     };
+    // tcp first; a protocol the line says with the port is the only one offered
+    let both = ["tcp", "udp"].map(|p| format!("{port}/{p}"));
+    let said: Vec<String> = both
+        .iter()
+        .filter(|v| !spans(line, v).is_empty())
+        .cloned()
+        .collect();
+    let offered = if said.is_empty() { both.to_vec() } else { said };
     fill.iter()
         .filter_map(|n| action.arg(n))
         .filter(|x| x.valid == Some(Valid::Shape("port_proto".into())) && x.kind == Kind::Text)
-        .map(|x| {
-            (
-                x.name.clone(),
-                vec![format!("{port}/tcp"), format!("{port}/udp")],
-            )
-        })
+        .map(|x| (x.name.clone(), offered.clone()))
         .collect()
 }
 
