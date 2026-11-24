@@ -60,6 +60,15 @@ struct Rig {
 }
 
 fn rig_result(answer: Value, lists: StaticLists, result: Result<String, String>) -> Rig {
+    rig_params(answer, lists, result, Params::default())
+}
+
+fn rig_params(
+    answer: Value,
+    lists: StaticLists,
+    result: Result<String, String>,
+    params: Params,
+) -> Rig {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let calls = Rc::new(RefCell::new(Vec::new()));
     let action = answer["action"].as_str().unwrap_or_default().to_string();
@@ -70,7 +79,7 @@ fn rig_result(answer: Value, lists: StaticLists, result: Result<String, String>)
         Box::new(Model(answer)),
         Box::new(Socket(calls.clone(), result)),
         Box::new(lists),
-        Params::default(),
+        params,
     )
     .unwrap();
     d.set_ranker(Box::new(First(action)));
@@ -134,4 +143,40 @@ fn the_password_prompt_names_the_user_by_login_name_also_when_said_by_number() {
     let asks = "The new password for ‹fatest1› (it is not shown)";
     assert!(q.text.contains(asks), "{}", q.text);
     assert!(r.calls.borrow().is_empty());
+}
+
+// ---- item 11: a declined request names areas by their titles, and only near ones
+
+#[test]
+fn a_declined_request_names_at_most_three_near_areas_by_title_or_none() {
+    // under the floor nothing is near: no sentence about the nearest areas at all
+    let mut r = rig(json!({}), lists(&[]));
+    let a = r.say("who painted the mona lisa");
+    assert_eq!(a.tag, Tag::OutOfScope);
+    assert_eq!(
+        a.text,
+        "ursine has no action for that. Say guided form to pick an action yourself."
+    );
+    // with every declined request out of scope, the areas that reach the floor are named by
+    // their titles of the templates, never by the names the code has for them
+    let params = Params {
+        decline: Decline::OutOfScope,
+        ..Params::default()
+    };
+    let mut r = rig_params(json!({}), lists(&[]), Ok("ok".into()), params);
+    let a = r.say("the cups thing is weird");
+    assert_eq!(a.tag, Tag::OutOfScope, "{}", a.text);
+    let areas = a
+        .text
+        .strip_prefix("ursine has no action for that. The nearest areas are: ")
+        .and_then(|t| t.strip_suffix(". Say guided form to pick an action yourself."))
+        .unwrap_or_else(|| panic!("{}", a.text));
+    let cat = Catalog::builtin().unwrap();
+    let titles: Vec<&String> = cat.module_labels.values().collect();
+    let named: Vec<&str> = areas.split(", ").collect();
+    assert!(named.len() <= 3, "{areas}");
+    assert!(named.contains(&"Printers"), "{areas}");
+    for area in named {
+        assert!(titles.iter().any(|t| *t == area), "{area}");
+    }
 }

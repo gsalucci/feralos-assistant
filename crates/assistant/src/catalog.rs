@@ -982,6 +982,7 @@ pub const UI_KEYS: &[&str] = &[
     "offer_guided",
     "nothing_to_do",
     "out_of_scope",
+    "out_of_scope_none",
     "from_line",
     "from_line_option",
     "choose_intro",

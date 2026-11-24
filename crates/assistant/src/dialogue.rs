@@ -1331,9 +1331,12 @@ impl<'a> Dialogue<'a> {
         evaluate(self.cat, &unlisted, &o.proposed, &o.line, &none).sent
     }
 
+    /// The modules a request nobody can serve is nearest to: at most three, and only those whose
+    /// score reaches the floor under which a request is out of scope.
     fn nearest(&self, line: &str) -> Vec<String> {
         router::rank(&self.tools, &self.descs, line, self.params.text)
             .into_iter()
+            .filter(|r| r.1 >= self.params.oos_floor)
             .take(3)
             .map(|r| r.0)
             .collect()
@@ -1590,11 +1593,18 @@ impl<'a> Dialogue<'a> {
 
     fn out_of_scope(&mut self, near: Vec<String>) -> Reply {
         self.mode = Mode::Idle;
-        Reply::new(
-            Tag::OutOfScope,
-            self.cat
-                .say("out_of_scope", &[("modules", &near.join(", "))]),
-        )
+        // the areas by their titles of the templates, never by the names the code has for them
+        let titles: Vec<&str> = near
+            .iter()
+            .filter_map(|m| self.cat.module_labels.get(m).map(String::as_str))
+            .collect();
+        let text = match titles.as_slice() {
+            [] => self.cat.say("out_of_scope_none", &[]),
+            some => self
+                .cat
+                .say("out_of_scope", &[("modules", &some.join(", "))]),
+        };
+        Reply::new(Tag::OutOfScope, text)
     }
 
     /// One action is settled: ask what is missing, or run the read, or confirm the change.
