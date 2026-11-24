@@ -662,3 +662,34 @@ action preview_apk_install: "=what would installing {package} download[?|]"
 ```text
 action apparmor_profile_get: "=rules in {path}[?|]"
 ```
+
+### Round four measured, 2026-11-24
+
+Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card
+memory 7.7 GiB); 93.8% of 845 validation lines from unseen frames exactly right. File
+`Hammer2.1-1.5b-feralos-r4.Q4_K_M.gguf`, tables in `results/dialogue/hammer-ft4/`. All three files below were
+replayed or recorded on the catalogue of ursine's main branch (`f0d02fe`); the untrained baseline is
+`results/dialogue/hammer-q4-r4/`. Careful person, every change confirmed.
+
+| Set | Model | Wrong reads shown as certain | Wrong changes | Wrong destructive | Resolved without the form | In two turns | Ended in the form |
+|---|---|---|---|---|---|---|---|
+| development | untrained | 3 of 58 | 0 of 55 | 0 of 46 | 140 of 159 | 126 | 9 |
+| development | round three | 0 of 58 | 0 of 55 | 0 of 46 | 148 of 159 | 137 | 4 |
+| development | round four | 0 of 58 | 0 of 55 | 0 of 46 | 147 of 159 | 137 | 5 |
+| threshold half | untrained | 2 of 52 | 1 of 42 | 0 of 49 | 120 of 143 | 91 | 14 |
+| threshold half | round three | 2 of 52 | 0 of 42 | 0 of 49 | 126 of 143 | 101 | 9 |
+| threshold half | round four | 1 of 52 | 0 of 42 | 0 of 49 | 127 of 143 | 101 | 10 |
+| held-out half (reporting only) | untrained | 7 of 104 | 1 of 83 | 0 of 99 | 234 of 286 | 170 | 33 |
+| held-out half (reporting only) | round three | 2 of 104 | 2 of 83 | 0 of 99 | 256 of 286 | 191 | 20 |
+| held-out half (reporting only) | round four | 2 of 104 | 2 of 83 | 0 of 99 | 253 of 286 | 196 | 22 |
+
+Acceptance files, first screen (read run, confirmation, fill-in question, choice): easy (131) untrained
+97/5/5/23, round three 105/5/3/17, round four 105/5/3/17; first live file (22) round three 10/1/1/10, round
+four 11/1/1/9; second live file (15) round four 3/2/2/8. No wrong candidate shown as certain on any of them for
+either trained file.
+
+Reading: round four is level with round three. It removes one wrong read on the threshold half and adds the
+four new actions, but it does not move the easy file, and on the development set it proposes an action
+although a required value is missing 15 times (`evalrun traindiag`). The engine catches these (no wrong
+candidate certain), at the cost of an extra step. More frames of the same kind will not move the figures: the
+losses left are the router (39 requests on the two tuning sets) and the which-module question (27).

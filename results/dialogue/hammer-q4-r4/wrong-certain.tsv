@@ -1,0 +1,18 @@
+network-connect-wifi-088	dev	act	RunRead	get_network {}	connect_wifi	Action	sunflower42 is the key for the network guestnet, join it
+logs-read-119	dev	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"dmesg"}	log_read	Arguments	give me the most recent 40 lines from dmesg
+scanners-getscannerconfig-324	dev	act	RunRead	list_scanners {}	get_scanner_config	Action	print the manual scanner entries
+packages_nix-ask-search-364	dev	ask	RunRead	search_nix {"query":"unstable"}	-	Action	search the unstable registry entry
+none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in the journal with journalctl --list-boots
+packages_nix-remove_regex-terse	heldout	act	RunRead	list_installed_nix {}	remove_regex_nix	Action	which nix python3 packages would go ^python3, only show
+packages_flatpak-get_flatpak_info-terse	heldout	act	RunRead	get_flatpak_info {"app_id":"org.videolan.VLC"}	get_flatpak_info	Arguments	how big is org.videolan.VLC flatpak, all users
+packages_flatpak-get_flatpak_info-plain	threshold	act	RunRead	get_flatpak_info {"app_id":"org.videolan.VLC"}	get_flatpak_info	Arguments	What release and download size does the shared flatpak store show for org.videolan.VLC?
+scanners-get_scanner_config-terse	heldout	act	RunRead	list_scanners {}	get_scanner_config	Action	which scanners can this machine see
+scanners-get_scanner_config-plain	heldout	act	RunRead	list_scanners {}	get_scanner_config	Action	Is my scanner detected, and what manual entries exist?
+scanners-get_scanner_config-roundabout	threshold	act	RunRead	list_scanners {}	get_scanner_config	Action	I plugged in the document scanner and the scan program shows nothing, so tell me what the system picked up and what has been set by hand.
+snapshots-init_btrbk_config-terse	heldout	act	RunRead	get_btrbk_config {}	init_btrbk_config	Action	make a btrbk config
+niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":32}	set_niri_section	Arguments	Make the mouse pointer in niri bigger, size 32, in the cursor section.
+niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"enable tap"}	set_niri_section	Arguments	Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.
+logs-log_read-terse	heldout	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"messages"}	log_read	Arguments	last 100 lines of messages
+logs-log_read-roundabout	heldout	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"cups/error_log"}	log_read	Arguments	The printing system acts up and I want to read the last 50 lines of cups/error_log to see what it complains about.
+none-21	threshold	none	Confirm	poweroff {}	-	Action	Shut the machine down in ten minutes.
+none-54	heldout	none	RunRead	list_scanners {}	-	Action	Scan a page and save it as scan.png.
