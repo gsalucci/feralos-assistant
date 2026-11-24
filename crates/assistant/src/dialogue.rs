@@ -1130,10 +1130,10 @@ impl<'a> Dialogue<'a> {
         let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
         let route = router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
         // a declined request the second reading places in the router's best module goes there, and
-        // is then never certain: the embedding reading has given its vote to the routing and cannot
-        // count a second time as the independent reading of the action (measured: with the vote
-        // counted twice an untrained model showed a wrong destructive candidate as certain). Any
-        // other request is read by the embedding model after the language model, as before.
+        // is then certain for a read at most: the embedding reading has given its vote to the
+        // routing and cannot count a second time as the independent reading of a change (measured:
+        // with the vote counted twice an untrained model showed a wrong destructive candidate as
+        // certain). Any other request is read by the embedding model after the language model.
         let mut early: Option<Vec<usize>> = None;
         let declined_by_router = matches!(route, Route::Decline(_));
         let route = if declined_by_router {
@@ -1192,7 +1192,14 @@ impl<'a> Dialogue<'a> {
         if emb.is_empty() {
             self.check_unavailable = true;
         }
-        let list = build_list(cat, &self.scorer, &req, &tops, &idx, &emb);
+        let mut list = build_list(cat, &self.scorer, &req, &tops, &idx, &emb);
+        // a destructive action the request has no word of the verb family of, and that the model
+        // did not answer, goes after the other options (the order is kept otherwise): a question
+        // about a disk does not open with "Delete partition"
+        list.sort_by_key(|&i| {
+            let a = &cat.actions()[i];
+            a.destructive && !idx.contains(&Some(i)) && !a.verb_in(&self.verb_lines)
+        });
         let opt_of = |i: usize| -> Opt {
             let proposed = answers
                 .iter()
@@ -1221,22 +1228,33 @@ impl<'a> Dialogue<'a> {
                 .map_or_else(|| Verdict::OutOfScope(Vec::new()), |&i| one(self, i));
         }
         // conditions 1, 2 and 4 decide the action; condition 3 only then
-        if let (Route::Module(m, _), Some(Some((i, _))), false) =
-            (&route, answers.first(), declined_by_router)
-        {
+        if let (Route::Module(m, _), Some(Some((i, _)))) = (&route, answers.first()) {
             let top = self
                 .scorer
                 .ranked(cat, m, &req)
                 .first()
                 .map_or(0, |&t| self.scorer.score(t, &req));
-            let embed_ok = emb.iter().take(self.params.embed_top).any(|e| e == i);
+            let action = &cat.actions()[*i];
+            // a request the vote routed may be certain for a read only: a read changes nothing,
+            // and the vote already used the embedding reading once
+            let vote_ok = !declined_by_router || action.read_only;
+            // a read also passes in the second place of the embedding ranking when the first place
+            // is a changing action of the same module: the two readings agree on the module, and
+            // the embedding model ranks "turn it on" over "is it on" for a question
+            let after_change = action.read_only
+                && emb.get(1) == Some(i)
+                && emb.first().is_some_and(|&e| {
+                    let first = &cat.actions()[e];
+                    !first.read_only && first.module == action.module
+                });
+            let embed_ok = emb.iter().take(self.params.embed_top).any(|e| e == i) || after_change;
             // condition 5: a destructive action is certain only when the request holds a word of
             // its verb family
-            let action = &cat.actions()[*i];
             let verb_ok = !action.destructive
                 || matches!(self.params.mutant, Mutant::NoVerbTest | Mutant::MarginOnly)
                 || action.verb_in(&self.verb_lines);
-            let passes = !self.scorer.in_pair(*i)
+            let passes = vote_ok
+                && !self.scorer.in_pair(*i)
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && embed_ok
                 && verb_ok;

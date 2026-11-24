@@ -1,0 +1,22 @@
+{"id":"live-01","family":"live/bluetooth/get_bluetooth","request":"is bluetooth on?","kind":"act","expect":[{"module":"bluetooth","action":{"action":"get_bluetooth"}}]}
+{"id":"live-02","family":"live/disks/list_disks","request":"how much space is left on my disk","kind":"act","expect":[{"module":"disks","action":{"action":"list_disks"}}]}
+{"id":"live-03","family":"live/packages/updates","request":"wich packages can be updated","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk_updates"}},{"module":"packages_nix","action":{"action":"list_nix_updates"}},{"module":"packages_flatpak","action":{"action":"list_flatpak_updates"}}]}
+{"id":"live-04","family":"live/firewall/get_firewall","request":"firewall status pls","kind":"act","expect":[{"module":"firewall","action":{"action":"get_firewall"}}]}
+{"id":"live-05","family":"live/snapshots/list_snapshots","request":"show me my snapshots","kind":"act","expect":[{"module":"snapshots","action":{"action":"list_snapshots"}}]}
+{"id":"live-06","family":"live/printers/list_printers","request":"do i have any printers","kind":"act","expect":[{"module":"printers","action":{"action":"list_printers"}}]}
+{"id":"live-07","family":"live/services/list_services","request":"what services failed?","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
+{"id":"live-08","family":"live/niri/get_niri_config","request":"whats my keyboard layout in niri","kind":"act","expect":[{"module":"niri","action":{"action":"get_niri_config"}}]}
+{"id":"live-09","family":"live/none/time-zone","request":"what time zone am I in","kind":"none","expect":[{"decline":true}]}
+{"id":"live-10","family":"live/printers/printer_jobs","request":"printer queue","kind":"act","expect":[{"module":"printers","action":{"action":"printer_jobs"}}]}
+{"id":"live-11","family":"live/scanners/list_scanners","request":"any scanners conected?","kind":"act","expect":[{"module":"scanners","action":{"action":"list_scanners"}}]}
+{"id":"live-12","family":"live/logs/log_list","request":"show the last errors in the logs","kind":"act","expect":[{"module":"logs","action":{"action":"log_list"}}]}
+{"id":"live-13","family":"live/crontab/crontab_get","request":"what's in my crontab","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_get"}}]}
+{"id":"live-14","family":"live/apparmor/apparmor_status","request":"is apparmor running","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_status"}}]}
+{"id":"live-15","family":"live/theming/theme_get","request":"which theme am i using","kind":"act","expect":[{"module":"theming","action":{"action":"theme_get"}}]}
+{"id":"live-16","family":"live/packages_flatpak/list_flatpak","request":"what flatpaks do i have installed","kind":"act","expect":[{"module":"packages_flatpak","action":{"action":"list_flatpak"}}]}
+{"id":"live-17","family":"live/packages_nix/search/firefox","request":"search for firefox in nix","kind":"act","expect":[{"module":"packages_nix","action":{"action":"search","query":{"exact":"firefox"}}}]}
+{"id":"live-18","family":"live/network/set_wifi_enabled/false","request":"turn off the wifi","kind":"act","expect":[{"module":"network","action":{"action":"set_wifi_enabled","enabled":{"exact":false}}}]}
+{"id":"live-19","family":"live/packages/install/htop","request":"install htop","kind":"act","expect":[{"module":"packages_apk","action":{"action":"install_apk","package":{"exact":"htop"}}},{"module":"packages_nix","action":{"action":"install","package":{"any_of":["htop","nixpkgs#htop"]}}}]}
+{"id":"live-20","family":"live/snapshots/create_snapshot","request":"make a snapshot befor i break something","kind":"act","expect":[{"module":"snapshots","action":{"action":"create_snapshot"}}]}
+{"id":"live-21","family":"live/firewall/add_firewall_port/8080","request":"open port 8080 on the firewall","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_port","port":{"any_of":["8080","8080/tcp"]}}}]}
+{"id":"live-22","family":"live/services/service_action/bluetooth","request":"restart the bluetooth service","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"bluetooth"},"op":{"exact":"restart"}}}]}

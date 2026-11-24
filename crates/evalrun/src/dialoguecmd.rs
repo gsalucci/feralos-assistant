@@ -83,9 +83,18 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
                     .into_iter()
                     .filter(|r| s == "unseen" || r.set == s),
             ),
+            // the tester's requests of 2026-11-24: an acceptance check, part of no tuning count
+            "live" => reqs.extend(
+                load_dev(&data.join("cases/live-2026-11-24.jsonl"))?
+                    .into_iter()
+                    .map(|r| Req {
+                        set: "live".into(),
+                        ..r
+                    }),
+            ),
             other => {
                 return Err(format!(
-                    "unknown set {other}: dev, threshold, heldout, unseen"
+                    "unknown set {other}: dev, threshold, heldout, unseen, live"
                 ))
             }
         }
@@ -932,8 +941,11 @@ fn router_report(f: &Flags) -> Result<String, String> {
 /// wordings are never printed.
 fn router_cases(f: &Flags) -> Result<String, String> {
     let sets = f.get("set").unwrap_or("dev+threshold");
-    if sets.split('+').any(|s| s != "dev" && s != "threshold") {
-        return Err("router-cases: only dev and threshold may be listed".into());
+    if sets
+        .split('+')
+        .any(|s| !["dev", "threshold", "live"].contains(&s))
+    {
+        return Err("router-cases: only dev, threshold and live may be listed".into());
     }
     let mut env = load_env(f, sets)?;
     let descs = router::descriptions(router::STEP1, &env.tools);

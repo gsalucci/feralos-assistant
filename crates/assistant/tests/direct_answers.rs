@@ -1,0 +1,179 @@
+//! Direct answers for clear, short requests (`docs/designs/interaction-contract.md`, "When is a
+//! candidate certain", amendment of 2026-11-24; measured in `docs/designs/dialogue-result.md`).
+//! Three rules, each with the control that shows where it stops:
+//! a read in the second place of the embedding ranking, behind a changing action of its own module;
+//! a read of a request the embedding vote routed; and the place of a destructive action the request
+//! has no verb for in a choice list.
+
+use assistant::catalog::{builtin_tools, Call, Catalog};
+use assistant::dialogue::*;
+use assistant::lists::StaticLists;
+use serde_json::{json, Value};
+
+struct Says(Value);
+impl Proposer for Says {
+    fn propose(&mut self, module: &str, _request: &str) -> Proposal {
+        Proposal::from_value(&Catalog::builtin().unwrap(), module, &self.0)
+    }
+}
+
+struct Ranks(Vec<&'static str>);
+impl Ranker for Ranks {
+    fn rank(&mut self, _request: &str) -> Option<Vec<String>> {
+        Some(self.0.iter().map(|s| s.to_string()).collect())
+    }
+}
+
+struct Daemon;
+impl Ursine for Daemon {
+    fn execute(&mut self, _call: &Call) -> Result<String, String> {
+        Ok("ok".into())
+    }
+}
+
+/// The first screen for `request` when the model answers `answer` and the embedding ranking is
+/// `ranking`.
+fn first(request: &str, answer: Value, ranking: &[&'static str]) -> Reply {
+    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    let mut d = Dialogue::new(
+        cat,
+        builtin_tools(),
+        assistant::router::STEP1,
+        Box::new(Says(answer)),
+        Box::new(Daemon),
+        Box::new(StaticLists::default()),
+        Params::default(),
+    )
+    .unwrap();
+    d.set_ranker(Box::new(Ranks(ranking.to_vec())));
+    d.message(request, 1)
+}
+
+fn offered(r: &Reply) -> Vec<&str> {
+    r.options.iter().map(|c| c.action.as_str()).collect()
+}
+
+#[test]
+fn a_read_runs_from_the_second_place_behind_a_change_of_its_module() {
+    let says = json!({"action": "get_bluetooth"});
+    let r = first(
+        "is bluetooth on?",
+        says.clone(),
+        &["set_bluetooth_power", "get_bluetooth"],
+    );
+    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+    // behind a change of another module the two readings do not agree on the module
+    let r = first(
+        "is bluetooth on?",
+        says.clone(),
+        &["set_wifi_enabled", "get_bluetooth"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    // behind another read the embedding reading names a different answer to the question
+    let r = first(
+        "is bluetooth on?",
+        says.clone(),
+        &["list_disks", "get_bluetooth"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    // the third place is not the second
+    let r = first(
+        "is bluetooth on?",
+        says,
+        &["set_bluetooth_power", "bluetooth_action", "get_bluetooth"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+#[test]
+fn a_change_is_never_certain_from_the_second_place() {
+    let says = json!({"action": "set_wifi_enabled", "enabled": false});
+    let r = first(
+        "turn off the wifi",
+        says.clone(),
+        &["set_wifi_enabled", "get_network"],
+    );
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    let r = first(
+        "turn off the wifi",
+        says,
+        &["connect_wifi", "set_wifi_enabled"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+#[test]
+fn a_request_the_vote_routed_runs_a_read() {
+    // the router declines this one (one word that only one module has), the first two actions of
+    // the embedding ranking are in its best module: the vote routes it
+    let says = json!({"action": "list_snapshots"});
+    let r = first(
+        "show me my snapshots",
+        says.clone(),
+        &["list_snapshots", "delete_snapshot"],
+    );
+    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+    // without the vote the request stays declined: the model is not asked, the person chooses
+    let r = first(
+        "show me my snapshots",
+        says,
+        &["list_snapshots", "list_disks"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+#[test]
+fn a_request_the_vote_routed_never_shows_a_change_as_certain() {
+    let r = first(
+        "put gimp on this box from alpine",
+        json!({"action": "install_apk", "package": "gimp"}),
+        &["install_apk", "upgrade_apk_package", "list_apk"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    assert_eq!(offered(&r)[0], "install_apk");
+}
+
+#[test]
+fn a_destructive_action_the_request_has_no_verb_for_comes_last() {
+    let ranking = ["partition_delete", "format_disk", "list_disks"];
+    let r = first(
+        "how much space is left on my disk",
+        json!({"action": "none"}),
+        &ranking,
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    let o = offered(&r);
+    assert_eq!(o[0], "list_disks", "{o:?}");
+    let place = |a: &str| o.iter().position(|x| *x == a).expect(a);
+    let cat = Catalog::builtin().unwrap();
+    for (i, a) in o.iter().enumerate() {
+        if !cat.action(a).unwrap().destructive {
+            assert!(
+                i < place("partition_delete") && i < place("format_disk"),
+                "{o:?}"
+            );
+        }
+    }
+    // the two keep the order they had
+    assert!(place("partition_delete") < place("format_disk"), "{o:?}");
+}
+
+#[test]
+fn a_destructive_action_keeps_its_place_with_its_verb_or_as_the_models_answer() {
+    let ranking = ["partition_delete", "format_disk", "list_disks"];
+    // the request holds a word of the verb family of the first action
+    let r = first(
+        "delete partition 2 of my disk",
+        json!({"action": "none"}),
+        &ranking,
+    );
+    assert_eq!(offered(&r)[0], "partition_delete", "{}", r.text);
+    // the model's own answer leads the list, as "The 'choose' list" has it
+    let r = first(
+        "how much space is left on my disk",
+        json!({"action": "format_disk"}),
+        &ranking,
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    assert_eq!(offered(&r)[0], "format_disk", "{}", r.text);
+}

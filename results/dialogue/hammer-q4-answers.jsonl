@@ -947,3 +947,29 @@
 {"module":"users","request":"who painted the mona lisa","answer":"{\"ask\": \"name\"}"}
 {"module":"users","request":"Tell me which release of the admin service is running and how it checks who I am.","answer":"{\"action\": \"list_users\"}"}
 {"module":"users","request":"List the people who have accounts on this machine.","answer":"{\"action\": \"list_users\"}"}
+{"module":"apparmor","request":"is apparmor running","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"bluetooth","request":"is bluetooth on?","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"crontab","request":"what's in my crontab","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"disks","request":"how much space is left on my disk","answer":"{\"action\": \"list_disks\"}"}
+{"module":"firewall","request":"firewall status pls","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"what services failed?","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"what time zone am I in","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"open port 8080 on the firewall","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"public\", \"port\": \"8080\"}"}
+{"module":"logs","request":"show the last errors in the logs","answer":"{\"action\": \"log_search\", \"file\": \"/var/log/error.log\", \"query\": \"error\", \"limit\": 10}"}
+{"module":"network","request":"turn off the wifi","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"niri","request":"[hidden] my [hidden] in niri","answer":"{\"action\": \"set_niri_section\", \"section\": \"my\", \"value\": \"<value>\"}"}
+{"module":"packages_apk","request":"wich packages can be updated","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"wich packages can be updated","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_flatpak","request":"wich packages can be updated","answer":"{\"action\": \"update_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"install htop","answer":"{\"action\": \"install_apk\", \"package\": \"htop\"}"}
+{"module":"packages_flatpak","request":"install htop","answer":"{\"action\": \"install_flatpak\", \"app_id\": \"htop\", \"system\": true}"}
+{"module":"packages_nix","request":"install htop","answer":"{\"action\": \"install\", \"package\": \"htop\"}"}
+{"module":"packages_flatpak","request":"what flatpaks do i have installed","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_nix","request":"search for firefox in nix","answer":"{\"action\": \"search\", \"query\": \"firefox\"}"}
+{"module":"printers","request":"do i have any printers","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"printer queue","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"scanners","request":"any scanners conected?","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"services","request":"restart the bluetooth service","answer":"{\"action\": \"service_action\", \"name\": \"bluetooth\", \"op\": \"restart\"}"}
+{"module":"snapshots","request":"show me my snapshots","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"make a snapshot befor i break something","answer":"{\"action\": \"create_snapshot\", \"section\": \"default\"}"}
+{"module":"theming","request":"which theme am i using","answer":"{\"action\": \"theme_get\"}"}
