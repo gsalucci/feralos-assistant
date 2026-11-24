@@ -995,6 +995,7 @@ fn router_cases(f: &Flags) -> Result<String, String> {
             env.params.router_threshold,
             env.params.ask,
         );
+        let decided = router::easy(decided, &ranked, &env.tools, &r.request);
         let voted = f.get("vote") != Some("off");
         let modules: Vec<&str> = embed
             .iter()

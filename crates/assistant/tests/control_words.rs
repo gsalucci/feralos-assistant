@@ -58,16 +58,17 @@ fn after_the_word_the_next_message_is_a_new_request() {
 }
 
 /// Where the question offers the word as a choice it is the answer: "stop" is what should
-/// happen to the service, not the end of the question.
+/// happen to the service, not the end of the question. (The request names the services module,
+/// so since the easy case of the router it opens with the question, without a pick before it.)
 #[test]
 fn a_word_the_question_offers_is_an_answer() {
     let t = ask(
         BIN,
         PROPOSALS,
         LISTS,
-        "do something with the sshd service\n1\nstop\n",
+        "do something with the sshd service\nstop\n",
     );
-    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
-    assert_eq!(t[2].state, "Confirm", "{}", t[2].text);
-    assert!(t[2].text.contains("Stop"), "{}", t[2].text);
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].text.contains("Stop"), "{}", t[1].text);
 }

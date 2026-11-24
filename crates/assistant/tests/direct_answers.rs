@@ -53,32 +53,34 @@ fn offered(r: &Reply) -> Vec<&str> {
     r.options.iter().map(|c| c.action.as_str()).collect()
 }
 
+/// The wording is not the bare name of the read (`is bluetooth on?` is, and runs by the rule of
+/// `easy_requests.rs` whatever the ranking), so the embedding reading decides here.
 #[test]
 fn a_read_runs_from_the_second_place_behind_a_change_of_its_module() {
     let says = json!({"action": "get_bluetooth"});
     let r = first(
-        "is bluetooth on?",
+        "is the bluetooth adapter on?",
         says.clone(),
         &["set_bluetooth_power", "get_bluetooth"],
     );
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
     // behind a change of another module the two readings do not agree on the module
     let r = first(
-        "is bluetooth on?",
+        "is the bluetooth adapter on?",
         says.clone(),
         &["set_wifi_enabled", "get_bluetooth"],
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     // behind another read the embedding reading names a different answer to the question
     let r = first(
-        "is bluetooth on?",
+        "is the bluetooth adapter on?",
         says.clone(),
         &["list_disks", "get_bluetooth"],
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     // the third place is not the second
     let r = first(
-        "is bluetooth on?",
+        "is the bluetooth adapter on?",
         says,
         &["set_bluetooth_power", "bluetooth_action", "get_bluetooth"],
     );
@@ -104,18 +106,19 @@ fn a_change_is_never_certain_from_the_second_place() {
 
 #[test]
 fn a_request_the_vote_routed_runs_a_read() {
-    // the router declines this one (one word that only one module has), the first two actions of
-    // the embedding ranking are in its best module: the vote routes it
+    // the router declines this one (one word that only one module has, four content words, so
+    // the easy case does not route it), the first two actions of the embedding ranking are in
+    // its best module: the vote routes it
     let says = json!({"action": "list_snapshots"});
     let r = first(
-        "show me my snapshots",
+        "any snapshots from last week",
         says.clone(),
         &["list_snapshots", "delete_snapshot"],
     );
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
     // without the vote the request stays declined: the model is not asked, the person chooses
     let r = first(
-        "show me my snapshots",
+        "any snapshots from last week",
         says,
         &["list_snapshots", "list_disks"],
     );

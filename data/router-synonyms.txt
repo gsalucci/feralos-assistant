@@ -49,3 +49,6 @@ apparmor +switch: apparmor profile profiles mode enforce complain
 apparmor -back: back up
 packages_nix -back: back up
 apparmor +any: apparmor profile profiles
+# Words that ask to see something and name nothing: the easy case of the router reads a request without
+# them (`list users` is `users`). `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
+~asking: list get see display view tell give which

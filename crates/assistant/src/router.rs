@@ -308,6 +308,28 @@ fn module_text(tools: &ToolList, descs: &[(String, String)], module: &str, text:
     out
 }
 
+/// The stemmed words of every module text, in the module order of the tool list.
+fn docs(tools: &ToolList, descs: &[(String, String)], text: Text) -> Vec<(String, Vec<String>)> {
+    module_names(tools)
+        .into_iter()
+        .map(|m| {
+            let t = terms(&module_text(tools, descs, &m, text));
+            (m, t)
+        })
+        .collect()
+}
+
+/// The words of a request that the router scores. The pairs of a hardware address are not words:
+/// `AA` would count for the `aa` of AppArmor.
+fn query(request: &str) -> Vec<String> {
+    terms(
+        &raw_words(request)
+            .filter(|w| !is_device_address(w))
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
 /// The modules (not `none`), best first, with their BM25 scores (k1 1.2, b 0.75). Equal scores
 /// keep the module order of the tool list.
 pub fn rank(
@@ -316,13 +338,7 @@ pub fn rank(
     request: &str,
     text: Text,
 ) -> Vec<(String, f64)> {
-    let docs: Vec<(String, Vec<String>)> = module_names(tools)
-        .into_iter()
-        .map(|m| {
-            let t = terms(&module_text(tools, descs, &m, text));
-            (m, t)
-        })
-        .collect();
+    let docs = docs(tools, descs, text);
     let n = docs.len() as f64;
     let avg = docs.iter().map(|d| d.1.len()).sum::<usize>() as f64 / n;
     let mut df: HashMap<&str, f64> = HashMap::new();
@@ -334,13 +350,7 @@ pub fn rank(
             *df.entry(t).or_default() += 1.0;
         }
     }
-    // the pairs of a hardware address are not words: `AA` would count for the `aa` of AppArmor
-    let query = terms(
-        &raw_words(request)
-            .filter(|w| !is_device_address(w))
-            .collect::<Vec<_>>()
-            .join(" "),
-    );
+    let query = query(request);
     let senses = senses();
     // the modules a verb that stands alone counts for: the request has such a verb, and none of
     // its other words is a word of any module (in the sense that module has it)
@@ -640,6 +650,97 @@ pub fn second_vote(route: Route, ranked: &[(String, f64)], embedding: &[&str]) -
     }
 }
 
+/// The words that ask to see something and name nothing (`~asking:` line of the synonyms file),
+/// stemmed. `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
+fn asking() -> Vec<String> {
+    SYNONYMS
+        .lines()
+        .find_map(|l| l.strip_prefix("~asking: "))
+        .map(terms)
+        .unwrap_or_default()
+}
+
+/// The words of a request that say what it is about: its scored words less the asking words.
+fn content(request: &str) -> Vec<String> {
+    let asking = asking();
+    let mut words = query(request);
+    words.retain(|w| !asking.contains(w));
+    words
+}
+
+/// The read that takes no required value and whose own name the request is: every word of the
+/// action's name is in the request, and the request has no word beyond that name and the name of
+/// its module (asking words and stop words aside, words stemmed). `list users` and `users` are
+/// `list_users`, `nix generations` is `generations` of `packages_nix`, `capabilities` is `list` of
+/// `capabilities` (an action whose name is only an asking word is named by its module). `None`
+/// when no such read or more than one fits.
+pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen::Tool> {
+    let asking = asking();
+    let words = content(request);
+    if words.is_empty() {
+        return None;
+    }
+    let mut fits = tools.iter().filter(|t| {
+        if !t.read_only || t.params.iter().any(|p| p.required) {
+            return false;
+        }
+        let module = terms(&t.module);
+        let mut name = terms(&t.action);
+        name.retain(|w| !asking.contains(w));
+        if name.is_empty() {
+            name.clone_from(&module);
+        }
+        name.iter().all(|w| words.contains(w))
+            && words.iter().all(|w| name.contains(w) || module.contains(w))
+    });
+    let only = fits.next()?;
+    fits.next().is_none().then_some(only)
+}
+
+/// The most content words a request may have to be routed by the name of its module.
+const NAMED_MODULE_WORDS: usize = 3;
+
+/// The one module a short request names: one of its content words (at most three) is a word of
+/// the name of exactly one module (`users`, `nix` of `packages_nix`; `packages` names three
+/// modules and so none). `None` when no module or more than one is named.
+fn named_module(tools: &ToolList, request: &str) -> Option<String> {
+    let words = content(request);
+    if words.is_empty() || words.len() > NAMED_MODULE_WORDS {
+        return None;
+    }
+    let names: Vec<(String, Vec<String>)> = module_names(tools)
+        .into_iter()
+        .map(|m| {
+            let t = terms(&m);
+            (m, t)
+        })
+        .collect();
+    let own = |w: &String| names.iter().filter(|(_, t)| t.contains(w)).count() == 1;
+    let mut named = names
+        .iter()
+        .filter(|(_, t)| t.iter().any(|w| own(w) && words.contains(w)))
+        .map(|(m, _)| m);
+    let only = named.next()?;
+    named.next().is_none().then(|| only.clone())
+}
+
+/// The easy case, for a request the scores decline: it goes to the router's best module when it is
+/// the name of a read of that module ([`named_read`]), or is short and names that module and no
+/// other ([`named_module`]). Any other route is returned as it is, and so is a request whose best
+/// module is not the one named. Measured in docs/designs/routed-strategy.md ("Easy requests").
+pub fn easy(route: Route, ranked: &[(String, f64)], tools: &ToolList, request: &str) -> Route {
+    let (Route::Decline(score), Some((best, _))) = (&route, ranked.first()) else {
+        return route;
+    };
+    let named = named_read(tools, request).is_some_and(|t| t.module == *best)
+        || named_module(tools, request).as_ref() == Some(best);
+    if *score > 0.0 && named {
+        Route::Module(best.clone(), *score)
+    } else {
+        route
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -928,6 +1029,119 @@ mod tests {
         assert!(is_device_address("AA:BB:CC:00:11:22") && is_device_address("aa:bb:cc:00:11:22"));
         for no in ["AA:BB:CC:00:11", "AA:BB:CC:00:11:2G", "10.0.0.1", "12:30"] {
             assert!(!is_device_address(no), "{no}");
+        }
+    }
+
+    /// The route with the easy case, as the dialogue takes it before the embedding vote.
+    fn easy_route(request: &str) -> Route {
+        let tools = crate::catalog::builtin_tools();
+        let descs = super::descriptions(STEP1, &tools);
+        let ranked = rank(&tools, &descs, request, Text::Full);
+        super::easy(
+            decide(&ranked, request, 4.5, RULE),
+            &ranked,
+            &tools,
+            request,
+        )
+    }
+
+    fn named(request: &str) -> Option<String> {
+        let tools = crate::catalog::builtin_tools();
+        super::named_read(&tools, request).map(|t| t.action.clone())
+    }
+
+    /// The request is the name of a read that needs no value: its words are the words of the
+    /// action's name, with at most the name of the module and an asking word around them.
+    #[test]
+    fn a_request_that_is_the_name_of_a_read_names_it() {
+        for (request, action) in [
+            ("list users", "list_users"),
+            ("users", "list_users"),
+            ("what users do i have", "list_users"),
+            ("nix generations", "generations"),
+            ("capabilities", "list"),
+            ("show system status", "status"),
+            ("list the logs", "log_list"),
+            ("flatpak remotes", "list_flatpak_remotes"),
+        ] {
+            assert_eq!(named(request).as_deref(), Some(action), "{request}");
+        }
+        // a word beyond the name, a change, a read that needs a value, a verb that is not an
+        // asking word (`check` is what `validate_niri_config` does)
+        for request in [
+            "delete users",
+            "add user maria",
+            "users of the wheel group",
+            "search flatpak",
+            "niri config check",
+            "what is the weather",
+        ] {
+            assert_eq!(named(request), None, "{request}");
+        }
+    }
+
+    /// `list users` scores 3.27 for the users module and `users` 2.41: one module word is under
+    /// the threshold by construction. The name of a read of the best module routes all the same.
+    #[test]
+    fn the_name_of_a_read_routes_under_the_threshold() {
+        for (request, module) in [
+            ("list users", "users"),
+            ("users", "users"),
+            ("show system status", "system"),
+            ("list capabilities", "capabilities"),
+            ("generations", "packages_nix"),
+            ("services", "services"),
+        ] {
+            assert!(matches!(route(request), Route::Decline(_)), "{request}");
+            assert!(
+                matches!(easy_route(request), Route::Module(m, _) if m == module),
+                "{request}"
+            );
+        }
+        // the read named is not of the router's best module: the scores decide
+        assert_eq!(named("config").as_deref(), Some("get_config"));
+        assert!(matches!(easy_route("config"), Route::Decline(_)));
+        // a request that fits three modules keeps its question
+        assert!(matches!(
+            easy_route("installed packages"),
+            Route::AskModule(_)
+        ));
+    }
+
+    /// A short request that names one module, and whose best module is that one, goes there:
+    /// `add user maria` scores 3.45 for the users module.
+    #[test]
+    fn a_short_request_that_names_its_module_routes_under_the_threshold() {
+        for (request, module) in [
+            ("add user maria", "users"),
+            ("delete user tom", "users"),
+            ("what does the log say about sshd", "logs"),
+            ("nix", "packages_nix"),
+        ] {
+            assert!(matches!(route(request), Route::Decline(_)), "{request}");
+            assert!(
+                matches!(easy_route(request), Route::Module(m, _) if m == module),
+                "{request}"
+            );
+        }
+        for request in [
+            // four content words
+            "any snapshots from last week",
+            // two modules named
+            "show me when each user last logged in",
+            // the module named is not the best one
+            "print the users",
+            "add ncdu to this system",
+            // no module named: one module word and a name stay with the scores
+            "stop cupsd",
+            "change my password",
+            // nothing the machine does
+            "what time zone am I in",
+        ] {
+            assert!(
+                matches!(easy_route(request), Route::Decline(_)),
+                "{request}"
+            );
         }
     }
 }

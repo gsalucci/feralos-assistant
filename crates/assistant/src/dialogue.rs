@@ -552,7 +552,9 @@ impl<'a> Dialogue<'a> {
         let mut modules: BTreeSet<String> = BTreeSet::new();
         for line in lines {
             let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
-            match router::decide(&ranked, line, self.params.router_threshold, self.params.ask) {
+            let route =
+                router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
+            match router::easy(route, &ranked, &self.tools, line) {
                 Route::Module(m, _) => {
                     modules.insert(m);
                 }
@@ -1456,6 +1458,12 @@ impl<'a> Dialogue<'a> {
         // with the vote counted twice an untrained model showed a wrong destructive candidate as
         // certain). Any other request is read by the embedding model after the language model.
         let mut early: Option<Vec<usize>> = None;
+        // the easy case: a request the scores decline that is the name of a read of the router's
+        // best module, or is short and names that module, goes there without the vote, so the
+        // embedding reading stays an independent reading of the action
+        let under = matches!(route, Route::Decline(_));
+        let route = router::easy(route, &ranked, &self.tools, line);
+        let easy = under && !matches!(route, Route::Decline(_));
         let declined_by_router = matches!(route, Route::Decline(_));
         let route = if declined_by_router {
             let emb = self.embedding(shown);
@@ -1589,8 +1597,15 @@ impl<'a> Dialogue<'a> {
                 .map_or(0, |&t| self.scorer.score(t, &req));
             let action = &cat.actions()[*i];
             // a request the vote routed may be certain for a read only: a read changes nothing,
-            // and the vote already used the embedding reading once
-            let vote_ok = !declined_by_router || action.read_only;
+            // and the vote already used the embedding reading once. A request the easy case routed
+            // is under the threshold all the same: never certain for a destructive action
+            let vote_ok =
+                action.read_only || (!declined_by_router && !(easy && action.destructive));
+            // the request is the name of the read the model answers: a reading of its own, which
+            // stands in for the embedding reading and for the similar-pair rule (no other read
+            // has that name). Reads only
+            let named = action.read_only
+                && router::named_read(&self.tools, line).is_some_and(|t| t.action == action.name);
             // a read also passes in the second place of the embedding ranking when the first place
             // is a changing action of the same module: the two readings agree on the module, and
             // the embedding model ranks "turn it on" over "is it on" for a question
@@ -1600,14 +1615,28 @@ impl<'a> Dialogue<'a> {
                     let first = &cat.actions()[e];
                     !first.read_only && first.module == action.module
                 });
-            let embed_ok = emb.iter().take(self.params.embed_top).any(|e| e == i) || after_change;
+            let embed_ok =
+                emb.iter().take(self.params.embed_top).any(|e| e == i) || after_change || named;
             // condition 5: a destructive action is certain only when the request holds a word of
             // its verb family
             let verb_ok = !action.destructive
                 || matches!(self.params.mutant, Mutant::NoVerbTest | Mutant::MarginOnly)
                 || action.verb_in(&self.verb_lines);
+            // the similar-pair rule: a request that lands on one of a pair is a choice between
+            // them. Two reads pass it: the read the request is the name of, and a read whose
+            // partners all change something when the embedding model ranks that read first (the
+            // model and the embedding model both chose "show it" over "change it")
+            let pair_ok = !self.scorer.in_pair(*i)
+                || named
+                || (action.read_only
+                    && emb.first() == Some(i)
+                    && self
+                        .scorer
+                        .partners(*i)
+                        .iter()
+                        .all(|&p| !cat.actions()[p].read_only));
             let passes = vote_ok
-                && !self.scorer.in_pair(*i)
+                && pair_ok
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && embed_ok
                 && verb_ok;
