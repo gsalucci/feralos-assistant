@@ -9,6 +9,8 @@
 # weights (hf/, 3.1 GB, downloaded once) and the result (out/); none of it belongs in the repository.
 # LLAMA (default ~/.local/state/x570-engines/llama.cpp) is the local llama.cpp checkout the
 # converter and the quantizer are taken from, at the commit pinned below.
+# SHARE (default 100) is the percentage of the examples of each frame that is trained on: a
+# smaller share shortens the run (docs/designs/training.md, "Round four").
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORK=${WORK:-$HOME/Backups/claude-jobs/feralos-assistant/training}
@@ -23,7 +25,7 @@ case "$mode" in real | dry) ;; *) die "usage: training/run.sh [dry]" ;; esac
 
 mkdir -p "$WORK/set" "$WORK/hf"
 (cd "$ROOT" && cargo build --release -q -j 12 -p evalrun) || die "cargo build failed"
-"$ROOT/target/release/evalrun" trainset --out "$WORK/set" --seed 1 | tee "$WORK/set/counts.txt" | tail -n 2
+"$ROOT/target/release/evalrun" trainset --out "$WORK/set" --seed 1 --share "${SHARE:-100}" | tee "$WORK/set/counts.txt" | tail -n 2
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   context=$(mktemp -d "$WORK/context.XXXXXX")

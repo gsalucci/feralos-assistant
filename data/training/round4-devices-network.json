@@ -1,0 +1,2497 @@
+{
+  "about": "Round four of the training wordings, the modules network, firewall, bluetooth, printers and scanners: easy everyday requests. For every action of these five modules: bare everyday forms (the thing alone, verb plus thing, the question a person types, the command people know from a terminal, with and without 'pls', lower case, without punctuation); changes said the everyday way with the value before the verb, after it, in quotes or after a colon, and with several verbs for one change; requests that state some values and lack a required one (answered with the question that names the action and carries the stated values) and requests that state every value in an unusual place (answered with the action); contrast wordings for the pairs a person confuses (the printer list and the print queue, pausing and cancelling, the detected scanners and the scanner settings, a scanner entry and discovery, a named service and a port, allowing a service in a zone and defining one, closing a service in a zone and deleting its definition, switching the firewall and reloading it, the known bluetooth devices and a new scan, disconnecting and forgetting, the wifi radio and one device or one saved profile, joining a wifi by name and bringing up a device or a saved profile, a question about a state and the switch itself: 'wifi on?' reads, 'wifi on' switches); light typos outside the values; and, under unserved, requests near each module that no action of the whole catalogue serves (the answer is {\"action\": \"none\"}). Written by hand from the action catalogue (data/tools.json) and general knowledge of how people type to a machine. No wording is copied from a case file: data/cases/dev.jsonl and the two live files were read for style only, every wording was checked against them (no equal request, no shared run of six words) and against the wordings of rounds one to three (no repeated frame), and the generator drops any line that fails those guards anyway. Syntax as in round2-packages.json and the round three files: [a|b] alternatives, {slot} values from the pools of recipe.json (looked up as action.slot, then slot), {other_x} a second value that is only mentioned, plus for arguments said without a slot, args where the arguments are not simply the slots, a leading + where a verb opener fits, a leading = for a wording typed bare. Values come only from the pools of recipe.json; the fixed choices follow ursine's source under vendor/ursine/src/ursine-core/src/modules: a scanner protocol is WSD or eSCL (scanners/mod.rs, validate_protocol, line 223); a firewall port is number/protocol (firewall/mod.rs, validate_port, line 280), so a port said in words uses the pool port_said and no wording gives a bare number; the IPv4 method is dhcp or static, dhcp takes no address and static needs one (network/mod.rs, lines 380 and 398), so no wording that names a connection asks for static without an address; a manual printer takes a driver or a description file, never both (printers/mod.rs, line 70), so one of the two is always the empty text; the bluetooth operations are the six of the catalogue (pair, connect, disconnect, trust, untrust, forget). Wordings of the destructive actions hold a word of their verb family (verb_families of data/templates/en.json), two bare forms excepted, because they are what people type: 'firewall on' or 'firewall off', and 'lpadmin -x <name>'. Reviewed afterwards by a critic who had no part in writing: wordings that repeated an earlier round, sat within one word of a request of a readable case file, fitted a second action as well, or that nobody would type were deleted or reworded. Three repeats are deliberate: 'wifi on?' and 'scanner discovery on?' are reads here and switches without the question mark in round two, and 'what printers do i have' is the bare form of a round-one wording.",
+  "actions": {
+    "list_printers": [
+      "=list printers[ pls|]",
+      "=show printers",
+      "=my printers",
+      "=all printers",
+      "=lpstat -p",
+      "=lpstat -a",
+      "=installed printers",
+      "=which printer is [the |]default[?|]",
+      "=what printers are [installed|set up|added|available][?|]",
+      "=got any printers[?|]",
+      "=printers on this [machine|computer|pc|box]",
+      "=show me the printers[ pls|]",
+      "=is there a printer[ here|]",
+      "=what printer am i using",
+      "=printer names",
+      "=how many printers [are there|do i have]",
+      "=can i print from this [machine|computer]",
+      "=see printers",
+      "=is the printer {other_name} [set up|installed|there][?|]",
+      "=is {other_name} my default printer[?|]",
+      "=printers, not the jobs",
+      "=which printers exist, i dont care about the queue",
+      "=the printers themselves, not what they are printing",
+      "=lsit printers",
+      "=wich printers are installed",
+      "=what printers are avaliable",
+      "=show me teh printers",
+      "=what printers do i have"
+    ],
+    "printer_jobs": [
+      "=list print jobs[ pls|]",
+      "=show print queue",
+      "=show the queue[ pls|]",
+      "=printing jobs",
+      "=whats printing[?|]",
+      "=what is printing[ right now| now|]",
+      "=anything in the queue[?|]",
+      "=any print jobs[?|]",
+      "=is the printer busy[?|]",
+      "=is {printer} [busy|printing|done][?|]",
+      "=lpq -P {printer}",
+      "=lpstat -o {printer}",
+      "=jobs {printer}",
+      "=how many print jobs [are waiting|are queued|are left]",
+      "=did it print[ yet|][?|]",
+      "=is my print [job |]done[?|]",
+      "=queued jobs[ pls|]",
+      "=print jobs on {printer}[ pls|]",
+      "=why isnt {printer} printing anything",
+      "=check the print queue",
+      "=the print jobs, not the printer list",
+      "=what is {printer} printing right now, not which printers exist",
+      "=just look at the jobs on {printer}, dont cancel anything",
+      "=show the queue of {printer} without pausing it",
+      "=whats in the queue of {printer} curently",
+      "=print jobs waitng",
+      "=is anyting printing on {printer}"
+    ],
+    "add_printer": [
+      "=add printer {name} {uri}",
+      "=add printer",
+      "=add a printer[ pls|]",
+      "=new printer",
+      "=add printer {name} at {uri}, {description}, {location}",
+      "=lpadmin -p {name} -v {uri}",
+      "=install printer {name}",
+      "=set up printer {uri}",
+      "=add {name} printer, uri {uri}, description {description}, location {location}",
+      "=setup a printer pls",
+      "=add network printer {uri} as {name}",
+      "=add my printer",
+      "=add printer {name} {uri} desc {description} loc {location}",
+      "+add the {location} printer: {name}, {uri}, {description}",
+      "+put a new printer on the system, name {name}, address {uri}, description '{description}', location '{location}'",
+      "+add \"{name}\" as a printer, uri {uri}, description \"{description}\", location \"{location}\"",
+      "+set up {name} ({uri}) as a printer, it's the {description} in {location}",
+      "+create a printer {name} pointing at {uri}, description {description}, location {location}",
+      "+install the printer {name}, uri {uri}, description {description}, location {location}",
+      "{name} is the new printer in {location}, {uri}, {description}: add it",
+      "i need to print on the device at {uri}: add it as {name}, description {description}, location {location}",
+      "{location} got a printer, the {description}, reachable at {uri}; add it under the name {name}",
+      "+add the printer {name}, it is in {location}",
+      "+add a printer in {location} called {name}, description {description}",
+      "the {description} at {uri} needs adding as a printer",
+      "+add a printer at {uri} for {location}",
+      "+add {name} at {uri} as a printer the driverless way, description {description}, location {location}",
+      "+add {name} at {uri} as a printer automatically, without me choosing a driver, description {description}, location {location}",
+      "=add pritner {name} {uri}",
+      "+add a new printer caled {name} at {uri}, descripton {description}, location {location}"
+    ],
+    "add_printer_manual": [
+      {
+        "t": "=add printer {name} {uri} ppd {ppd}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}"
+        }
+      },
+      {
+        "t": "=add printer {name} {uri} driver {driver}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": ""
+        }
+      },
+      {
+        "t": "=add printer with ppd {ppd}",
+        "args": {
+          "driver": "",
+          "ppd": "{ppd}"
+        }
+      },
+      {
+        "t": "=add printer manually",
+        "args": {}
+      },
+      {
+        "t": "=manual printer setup {name}",
+        "args": {
+          "name": "{name}"
+        }
+      },
+      {
+        "t": "=lpadmin -p {name} -v {uri} -P {ppd}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}"
+        }
+      },
+      {
+        "t": "=lpadmin -p {name} -v {uri} -m {driver}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": ""
+        }
+      },
+      {
+        "t": "=add printer {name} at {uri} with ppd {ppd}, description {description}, location {location}, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "=add printer {name} at {uri} with driver {driver}, description {description}, location {location}, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": "",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "=add a printer with my own driver",
+        "args": {}
+      },
+      {
+        "t": "=add printer by hand pls",
+        "args": {}
+      },
+      {
+        "t": "+add the printer {name} on {uri} with the driver {driver}, description \"{description}\", location \"{location}\", option {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": "",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "+install {name} ({uri}) with the driver {driver} instead of the automatic setup, description {description}, location {location}, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": "",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "+set up the printer {name} at {uri} using my ppd {ppd}, describe it as {description}, put {location} as location, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "the ppd is {ppd}, the printer is {name} at {uri}, description {description}, location {location}, options {options}: add it by hand",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "{driver} is the driver, {uri} the address, {name} the name: add that printer, description {description}, location {location}, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": "",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "+add the printer {name} with the ppd file {ppd}",
+        "args": {
+          "name": "{name}",
+          "driver": "",
+          "ppd": "{ppd}"
+        }
+      },
+      {
+        "t": "+add a printer at {uri} with the driver {driver}",
+        "args": {
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": ""
+        }
+      },
+      {
+        "t": "+add {name} at {uri} as a printer with the driver {driver}, location {location}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": "",
+          "location": "{location}"
+        }
+      },
+      {
+        "t": "+add {name} at {uri} as a printer by hand, ppd file {ppd}, description {description}, location {location}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}",
+          "description": "{description}",
+          "location": "{location}"
+        }
+      },
+      {
+        "t": "driverless does not work for {name} at {uri}: add it with the ppd file {ppd}, description {description}, location {location}, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "",
+          "ppd": "{ppd}",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "+add {name} at {uri} with a driver i pick myself, {driver}, description {description}, location {location}, options {options}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": "",
+          "description": "{description}",
+          "location": "{location}",
+          "options": "{options}"
+        }
+      },
+      {
+        "t": "=add printer {name} {uri} with drvier {driver}",
+        "args": {
+          "name": "{name}",
+          "uri": "{uri}",
+          "driver": "{driver}",
+          "ppd": ""
+        }
+      },
+      {
+        "t": "=add printer manualy",
+        "args": {}
+      }
+    ],
+    "remove_printer": [
+      "=remove printer {name}",
+      "=delete printer {name}[ pls|]",
+      "=remove {name} printer",
+      "=uninstall printer {name}",
+      "=lpadmin -x {name}",
+      "=get rid of printer {name}",
+      "=printer {name} remove[ pls|]",
+      "=forget printer {name}",
+      "=drop printer {name}",
+      "=remove printer",
+      "=remove my printer",
+      "=delete the {name} printer",
+      "=remove \"{name}\" from printers",
+      "+delete the printer \"{name}\"[, we don't use it| for good]",
+      "+erase the printer entry {name}",
+      "+remove {name} from cups, it's a printer",
+      "+unregister {name} as a printer",
+      "{name}? remove it, that printer is dead",
+      "the printer named {name} can be deleted",
+      "that printer, {name}, i mean: delete it",
+      "+remove the printer in the [kitchen|basement|lab]",
+      "+delete the printer we no longer have",
+      "+remove the printer {name} itself, not just its jobs",
+      "+delete {name} as a printer, i don't mean its queue",
+      "=remove pritner {name}",
+      "=delete printer {name} plz"
+    ],
+    "set_default_printer": [
+      "=set default printer {name}",
+      "=make {name} default",
+      "=set {name} as default printer[ pls|]",
+      "=lpadmin -d {name}",
+      "=lpoptions -d {name}",
+      "=use {name} as default",
+      "=default to {name} for printing",
+      "=new default printer",
+      "=change default printer[ pls|]",
+      "=print on {name} by default",
+      "=make \"{name}\" my default printer",
+      "=new default printer: {name}",
+      "+set the default to {name} for printing",
+      "+make the {name} queue the system default printer",
+      "+have everything print on {name} by default",
+      "from now on {name} is where i print, make it default",
+      "{name}, that one should be default for printing",
+      "+make the printer next to my desk the default",
+      "+pick a different default printer",
+      "+make {name} the default printer, don't touch its options",
+      "+only change which printer is default: {name}",
+      "=set defualt printer {name}",
+      "=make {name} the default pritner"
+    ],
+    "set_printer_options": [
+      "=lpoptions -p {name} -o {options}",
+      "=lpadmin -p {name} -o {options}",
+      "=printer {name} {options}",
+      "=set {options} on {name}",
+      "={name} printer option {options}",
+      "=set printer option {options} for {name}[ pls|]",
+      "=printer options {name}: {options}",
+      "=set printer options",
+      "=change options of printer {name}",
+      "={options} for printer {name}",
+      "=option {options} on printer {name} pls",
+      "+set \"{options}\" for the printer {name}",
+      "+change the printer {name} so that it uses {options}",
+      "+update the options of the printer {name}: {options}",
+      "+add the option {options} to the printer {name}",
+      "{name} should print with {options} from now on, set the printer option",
+      "{options}: that is what the printer {name} should use, set it",
+      "+set the option {options} on my printer",
+      "+change the paper size on the printer {name}",
+      "+make {name} print double sided",
+      "+change the paper options of {name} to {options}, leave the default printer alone",
+      "+set {options} on the printer {name}, don't pause it",
+      "=set printer optoin {options} for {name}",
+      "=printer {name} optons {options}"
+    ],
+    "pause_printer": [
+      "={pause} printer {name}",
+      {
+        "t": "=pause {name}",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "=resume {name}[ pls|]",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "=cupsdisable {name}",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "=cupsenable {name}",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "=printer {name} pause[ pls|]",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "=printer {name} resume",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "=pause printer",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "=resume printing[ pls|]",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "=pause the {name} printer",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "=start printer {name} again",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "=unpause {name} pls",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "+put the printer {name} on pause",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+take the printer {name} off hold",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "+let {name} print again, unpause that printer",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "+suspend {name}, the printer, for now",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+stop {name} from printing for a while, pause it",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+get the printer {name} going again, it is paused",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "{name}: resume printing",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "{name}, the printer, needs a pause",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+pause the printer by the window",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+resume the printer that i paused this morning",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "+pause {name} but keep its jobs in the queue",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+hold the printer {name}, don't cancel anything",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "+resume {name}, the jobs were only waiting",
+        "plus": {
+          "pause": false
+        }
+      },
+      {
+        "t": "=puase printer {name}",
+        "plus": {
+          "pause": true
+        }
+      },
+      {
+        "t": "=resume pritner {name}",
+        "plus": {
+          "pause": false
+        }
+      }
+    ],
+    "cancel_printer_jobs": [
+      "=cancel print jobs",
+      "=cancel all print jobs[ pls|]",
+      "=cancel printing",
+      "=clear print queue[ pls|]",
+      "=cancel jobs on {printer}",
+      "=clear queue {printer}",
+      "=cancel -a",
+      "=cancel -a {printer}",
+      "=kill print jobs",
+      "=cancel {printer} jobs",
+      "=abort print",
+      "=delete all print jobs",
+      "=cancel everything thats printing",
+      "=clear the printer queue pls",
+      "+remove all the jobs from \"{printer}\"",
+      "+kill everything that is printing",
+      "+discard the whole print queue",
+      "+stop all the print jobs on {printer}",
+      "+flush every queued job, on all printers",
+      "+drop the pending jobs of {printer}",
+      "the queue of {printer} is stuck, clear it",
+      "{printer} jobs: cancel them all",
+      "i hit print ten times by mistake, cancel all the jobs",
+      "+remove the jobs of {printer}, not the printer itself",
+      "+clear what's queued on {printer} but keep the printer",
+      "+cancel the jobs on {printer}, pausing is not enough",
+      "+don't just pause {printer}, cancel its jobs",
+      "=cancel all pritn jobs",
+      "=clear the queue of {printer} plz"
+    ],
+    "list_scanners": [
+      "=list scanners[ pls|]",
+      "=show scanners",
+      "=my scanners",
+      "=detected scanners",
+      "=sane-find-scanner",
+      "=airscan-discover",
+      "=find scanners[ pls|]",
+      "=do i have a scanner[?|]",
+      "=is there a scanner[ here| on this machine|]",
+      "=what scanners do i have",
+      "=scanner [found|detected|there|online][?|]",
+      "=can i scan[ here| from this machine|][?|]",
+      "=which scanner can i use",
+      "=got a scanner[?|]",
+      "=does the scanner show up",
+      "=how many scanners are [there|connected]",
+      "=show me the scanners[ pls|]",
+      "=scanners on the network",
+      "=scanners that are plugged in, not the settings",
+      "=which scanners are reachable right now, never mind the config file",
+      "=the scanner devices, not airscan.conf",
+      "=lsit scanners",
+      "=is a scaner plugged in",
+      "=wich scanners are avaliable",
+      "=scanners detcted"
+    ],
+    "get_scanner_config": [
+      "=show scanner config[ pls|]",
+      "=scanner configuration",
+      "=cat /etc/sane.d/airscan.conf",
+      "=airscan config",
+      "=airscan settings[ pls|]",
+      "=is scanner discovery [on|off|enabled][?|]",
+      "=is airscan discovery on",
+      "=scanner discovery on?",
+      "=manual scanners",
+      "=scanners i added manually",
+      "=configured scanners",
+      "=scanner devices in the config",
+      "=show airscan.conf",
+      "=how are my scanners set up",
+      "=whats the scanner discovery setting",
+      "=get scanner config",
+      "=view scanner settings pls",
+      "=scanner discovery status",
+      "=the scanner config file, not the device list",
+      "=what is written in the scanner settings, not what is plugged in",
+      "=is discovery on for scanners, just tell me, dont change it",
+      "=scaner config",
+      "=show scanner confg",
+      "=scanner settigns",
+      "=is scanner discovery enabeld"
+    ],
+    "set_scanner_device": [
+      "=add scanner {name} {address} {protocol}",
+      "=add scanner {name}",
+      "=add scanner",
+      "=add a scanner[ pls|]",
+      "=new scanner {name} at {address}",
+      "=add {protocol} scanner {name} {address}",
+      "=add scanner {address}",
+      "=set scanner {name} to {address} {protocol}",
+      "=update scanner {name}: {address}, {protocol}",
+      "=add network scanner {name} {address} protocol {protocol}",
+      "=add airscan device {name} {address} {protocol}",
+      "=manual scanner {name}, {address}, {protocol}",
+      "+add \"{name}\" as a scanner, url {address}, it speaks {protocol}",
+      "+change the address of the scanner {name} to {address}, still {protocol}",
+      "+put the scanner {name} into airscan with {address} and {protocol}",
+      "+add the {protocol} device {address} to the scanners as {name}",
+      "+enter a scanner by hand: {name}, {address}, {protocol}",
+      "{protocol} scanner at {address}: add it under the name {name}",
+      "the scanner {name} now lives at {address} ({protocol}), update the entry",
+      "{address}, that is my scanner; name it {name}, protocol {protocol}",
+      "the {protocol} scanner {name} needs an entry, add it",
+      "+add a {protocol} scanner at {address}",
+      "+add the scanner {name} at {address}, i don't know the protocol",
+      "+add the scanner {name} at {address} with {protocol} by hand, discovery does not find it",
+      "+add one scanner entry, {name} at {address} over {protocol}, and leave discovery alone",
+      "=add scaner {name} {address} {protocol}",
+      "=add scanner {name} at {address}, protocl {protocol}"
+    ],
+    "remove_scanner_device": [
+      "=remove scanner {name}",
+      "=delete scanner {name}[ pls|]",
+      "=remove {name} scanner",
+      "=forget scanner {name}",
+      "=drop scanner {name}",
+      "=scanner {name} remove[ pls|]",
+      "=get rid of scanner {name}",
+      "=remove scanner",
+      "=delete the {name} scanner",
+      "=uninstall scanner {name}",
+      "=remove airscan device {name}",
+      "=remove \"{name}\" from scanners",
+      "+delete the scanner entry \"{name}\"",
+      "+remove the manual device {name} from airscan.conf",
+      "+unregister {name} as a scanner",
+      "+discard the airscan entry {name}",
+      "{name}? remove it, that scanner was returned",
+      "the scanner called {name} can be deleted from the config",
+      "+remove the scanner i added last week",
+      "+delete my old scanner entry",
+      "+remove only the scanner {name}, leave discovery as it is",
+      "+delete the entry {name} from the scanner config, i don't mean turning discovery off",
+      "=remove scaner {name}",
+      "=delete scanner {name} plz"
+    ],
+    "set_scanner_discovery": [
+      "=airscan discovery {enabled}",
+      "=turn {enabled} scanner discovery",
+      {
+        "t": "=enable scanner discovery[ pls|]",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "=disable scanner discovery[ pls|]",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "=scanners: discovery {enabled}",
+      "=auto detect scanners {enabled}",
+      {
+        "t": "=discovery = enable in airscan.conf",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "=discovery = disable in airscan.conf",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "=stop scanner discovery",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "=scanner autodiscovery {enabled} pls",
+      "=set scanner discovery",
+      {
+        "t": "=no scanner discovery",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "=network scanner discovery {enabled}",
+      {
+        "t": "+let airscan discover scanners on its own",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+make airscan stop discovering scanners",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "+set scanner discovery to {enabled}",
+      {
+        "t": "+have the system look for network scanners by itself, enable that",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "discovery of scanners should be {enabled}",
+      {
+        "t": "i only use my manual scanner, turn the discovery off",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "new scanner in the office, turn discovery back on so it gets found",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "+change whether scanners are discovered automatically",
+      "the scanner discovery setting is wrong, change it",
+      {
+        "t": "+turn discovery on so scanners are found without adding them by hand",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+switch off discovery, but keep my manual scanners",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "+enable scanner discovery, don't just show me the setting",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "=enable scaner discovery",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "=disable scanner discovrey",
+        "plus": {
+          "enabled": false
+        }
+      }
+    ],
+    "get_firewall": [
+      "=show firewall[ pls|]",
+      "=firewall on?",
+      "=is the firewall on or off",
+      "=firewall-cmd --state",
+      "=firewall-cmd --list-ports",
+      "=firewall-cmd --list-services",
+      "=firewall-cmd --get-default-zone",
+      "=firewall-cmd --get-zones",
+      "=list firewall rules[ pls|]",
+      "=show open ports",
+      "=allowed firewall services",
+      "=whats allowed through the firewall",
+      "=is port {other_port} open[?|]",
+      "=is {other_service} [allowed|open|blocked][?|]",
+      "=do i have a firewall[?|]",
+      "=firewall [enabled|active|running|working]?",
+      "=which zone is active",
+      "=current firewall zone",
+      "=firewall config",
+      "=is my firewall [blocking|filtering] anything",
+      "=what is the firewall doing",
+      "=check the firewall[ pls|]",
+      "=view firewall settings",
+      "=is the firewall on, dont change anything",
+      "=show me the firewall as it is, no reload",
+      "=which services are open in {other_zone}, just list them",
+      "=what custom firewall services exist, dont delete any",
+      "=firewal status",
+      "=is the firewall runing",
+      "=show firewall ruels",
+      "=wich ports are open in the firewall"
+    ],
+    "set_default_firewall_zone": [
+      "=set default zone {zone}",
+      "=make {zone} the default zone[ pls|]",
+      "=change default zone to {zone}",
+      "=zone {zone} as default",
+      "=use zone {zone}",
+      "=switch to zone {zone}",
+      "=set default zone",
+      "=change the firewall zone[ pls|]",
+      "=default firewall zone: {zone}",
+      "={zone} as default firewall zone pls",
+      "=set firewall zone to {zone}",
+      "+set the firewall to the {zone} zone by default",
+      "+put the firewall into the \"{zone}\" zone as its default",
+      "+change the default zone from {other_zone} to {zone}",
+      "+make the zone called {zone} the one the firewall uses by default",
+      "i moved networks, the default zone should be {zone} now",
+      "the firewall default zone is {other_zone}, make it {zone}",
+      "{zone} should be the firewall default zone, set it",
+      "+switch the firewall default to a stricter zone",
+      "the firewall uses the wrong default zone, change it",
+      "+set {zone} as the default zone, don't open anything in it",
+      "+change the default zone to {zone}, i'm not asking which one it is",
+      "=set defualt zone {zone}",
+      "=make {zone} the default zoen"
+    ],
+    "add_firewall_service": [
+      "=allow {service} in {zone}",
+      "=allow {service}",
+      "=open {service} in zone {zone}",
+      "=firewall-cmd --zone={zone} --add-service={service}",
+      "=firewall-cmd --add-service={service} --zone={zone} --permanent",
+      "=firewall-cmd --add-service={service}",
+      "=add service {service} to {zone}",
+      "=let {service} through[ pls|]",
+      "=allow {service} through the firewall in {zone}",
+      "=enable {service} in the firewall",
+      "=unblock {service} in {zone}",
+      "=allow service",
+      "=open {service} on the firewall, {zone} zone",
+      "=permit {service} zone {zone}",
+      "+open up {service} for the {zone} zone",
+      "+make the firewall accept {service} in {zone}",
+      "+allow incoming {service} in the zone {zone}",
+      "+add {service} to {zone}, the firewall zone, as an allowed service",
+      "in the {zone} zone, {service} must be reachable: allow it",
+      "zone {zone}, service {service}: let it through the firewall",
+      "{zone} is the zone and {service} the service, allow it there",
+      "+allow {service} for my guests",
+      "the {zone} zone needs one more allowed service",
+      "+let {service} in from outside",
+      "+allow the existing service {service} in the zone {zone}, no new definition needed",
+      "+allow the service {service} in {zone}, by name, not by port number",
+      "+allow {service} in {zone}, not in {other_zone}",
+      "=alow {service} in {zone}",
+      "=allow {service} in zoen {zone} pls"
+    ],
+    "remove_firewall_service": [
+      "=block {service} in {zone}",
+      "=close {service} in zone {zone}",
+      "=remove service {service} from {zone}",
+      "=firewall-cmd --zone={zone} --remove-service={service}",
+      "=block {service}",
+      "=deny {service} in {zone}[ pls|]",
+      "=disable {service} in zone {zone}",
+      "=stop letting {service} through in {zone}",
+      "=close {service}[ pls|]",
+      "=shut {service} in {zone}",
+      "=drop {service} from zone {zone}",
+      "=revoke {service} in {zone}",
+      "=remove {service} from the firewall",
+      "=block service",
+      "+block \"{service}\" in zone \"{zone}\"",
+      "+take {service} out of {zone}, block it in the firewall",
+      "+shut out {service} in the zone {zone}",
+      "+deny incoming {service} in the {zone} zone",
+      "in the {zone} zone, {service} must not be reachable any more: close it",
+      "zone {zone}, service {service}: remove it from the allowed list",
+      "{zone} is the zone and {service} the service, block it there",
+      "{service} is open somewhere in the firewall, close it",
+      "the {zone} zone allows too much, remove a service",
+      "+close {service} in the zone {zone} but keep the service definition",
+      "+block {service} in {zone} only, not in {other_zone}",
+      "+remove {service} from the zone {zone}, the firewall itself stays on",
+      "=block {service} in {zone} plz",
+      "=close {service} in the {zone} zoen",
+      "+block the service {service} in {zone}, by its name, not a port number"
+    ],
+    "add_firewall_port": [
+      "=open {port} in {zone}",
+      "=open port {port}",
+      "=open {port}[ pls|]",
+      "=firewall-cmd --zone={zone} --add-port={port}",
+      "=firewall-cmd --add-port={port} --permanent",
+      "=allow {port} in zone {zone}",
+      "=add port {port} to {zone}",
+      "=open port {port} zone {zone}[ pls|]",
+      "=allow port {port}",
+      "=open a port",
+      "=unblock port {port} in {zone}",
+      {
+        "t": "=open {port_said} in {zone}",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      {
+        "t": "=open {port_said}",
+        "args": {
+          "port": "{port_said}"
+        }
+      },
+      {
+        "t": "=allow {port_said} on the firewall",
+        "args": {
+          "port": "{port_said}"
+        }
+      },
+      "+open \"{port}\" in the \"{zone}\" zone",
+      "+poke a hole for {port} in the zone {zone}",
+      "+make the firewall accept connections on {port} in {zone}",
+      "+expose {port} in the {zone} zone",
+      {
+        "t": "+let {port_said} in, zone {zone}",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      "in the {zone} zone the port {port} has to be reachable, open it",
+      "zone {zone}, port {port}: allow it",
+      {
+        "t": "the game needs {port_said}, open that in {zone}",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      {
+        "t": "{zone} zone, {port_said}: open",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      "the {zone} zone needs another open port",
+      "+open {port} for my server",
+      {
+        "t": "+make {port_said} reachable from outside",
+        "args": {
+          "port": "{port_said}"
+        }
+      },
+      "+open the port {port} itself in {zone}, not a named service",
+      "+open {port} in {zone}, not in {other_zone}",
+      "+open {port} in the zone {zone}, don't create a service for it",
+      "=open prot {port} in {zone}",
+      "=open port {port} in the {zone} zoen"
+    ],
+    "remove_firewall_port": [
+      "=close {port} in {zone}",
+      "=close port {port}",
+      "=block port {port}[ pls|]",
+      "=block {port} in zone {zone}",
+      "=firewall-cmd --zone={zone} --remove-port={port}",
+      "=firewall-cmd --remove-port={port} --permanent",
+      "=remove port {port} from {zone}",
+      "=close port {port} zone {zone}[ pls|]",
+      "=deny {port} in {zone}",
+      "=shut port {port}",
+      "=close a port",
+      {
+        "t": "=close {port_said} in {zone}",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      {
+        "t": "=block {port_said}",
+        "args": {
+          "port": "{port_said}"
+        }
+      },
+      "=drop {port} from {zone}",
+      "+close \"{port}\" in the \"{zone}\" zone",
+      "+plug the hole for {port} in the zone {zone}, close that port",
+      "+remove {port} from the open ports of {zone}",
+      {
+        "t": "+revoke {port_said}, zone {zone}",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      "in the {zone} zone the port {port} should not be reachable, close it",
+      "zone {zone}, port {port}: block it",
+      "the test is over, shut {port} in {zone} again",
+      {
+        "t": "{zone} zone, {port_said}: close",
+        "args": {
+          "zone": "{zone}",
+          "port": "{port_said}"
+        }
+      },
+      "the {zone} zone has a port open that should be closed",
+      "+close {port} again, i opened it earlier",
+      "+close the port {port} in {zone}, the services there stay allowed",
+      "+block {port} in {zone}, not in {other_zone}",
+      "+close only {port} in the zone {zone}, keep the firewall as it is otherwise",
+      "=close prot {port} in {zone}",
+      "=block port {port} in the {zone} zoen"
+    ],
+    "set_firewall_enabled": [
+      "=turn {enabled} firewall",
+      {
+        "t": "=disable firewall[ pls|]",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "=enable firewall[ pls|]",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "=firewall {enabled}",
+      "=switch firewall {enabled}",
+      "=turn the firewall back {enabled}",
+      "=set firewall filtering {enabled}",
+      {
+        "t": "=deactivate firewall",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "=activate firewall",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "=switch the firewall {enabled} pls",
+      "=turn filtering {enabled}",
+      "=switch firewall",
+      {
+        "t": "+turn the firewall back on, i'm done testing",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+switch off the firewall, i need everything to pass",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "+start blocking again, enable the firewall",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "+set filtering to {enabled} on the firewall",
+      {
+        "t": "the firewall should let everything through, turn it off",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "the firewall should be {enabled}, switch it",
+      {
+        "t": "nothing gets filtered right now, turn the firewall on again",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "+change whether the firewall filters",
+      "the firewall is in the wrong state, switch it",
+      {
+        "t": "+turn the firewall off and leave it off, a reload is not what i want",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "+enable the firewall, it was switched off",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+switch the firewall on, don't just tell me its state",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "=disable firewal",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "=enable the firewall agian",
+        "plus": {
+          "enabled": true
+        }
+      }
+    ],
+    "create_firewall_service": [
+      "=create firewall service {service}",
+      "=new firewall service {service} {ports}",
+      "=firewall-cmd --permanent --new-service={service}",
+      "=add custom service {service} with {ports}",
+      "=define service {service}: {ports}",
+      "=create service {service} for {ports} in the firewall",
+      "=new firewall service",
+      "=create a firewall service[ pls|]",
+      "=custom firewall service {service} covering {ports}",
+      "=make firewall service {service}[ pls|]",
+      {
+        "t": "=create service {service} on {port_said}",
+        "args": {
+          "service": "{service}",
+          "ports": [
+            "{port_said}"
+          ]
+        }
+      },
+      "+create \"{service}\" as a firewall service with {ports}",
+      "+set up a firewall service definition named {service} for {ports}",
+      "+add a new service definition to firewalld: {service}, {ports}",
+      {
+        "t": "+create an empty firewall service {service}, no ports yet",
+        "args": {
+          "service": "{service}",
+          "ports": []
+        }
+      },
+      "{service} is my own app on {ports}, make a firewall service for it",
+      "{ports}: that is what my new firewall service {service} should cover, create it",
+      "+bundle {ports} into a new firewall service",
+      "+make a service definition for my app in the firewall",
+      "+define a brand new service called {service} with {ports}, don't open it in any zone yet",
+      "+create the service definition {service}, {ports}; allowing it in a zone comes later",
+      "=create firewall servcie {service}",
+      "=new firewall service {service} with prots {ports}"
+    ],
+    "delete_firewall_service": [
+      "=delete firewall service {service}",
+      "=remove custom service {service}[ pls|]",
+      "=firewall-cmd --permanent --delete-service={service}",
+      "=delete service definition {service}",
+      "=drop firewall service {service}",
+      "=get rid of the firewall service {service}",
+      "=delete firewall service",
+      "=remove my firewall service {service}",
+      "=erase custom firewall service {service}",
+      "=trash the firewall service {service}",
+      "=delete \"{service}\" from the firewall services",
+      "+delete \"{service}\", the firewall service i made",
+      "+destroy the service definition {service} in firewalld",
+      "+remove the firewall service called {service} entirely",
+      "+forget the custom firewall service {service}",
+      "my custom service {service} is obsolete, remove its definition from the firewall",
+      "{service}, my own firewall service: purge it",
+      "+delete the firewall service i created for the game",
+      "+remove my custom service definition",
+      "+delete the definition of my own service {service} altogether, not just from a zone",
+      "+remove the custom service {service} itself from firewalld, every zone included",
+      "=delete firewall servcie {service}",
+      "=remove custom firewall service {service} plz"
+    ],
+    "reload_firewall": [
+      "=reload firewall[ pls|]",
+      "=firewall-cmd --complete-reload",
+      "=firewalld reload pls",
+      "=refresh firewall",
+      "=apply the firewall config",
+      "=reread firewall config",
+      "=can you reload the firewall",
+      "=firewall needs a reload",
+      "=reload firewall now",
+      "=reload the firewall configuration",
+      "=make the firewall reload",
+      "+reload the firewall, i changed a zone file",
+      "+have firewalld reload its permanent config",
+      "+give the firewall a reload",
+      "+kick the firewall so it rereads everything",
+      "the new rules don't seem active, reload the firewall",
+      "+reload the firewall, don't turn it off",
+      "+only reload the firewall rules, change nothing else",
+      "+reload the firewall instead of showing me its state",
+      "=relaod firewall",
+      "=reload the firewall confg",
+      "=reload firewall rulse"
+    ],
+    "get_bluetooth": [
+      "=bluetooth on?",
+      "=show bluetooth[ pls|]",
+      "=bt devices",
+      "=bluetoothctl show",
+      "=bluetoothctl info",
+      "=bluetoothctl paired-devices",
+      "=list bluetooth devices[ pls|]",
+      "=my bluetooth devices",
+      "=bt [working|up|ok]?",
+      "=is the bluetooth [off|turned on|switched on|running][?|]",
+      "=what bluetooth devices do i have",
+      "=connected bluetooth devices",
+      "=is my [mouse|keyboard|headset|speaker|controller] [paired|connected][?|]",
+      "=anything connected on bluetooth",
+      "=bluetooth adapter [state|status|info]",
+      "=do i have bluetooth[?|]",
+      "=bluetooth [enabled|working|active]?",
+      "=check bluetooth[ pls|]",
+      "=bt on or off",
+      "=saved bluetooth devices",
+      "=bluetooth devices i already paired, dont scan",
+      "=just the bluetooth state, no discovery",
+      "=is bluetooth on, dont switch it",
+      "=which devices does bluetooth remember, without searching for new ones",
+      "=bluetoth status",
+      "=is the bluetooth truned on",
+      "=show my bluetooth devcies",
+      "=wich devices are paired on bluetooth"
+    ],
+    "set_bluetooth_power": [
+      "=turn {on} bluetooth",
+      "=switch bluetooth {on}",
+      "=bluetoothctl power {on}",
+      {
+        "t": "=rfkill block bluetooth",
+        "plus": {
+          "on": false
+        }
+      },
+      {
+        "t": "=rfkill unblock bluetooth",
+        "plus": {
+          "on": true
+        }
+      },
+      "=turn bt {on}",
+      {
+        "t": "=disable bt",
+        "plus": {
+          "on": false
+        }
+      },
+      {
+        "t": "=enable bt",
+        "plus": {
+          "on": true
+        }
+      },
+      "=bluetooth power {on}",
+      "=turn {on} the bluetooth[ pls|]",
+      "=bluetooth {on} now",
+      "=power {on} bluetooth",
+      "=switch {on} bt pls",
+      "=bluetooth back {on}",
+      "=switch bluetooth",
+      {
+        "t": "+turn the bluetooth back on",
+        "plus": {
+          "on": true
+        }
+      },
+      {
+        "t": "+shut bluetooth off",
+        "plus": {
+          "on": false
+        }
+      },
+      {
+        "t": "+get bluetooth going, switch the adapter on",
+        "plus": {
+          "on": true
+        }
+      },
+      "+set the bluetooth adapter power to {on}",
+      {
+        "t": "+turn on bluetooth so i can pair something",
+        "plus": {
+          "on": true
+        }
+      },
+      {
+        "t": "i don't need bluetooth right now, turn it off",
+        "plus": {
+          "on": false
+        }
+      },
+      "the bluetooth should be {on}, switch it",
+      {
+        "t": "my mouse won't work without it, enable bluetooth",
+        "plus": {
+          "on": true
+        }
+      },
+      "+flip the bluetooth adapter",
+      {
+        "t": "+turn off the whole bluetooth adapter, not just one device",
+        "plus": {
+          "on": false
+        }
+      },
+      {
+        "t": "+switch bluetooth on, i'll connect things later",
+        "plus": {
+          "on": true
+        }
+      },
+      {
+        "t": "+turn bluetooth on, don't just check it",
+        "plus": {
+          "on": true
+        }
+      },
+      {
+        "t": "=enable bluetoth",
+        "plus": {
+          "on": true
+        }
+      },
+      {
+        "t": "=trun off bluetooth",
+        "plus": {
+          "on": false
+        }
+      },
+      "=swich bluetooth {on}"
+    ],
+    "scan_bluetooth": [
+      "=scan bluetooth[ pls|]",
+      "=bluetoothctl scan on",
+      "=hcitool scan",
+      "=find bluetooth devices[ pls|]",
+      "=search bluetooth devices",
+      "=bluetooth search",
+      "=bluetooth discovery",
+      "=nearby bluetooth devices",
+      "=scan bt",
+      "=scan for my [headphones|speaker|mouse|keyboard|controller]",
+      "=find my new [headset|earbuds|speaker]",
+      "=any bluetooth devices nearby[?|]",
+      "=what can i pair with[?|]",
+      "=new bluetooth devices?",
+      "=rescan bt",
+      "=scan again for bluetooth",
+      "=see whats around on bluetooth",
+      "=devices in range, bluetooth",
+      "=is my [speaker|headset|phone] visible on bluetooth, scan",
+      "=not the paired ones, scan for new bluetooth devices",
+      "=bluetooth devices that are not paired yet, search for them",
+      "=i dont know the address yet, scan for bluetooth devices first",
+      "=do a new search on bluetooth, the known list is not enough",
+      "=scan bluetoth",
+      "=serach for nearby bluetooth devices",
+      "=scna for bluetooth headphones",
+      "=find bluetooth devices nerby"
+    ],
+    "bluetooth_action": [
+      "={op} {address}[ pls|]",
+      "={op} device {address}",
+      "=bt {op} {address}",
+      "={address} {op}",
+      "=bluetoothctl {op} {address}",
+      {
+        "t": "=unpair {address}",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "=bluetoothctl remove {address}",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "=pair a device",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "=pair my [headphones|mouse|keyboard|speaker]",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "=connect my [headphones|headset|speaker|earbuds]",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "=disconnect my [headphones|headset|speaker]",
+        "plus": {
+          "op": "disconnect"
+        }
+      },
+      {
+        "t": "=unpair my [mouse|keyboard|headset]",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "=pair with {address}",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "+pair this machine with {address}",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "+connect to \"{address}\", my headset",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "+drop the bluetooth connection to {address} but keep it paired",
+        "plus": {
+          "op": "disconnect"
+        }
+      },
+      {
+        "t": "+remove {address} from my paired devices",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "+get rid of the pairing for {address}",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "+make {address} a trusted device",
+        "plus": {
+          "op": "trust"
+        }
+      },
+      {
+        "t": "+take the trust away from {address}",
+        "plus": {
+          "op": "untrust"
+        }
+      },
+      {
+        "t": "+reconnect {address}",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "{address} is my speaker, connect to it",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "the device {address}: pair it",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "+set up my new mouse, it shows as {address}, pair it",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "my keyboard {address} lost its link, connect it again",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "{address}, the old headset, should be forgotten",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "+forget the bluetooth keyboard i no longer own",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "+trust the controller i paired yesterday",
+        "plus": {
+          "op": "trust"
+        }
+      },
+      {
+        "t": "+disconnect {address} for now, don't forget it",
+        "plus": {
+          "op": "disconnect"
+        }
+      },
+      {
+        "t": "+forget {address} completely, disconnecting is not enough",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "+unpair {address}, i mean delete the pairing",
+        "plus": {
+          "op": "forget"
+        }
+      },
+      {
+        "t": "+just end the connection to {address}, the pairing stays",
+        "plus": {
+          "op": "disconnect"
+        }
+      },
+      {
+        "t": "{address} is new and was never paired, pair it",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "{address} is paired already, just connect it",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "+disconnect only {address}, leave bluetooth itself on",
+        "plus": {
+          "op": "disconnect"
+        }
+      },
+      {
+        "t": "=pair {address} plese",
+        "plus": {
+          "op": "pair"
+        }
+      },
+      {
+        "t": "=conect {address}",
+        "plus": {
+          "op": "connect"
+        }
+      },
+      {
+        "t": "=dissconnect {address}",
+        "plus": {
+          "op": "disconnect"
+        }
+      }
+    ],
+    "get_network": [
+      "=wifi on?",
+      "=wifi status[ pls|]",
+      "=show network[ pls|]",
+      "=show wifi",
+      "=list wifi",
+      "=nmcli device status",
+      "=nmcli dev wifi list",
+      "=nmcli connection show",
+      "=ip a",
+      "=ip addr show",
+      "=ifconfig",
+      "=iwconfig",
+      "=my ip[ pls|]",
+      "=show ip",
+      "=what ip do i have",
+      "=is wifi [off|enabled|connected][?|]",
+      "=am i connected[?|]",
+      "=do i have internet[?|]",
+      "=which wifi am i on",
+      "=what wifi am i connected to",
+      "=available wifi[ networks|]",
+      "=wifi list pls",
+      "=scan wifi",
+      "=network interfaces",
+      "=is ethernet [connected|plugged in|up][?|]",
+      "=is the vpn [up|on|connected|active][?|]",
+      "=show my network settings",
+      "=saved wifi networks",
+      "=known networks",
+      "=connection status[ pls|]",
+      "=online?",
+      "=is {other_ssid} in range[?|]",
+      "=can you see the wifi {other_ssid}",
+      "=is {other_connection} active[?|]",
+      "=is the wifi on, just checking",
+      "=dont change anything, just show the wifi state",
+      "=which connections are saved, dont forget any",
+      "=is [wlan0|eth0|enp3s0] connected, dont touch it",
+      "=wifi staus",
+      "=show netwrok",
+      "=am i conected to wifi",
+      "=wich wifi networks are avaliable",
+      "=is the internet workng"
+    ],
+    "set_wifi_enabled": [
+      {
+        "t": "=turn on wifi",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "=switch wifi {enabled}",
+      "=nmcli radio wifi {enabled}",
+      {
+        "t": "=rfkill block wifi",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "=rfkill unblock wifi",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "=turn wi-fi {enabled}",
+      "=wireless {enabled}",
+      "=wlan {enabled}",
+      "=wifi back {enabled}",
+      "=set wifi {enabled}",
+      {
+        "t": "=turn on my wifi[ pls|]",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "=switch {enabled} the wireless",
+      "=wifi radio {enabled}",
+      "=toggle wifi",
+      "=switch wifi",
+      {
+        "t": "+turn my wifi back on",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+shut the wifi off",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "+cut the wifi, i want to work offline",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "+set the wifi radio to {enabled}",
+      {
+        "t": "+get the wireless going again, enable it",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+turn the wi-fi off to save battery",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "wifi is off and i need it, turn it on",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "the wifi should be {enabled}, switch it",
+      {
+        "t": "+turn the wifi radio off completely, not just disconnect",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "+switch wifi on, don't connect to anything yet",
+        "plus": {
+          "enabled": true
+        }
+      },
+      {
+        "t": "+turn wifi off, don't forget my saved networks",
+        "plus": {
+          "enabled": false
+        }
+      },
+      {
+        "t": "+enable wifi, don't just tell me whether it is on",
+        "plus": {
+          "enabled": true
+        }
+      },
+      "=trun wifi {enabled}",
+      {
+        "t": "=disable wfii",
+        "plus": {
+          "enabled": false
+        }
+      },
+      "=swich wifi {enabled} plz"
+    ],
+    "connect_wifi": [
+      "=join {ssid}[ pls|]",
+      "=connect to {ssid}",
+      "=wifi connect {ssid}",
+      "=nmcli device wifi connect {ssid}",
+      "=nmcli dev wifi connect {ssid} password {password}",
+      "=connect to {ssid} with {password}",
+      "=join wifi {ssid} {password}",
+      "=iwctl station wlan0 connect {ssid}",
+      "=connect wifi",
+      "=join a wifi[ pls|]",
+      "=wifi {ssid} pass {password}",
+      "=get on {ssid}",
+      "=use wifi {ssid}",
+      "=connect {ssid} wifi pls",
+      "=switch to wifi {ssid}",
+      "+connect to the network {ssid}, wifi, key {password}",
+      "+join {ssid} on wifi; the passphrase is {password}",
+      "+put me on the wifi {ssid} ({password})",
+      "+connect this machine to {ssid} over wifi using {password}",
+      "+sign in to the wireless network {ssid} with {password}",
+      "the wifi is called {ssid}, password {password}, get me on it",
+      "{ssid} is my home wifi, connect to it with {password}",
+      "{password} gets you onto {ssid}, join that wifi",
+      "+connect to {ssid}, i'll give you the password after",
+      "+join the wifi, the key is {password}",
+      "+connect to the hotel wifi",
+      "+join the wifi network named {ssid}, a new one, password {password}",
+      "+connect to the wifi {ssid} with {password}, it is not a saved profile yet",
+      "+connect to {ssid}, not {other_ssid}, the wifi key is {password}",
+      "=conect to wifi {ssid} with {password}",
+      "=join wfii {ssid}"
+    ],
+    "connect_network": [
+      "=connect {device}",
+      "=nmcli dev connect {device}",
+      "=ifup {device}",
+      "=ip link set {device} up",
+      "={device} up",
+      "=bring up {device}[ pls|]",
+      "=connect device {device}",
+      "=connect interface {device} pls",
+      "=connect a network interface",
+      "=reconnect {device}",
+      "=get {device} up",
+      "=turn on {device}",
+      "=connect {device} now",
+      "={device} online pls",
+      "+connect \"{device}\" again",
+      "+put the interface {device} back on the network",
+      "+make {device} connect",
+      "+switch the interface {device} on, connect it",
+      "+reconnect the network card {device}",
+      "{device} is down, bring it up",
+      "the adapter {device} should go online, connect it",
+      "+connect my usb network adapter",
+      "+bring the wired interface up",
+      "+connect the device {device}, not a saved profile",
+      "+connect the device {device}, no wifi name involved",
+      "+bring up {device}, leave {other_device} down",
+      "=conect {device}",
+      "=bring up {device} plese"
+    ],
+    "disconnect_network": [
+      "=disconnect {device}",
+      "=nmcli dev disconnect {device}",
+      "=ifdown {device}",
+      "=ip link set {device} down",
+      "={device} down",
+      "=bring down {device}[ pls|]",
+      "=disconnect device {device}",
+      "=disconnect interface {device} pls",
+      "=put {device} offline",
+      "=disconnect a network interface",
+      "=turn off {device}",
+      "=disconnect {device} now",
+      "={device} offline pls",
+      "=unplug {device}",
+      "+disconnect \"{device}\" for a moment",
+      "+pull the interface {device} off the network",
+      "+make {device} drop its connection",
+      "+switch the interface {device} off, disconnect it",
+      "+end the connection of the network card {device}",
+      "{device} should not be connected right now, disconnect it",
+      "the adapter {device} should go offline, disconnect it",
+      "+disconnect my usb network adapter",
+      "+take the wireless card off the network",
+      "+disconnect {device} but keep its saved connection",
+      "+disconnect {device} only, leave the wifi radio on",
+      "+bring down {device}, leave {other_device} up",
+      "=dissconnect {device}",
+      "=disconect interface {device}"
+    ],
+    "forget_network": [
+      "=forget {connection}",
+      "=forget wifi {connection}",
+      "=forget network {connection}[ pls|]",
+      "=delete connection {connection}",
+      "=nmcli con delete {connection}",
+      "=nmcli connection delete id {connection}",
+      "=remove wifi {connection}",
+      "=remove saved network {connection}",
+      "=delete wifi profile {connection}",
+      "=forget this wifi",
+      "=forget a network[ pls|]",
+      "=delete saved wifi",
+      "=get rid of the wifi {connection}",
+      "=wipe connection profile {connection}",
+      "+forget {connection}, i don't want it saved",
+      "+remove {connection} from my saved networks",
+      "+delete the connection named {connection} from networkmanager",
+      "+make the computer forget the network {connection}",
+      "+purge the saved profile {connection}",
+      "+stop remembering {connection}, forget that network",
+      "{connection} is saved but i never use it, delete it",
+      "the profile {connection} can go, erase it",
+      "+forget the wifi from the airport",
+      "+delete that old vpn profile",
+      "+forget the profile {connection} for good, disconnecting is not enough",
+      "+delete the saved connection {connection}, don't just take it down",
+      "+forget {connection}, keep {other_connection}",
+      "=forget netwrok {connection}",
+      "=delete wifi profle {connection}"
+    ],
+    "set_network_connection": [
+      {
+        "t": "=nmcli con up {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=nmcli con down {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "=bring up {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=bring down {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "=activate {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=deactivate {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      "=connection {connection} {up}",
+      {
+        "t": "=start vpn {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=stop vpn {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "=enable connection {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=disable connection {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "=connect vpn {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=disconnect vpn {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "=use profile {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=activate a connection",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=vpn on",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=vpn off",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+turn the vpn {connection} on",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "+turn the vpn {connection} off",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+start the connection profile {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "+shut down the connection profile {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+enable my saved connection {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      "+set the connection {connection} {up}",
+      {
+        "t": "the profile {connection} should come up now",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "the profile {connection} should go down now",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "i'm leaving the office network, deactivate {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+turn on my vpn",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "+take my work connection down",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+bring up the saved profile {connection}, it is already configured",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "+activate the profile {connection}, not a device",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "+take the profile {connection} down but don't delete it",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+disable my saved connection {connection} without deleting it",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "=activate conection {connection}",
+        "plus": {
+          "up": true
+        }
+      },
+      {
+        "t": "=deactivate the profle {connection}",
+        "plus": {
+          "up": false
+        }
+      },
+      {
+        "t": "+bring {connection} up as it is, don't change its ip settings",
+        "plus": {
+          "up": true
+        }
+      }
+    ],
+    "set_network_ipv4": [
+      {
+        "t": "=set {connection} to dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=set {connection} dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=put {connection} on dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=make {connection} dhcp[ pls|]",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=switch {connection} to dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=set dhcp on {connection}",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=reset {connection} to dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=set static ip {addresses} on {connection}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "=static ip {addresses} for {connection}, set it",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "=change {connection} to static {addresses}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "=set {connection} static {addresses} gw {gateway} dns {dns}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "gateway": "{gateway}",
+          "dns": "{dns}"
+        }
+      },
+      {
+        "t": "=give {connection} static ip {addresses}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "=assign {addresses} to {connection}, static",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "=set static ip",
+        "args": {
+          "method": "static"
+        }
+      },
+      {
+        "t": "=set dhcp",
+        "args": {
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=configure ipv4 for {connection}",
+        "args": {
+          "connection": "{connection}"
+        }
+      },
+      {
+        "t": "=set ip address",
+        "args": {}
+      },
+      {
+        "t": "+set the connection {connection} to a static address: {addresses}, gateway {gateway}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "gateway": "{gateway}"
+        }
+      },
+      {
+        "t": "+make {connection} static with {addresses}, dns {dns}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "dns": "{dns}"
+        }
+      },
+      {
+        "t": "+switch {connection} from dhcp to static, {addresses}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "+switch {connection} from static to dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "+give {connection} a fixed address, static {addresses}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "+configure {connection} for automatic addresses, dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "+update {connection}: static ip {addresses}, dns {dns}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "dns": "{dns}"
+        }
+      },
+      {
+        "t": "{connection}: change ipv4 to static, address {addresses}, gateway {gateway}, dns {dns}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "gateway": "{gateway}",
+          "dns": "{dns}"
+        }
+      },
+      {
+        "t": "+put the address {addresses} on {connection}, static, router at {gateway}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "gateway": "{gateway}"
+        }
+      },
+      {
+        "t": "the address of {connection} should come from the router again, set it to dhcp",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "{addresses} is the address i want on {connection}, static, set it",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "+set {connection} static; the ip is {addresses} and the gateway {gateway}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "gateway": "{gateway}"
+        }
+      },
+      {
+        "t": "gateway {gateway}, address {addresses}, dns {dns}: set {connection} to static with these",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "gateway": "{gateway}",
+          "dns": "{dns}"
+        }
+      },
+      {
+        "t": "dns {dns} and the static address {addresses}, both on {connection}, set them",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}",
+          "dns": "{dns}"
+        }
+      },
+      {
+        "t": "my connection needs a fixed ip, static {addresses}, set it",
+        "args": {
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      },
+      {
+        "t": "{connection} has the wrong ip setup, change it",
+        "args": {
+          "connection": "{connection}"
+        }
+      },
+      {
+        "t": "+switch my wired connection back to dhcp",
+        "args": {
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "+set {connection} to dhcp, don't take it down",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "+change only the ipv4 method of {connection} to dhcp, keep the profile",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=set {connection} to dhcp plz",
+        "args": {
+          "connection": "{connection}",
+          "method": "dhcp"
+        }
+      },
+      {
+        "t": "=set static ip {addresses} on the conection {connection}",
+        "args": {
+          "connection": "{connection}",
+          "method": "static",
+          "addresses": "{addresses}"
+        }
+      }
+    ]
+  },
+  "unserved": {
+    "network": [
+      "+show the wifi password of {ssid}",
+      "+rename this computer on the network to [studio|laptop2]",
+      "+edit /etc/hosts and add an entry for [nas|mediabox]",
+      "+download https://example.org/file.iso",
+      "+open the router admin page",
+      "+restart the router",
+      "+set a data limit for the connection {connection}",
+      "+make {connection} connect automatically at boot",
+      "+stop {connection} from connecting automatically",
+      "+set the priority of the wifi {ssid} above {other_ssid}",
+      "+create a new vpn connection to [vpn.example.org|10.8.0.1]",
+      "+disable ipv6 on {connection}",
+      "+flush the dns cache",
+      "+turn on mobile data roaming",
+      "+show the qr code for the wifi {ssid}",
+      "+ssh into [192.168.1.20|my server]",
+      "+set the dns search domain to [lan|example.org]",
+      "+list the devices connected to my hotspot",
+      "+add a static route to 10.9.0.0/24 via 192.168.1.254",
+      "+limit the upload speed on [eth0|wlan0]",
+      "=speedtest-cli",
+      "=traceroute [example.org|1.1.1.1]",
+      "=curl ifconfig.me",
+      "+show the wifi signal history of the last hour"
+    ],
+    "firewall": [
+      "+open {port} for ten minutes only, then close it by itself",
+      "+show which program is listening on {port}",
+      "+add the source 192.168.7.0/24 to the zone {zone}",
+      "+show how many packets the firewall dropped today",
+      "+allow outgoing traffic only to port 443",
+      "+block outgoing connections of [firefox|steam]",
+      "+drop everything coming from the host [203.0.113.5|198.51.100.23]",
+      "+switch the firewall backend to iptables",
+      "+test whether {port} is reachable from the internet",
+      "+open {port} only for the address 192.168.1.10",
+      "+undo my last firewall change",
+      "+restore the firewall to factory defaults",
+      "+schedule the firewall to turn on at night",
+      "+lock down the firewall so no program can change it",
+      "+add a direct iptables rule",
+      "+set up port knocking for ssh",
+      "+scan my machine for open ports with nmap",
+      "+set up fail2ban for ssh",
+      "+allow the application [steam|syncthing-gtk] through the firewall by its program path",
+      "+change the description of the zone {zone}",
+      "+turn on the firewall only for the wifi interface",
+      "+notify me when the firewall blocks something"
+    ],
+    "bluetooth": [
+      "+switch my headphones to the headset microphone profile",
+      "+play music on the bluetooth speaker",
+      "+set the bluetooth discoverable timeout to [2|5] minutes",
+      "+block a bluetooth device so it can never connect",
+      "+receive a file over bluetooth",
+      "+sync my phone contacts over bluetooth",
+      "+use my phone as a bluetooth keyboard",
+      "+show which bluetooth codec is in use",
+      "+set the speed of my bluetooth mouse",
+      "+make the bluetooth connection more stable",
+      "+answer the call on my bluetooth headset",
+      "+turn on low latency mode for my earbuds",
+      "+list the bluetooth services my phone offers",
+      "+reset the bluetooth adapter to factory settings",
+      "+pause the music on my bluetooth headphones",
+      "+choose which bluetooth adapter to use, i have two",
+      "+find my lost earbuds by making them beep",
+      "+set the microphone of my bluetooth headset as the default input",
+      "+mute the bluetooth speaker",
+      "+allow my bluetooth keyboard to wake the computer from sleep"
+    ],
+    "printers": [
+      "+scan a page with the printer {printer}",
+      "+order new cartridges for {printer}",
+      "+print my boarding pass",
+      "+show the jobs {printer} finished last week",
+      "+fax this document with {printer}",
+      "+copy this page on {printer}",
+      "+change the location text of the printer {printer}",
+      "+set who is allowed to print on {printer}",
+      "+show the cups web page",
+      "+schedule {printer} to pause every night",
+      "+resume only job [12|48] on {printer}",
+      "+change the order of the jobs in the queue of {printer}",
+      "+email me when {printer} runs out of paper",
+      "+power off the printer {printer}",
+      "+duplicate the printer {printer} under a second name",
+      "+calibrate the colours of {printer}",
+      "+print this web page as a pdf",
+      "+wake {printer} from sleep mode",
+      "=lp [report.pdf|notes.txt]",
+      "=lp -d {printer} [notes.txt|photo.png]"
+    ],
+    "scanners": [
+      "=scanimage > page.pnm",
+      "=simple-scan",
+      "+share the scanner with other computers on the network",
+      "+show the last ten scans",
+      "+delete the scans from yesterday",
+      "+turn the scanner lamp off",
+      "+set the brightness of the scan",
+      "+scan straight to the printer {printer}, make a copy",
+      "+merge my scanned pages into one pdf",
+      "+rotate the scanned image",
+      "+crop the scan to the document edges",
+      "+add a usb scanner to the sane config by vendor and product id",
+      "+block the scanner at [192.168.1.80|10.0.0.44] so it is never discovered",
+      "+change the protocol timeout for network scanners",
+      "+tell me the maximum resolution of my scanner",
+      "+make a photocopy",
+      "+scan a qr code with the webcam",
+      "+scan the network for open ports",
+      "+scan my disk for viruses",
+      "+set which button on the scanner starts a scan",
+      "+show how many pages the scanner has scanned",
+      "+update the scanner firmware",
+      "+fax the scanned page"
+    ]
+  }
+}

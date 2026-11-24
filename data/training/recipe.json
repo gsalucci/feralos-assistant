@@ -470,6 +470,16 @@
       "community",
       "local"
     ],
+    "short_app": [
+      "vlc",
+      "gimp",
+      "steam",
+      "spotify",
+      "discord",
+      "krita",
+      "telegram",
+      "obs"
+    ],
     "app_id": [
       "org.mozilla.firefox",
       "org.gimp.GIMP",

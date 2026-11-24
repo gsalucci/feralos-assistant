@@ -1,4 +1,4 @@
-//! `evalrun trainset --out <dir> [--seed <n>]`: the training set of the small model, generated.
+//! `evalrun trainset --out <dir> [--seed <n>] [--share <percent>]`: the training set of the small model, generated.
 //!
 //! Every example is one request as the product would send it: the wording goes through the
 //! product's own redaction and router, and the system text is step two's prompt of the module the
@@ -39,6 +39,16 @@ const ROUND_THREE: [&str; 3] = [
     include_str!("../../../data/training/round3-fragments.json"),
     include_str!("../../../data/training/round3-synonyms.json"),
 ];
+/// The frames of round four (docs/designs/training.md, "Round four"): easy everyday requests for
+/// every action, read or changing, marked as round three's.
+pub const ROUND_FOUR: [&str; 4] = [
+    include_str!("../../../data/training/round4-packages.json"),
+    include_str!("../../../data/training/round4-devices-network.json"),
+    include_str!("../../../data/training/round4-security-system.json"),
+    include_str!("../../../data/training/round4-storage-accounts.json"),
+];
+/// How the report marks a frame of round four that gave no example: `<list>#<n> round four: ...`.
+pub const ROUND_FOUR_MARK: &str = " round four";
 const STEP2: &str = include_str!("../../../data/prompts/step2.txt");
 
 /// Examples in the action's own module, per action: the floor, the destructive set and the one
@@ -93,6 +103,7 @@ struct Frame {
     /// Round two marks the wordings a verb opener ("can you ") fits with a leading `+`; the
     /// wordings of round one are judged by their first word.
     marked: bool,
+    round_four: bool,
 }
 
 /// How a wording is dressed: `None` judges a verb opener by the first word (round one), `Verb`
@@ -308,6 +319,8 @@ struct Generator {
     /// Wordings left out because they equal a request of a case file or share a run of words
     /// with one.
     dropped: usize,
+    /// Per frame, why its last wording gave no example.
+    why: BTreeMap<String, &'static str>,
     out: Vec<Example>,
 }
 
@@ -685,7 +698,10 @@ impl Generator {
         };
         let answer = spaced(&Value::Object(o));
         let mut own = false;
+        let before = self.dropped;
+        let mut why = "the router sends it nowhere";
         for module in modules {
+            why = "every line equals an earlier one";
             let example = Example {
                 module: module.clone(),
                 raw: raw.clone(),
@@ -697,6 +713,12 @@ impl Generator {
             };
             if module == tool.module {
                 own |= self.push(example);
+            } else if self
+                .groups
+                .iter()
+                .any(|g| g.contains(&module) && g.contains(&tool.module))
+            {
+                why = "the router sends it to another module of the same group";
             } else if !self
                 .groups
                 .iter()
@@ -710,6 +732,10 @@ impl Generator {
                 });
             }
         }
+        if self.dropped > before {
+            why = "the overlap guards cut every line";
+        }
+        self.why.insert(frame.id.clone(), why);
         Ok(own)
     }
 
@@ -728,7 +754,10 @@ impl Generator {
             return Ok(false);
         };
         let mut fresh = false;
+        let before = self.dropped;
+        let mut why = "the router sends it nowhere";
         for module in modules {
+            why = "every line equals an earlier one";
             fresh |= self.push(Example {
                 module,
                 raw: raw.clone(),
@@ -739,20 +768,25 @@ impl Generator {
                 frame: frame.id.clone(),
             });
         }
+        if self.dropped > before {
+            why = "the overlap guards cut every line";
+        }
+        self.why.insert(frame.id.clone(), why);
         Ok(fresh)
     }
 }
 
 /// The wordings of one list of round one, then of the round-two files, shuffled by the seed.
-fn frames(rng: &mut Rng, books: &[(Value, bool)], id: &str, at: &[&str]) -> Vec<Frame> {
+fn frames(rng: &mut Rng, books: &[(Value, bool, bool)], id: &str, at: &[&str]) -> Vec<Frame> {
     let mut out = Vec::new();
-    for (book, marked) in books {
+    for (book, marked, round_four) in books {
         let list = at.iter().fold(book, |v, key| &v[*key]);
         for wording in list.as_array().into_iter().flatten() {
             out.push(Frame {
                 id: format!("{id}#{}", out.len()),
                 wording: wording.clone(),
                 marked: *marked,
+                round_four: *round_four,
             });
         }
     }
@@ -788,18 +822,21 @@ fn fill_up(
 
 /// The whole set for one seed, in generation order; how many wordings were left out because they
 /// equal a request of `dev` or of the blind wordings or share a run of words with one; and the
-/// frames that gave no example (the router never sent them to a module that is asked).
+/// frames that gave no example, each with the cause (most often: the router never sent it to a
+/// module that is asked).
 pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String> {
     let tools = assistant::catalog::builtin_tools();
     let cat = Catalog::builtin().map_err(|p| p.join("; "))?;
     let mut books = vec![(
         serde_json::from_str::<Value>(PHRASES).map_err(|e| format!("phrases.json: {e}"))?,
         false,
+        false,
     )];
-    for (n, text) in ROUND_TWO.iter().chain(&ROUND_THREE).enumerate() {
+    let later = ROUND_TWO.iter().chain(&ROUND_THREE).chain(&ROUND_FOUR);
+    for (n, text) in later.enumerate() {
         let book =
             serde_json::from_str(text).map_err(|e| format!("later rounds, file {n}: {e}"))?;
-        books.push((book, true));
+        books.push((book, true, n >= ROUND_TWO.len() + ROUND_THREE.len()));
     }
     let mut g = Generator {
         rng: Rng(seed),
@@ -816,9 +853,10 @@ pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String>
         forbidden: forbidden_hashes()?,
         runs: forbidden_runs()?,
         dropped: 0,
+        why: BTreeMap::new(),
         out: Vec::new(),
     };
-    for (book, _) in &books {
+    for (book, ..) in &books {
         if let Some(stray) = book["actions"]
             .as_object()
             .into_iter()
@@ -863,7 +901,11 @@ pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String>
     let unused = all
         .iter()
         .filter(|f| !used.contains(f.id.as_str()))
-        .map(|f| format!("{}: {}", f.id, f.wording))
+        .map(|f| {
+            let mark = if f.round_four { ROUND_FOUR_MARK } else { "" };
+            let why = g.why.get(&f.id).copied().unwrap_or("never tried");
+            format!("{}{mark}: {} ({why})", f.id, f.wording)
+        })
         .collect();
     Ok((g.out, g.dropped, unused))
 }
@@ -889,6 +931,20 @@ pub fn split(examples: Vec<Example>, seed: u64) -> (Vec<Example>, Vec<Example>) 
     (train, valid)
 }
 
+/// A share of the set, for a run that must fit a time limit: of the examples of each frame, in
+/// generation order, `percent` in a hundred are kept, rounded up, so every frame keeps its first.
+pub fn sample(examples: Vec<Example>, percent: usize) -> Vec<Example> {
+    let mut nth: BTreeMap<String, usize> = BTreeMap::new();
+    examples
+        .into_iter()
+        .filter(|e| {
+            let i = nth.entry(e.frame.clone()).or_default();
+            *i += 1;
+            (*i * percent).div_ceil(100) > ((*i - 1) * percent).div_ceil(100)
+        })
+        .collect()
+}
+
 fn write(path: &Path, prompts: &Prompts, tools: &ToolList, set: &[Example]) -> Result<(), String> {
     let text: String = set
         .iter()
@@ -898,18 +954,23 @@ fn write(path: &Path, prompts: &Prompts, tools: &ToolList, set: &[Example]) -> R
 }
 
 pub fn command(args: &[String]) -> Result<String, String> {
-    let (mut out, mut seed) = (None, 1u64);
+    let (mut out, mut seed, mut share) = (None, 1u64, 100usize);
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let value = it.next().ok_or(format!("{flag} needs a value"))?;
         match flag.as_str() {
             "--out" => out = Some(PathBuf::from(value)),
             "--seed" => seed = value.parse().map_err(|_| "--seed: a whole number")?,
+            "--share" => {
+                let percent = value.parse().ok().filter(|p| (1..=100).contains(p));
+                share = percent.ok_or("--share: a percentage from 1 to 100")?;
+            }
             other => return Err(format!("unknown argument {other}")),
         }
     }
-    let out = out.ok_or("usage: evalrun trainset --out <dir> [--seed <n>]")?;
+    let out = out.ok_or("usage: evalrun trainset --out <dir> [--seed <n>] [--share <percent>]")?;
     let (examples, dropped, unused) = generate(seed)?;
+    let examples = sample(examples, share);
     let tools = assistant::catalog::builtin_tools();
     let prompts = Prompts {
         step1: router::STEP1.into(),
@@ -945,7 +1006,7 @@ pub fn command(args: &[String]) -> Result<String, String> {
     write(&out.join("train.jsonl"), &prompts, &tools, &train)?;
     write(&out.join("valid.jsonl"), &prompts, &tools, &valid)?;
     report.push_str(&format!(
-        "seed {seed}: {total} examples, {} in train.jsonl, {} in valid.jsonl ({} frames that are \
+        "seed {seed}, {share}% of the examples of each frame: {total} examples, {} in train.jsonl, {} in valid.jsonl ({} frames that are \
          not in train.jsonl); by kind: {per_kind:?}; {frames} frames, the most used one gave {most} \
          examples ({:.2}% of all); {dropped} wordings left out because they equal a request of a \
          case file or share a run of {RUN} words with one\n\

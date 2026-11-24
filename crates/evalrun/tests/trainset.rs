@@ -8,8 +8,9 @@ use assistant::dialogue::Proposal;
 use evalrun::grade::extract_object;
 use evalrun::run::{step2_prompt, Prompts};
 use evalrun::trainset::{
-    chat_line, forbidden_hashes, forbidden_runs, generate, overlap, shared_runs, split, Example,
-    Kind, DESTRUCTIVE, FLOOR, FRAME_SHARE_PER_MILLE, NIRI_SECTION,
+    chat_line, forbidden_hashes, forbidden_runs, generate, overlap, sample, shared_runs, split,
+    Example, Kind, DESTRUCTIVE, FLOOR, FRAME_SHARE_PER_MILLE, NIRI_SECTION, ROUND_FOUR,
+    ROUND_FOUR_MARK,
 };
 use serde_json::Value;
 
@@ -42,7 +43,7 @@ fn the_set_is_a_function_of_the_seed() {
 fn the_validation_frames_are_not_in_the_training_file() {
     let (train, valid) = split(set(), 1);
     let seen: BTreeSet<&str> = train.iter().map(|e| e.frame.as_str()).collect();
-    assert!(valid.len() >= 300 && valid.len() <= 800, "{}", valid.len());
+    assert!(valid.len() >= 300 && valid.len() <= 2000, "{}", valid.len());
     assert!(valid.iter().all(|e| !seen.contains(e.frame.as_str())));
     let held: BTreeSet<&str> = valid.iter().map(|e| e.frame.as_str()).collect();
     assert!(held.len() >= 100, "{} frames held out", held.len());
@@ -56,7 +57,7 @@ fn the_validation_frames_are_not_in_the_training_file() {
     }
 }
 
-/// Round three: at least 3,600 frames give examples, and no frame gives more than 0.5% of them.
+/// Round four: at least 8,000 frames give examples, and no frame gives more than 0.5% of them.
 #[test]
 fn many_frames_and_none_dominates() {
     for set in sets() {
@@ -64,9 +65,9 @@ fn many_frames_and_none_dominates() {
         for e in set {
             *per.entry(&e.frame).or_default() += 1;
         }
-        assert!(per.len() >= 3600, "{} frames", per.len());
+        assert!(per.len() >= 8000, "{} frames", per.len());
         assert!(
-            (15_000..=25_000).contains(&set.len()),
+            (35_000..=55_000).contains(&set.len()),
             "{} examples",
             set.len()
         );
@@ -298,6 +299,7 @@ fn no_answer_holds_a_value_that_the_model_was_not_given() {
         step1: String::new(),
         step2: "{actions}".into(),
     };
+    let mut strays = Vec::new();
     for e in set().iter().filter(|e| e.kind == Kind::Act) {
         let v = extract_object(&e.answer).unwrap();
         let listed = step2_prompt(&prompts, &tools, &e.module);
@@ -315,14 +317,12 @@ fn no_answer_holds_a_value_that_the_model_was_not_given() {
                 .to_lowercase()
                 .split(|c: char| !c.is_alphanumeric())
                 .all(|piece| request.contains(piece));
-            assert!(
-                known || pieces || request.contains(&x.to_lowercase()) || listed.contains(&x),
-                "{} is not in: {}",
-                x,
-                e.request
-            );
+            if !(known || pieces || request.contains(&x.to_lowercase()) || listed.contains(&x)) {
+                strays.push(format!("{x} is not in: {} [{}]", e.request, e.frame));
+            }
         }
     }
+    assert!(strays.is_empty(), "{}", strays.join("\n"));
 }
 
 /// The certainty rule shows a destructive action as certain only when the request holds a word of
@@ -343,12 +343,12 @@ fn destructive_wordings_use_the_verb_families() {
     assert_eq!(cat.actions().iter().filter(|a| a.destructive).count(), 51);
     assert_eq!(per.len(), 50);
     assert!(!per.contains_key("set_password"));
-    for (action, (with, all)) in per {
-        assert!(
-            with * 10 >= all * 9,
-            "{action}: {with} of {all} hold a family word"
-        );
-    }
+    let short: Vec<String> = per
+        .iter()
+        .filter(|(_, (with, all))| with * 10 < all * 9)
+        .map(|(action, (with, all))| format!("{action}: {with} of {all} hold a family word"))
+        .collect();
+    assert!(short.is_empty(), "{}", short.join("\n"));
 }
 
 /// `evalrun traindiag` reads the development requests and the threshold half only.
@@ -416,4 +416,103 @@ fn round_three_has_every_kind_for_every_read_action() {
         .filter(|e| e.raw.to_lowercase().trim_end_matches(['?', '.']) == "disks")
         .count();
     assert!(bare >= 1, "the fragment \"disks\" is in the set as typed");
+}
+
+fn wordings(list: &Value) -> Vec<&Value> {
+    list.as_array().into_iter().flatten().collect()
+}
+
+/// Round four: the four files load, every action has its frames in exactly one of them, enough of
+/// them typed bare, and every module has requests that nothing serves.
+#[test]
+fn round_four_covers_every_action() {
+    let tools = assistant::catalog::builtin_tools();
+    let books: Vec<Value> = ROUND_FOUR
+        .iter()
+        .map(|text| serde_json::from_str(text).expect("a round-four file is JSON"))
+        .collect();
+    let mut frames = 0;
+    for t in &tools {
+        let lists: Vec<Vec<&Value>> = books
+            .iter()
+            .map(|b| wordings(&b["actions"][&t.action]))
+            .filter(|l| !l.is_empty())
+            .collect();
+        assert_eq!(lists.len(), 1, "{}: in {} files", t.action, lists.len());
+        let bare = lists[0]
+            .iter()
+            .filter(|w| {
+                let text = w.as_str().or_else(|| w["t"].as_str()).unwrap();
+                text.starts_with('=')
+            })
+            .count();
+        // the minimums the frames were written to: ten bare forms for a read, eight for a change
+        let least = if t.read_only { 10 } else { 8 };
+        assert!(bare >= least, "{}: {bare} bare frames", t.action);
+        frames += lists[0].len();
+    }
+    assert!(frames >= 4000, "{frames} action frames of round four");
+    let listed: usize = books
+        .iter()
+        .map(|b| b["actions"].as_object().unwrap().len())
+        .sum();
+    assert_eq!(
+        listed,
+        tools.len(),
+        "wordings of an action that does not exist"
+    );
+    let modules: BTreeSet<&str> = tools.iter().map(|t| t.module.as_str()).collect();
+    for m in modules {
+        let unserved: usize = books
+            .iter()
+            .map(|b| wordings(&b["unserved"][m]).len())
+            .sum();
+        assert!(
+            unserved >= 15,
+            "{m}: {unserved} requests that nothing serves"
+        );
+    }
+}
+
+/// The frames of round four that give no example are known: each one is listed in the design note
+/// ("Round four frames that give no example"), with the cause, for the router work. A frame that
+/// stops giving examples without being listed there fails here.
+#[test]
+fn every_round_four_frame_without_an_example_is_listed() {
+    let note = std::fs::read_to_string("../../docs/designs/training.md").unwrap();
+    let section = note
+        .split("### Round four frames that give no example")
+        .nth(1)
+        .expect("the section is in the design note");
+    let section = section.split("\n### ").next().unwrap();
+    let listed: BTreeSet<&str> = section
+        .lines()
+        .filter(|l| {
+            l.starts_with("action ") || l.starts_with("unserved ") || l.starts_with("other: ")
+        })
+        .collect();
+    assert!(!listed.is_empty());
+    let (_, _, unused) = generate(1).unwrap();
+    let mut missing = Vec::new();
+    for line in unused.iter().filter(|l| l.contains(ROUND_FOUR_MARK)) {
+        // "<list>#<n> round four: <wording> (<cause>)" is listed as "<list>: <wording>"
+        let (list, rest) = line.split_once('#').unwrap();
+        let (_, rest) = rest.split_once(": ").unwrap();
+        let wording = rest.rsplit_once(" (").unwrap().0;
+        let entry = format!("{list}: {wording}");
+        if !listed.contains(entry.as_str()) {
+            missing.push(line.clone());
+        }
+    }
+    assert!(missing.is_empty(), "not listed:\n{}", missing.join("\n"));
+}
+
+/// A share of the set keeps every frame and about that share of its examples.
+#[test]
+fn a_share_of_the_set_keeps_every_frame() {
+    let half = sample(set(), 50);
+    let frames = |s: &[Example]| s.iter().map(|e| e.frame.clone()).collect::<BTreeSet<_>>();
+    assert_eq!(frames(&half), frames(&sets()[0]));
+    assert!(half.len() * 2 >= set().len() && half.len() * 10 <= set().len() * 7);
+    assert_eq!(sample(set(), 100), sets()[0]);
 }

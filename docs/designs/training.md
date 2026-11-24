@@ -367,3 +367,316 @@ What changed in the training data:
 - **Flags with a default.** `system` of the Flatpak actions and `all` of `upgrade_nix` are optional now. A wording that does not state the flag is answered without it and is no longer a question for it.
 
 What round four must do: rename its frame files with the script once they land (they were written with the older names), move out of its negatives any request the four new actions serve, write the frames of the four new actions, and generate the set again (the answers of the set name the actions by the current names, and the prompts hold the new descriptions). A model trained before the renaming keeps working in the product: its answers are read through the alias table.
+
+## Round four
+
+Date: 2026-11-24, branch `fa-round4`. Nothing here read, ran or hashed `data/cases/test.jsonl`; no wording of the held-out half was shown (hashes only). No training run was made and no graphics card was used.
+
+### Why
+
+The owner's requirement: an easy everyday request works at once. Rounds one and two teach full sentences, round three teaches short forms for the 52 read actions only. A person also types "install htop", "bt off", "restart sshd", "apk add {package} pls" or a terminal command for a change, and such a request has to come back as the action with its values, or as the one question that names the action, on the first screen.
+
+### What was added
+
+Four files of frames written by hand and reviewed frame by frame, one per group of modules. Together they hold frames for every one of the 143 actions, read or changing (each action in exactly one file):
+
+| File | Modules | Action frames | Requests that nothing serves |
+|---|---|---|---|
+| `data/training/round4-packages.json` | packages_nix, packages_apk, packages_flatpak | 1,517 for 45 actions | 74 |
+| `data/training/round4-devices-network.json` | network, firewall, bluetooth, printers, scanners | 1,018 for 36 actions | 109 |
+| `data/training/round4-security-system.json` | apparmor, booster, crontab, system, config, capabilities, niri, theming | 986 for 36 actions | 201 |
+| `data/training/round4-storage-accounts.json` | disks, snapshots, users, services, logs | 877 for 26 actions | 135 |
+
+**4,917 new frames: 4,398 for actions and 519 near a module that nothing serves.** 2,937 of the action frames are typed bare (a leading `=`, as in round three: no opener, no closer, no sentence of context); every read action has at least ten bare frames and every changing action at least eight (tested). The kinds, per action:
+
+- bare everyday forms: the thing alone, verb plus thing, the short question, the terminal command people know, with and without "pls";
+- changes said the everyday way, with several verbs for one change and the value before the verb, after it, in quotes or after a colon;
+- requests that state some values and lack a required one, answered with the question that names the action and carries the stated values;
+- a value stated in words without a slot ("system-wide", "for every account", "as a dry run");
+- contrast frames on both sides of every pair of actions that is easy to confuse (start now and enable at boot, the list and the search, one snapshot and all of them, a service and a port in the firewall);
+- light typos a person makes ("instal", "flatpack", "relaod");
+- requests near the module that none of its actions serves, with the honest decline ("open {port} for ten minutes only", "enable dark mode").
+
+No wording was copied from a case file. The reviewers removed the frames they found within one word of a development or live request; a few stay that come that near only with one value of a pool ("connect to {ssid}" with one network name of fifteen). The guards below cut every line that equals a guarded request or shares six words in a row with one.
+
+### What changed in the generator
+
+- `ROUND_FOUR` in `crates/evalrun/src/trainset.rs` loads the four files as marked books, like round three's.
+- **Why a frame gives no example.** `evalrun trainset` now prints the cause with every frame that gave no example: the router sends it nowhere, the router sends it to another module of the same group, the overlap guards cut its lines, or every line equals an earlier one. The frames of round four among them are marked `round four` and listed below.
+- **A share of the set.** `evalrun trainset --share <percent>` keeps that percentage of the examples of each frame, rounded up, in generation order, so every frame keeps at least its first example. `training/run.sh` passes `SHARE` (default 100). The validation split by frame is unchanged: one frame in twenty-five gives all its examples to `valid.jsonl`, and the share applies to both files.
+- The overlap guards are unchanged: exact match and runs of six words against the development set, the threshold half, the held-out half by hash only, and both live files.
+
+Frames repaired after the first generation (the checks were not loosened):
+
+- 20 frames of `install_flatpak`, `get_flatpak_info`, `remove_flatpak` and `update_flatpak_app` held a short application name as fixed text ("get discord"). The generator's typo could land in the name ("discrod") while the answer kept the right one, which the test "no answer holds a value the model was not given" refuses. The name is now a value slot with a pool of its own (`short_app` in `recipe.json`: vlc, gimp, steam, spotify, discord, krita, telegram, obs), and a typo never lands in a value.
+- `reload_firewall`: 170 of 190 lines held a word of the verb family, under the 90 percent the test asks. "have firewalld load its permanent config again" now says "reload".
+
+### The set, seed 1
+
+**45,061 examples from 8,531 frames; the most used frame gave 21 examples, 0.05 percent** (limit 0.5 percent). Round three's frames alone give 19,581 examples from 3,781 frames under today's router. By answer: 32,327 actions with their arguments, 5,708 questions that name their action, 4,849 requests near a module that nothing serves, 862 about something else, 1,315 wordings the router sent to a module that does not serve them. **Validation: 325 frames, 1,709 lines; the other 43,352 lines train.**
+
+Every action has 175 to 1,055 examples in its own module (round three: 65 to 600). The five with the fewest: `apparmor_notifications_enable` 175, `apparmor_reload_all` 175, `init_btrbk_config` 175, `apparmor_remove_unknown` 185, `init` 185; all five are actions without a parameter, so few wordings are possible.
+
+The overlap guards left out 3,578 generated lines (1,413 for the frames of rounds one to three). The cause is mostly a value, not a wording: an address or a path from the pools reads as six words or more ("/etc/apparmor.d/usr.bin.firefox", a repository address), and the same value stands in a request of a case file.
+
+235 of the 8,766 frames give no example, 174 of them of round four.
+
+Guards (`crates/evalrun/tests/trainset.rs`, 17 tests): as in round three with the bounds raised (at least 8,000 frames, 35,000 to 55,000 examples), and new: the four files load and every action has its frames in exactly one of them with the minimum of bare frames, every module has requests that nothing serves; every frame of round four without an example is listed in this note; a share of the set keeps every frame.
+
+### Dry run of round four
+
+`training/run.sh dry` ran to the end on 2026-11-24 on the processor (no graphics card; the RTX 3060 showed 125 MiB in use before and after): the whole set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 607), 16 steps (2 updates) were made with the loss falling from about 0.8 to under 0.1, 2 validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. **43,352 training lines, 15,398,706 tokens** (355 a line), counted with the model's own tokenizer. The dry result was deleted. The dry run left the whole round-four set in `set/` of the work folder, where the real run writes it again.
+
+### The real run
+
+The whole set does not fit the limit of 75 minutes: 15,398,706 tokens at 2,400 tokens per second are 107 minutes, the validation of 1,709 lines about 19, merge, conversion and quantization about 2, so about 128 minutes.
+
+**Proposal: train on 40 percent of the examples of each frame** (`SHARE=40`). Every one of the 8,531 frames stays, with two or three of its five or six examples: the model sees every wording, with fewer values and dresses per wording. That is 20,285 training lines, about 7.2 million tokens (by the size of the file against the whole set), and 797 validation lines from the same 325 unseen frames. The weakest action then has 86 examples.
+
+| Share | Training lines | Tokens, about | Pass at 2,400 tokens per second | Validation | Whole run at 2,400 | Whole run at 2,000 |
+|---|---|---|---|---|---|---|
+| 40 percent (proposed) | 20,285 | 7.2 million | 50 minutes | 797 lines, about 9 minutes | about 61 minutes | about 71 minutes |
+| 50 percent | 23,825 | 8.5 million | 59 minutes | 948 lines, about 11 minutes | about 72 minutes | about 83 minutes |
+| 100 percent | 43,352 | 15.4 million | 107 minutes | 1,709 lines, about 19 minutes | about 128 minutes | about 150 minutes |
+
+The run of round three (6.5 million tokens, 703 validation lines) took 47 minutes, so the 40 percent run should end near 55. One pass (`EPOCHS = 1`), trainer unchanged.
+
+```bash
+cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-round4   # or the checkout this branch is merged into
+mv ~/Backups/claude-jobs/feralos-assistant/training/out ~/Backups/claude-jobs/feralos-assistant/training/out-round3   # keep round three's file and adapter
+gpu-unload                      # the model fleet must leave the RTX 3060 free
+SHARE=40 training/run.sh        # the real run, on the RTX 3060; keep the model fleet idle
+```
+
+The log prints the measured rate and the minutes left after the first 160 steps. This branch was cut before the router changes and the list handling that landed on the base afterwards: after the rebase the set must be generated again (the run does that itself), and the counts of this section and the list below change with the router.
+
+### Measuring afterwards
+
+As in round three, with new tags. The untrained file is recorded again (`hammer-q4-r4`), because the router changed since `hammer-q4-ask` and the recording asks the model about the module the router ranks first.
+
+```bash
+cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-round4   # or the checkout this branch is merged into
+cp ~/Backups/claude-jobs/feralos-assistant/training/out/Hammer2.1-1.5b-feralos.Q4_K_M.gguf /home/moze/Sources/feralos-assistant/models/Hammer2.1-1.5b-feralos-r4.Q4_K_M.gguf
+cargo build --release -j 10 -p evalrun
+bench/dialogue-record.sh hammer-q4-r4 Hammer2.1-1.5b.Q4_K_M.gguf 48731             # the untrained file
+bench/dialogue-record.sh hammer-ft4 Hammer2.1-1.5b-feralos-r4.Q4_K_M.gguf 48732    # round four
+bench/dialogue-report.sh hammer-q4-r4 4.5
+bench/dialogue-report.sh hammer-ft4 4.5
+target/release/evalrun traindiag --answers results/dialogue/hammer-ft4-answers.jsonl
+for tag in hammer-q4-r4 hammer-ft4; do   # the live requests of both files: first states and wrong candidates
+  for set in live live-b; do
+    target/release/evalrun dialogue sim --answers results/dialogue/$tag-answers.jsonl --set $set --threshold 4.5 --person careful --confirm destructive --json
+  done
+done
+```
+
+What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summary-threshold-careful.md` the first states (more direct reads and confirmations, fewer choices among five) and the three columns of wrong candidates shown as certain, against a limit of 0 for destructive ones; `wrong-certain.tsv`; in the diagnosis the rows "declined although an action serves" and "asked although the value was stated"; on the 37 live requests the count of first screens that are a direct read, a confirmation or a fill-in question. The validation figure of the training log is on 325 frames the training never saw. The held-out tables are written too and are for reporting only.
+
+### Risks of this round
+
+- **Bare changes.** "remove {package}" without a word for the package manager is taught in all three package modules, because the product asks each of them. A wrong module chosen in front of the model then gives a certain-looking candidate in that module; the confirmation of every change is the protection.
+- **Declines near core actions.** The honest declines ("open {port} for ten minutes only", "turn on the firewall only for the wifi interface") sit a few words from everyday changes. If "open port" or "turn on the firewall" starts declining after training, remove those frames first.
+- **One character apart.** "wifi on?" is a read and "wifi on" a switch; `apparmor_parser -r` loads and `apparmor_parser -R` unloads. Both pairs are right and both are kept; a small model may not hold the difference.
+- **A share is fewer values per wording.** With 40 percent each frame is seen two or three times. If the validation figure falls well under round three's 94.2 percent, train the 50 percent share next.
+
+### Round four frames that give no example
+
+174 of the 4,917 frames of round four give no example at seed 1. The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list):
+
+```bash
+target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
+```
+
+**The router sends it nowhere (162).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
+
+```text
+action add_firewall_service: "=unblock {service} in {zone}"
+action apparmor_decode: "=decdoe {hex}"
+action apparmor_decode: "=readable form of {hex}"
+action apparmor_decode: "=unhex {hex}"
+action apparmor_decode: "=what is {hex} in plian text"
+action apparmor_decode: "=what is {hex}[?|]"
+action apparmor_decode: "=whats {hex} mean"
+action apparmor_decode: "=which file is {hex}[?|]"
+action apparmor_decode: "={hex} in ascii"
+action apparmor_decode: "the value is {hex}, turn it into text"
+action apparmor_unconfined: "=unconfied processes"
+action bluetooth_action: {"t":"+reconnect {address}","plus":{"op":"connect"}}
+action bluetooth_action: {"t":"=conect {address}","plus":{"op":"connect"}}
+action bluetooth_action: {"t":"=dissconnect {address}","plus":{"op":"disconnect"}}
+action booster_regenerate: "=mkinitfs"
+action cancel_printer_jobs: "=clear queue {printer}"
+action cancel_printer_jobs: "=clear the queue of {printer} plz"
+action connect_network: "+bring up {device}, leave {other_device} down"
+action connect_network: "=bring up {device} plese"
+action connect_network: "=bring up {device}[ pls|]"
+action connect_network: "=conect {device}"
+action connect_network: "=get {device} up"
+action connect_network: "=ifup {device}"
+action connect_network: "=reconnect {device}"
+action connect_network: "=turn on {device}"
+action connect_network: "={device} up"
+action connect_network: "{device} is down, bring it up"
+action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
+action crontab_get: "=cronjobs[ pls|]"
+action crontab_get: "=my sheduled jobs"
+action delete_firewall_service: "=remove custom service {service}[ pls|]"
+action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
+action disconnect_network: "=bring down {device}[ pls|]"
+action disconnect_network: "=dissconnect {device}"
+action disconnect_network: "=ifdown {device}"
+action disconnect_network: "=turn off {device}"
+action disconnect_network: "=unplug {device}"
+action disconnect_network: "={device} down"
+action format_disk: {"t":"=mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
+action format_disk: {"t":"=mkfs.{fstype}","args":{"fstype":"{fstype}"}}
+action format_disk: {"t":"=reformat {device} to {fstype}","args":{"device":"{device}","fstype":"{fstype}","confirm_device":"{device}"}}
+action format_disk: {"t":"=sudo mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
+action get_bluetooth: "=bluetoothctl info"
+action get_bluetooth: "=bluetoothctl show"
+action get_bluetooth: "=bluetoth status"
+action get_bluetooth: "=bt [working|up|ok]?"
+action get_bluetooth: "=bt devices"
+action get_bluetooth: "=bt on or off"
+action get_config: "=show ursine confg"
+action get_config: "=ursine settigns"
+action get_firewall: "=firewal status"
+action get_network: "=ifconfig"
+action get_network: "=is {other_ssid} in range[?|]"
+action get_network: "=iwconfig"
+action get_network: "=nmcli device status"
+action get_network: "=show netwrok"
+action get_scanner_config: "=scaner config"
+action install: "=get {package}"
+action install: "=i need {package}"
+action install: "=i want {package}"
+action install: "=put {package} on here"
+action install_apk: "=get {package}"
+action install_apk: "=i need {package}"
+action install_apk: "=i want {package}"
+action install_apk: "=put {package} on here"
+action job_output: "=whats {job_id} doing"
+action list: "=capabilites"
+action list: "=capability status"
+action list: "=what works on this box[?|]"
+action list: "=what's not available and why"
+action list_apk_repositories: "=list repos"
+action list_apk_repositories: "=repos"
+action list_apk_repositories: "=which repos do i have[?|]"
+action list_apk_updates: "=available updates"
+action list_apk_updates: "=is everything up to date[?|]"
+action list_apk_updates: "=list updates"
+action list_disks: "=blkid"
+action list_disks: "=df -h"
+action list_disks: "=fdisk -l"
+action list_disks: "=how big is {other_device}[?|]"
+action list_disks: "=lsblk -f"
+action list_flatpak_remotes: "=repos"
+action list_nix_updates: "=available updates"
+action list_nix_updates: "=is everything up to date[?|]"
+action list_nix_updates: "=list updates"
+action list_printers: "=lpstat -a"
+action list_printers: "=lpstat -p"
+action list_scanners: "=is a scaner plugged in"
+action list_services: "=rc-status -a"
+action list_services: "=show servces and daemons"
+action list_services: "=what is running on this box[?|]"
+action list_snapshots: "=is there something i can roll back to[?|]"
+action list_users: "=cat /etc/passwd"
+action list_users: "=getent passwd"
+action log_list: "=which logs are there, just the names"
+action log_list: "not the content, only which logs exist"
+action partition_create: {"t":"=parted {device} mkpart primary {start_mib}MiB {end_mib}MiB","args":{"device":"{device}","start_mib":"{start_mib}","end_mib":"{end_mib}","confirm_device":"{device}"}}
+action pause_printer: {"t":"=cupsdisable {name}","plus":{"pause":true}}
+action pause_printer: {"t":"=cupsenable {name}","plus":{"pause":false}}
+action pause_printer: {"t":"=unpause {name} pls","plus":{"pause":false}}
+action printer_jobs: "=jobs {printer}"
+action printer_jobs: "=lpq -P {printer}"
+action printer_jobs: "=lpstat -o {printer}"
+action refresh: "=detect again"
+action refresh: "=detection again pls"
+action refresh: "=redetect capabilties"
+action refresh: "=redetect"
+action refresh: "=rerun the capability scan"
+action refresh: "=rescan capabilites"
+action refresh: "=rescan[ pls|]"
+action remove: "=drop {package}"
+action remove: "=unistall {package}"
+action remove_apk: "=drop {package}"
+action remove_apk: "=unistall {package}"
+action remove_apk_repository: "=delete mirror {url}"
+action remove_firewall_port: "=drop {port} from {zone}"
+action remove_firewall_service: "=revoke {service} in {zone}"
+action remove_firewall_service: "=shut {service} in {zone}"
+action remove_printer: "=lpadmin -x {name}"
+action scan_bluetooth: "=bluetoothctl scan on"
+action scan_bluetooth: "=hcitool scan"
+action scan_bluetooth: "=rescan bt"
+action scan_bluetooth: "=scan bluetoth"
+action scan_bluetooth: "=scan bt"
+action search: "=find me a {query}"
+action search: "=find {query}"
+action search_apk: "=find {query}"
+action search_apk: "=search for {query}"
+action search_apk: "=search {query}"
+action service_action: {"t":"+have {name} come up by itself when the machine boots","plus":{"op":"enable"}}
+action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
+action service_action: {"t":"{name} should always run after a reboot","plus":{"op":"enable"}}
+action set_bluetooth_power: "=switch {on} bt pls"
+action set_bluetooth_power: "=turn bt {on}"
+action set_bluetooth_power: {"t":"=disable bt","plus":{"on":false}}
+action set_bluetooth_power: {"t":"=enable bluetoth","plus":{"on":true}}
+action set_bluetooth_power: {"t":"=enable bt","plus":{"on":true}}
+action set_btrbk_config: {"t":"=archive_preserve {retention}","args":{"settings":{"archive_preserve":"{retention}"}}}
+action set_btrbk_config: {"t":"=preserve_day_of_week {weekday}","args":{"settings":{"preserve_day_of_week":"{weekday}"}}}
+action set_btrbk_config: {"t":"=preserve_hour_of_day {hour}","args":{"settings":{"preserve_hour_of_day":"{hour}"}}}
+action set_btrbk_config: {"t":"=stream_compress {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
+action set_btrbk_config: {"t":"=target_preserve {retention}","args":{"settings":{"target_preserve":"{retention}"}}}
+action set_default_printer: "=lpadmin -d {name}"
+action set_default_printer: "=lpoptions -d {name}"
+action set_default_printer: "=make {name} default"
+action set_default_printer: "=make {name} the default pritner"
+action set_default_printer: "=use {name} as default"
+action set_firewall_enabled: {"t":"=disable firewal","plus":{"enabled":false}}
+action set_groups: "=edit {name}'s groups"
+action set_groups: "=make {name} a member of {groups} only"
+action set_network_connection: {"t":"=stop vpn {connection}","plus":{"up":false}}
+action set_password: "=passwd {name}"
+action set_wifi_enabled: "=wlan {enabled}"
+action set_wifi_enabled: {"t":"=disable wfii","plus":{"enabled":false}}
+action unmount_disk: "=detach {device} pls"
+action unmount_disk: "=dismount {device}"
+action unmount_disk: "=sudo umount {device}"
+action unmount_disk: "=umount {device} pls"
+action unmount_disk: "=umount"
+action unmount_disk: "can i unplug {device}? eject it first"
+action upgrade: {"t":"=get the latest {package}","plus":{"all":false}}
+action upgrade_apk: "=update the system"
+```
+
+**The overlap guards cut its lines (10).** Every generated line shared six consecutive words with a request of a case file or equalled one; for most the shared run is a path or an address from the value pools.
+
+```text
+action add_apk_repository: "=add mirror {url}"
+action apparmor_cleanprof: "+tidy the rules in {name} in place"
+action apparmor_load: "+start using the profile in {path}"
+action apparmor_profile_get: "=rules in {path}[?|]"
+action apparmor_profile_set: "+change the text of {path} to {content}"
+action apparmor_profile_set: "=put {content} in {path}"
+action apparmor_set_mode: "the mode of {path} should be {mode} from now on, change it"
+action remove_all: "+uninstall everything that is in my nix profile"
+action remove_apk_repository: "=remove alpine repo {url} pls"
+action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
+```
+
+**The router sends it to another module of the same group (1).** The other module may well serve the wording, so no example is written, neither an action nor a decline.
+
+```text
+action preview_apk_install: "=what would installing {package} download[?|]"
+```
+
+**Every line equals an earlier one (1).** The frame without a value gives one line, and another frame gave it first.
+
+```text
+action set_password: "=reset password pls"
+```

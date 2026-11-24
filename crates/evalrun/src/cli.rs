@@ -13,7 +13,7 @@
 //! evalrun prompt <step1|step2 <module>> [--data-dir <dir>]
 //! evalrun check <dev-file> <test-file> [--data-dir <dir>]
 //! evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...
-//! evalrun trainset --out <dir> [--seed <n>]   (the training set: docs/designs/training.md)
+//! evalrun trainset --out <dir> [--seed <n>] [--share <percent>]   (the training set: docs/designs/training.md)
 //! evalrun traindiag --answers <file> [--list]   (why recorded step-two answers are wrong)
 //! ```
 //!
@@ -50,7 +50,7 @@ evalrun compare --a <run1> <run2> <run3> --b <run1> <run2> <run3>\n  \
 evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
 evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
 evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...\n  \
-evalrun trainset --out <dir> [--seed <n>]\n  \
+evalrun trainset --out <dir> [--seed <n>] [--share <percent>]\n  \
 evalrun traindiag --answers <file> [--list]\n  \
 evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out>\n  \
 (run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback,null] [--oracle on] [--reverse on] [--step-one plain|labels|router] [--only-step-one on] [--router-text names|full])";

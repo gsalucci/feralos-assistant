@@ -1,0 +1,3036 @@
+{
+ "about": "Round four of the training wordings (docs/designs/training.md), the modules disks, snapshots, users, services and logs: frames for every action of these five modules, written by hand by kind. (1) Bare everyday forms, marked with a leading =: the thing alone, verb plus thing, a short question, the terminal command people know (lsblk -f, rc-update, systemctl, mkfs, parted, passwd, grep), with and without pls, lower case, no punctuation. (2) Changes said the everyday way with several verbs (start, run, turn on, switch on, bring up; stop, end, quit, turn off; remove, delete, drop, get rid of, erase) and the value before the verb, after it, in quotes. (3) Requests that lack a required value, which the generator answers with the question that names the action and carries the stated values, and their converse: requests that state every value in an unusual place and are answered with the action. (4) Both sides of the pairs a person confuses: start now against enable at boot and stop now against disable at boot (service_action); the list of drives against mounting, unmounting, formatting and the two partition actions; the list of snapshots against their statistics and against the btrbk settings; reading, writing a default and changing one setting of btrbk.conf; one snapshot against all snapshots of a source; users against groups; the list of logs against reading one and against searching one. (5) Under unserved, requests near each module that no action of the catalogue serves (26 to 28 per module, 135 in all), each checked against all 143 actions of data/tools.json, other modules included. (6) Light typos and dropped letters in a part of the frames, never in a value and never in the verb of a destructive action, because the certainty rule needs a word of the verb family (verb_families of data/templates/en.json). Syntax as in round2-packages.json and round3-questions.json: [a|b] picks one alternative, {slot} takes a value from the pool of that name in recipe.json, {other_x} is a second value that is mentioned and not asked about, a leading + marks a wording that a verb opener fits, a leading = marks a wording typed bare, plus holds arguments said without a slot, args replaces the slots as the arguments. Values: every value comes from a pool of recipe.json. The argument confirm_device repeats the device; the log cursor is {mode: end}, or {mode: from, offset} when the wording names a byte. The btrbk option names are the 13 of MANAGED_KEYS in vendor/ursine/src/ursine-core/src/modules/snapshots/conf.rs (line 158), the same as the properties of settings in data/tools.json; the values written without a pool (incremental yes and no, timestamp_format long and long-iso, btrfs_commit_delete yes and no) are values of btrbk's own configuration that pass validate_value of that file (line 225: letters, digits, space, * + _ -). The section names of create_snapshot are the pool create_snapshot.section, which validate_section of snapshots/mod.rs (line 122) accepts. The filesystem types are the pool fstype, the seven that the documentation of format_disk in data/tools.json lists. No wording is copied from a case file: of the case files only dev.jsonl and the two live files were read, for the style of real requests; the generator drops any line that equals a request of a case file or shares six consecutive words with one. Frames already present in rounds one to three were left out (checked by expanding the alternatives of both sides).",
+ "actions": {
+  "list_services": [
+   "=list services[ pls|]",
+   "=show services",
+   "=show all services[ please|]",
+   "=what services are there[?|]",
+   "=services running[?|]",
+   "=enabled services",
+   "=any failed services[?|]",
+   "=is [nginx|docker|crond|cupsd] [running|up|started][?|]",
+   "=rc-status -a",
+   "=rc-update show",
+   "=service --status-all",
+   "=systemctl list-units --type=service",
+   "=what is running on this box[?|]",
+   "=services at boot",
+   "=which services start on boot[?|]",
+   "=lsit services",
+   "=show servces and daemons",
+   "=status of all services",
+   "=are all my services up[?|]",
+   "=whats enabled at startup",
+   "=daemon list[ pls|]",
+   "=service status[ pls|]",
+   "=is the [sshd|nginx|chronyd] service running or stopped[?|]",
+   "=did [nginx|sshd|docker] start[?|]",
+   "=is [tlp|iwd|crond] enabled at boot[?|]",
+   "+check whether [docker|chronyd|iwd] is enabled at boot, only look",
+   "i only want to look, not change anything: which services are enabled",
+   "+show me what is started and what is not, all the services",
+   "+look up the state of every daemon for me",
+   "no changes, just the overview of services and their boot state"
+  ],
+  "service_action": [
+   {
+    "t": "=restart {name}[ pls| please|]",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=restart {name} service",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=service {name} restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=systemctl restart {name}",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=/etc/init.d/{name} restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "={name}: restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "={name} restart pls",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=service restart: {name}",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=start {name} service",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=start service {name}[ pls|]",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=service {name} start",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=systemctl start {name}",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=/etc/init.d/{name} start",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=start the {name} daemon",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=stop {name} service[ pls|]",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=stop service {name}",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=service {name} stop",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=systemctl stop {name}",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=/etc/init.d/{name} stop",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=stop {name} daemon",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=enable {name} on boot",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=enable {name} service",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=enable service {name}[ pls|]",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=systemctl enable {name}",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=rc-update add {name} default",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "={name} on boot pls",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=autostart {name}",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=start {name} at every boot",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=disable {name} service",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=disable service {name}[ pls|]",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=systemctl disable {name}",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=rc-update del {name} default",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=no autostart for {name}",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=disable {name} on boot",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "+stop the daemon named \"{name}\"",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=\"{name}\" service, disable",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=enable the service called '{name}'",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=the service is called {name}, start it",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=restart the service, the {name} one",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "={name}, thats the daemon to stop",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+run the {name} service",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+get {name} going, its a service",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+spin up the {name} daemon",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+turn on the {name} service now",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+switch on the {name} daemon",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+bring up the {name} service",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+end the {name} service",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+quit the {name} daemon",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+turn off the {name} service for now",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+switch off the {name} daemon now",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+shut the {name} service off",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+reboot the {name} service",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "+relaunch the {name} daemon",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "+reset the {name} service, a restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "{name} service: off and on again",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "+kick the {name} service, restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "{name} should always run after a reboot",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+have {name} come up by itself when the machine boots",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+set the {name} service to start with the system",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+register {name} for startup",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+turn on {name} at every boot",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+stop {name} from autostarting",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "dont start {name} at boot anymore",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "+remove {name} from startup",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "+unregister {name} from boot",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "+turn off {name} at boot",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "+start {name} now, just this once, not at boot",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+start {name} at boot, not now",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+start the {name} service right now",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "+start the {name} service on every boot",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+start {name} automatically from now on",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "+stop the {name} service now but leave it enabled",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+stop {name} now, it may still start at boot",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "+disable {name} at boot but dont stop it now",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "{name}: only for this session, start it",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "{name}: permanently, enable it",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "{name} service: down for now, boot setting stays",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "{name} service: keep it running today, but no more starting at boot",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=restrat the {name} service",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=strat {name} service",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=enbale {name} at startup",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=stop the {name} deamon",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=disbale the service {name} at boot",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=enable something at boot",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   {
+    "t": "=stop the daemon pls",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=service restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=disable a startup service",
+    "plus": {
+     "op": "disable"
+    }
+   },
+   {
+    "t": "=start the service i need",
+    "plus": {
+     "op": "start"
+    }
+   },
+   {
+    "t": "=one of my services needs a restart",
+    "plus": {
+     "op": "restart"
+    }
+   },
+   {
+    "t": "=stop a running service",
+    "plus": {
+     "op": "stop"
+    }
+   },
+   {
+    "t": "=autostart one more service",
+    "plus": {
+     "op": "enable"
+    }
+   },
+   "=fix the {name} service",
+   "={name} service acting up, do something",
+   "=service {name}",
+   "+take care of the {name} daemon",
+   "=toggle the {name} service",
+   "=the {name} service pls"
+  ],
+  "list_disks": [
+   "=list disks[ pls|]",
+   "=show disks",
+   "=show my drives[ please|]",
+   "=what disks do i have[?|]",
+   "=drives",
+   "=usb drives",
+   "=fdisk -l",
+   "=lsblk -f",
+   "=blkid",
+   "=df -h",
+   "=disk space[?|]",
+   "=how full is the disk[?|]",
+   "=free space on my drives",
+   "=whats mounted right now",
+   "=mounted drives",
+   "=where is my usb stick mounted[?|]",
+   "=which partition is which[?|]",
+   "=shwo disks",
+   "=list dirves and partitions",
+   "=what filesystem is on my usb drive[?|]",
+   "=all partitions pls",
+   "=hard drives in this pc",
+   "=sd cards and usb sticks attached",
+   "=disk info",
+   "=show the partition table",
+   "=what filesystem does {other_device} have[?|]",
+   "=is {other_device} mounted[?|]",
+   "=how big is {other_device}[?|]",
+   "=which partitions does {other_device} have[?|]",
+   "+look at the drives only, dont mount anything",
+   "+tell me which drive is which before i format one",
+   "nothing to change, just the disk overview with sizes",
+   "+check if {other_device} shows up among the disks"
+  ],
+  "mount_disk": [
+   "=mount {device} pls",
+   "=mount usb {device}",
+   "=mount drive {device}",
+   "=sudo mount {device}",
+   "=udisksctl mount -b {device}",
+   "={device} mount pls",
+   "=mount the stick at {device}",
+   "=mount partition {device}",
+   "={device}: mount it",
+   "=pls mount \"{device}\"",
+   "=mount this one: {device}",
+   "=mount disk {device}[ please|]",
+   "=mout the usb drive {device}",
+   "=mount the partiton {device}",
+   "the device is {device}. mount",
+   "+mount the partition called {device}",
+   "+get {device} mounted",
+   "i want to use {device}, mount pls",
+   "+hook up the filesystem of {device}, mount it",
+   "+mount whatever is on {device}",
+   "+make {device} show up in my files, mount it",
+   "+mount {device} again, i unmounted it by mistake",
+   "{device} is not mounted yet, do that",
+   "+mount, dont format: {device}",
+   "=mount usb stick",
+   "=mount the stick",
+   "=mount pls",
+   "=mount the sd card",
+   "=mount my camera card",
+   "=mount the drive i just plugged in"
+  ],
+  "unmount_disk": [
+   "=unmount {device} pls",
+   "=eject {device} now",
+   "=umount {device} pls",
+   "=sudo umount {device}",
+   "=eject usb {device}",
+   "=udisksctl unmount -b {device}",
+   "={device} eject pls",
+   "=unmount drive {device}",
+   "=eject the stick {device}",
+   "=safely remove {device}",
+   "=detach {device} pls",
+   "=release {device}",
+   "=disconnect drive {device}",
+   "=unmount \"{device}\" now",
+   "={device}: unmount it",
+   "=dismount {device}",
+   "=unmount the usb drvie {device}",
+   "=eject the partiton {device}",
+   "+unmount {device} so i can pull it out",
+   "can i unplug {device}? eject it first",
+   "+eject {device} before i remove the cable",
+   "im finished with the drive {device}, release it",
+   "+take {device} offline, unmount",
+   "+unmount {device}, i mounted the wrong one",
+   "+eject {device}, dont erase anything on it",
+   "+unmount only, no formatting: {device}",
+   "the one to eject is {device}",
+   "=eject usb",
+   "=unmount the stick",
+   "=eject pls",
+   "=umount",
+   "=safely remove my usb drive",
+   "=eject the sd card",
+   "=unmount the drive before i unplug it"
+  ],
+  "format_disk": [
+   {
+    "t": "=format {device} {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format {device} as {fstype} pls",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=mkfs.{fstype} {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=mkfs -t {fstype} {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format usb {device} {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={device} format {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=wipe {device}, {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=reformat {device} to {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=erase {device} and make it {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format drive {device} with {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={fstype} format on {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format \"{device}\", filesystem {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=sudo mkfs.{fstype} {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format the dirve {device} as {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format the usb stik {device}, {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+make {device} a clean {fstype} drive, wipe it",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+put a new {fstype} filesystem on {device}, erasing everything",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+turn {device} into {fstype}, format",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "{device} is full of junk, wipe it and format as {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+blank {device} and format it {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+redo the filesystem on {device}: format as {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=as {fstype}: format {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={fstype} on {device} pls, format it",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+format, filesystem {fstype}, device {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "the filesystem should be {fstype} and the device is {device}, format it",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+format the one called {device}, type {fstype}",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+format it {fstype}, i mean {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+erase everything on {device} by formatting it {fstype}, keep the partition itself",
+    "args": {
+     "device": "{device}",
+     "fstype": "{fstype}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+create a filesystem, not a partition: {fstype} on {device}",
+    "args": {
+     "fstype": "{fstype}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format {device} pls",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=wipe {device}",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=erase the drive {device}",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=reformat {device}",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={device} format",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=format usb as {fstype}",
+    "args": {
+     "fstype": "{fstype}"
+    }
+   },
+   {
+    "t": "=format my sd card {fstype}",
+    "args": {
+     "fstype": "{fstype}"
+    }
+   },
+   {
+    "t": "=mkfs.{fstype}",
+    "args": {
+     "fstype": "{fstype}"
+    }
+   },
+   {
+    "t": "=format the stick",
+    "args": {}
+   },
+   {
+    "t": "=format disk",
+    "args": {}
+   },
+   {
+    "t": "=wipe my usb drive",
+    "args": {}
+   }
+  ],
+  "partition_create": [
+   {
+    "t": "=create partition on {device} {start_mib} {end_mib}",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=add partition {device} {start_mib}MiB {end_mib}MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=make partition on {device} from {start_mib} to {end_mib}",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=parted {device} mkpart primary {start_mib}MiB {end_mib}MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=new partition on {device}: {start_mib}-{end_mib} MiB, create it",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=create partition {device} start {start_mib} end {end_mib}",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={device} add partition {start_mib} to {end_mib} MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=make a {start_mib} to {end_mib} MiB partition on {device}",
+    "args": {
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=create a partition on \"{device}\", {start_mib} to {end_mib}",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=partition {device}: create one from {start_mib}MiB to {end_mib}MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=add a partition on {device} from {start_mib} to {end_mib} pls",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=create a partiton on the disk {device} from {start_mib} to {end_mib} MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=add a parition to the drive {device}, {start_mib} to {end_mib} MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "from MiB {start_mib} until MiB {end_mib} on {device}: create a partition there",
+    "args": {
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "start {start_mib}, end {end_mib}, disk {device}: make the partition",
+    "args": {
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+add a partition ending at {end_mib} MiB and starting at {start_mib} MiB on {device}",
+    "args": {
+     "end_mib": "{end_mib}",
+     "start_mib": "{start_mib}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+build a partition on {device}, first MiB {start_mib}, last MiB {end_mib}",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+split off a partition on {device}: {start_mib} to {end_mib} MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+create a partition, not a filesystem: {device} from {start_mib} to {end_mib} MiB",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "on {device} there is free room from {start_mib} to {end_mib} MiB, make a partition there",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=create partition on {device}",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=add a partition {device} pls",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=make partition",
+    "args": {}
+   },
+   {
+    "t": "=create a partition pls",
+    "args": {}
+   },
+   {
+    "t": "=make a partition on {device} up to {end_mib} MiB",
+    "args": {
+     "device": "{device}",
+     "end_mib": "{end_mib}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=new partition, {start_mib} to {end_mib} MiB, create it",
+    "args": {
+     "start_mib": "{start_mib}",
+     "end_mib": "{end_mib}"
+    }
+   },
+   {
+    "t": "=add one more partition to my usb drive",
+    "args": {}
+   },
+   {
+    "t": "=create a partition on {device} that starts at MiB {start_mib}",
+    "args": {
+     "device": "{device}",
+     "start_mib": "{start_mib}",
+     "confirm_device": "{device}"
+    }
+   }
+  ],
+  "partition_delete": [
+   {
+    "t": "=delete partition {number} {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=remove partition {number} from {device} pls",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=rm partition {number} on {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=parted {device} rm {number}, delete the partition",
+    "args": {
+     "device": "{device}",
+     "number": "{number}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={device} delete partition {number}",
+    "args": {
+     "device": "{device}",
+     "number": "{number}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=drop partition {number} {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=get rid of partition {number} on {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=partition {number} of {device}: delete",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=delete the {device} partition nr {number}",
+    "args": {
+     "device": "{device}",
+     "number": "{number}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=erase partition {number} of the disk \"{device}\"",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=delete partition {number} on drive {device}[ pls|]",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=remove the partiton {number} on {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=delete partition {number} form the disk {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+delete from {device} the partition numbered {number}",
+    "args": {
+     "device": "{device}",
+     "number": "{number}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "number {number}, disk {device}: remove that partition",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+trash partition {number}, the one on {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+wipe out partition no. {number} of {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+remove partition {number} from the table of {device}, i dont mean unmount",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+dont format {device}, just delete partition {number} on it",
+    "args": {
+     "device": "{device}",
+     "number": "{number}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "+clear partition {number} off the drive {device}",
+    "args": {
+     "number": "{number}",
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "{device} has a partition {number} i want gone, delete it",
+    "args": {
+     "device": "{device}",
+     "number": "{number}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=remove partition from {device}",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "={device} delete partition",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=remove partition number {number}",
+    "args": {
+     "number": "{number}"
+    }
+   },
+   {
+    "t": "=delete the partition",
+    "args": {}
+   },
+   {
+    "t": "=drop my swap partition",
+    "args": {}
+   },
+   {
+    "t": "=delete one partition on {device} pls",
+    "args": {
+     "device": "{device}",
+     "confirm_device": "{device}"
+    }
+   },
+   {
+    "t": "=get rid of a partition",
+    "args": {}
+   }
+  ],
+  "list_snapshots": [
+   "=list snapshots[ pls|]",
+   "=show snapshots",
+   "=show all snapshots[ please|]",
+   "=my snapshots",
+   "=what snapshots are on this pc[?|]",
+   "=snapshots list",
+   "=btrbk list latest",
+   "=btrbk ls",
+   "=any snapshots[?|]",
+   "=restore points[?|]",
+   "=list backups",
+   "=which backups exist[?|]",
+   "=latest snapshot[?|]",
+   "=whats my newest snapshot",
+   "=snapshots of home[?|]",
+   "=lsit snapshots",
+   "=show snapshts from btrbk",
+   "=how old is my last backup[?|]",
+   "=is there something i can roll back to[?|]",
+   "=all restore points pls",
+   "=names and dates of the snapshots",
+   "+show me the snapshots themselves, not the settings",
+   "+list every snapshot, i dont want the totals",
+   "before i restore anything: which snapshots are there",
+   "+look up what btrbk has saved so far, the snapshots"
+  ],
+  "stats": [
+   "=stats of snapshots",
+   "=show btrbk stats[ pls|]",
+   "=snapshot count[?|]",
+   "=how many snapshots do i have[?|]",
+   "=number of snapshots",
+   "=btrbk stats pls",
+   "=snapshot totals",
+   "=backup stats[ please|]",
+   "=btrbk statistics overview",
+   "=count my snapshots",
+   "=how many backups exist[?|]",
+   "=snapshot numbers pls",
+   "=btrbk sanpshot stats",
+   "=statistics for btrbk pls",
+   "=snapshot statistcs",
+   "=dont list them, only count the snapshots",
+   "+just the totals, not the list: snapshot statistics",
+   "+run btrbk stats for me",
+   "not the config, the statistics of the snapshots",
+   "+count the snapshots and backups per subvolume"
+  ],
+  "get_btrbk_config": [
+   "=show btrbk config[ pls|]",
+   "=cat /etc/btrbk/btrbk.conf",
+   "=btrbk configuration",
+   "=show snapshot settings",
+   "=snapshot retention[?|]",
+   "=retention settings",
+   "=current btrbk settings[ please|]",
+   "=view btrbk.conf",
+   "=backup settings[?|]",
+   "=whats in btrbk.conf",
+   "=is btrbk set up[?|]",
+   "=show the snapshot policy",
+   "=btrbk conifg",
+   "=show the btrbk setings",
+   "=which compression does btrbk use[?|]",
+   "=what day do weekly snapshots count from[?|]",
+   "=read btrbk settings only",
+   "+show the btrbk retention, dont change it",
+   "+look at btrbk.conf for me, no edits",
+   "not the snapshots, the settings btrbk runs with",
+   "+check what the snapshot retention is set to right now"
+  ],
+  "init_btrbk_config": [
+   "=init btrbk config",
+   "=create btrbk config[ pls|]",
+   "=generate btrbk.conf",
+   "=new default btrbk.conf",
+   "=set up btrbk[ please|]",
+   "=btrbk default config, write it",
+   "=make a btrbk config for me",
+   "=write btrbk.conf from my subvolumes",
+   "=initialize btrbk",
+   "=btrbk first time setup",
+   "=create the snapshot config file",
+   "=default snapshot configuration pls, create it",
+   "=start the btrbk config from scratch",
+   "=init btrbk conifg",
+   "=genrate a default btrbk.conf",
+   "+scaffold a btrbk.conf",
+   "+autogenerate the btrbk configuration",
+   "i have no btrbk.conf, write one",
+   "+prepare btrbk with defaults",
+   "+detect my subvolumes and write the btrbk config",
+   "+write a whole new default btrbk.conf, not a single setting",
+   "snapshots are not configured at all yet, create the default btrbk config"
+  ],
+  "create_snapshot": [
+   "=take snapshot",
+   "=make snapshot[ pls|]",
+   "=create snapshot[ now|]",
+   "=new snapshot[ please|]",
+   "=snapshot pls",
+   "=snapshot {section} now",
+   "=take snapshot of {section}",
+   "=btrbk snapshot {section}",
+   "=btrbk snapshot",
+   "=btrbk -v snapshot",
+   "=backup now",
+   "=do a backup now[ pls|]",
+   "=checkpoint pls",
+   "=make a restore point now",
+   "={section} snapshot pls",
+   "=new snapshot of \"{section}\" pls",
+   "=take a snapshto with btrbk",
+   "=make a new snaphot of {section} with btrbk",
+   "+grab a snapshot",
+   "+snap {section} with btrbk right now",
+   "+run a snapshot pass for {section}",
+   "+trigger a snapshot",
+   "before i update, a quick snapshot pls",
+   "+do a snapshot of the section {section} only",
+   "+take a new snapshot, dont restore anything",
+   "+make a snapshot now, i dont want to change the schedule",
+   "+snapshot {section}, not {other_section}",
+   "the section is {section}: snapshot it",
+   "+save a snapshot of {section} right now"
+  ],
+  "restore_snapshot": [
+   "=restore {snapshot} to {target}",
+   "=restore snapshot {snapshot} {target}",
+   "=recover {snapshot} to {target} pls",
+   "=rollback {snapshot} into {target}",
+   "=btrbk restore {snapshot} {target}",
+   "={snapshot} restore to {target}",
+   "=restore \"{snapshot}\" into \"{target}\"",
+   "=roll back to {snapshot}, put it in {target}",
+   "=revert to {snapshot} at {target}",
+   "=restore the snapsht {snapshot} to {target}",
+   "=recover snaphot {snapshot} into {target}",
+   "=restore to {target} from {snapshot}",
+   "=target {target}, snapshot {snapshot}, restore",
+   "=into {target}: restore {snapshot}",
+   "+restore into the folder {target} what is in {snapshot}",
+   "{target} is where i want {snapshot} restored",
+   {
+    "t": "=dry run restore of {snapshot} to {target}",
+    "plus": {
+     "dry_run": true
+    }
+   },
+   {
+    "t": "=preview restore {snapshot} {target}",
+    "plus": {
+     "dry_run": true
+    }
+   },
+   {
+    "t": "=restore {snapshot} to {target} --dry-run",
+    "plus": {
+     "dry_run": true
+    }
+   },
+   {
+    "t": "=simulate restoring {snapshot} into {target}",
+    "plus": {
+     "dry_run": true
+    }
+   },
+   {
+    "t": "+show what restoring {snapshot} into {target} would change, nothing more",
+    "plus": {
+     "dry_run": true
+    }
+   },
+   {
+    "t": "=actually restore {snapshot} to {target}, no dry run",
+    "plus": {
+     "dry_run": false
+    }
+   },
+   {
+    "t": "=restore {snapshot} to {target}, this time for real",
+    "plus": {
+     "dry_run": false
+    }
+   },
+   {
+    "t": "+restore {snapshot} into {target} and really write it",
+    "plus": {
+     "dry_run": false
+    }
+   },
+   "+restore {snapshot} to {target}, dont delete it afterwards",
+   "+bring back {snapshot} into {target}, restore it",
+   "+undo my mess: restore {snapshot} to {target}",
+   "=restore snapshot {snapshot} pls",
+   "=recover {snapshot}",
+   "=rollback to {snapshot}",
+   "=restore something into {target}",
+   "=restore snapshot",
+   "=restore last snapshot",
+   "=roll back to my last snapshot",
+   "=undo my changes with snapshot {snapshot}",
+   {
+    "t": "=preview a restore of {snapshot}",
+    "plus": {
+     "dry_run": true
+    }
+   }
+  ],
+  "set_btrbk_config": [
+   {
+    "t": "=btrbk set {btrbk_key} {retention}",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "={btrbk_key} = {retention} in btrbk.conf",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "={btrbk_key} {retention} pls, btrbk",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk.conf: {btrbk_key} \"{retention}\"",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=set {btrbk_key} to {retention}",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=keep snapshots {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=retention {retention} for snapshots",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=snapshot_preserve {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=keep backups {retention} on the target",
+    "args": {
+     "settings": {
+      "target_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=target_preserve {retention}",
+    "args": {
+     "settings": {
+      "target_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=keep snapshots at least {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve_min": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=snapshot_preserve_min {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve_min": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=archive_preserve {retention}",
+    "args": {
+     "settings": {
+      "archive_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk compression {compress}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "=compress btrbk streams with {compress}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "=stream_compress {compress}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk compress: {compress}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk week starts {weekday}",
+    "args": {
+     "settings": {
+      "preserve_day_of_week": "{weekday}"
+     }
+    }
+   },
+   {
+    "t": "=preserve_day_of_week {weekday}",
+    "args": {
+     "settings": {
+      "preserve_day_of_week": "{weekday}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk day starts at {hour}",
+    "args": {
+     "settings": {
+      "preserve_hour_of_day": "{hour}"
+     }
+    }
+   },
+   {
+    "t": "=preserve_hour_of_day {hour}",
+    "args": {
+     "settings": {
+      "preserve_hour_of_day": "{hour}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk: count days from hour {hour}",
+    "args": {
+     "settings": {
+      "preserve_hour_of_day": "{hour}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk incremental yes",
+    "args": {
+     "settings": {
+      "incremental": "yes"
+     }
+    }
+   },
+   {
+    "t": "=set incremental to no in btrbk.conf",
+    "args": {
+     "settings": {
+      "incremental": "no"
+     }
+    }
+   },
+   {
+    "t": "=btrbk timestamp_format long",
+    "args": {
+     "settings": {
+      "timestamp_format": "long"
+     }
+    }
+   },
+   {
+    "t": "=timestamp format long-iso for btrbk",
+    "args": {
+     "settings": {
+      "timestamp_format": "long-iso"
+     }
+    }
+   },
+   {
+    "t": "=btrbk btrfs_commit_delete yes",
+    "args": {
+     "settings": {
+      "btrfs_commit_delete": "yes"
+     }
+    }
+   },
+   {
+    "t": "=btrfs_commit_delete no, in btrbk.conf",
+    "args": {
+     "settings": {
+      "btrfs_commit_delete": "no"
+     }
+    }
+   },
+   {
+    "t": "=snapshot_preserve {retention}, snapshot_preserve_min {other_retention}, set both in btrbk",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}",
+      "snapshot_preserve_min": "{other_retention}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk: stream_compress {compress} and snapshot_preserve {retention}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}",
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=set the snapshot retenion of btrbk to {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=btrbk compresion {compress}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "={retention}: thats how long btrbk should keep snapshots",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=to {retention}, the snapshot retention, change it",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "={weekday} should be the day btrbk counts weeks from",
+    "args": {
+     "settings": {
+      "preserve_day_of_week": "{weekday}"
+     }
+    }
+   },
+   {
+    "t": "={compress} compression for btrbk pls",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "=hour {hour}, thats when the btrbk day should begin",
+    "args": {
+     "settings": {
+      "preserve_hour_of_day": "{hour}"
+     }
+    }
+   },
+   {
+    "t": "+bump the snapshot retention to {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "+lower the snapshot retention in btrbk to {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "+switch btrbk stream compression to {compress}",
+    "args": {
+     "settings": {
+      "stream_compress": "{compress}"
+     }
+    }
+   },
+   {
+    "t": "+make btrbk hold on to snapshots for {retention}",
+    "args": {
+     "settings": {
+      "snapshot_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "+extend the backup retention on the target to {retention}",
+    "args": {
+     "settings": {
+      "target_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "+tell btrbk to keep archives {retention}",
+    "args": {
+     "settings": {
+      "archive_preserve": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "+move the weekly snapshot day of btrbk to {weekday}",
+    "args": {
+     "settings": {
+      "preserve_day_of_week": "{weekday}"
+     }
+    }
+   },
+   {
+    "t": "+change only {btrbk_key} to {retention}, leave the rest of btrbk.conf",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "+edit one btrbk setting, not the whole file: {btrbk_key} {retention}",
+    "args": {
+     "settings": {
+      "{btrbk_key}": "{retention}"
+     }
+    }
+   },
+   {
+    "t": "=change btrbk settings",
+    "args": {}
+   },
+   {
+    "t": "=edit btrbk config",
+    "args": {}
+   },
+   {
+    "t": "=set snapshot retention",
+    "args": {}
+   },
+   {
+    "t": "=btrbk compression, change it",
+    "args": {}
+   },
+   {
+    "t": "=keep fewer snapshots",
+    "args": {}
+   },
+   {
+    "t": "=change the retention pls",
+    "args": {}
+   },
+   {
+    "t": "=update btrbk.conf",
+    "args": {}
+   },
+   {
+    "t": "=tweak the snapshot policy",
+    "args": {}
+   }
+  ],
+  "delete_snapshot": [
+   "=delete snapshot {snapshot}",
+   "=remove snapshot {snapshot} pls",
+   "=rm snapshot {snapshot}",
+   "=drop snapshot {snapshot}",
+   "=get rid of snapshot {snapshot}",
+   "={snapshot} delete this snapshot",
+   "=delete this snapshot: \"{snapshot}\"",
+   "=snapshot {snapshot}: remove pls",
+   "=erase snapshot {snapshot}",
+   "=btrfs subvolume delete {snapshot}",
+   "=delete backup {snapshot}",
+   "=purge the snapshot {snapshot}",
+   "=trash snapshot {snapshot}",
+   "=delete the snapsht {snapshot} from btrbk",
+   "=remove snapshot {snapshot} form disk",
+   "+delete just one snapshot, namely {snapshot}",
+   "the one called {snapshot}, delete that snapshot",
+   "+remove from btrbk the snapshot {snapshot}",
+   "+delete only the snapshot {snapshot}, keep all the others",
+   "+throw away the snapshot {snapshot}, delete it",
+   "+delete the snapshot {snapshot}, dont restore it",
+   "i made {snapshot} by mistake, remove that snapshot",
+   "=delete snapshot",
+   "=delete one snapshot",
+   "=remove my latest snapshot",
+   "=delete that snapshot",
+   "=drop an old backup",
+   "=remove one old snapshot",
+   "=delete a snapshot i dont need"
+  ],
+  "delete_snapshots": [
+   "=delete all {sources} snapshots",
+   "=remove every snapshot of {sources} pls",
+   "=wipe snapshots of {sources}",
+   "=clear all snapshots for {sources}",
+   "=purge {sources} snapshots",
+   "={sources}: delete all snapshots",
+   "=drop all snapshots from {sources}",
+   "=get rid of every {sources} snapshot",
+   "=snapshots of {sources}, remove them all",
+   "=delete all snapshtos of the subvolume {sources}",
+   "+throw away all snapshots of {sources}, delete them",
+   "+erase the whole snapshot set of {sources}",
+   "+trash every snapshot taken of {sources}",
+   "+delete all snapshots of {sources}, not just one",
+   "for {sources} i want no snapshots left, remove all of them",
+   {
+    "t": "=delete all snapshots",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=remove all snapshots pls",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=wipe every snapshot",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=delete every single snapshot",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=clear all btrbk snapshots",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=purge all snapshots, every source",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=get rid of all my snapshots",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "=delete all snapshots of evry subvolume",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "+remove all snapshots there are, no matter which subvolume",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "+erase all the snapshots btrbk has, all sources",
+    "args": {
+     "sources": []
+    }
+   },
+   {
+    "t": "i want zero snapshots left on this machine, delete all of them",
+    "args": {
+     "sources": []
+    }
+   },
+   "=delete all snapshots of one of my subvolumes",
+   "=remove the snapshots of that subvolume",
+   "=clear out the snapshots of a subvolume",
+   "=wipe the snapshots of one subvolume"
+  ],
+  "list_users": [
+   "=list users[ pls|]",
+   "=show users",
+   "=show all users[ please|]",
+   "=all users",
+   "=users pls",
+   "=what users do i have[?|]",
+   "=which accounts exist[?|]",
+   "=cat /etc/passwd",
+   "=getent passwd",
+   "=who has a login here[?|]",
+   "=list accounts",
+   "=show user accounts pls",
+   "=user names on this pc",
+   "=does [anna|tom|sara|marco] have an account[?|]",
+   "=lsit users",
+   "=show all usres and accounts",
+   "=local users",
+   "=human users",
+   "=list of people who can sign in",
+   "=the accounts, not the groups",
+   "+list the users only, i dont need the groups",
+   "+look up which accounts exist before i add one",
+   "nothing to change: who are the users here",
+   "+print every login name with its uid"
+  ],
+  "list_groups": [
+   "=list groups[ pls|]",
+   "=show groups",
+   "=show all groups[ please|]",
+   "=all groups",
+   "=what groups are there[?|]",
+   "=cat /etc/group",
+   "=groups pls",
+   "=user groups[?|]",
+   "=which groups do we have[?|]",
+   "=group names",
+   "=available groups[?|]",
+   "=do we have [a kvm|a libvirt|an input|a games] group[?|]",
+   "=lsit groups",
+   "=list all user gruops",
+   "=groups i can add a user to",
+   "=list every group on this pc",
+   "=the groups, not the users",
+   "+list groups only, no accounts",
+   "+look up the group names before i set someones groups",
+   "nothing to change: which groups does this system know",
+   "+print all the groups of the system"
+  ],
+  "create_user": [
+   "=add user {name}",
+   "=new user {name} pls",
+   "=create user {name}",
+   "=adduser {name}",
+   "=useradd {name}",
+   "=useradd -m {name}, new user",
+   "=create account {name}",
+   "=add user {name} {fullname}",
+   "=add user {name}, full name {fullname}",
+   "=new account {name} for {fullname} pls",
+   "=create user {name} \"{fullname}\"",
+   "=adduser -g \"{fullname}\" {name}, a new user",
+   "=login {name} for {fullname}, create it",
+   "=make user {name} ({fullname})",
+   "=user {name} add, real name {fullname}",
+   {
+    "t": "=add admin user {name}",
+    "plus": {
+     "admin": true
+    }
+   },
+   {
+    "t": "=add {name} as admin, name {fullname}",
+    "plus": {
+     "admin": true
+    }
+   },
+   {
+    "t": "=create user {name} with sudo, full name {fullname}",
+    "plus": {
+     "admin": true
+    }
+   },
+   {
+    "t": "=new admin account {name} for {fullname}",
+    "plus": {
+     "admin": true
+    }
+   },
+   {
+    "t": "=add a wheel user {name}, {fullname}",
+    "plus": {
+     "admin": true
+    }
+   },
+   {
+    "t": "=add user {name} {fullname} no admin",
+    "plus": {
+     "admin": false
+    }
+   },
+   {
+    "t": "=create a normal user {name} for {fullname}",
+    "plus": {
+     "admin": false
+    }
+   },
+   {
+    "t": "=new user {name} for {fullname}, not an admin",
+    "plus": {
+     "admin": false
+    }
+   },
+   {
+    "t": "=add user {name} for {fullname} without sudo",
+    "plus": {
+     "admin": false
+    }
+   },
+   "=for {fullname} create the login {name}",
+   "=full name {fullname}, username {name}: add the user",
+   "=username: {name} fullname: {fullname} create",
+   "+open an account, user name {name}, for a person called {fullname}",
+   "the new user is {fullname}, login name {name}, add the account",
+   "=add a new usr account {name}",
+   "=craete user {name} for {fullname}",
+   "=add the new user {name}, ful name {fullname}",
+   "+create {name} as a new user, the account does not exist yet",
+   "+give {fullname} a new account named {name}",
+   "+register a new user {name} ({fullname}) on this pc",
+   "=add a user",
+   "=new user pls",
+   "=create account",
+   "=new login for {fullname} pls",
+   {
+    "t": "=add an admin",
+    "plus": {
+     "admin": true
+    }
+   },
+   "=my son needs an account",
+   "=add another user to this pc"
+  ],
+  "delete_user": [
+   "=delete user {name}",
+   "=remove user {name} pls",
+   "=deluser {name}",
+   "=remove account {name}",
+   "=delete account {name} pls",
+   "=get rid of the {name} account",
+   "=drop user {name}",
+   "={name} delete user",
+   "=user {name} remove pls",
+   "=delete the user \"{name}\" pls",
+   "=delete uid {uid}",
+   "=remove user with id {uid}",
+   "=delete user {uid}",
+   "=erase the account {name}",
+   "=remove login {name} pls",
+   {
+    "t": "=delete user {name} and home",
+    "plus": {
+     "remove_files": true
+    }
+   },
+   {
+    "t": "=deluser --remove-home {name}",
+    "plus": {
+     "remove_files": true
+    }
+   },
+   {
+    "t": "=delete user {name} with all files",
+    "plus": {
+     "remove_files": true
+    }
+   },
+   {
+    "t": "=userdel -r {name}, remove the user",
+    "plus": {
+     "remove_files": true
+    }
+   },
+   {
+    "t": "=remove uid {uid} and wipe the home dir",
+    "plus": {
+     "remove_files": true
+    }
+   },
+   {
+    "t": "=remove user {name}, keep files",
+    "plus": {
+     "remove_files": false
+    }
+   },
+   {
+    "t": "=delete account {name} but not the home folder",
+    "plus": {
+     "remove_files": false
+    }
+   },
+   {
+    "t": "=delete uid {uid}, files stay",
+    "plus": {
+     "remove_files": false
+    }
+   },
+   "=delete the usr account {name}",
+   "=remove the user acount {name}",
+   "+delete the user called {name} from this machine",
+   "the user to remove is {name}",
+   "account {name}: delete it pls",
+   "+remove the user {name} entirely, not just from a group",
+   "+delete the account {name} itself, dont just lock it",
+   "+throw the user {name} off this pc, delete the account",
+   "{name} does not need a login here any more, delete the user",
+   "=delete user",
+   "=remove a user pls",
+   "=delete an account",
+   "=remove my old account",
+   "=get rid of a login",
+   {
+    "t": "=delete a user and the home folder",
+    "plus": {
+     "remove_files": true
+    }
+   }
+  ],
+  "set_password": [
+   "=change password of {name}",
+   "=change password for user {name} pls",
+   "=passwd {name}",
+   "=reset password {name}",
+   "=reset {name}'s password",
+   "=new password for {name}",
+   "=set password for {name}",
+   "=password change {name}",
+   "=change pw of user {name}",
+   "=set password uid {uid}",
+   "=reset the password of user {uid}",
+   "=chnage the password of {name}",
+   "=reset pasword for user {name}",
+   "=set password of {name} to {new_password}",
+   "=passwd {name} {new_password}",
+   "={name} password = {new_password}",
+   "=change {name}'s password to \"{new_password}\"",
+   "=user {name} new password {new_password}",
+   "=uid {uid} password {new_password}, set it",
+   "+update {name}'s login password",
+   "+give user {name} a different password",
+   "+replace the password on the account {name}",
+   "+put a new password on {name}'s account",
+   "{name} is locked out, new password pls",
+   "+change the password of {name}, not the groups",
+   "+set a fresh password for the login {name}",
+   "the password of uid {uid} leaked, change it",
+   "=change the password",
+   "=reset password pls",
+   "=new password",
+   "=i forgot my password",
+   "=set a new login password",
+   "=password reset for a user"
+  ],
+  "set_groups": [
+   "=set groups of {name} to {groups}",
+   "=set groups {name} {groups}",
+   "={name} groups: {groups}, set",
+   "=put {name} in the group[s|] {groups}",
+   "=put user {name} in {groups}",
+   "=change {name}'s groups to {groups}",
+   "=groups for {name}: {groups}, replace",
+   "=make {name} a member of {groups} only",
+   "=give {name} the groups {groups}",
+   "=set uid {uid} groups to {groups}",
+   "=user {uid}: groups {groups}, set them",
+   "=add user {name} to group[s|] {groups}",
+   "=assign {groups} to user {name}",
+   "=edit groups of {name}: {groups}",
+   "=update the group list of {name}: {groups}",
+   "=set the groups of \"{name}\" to {groups}",
+   "=set the gruops of user {name} to {groups}",
+   "=change the grups of the account {name} to {groups}",
+   "={groups} for user {name}, set as groups",
+   "={groups}: those should be the groups of {name}, change it",
+   "for the account {name}, set the groups to {groups}",
+   "the groups are {groups} and the user is {name}, set them",
+   "+make the group list of uid {uid} just {groups}",
+   "+set, not list: the groups of {name} become {groups}",
+   "+change which groups {name} is in: {groups} from now on",
+   "+put the account {name} into {groups} and take it out of the rest",
+   "{name} needs access, set the groups to {groups}",
+   "=edit {name}'s groups",
+   "=set groups for user {name}",
+   "=update group membership of {name}",
+   "=groups of uid {uid}, change them",
+   "=put a user into the group {groups}",
+   "=set groups to {groups}",
+   "=change someones groups",
+   "=set groups",
+   "=edit the group membership of a user"
+  ],
+  "log_list": [
+   "=list logs[ pls|]",
+   "=show logs",
+   "=show log files[ please|]",
+   "=all logs",
+   "=what logs do i have[?|]",
+   "=what log files exist[?|]",
+   "=ls -la /var/log",
+   "=/var/log",
+   "=logs pls",
+   "=which logs exist[?|]",
+   "=system logs",
+   "=log overview",
+   "=find log files",
+   "=is there [an nginx|an auth|a cron|a cups] log[?|]",
+   "=where are the logs[?|]",
+   "=lsit log files",
+   "=show the avaliable logs",
+   "=names of the log files",
+   "=which logs are there, just the names",
+   "+list the log files, dont open any",
+   "+look up which log files i could read",
+   "not the content, only which logs exist",
+   "+scan /var/log again and tell me the files"
+  ],
+  "log_read": [
+   {
+    "t": "=show {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=show log {file}[ pls|]",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=read {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=cat /var/log/{file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=less /var/log/{file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=open {file} log",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=tail -f /var/log/{file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=tail -{lines} {file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=last {lines} lines {file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "={lines} lines of {file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "={file} tail pls",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=show me {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=view the {file} log",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=end of {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=latest from {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=whats new in {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=print \"{file}\", last {lines}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=show {file} from byte {offset}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "from",
+      "offset": "{offset}"
+     }
+    }
+   },
+   {
+    "t": "=continue {file} at {offset}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "from",
+      "offset": "{offset}"
+     }
+    }
+   },
+   {
+    "t": "=read {file} starting at byte {offset}, {lines} lines",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "from",
+      "offset": "{offset}"
+     }
+    }
+   },
+   {
+    "t": "=show the last {lines} lnes of {file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=tial the log {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=read teh log {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=from {file}, the last {lines} lines",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "+show only the final {lines} lines of the log {file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "={lines} newest lines pls, file {file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "+read on in {file}, i stopped at byte {offset}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "from",
+      "offset": "{offset}"
+     }
+    }
+   },
+   {
+    "t": "the file is {file} and i want {lines} lines from the end",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "+open {file} itself, not the list of logs",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "+just show {file}, i dont want to search it",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "+show all of the end of {file}, no filter",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "+pull up the log {file} for me",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=show me the log",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=read a log",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=last {lines} lines of the log",
+    "args": {
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=open the log pls",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=tail -f",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=whats in the log[?|]",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=show the newest log lines",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   }
+  ],
+  "log_search": [
+   "=find {query} in {file}",
+   "=search {query} in {file} pls",
+   "=grep \"{query}\" /var/log/{file}",
+   "=grep -n {query} {file}",
+   "={file} grep {query}",
+   "=look for {query} in {file}",
+   "=search log {file}: {query}",
+   "=cat /var/log/{file} | grep {query}",
+   "=lines with {query} in {file}",
+   "={query} {file} search",
+   "=occurrences of {query} in {file}",
+   "=show {query} lines from {file}",
+   "=\"{query}\" anywhere in {file}",
+   "=check {file} for {query}",
+   "=grep {query} {file}, first {limit} hits",
+   "=search {file} for {query}, max {limit}",
+   "={limit} matches of {query} in {file}",
+   "=serach {file} for {query}",
+   "=find {query} in the lgo file {file}",
+   "=in {file}, the word {query}: search",
+   "={query}: is that in {file}, search pls",
+   "+search inside {file} for the text '{query}'",
+   "the log is {file}, the text is {query}, find it",
+   "+dont show all of {file}, only the lines with {query}",
+   "+filter {file}, i only care about {query}",
+   "+dig through {file} for {query}",
+   "something about {query} must be in {file}, look for it",
+   "=grep {query} in the logs",
+   "=find {query} in a log",
+   "=look for {query} lines in the log",
+   "=grep {file}",
+   "=search in {file} pls",
+   "=find something in {file}",
+   "=search a log file",
+   "=log search"
+  ]
+ },
+ "unserved": {
+  "services": [
+   "+reboot the laptop now",
+   "+restart the whole machine, not a service",
+   "+shut down the pc",
+   "=shutdown now",
+   "+restart all services at once",
+   "+stop every service on this box",
+   "+kill process number 2871",
+   "+kill firefox, it hangs",
+   "+show the cpu use of every process",
+   "+start [sshd|nginx|chronyd] with the debug flag",
+   "+start sshd on port 2222 instead",
+   "+delay the start of [docker|nginx] by 30 seconds after boot",
+   "+start [chronyd|tailscale] only when the network is up",
+   "=systemctl daemon-reload",
+   "+show the config file of the service [nginx|sshd|cupsd]",
+   "+change the command line options of the [docker|chronyd] service",
+   "+notify me when the service [nginx|postgresql] stops",
+   "+add a new runlevel called gaming",
+   "+switch to the single user runlevel",
+   "+start the service nginx on my other machine",
+   "+rename the service [docker|tlp]",
+   "how long did the last boot take",
+   "which service slows down the boot",
+   "+zap the crashed state of the service [nginx|sshd]",
+   "+restart the service [nginx|sshd] in ten minutes",
+   "what does the [acpid|elogind|seatd] service do",
+   "=top"
+  ],
+  "disks": [
+   "+create a swap file of 4 GiB",
+   "+turn on swap",
+   "+create a new partition table on {device}",
+   "+convert the partition table of {device} to gpt",
+   "+set the boot flag on partition 1 of {device}",
+   "+mount the nfs share server:/export",
+   "+burn the iso to {device}",
+   "+overwrite {device} with zeros three times",
+   "+recover deleted files from {device}",
+   "+make {device} bootable",
+   "+change the uuid of {device}",
+   "+enable compression on the btrfs filesystem of {device}",
+   "+create a btrfs subvolume on {device}",
+   "+scrub the btrfs filesystem on {device}",
+   "+set the mount options of {device} to noatime",
+   "+automount usb sticks when i plug them in",
+   "+remount / read-write",
+   "+move the partition {device} to the end of the disk",
+   "+merge the two partitions on {device}",
+   "+copy my photos from {device} to my home folder",
+   "+list the files on the usb stick",
+   "+bring back the partition i deleted on {device}",
+   "+change the filesystem of {device} to xfs without losing the data",
+   "+partition {device} automatically for a linux install",
+   "+dd {device} to another disk",
+   "=fsck {device}",
+   "+repair the filesystem on {device}"
+  ],
+  "snapshots": [
+   "+snapshot my virtual machine",
+   "+take a screenshot",
+   "+back up my home folder to google drive",
+   "+make a zip backup of my documents",
+   "+make the snapshot {snapshot} writable",
+   "+delete the btrbk config file",
+   "+add a backup target to btrbk",
+   "+edit the volume section of btrbk.conf",
+   "=btrbk resume",
+   "=btrbk archive",
+   "+undo the last restore",
+   "+add a note to the snapshot {snapshot}",
+   "+keep the snapshot {snapshot} forever, exempt it from cleanup",
+   "+take a snapshot every time i plug in the backup drive",
+   "+clone the snapshot {snapshot} into a new subvolume",
+   "+show the files bigger than 1 GiB in the snapshot {snapshot}",
+   "why did the last btrbk run fail",
+   "+deduplicate the snapshots",
+   "+defragment the snapshots",
+   "+export the snapshot {snapshot} to a file",
+   "+make an image of the whole disk as a backup",
+   "+pull a single file out of the snapshot {snapshot}",
+   "+back up my phone",
+   "+sync the snapshots to my nas with rsync",
+   "+set a different retention for the home subvolume only",
+   "+show the size of the snapshot {snapshot}"
+  ],
+  "users": [
+   "+set a profile picture for [anna|tom|sara]",
+   "+enable automatic login for [kiosk|guest1|anna]",
+   "+let [tom|lucia] log in without a password",
+   "+remove the password of [guest1|kiosk]",
+   "+force [marco|sara] to change the password at the next login",
+   "+set the minimum password length to 12",
+   "+make passwords expire after 90 days",
+   "+show the password of [anna|tom]",
+   "what is the password of [marco|nadia]",
+   "+generate an ssh key for [piotr|devops]",
+   "+add an ssh public key to the account [anna|devops]",
+   "+set the language of the account [lucia|sara] to italian",
+   "+send a message to everyone who is logged in",
+   "+kick [tom|guest1] off the machine",
+   "+list the processes of [marco|anna]",
+   "+set a screen time limit for [tom|sara]",
+   "+hide [kiosk|devops] from the login screen",
+   "+make the home folder of [anna|nadia] private",
+   "+back up the home folder of [lucia|piotr]",
+   "+add a guest session without an account",
+   "+turn on two-factor login for [marco|anna]",
+   "+change the primary group of [tom|sara] to staff",
+   "+merge the accounts [anna|sara] and [tom|marco]",
+   "+take [tom|nadia] out of the docker group but keep the other groups",
+   "+add a new group named [family|builders2|media]",
+   "+remove the group [games|scanner]",
+   "+show who changed their password last"
+  ],
+  "logs": [
+   "+open the log at /home/anna/build.log",
+   "+show /tmp/install.log",
+   "+read ~/.xsession-errors",
+   "+export the log {file} as a pdf",
+   "+copy the log {file} to my usb stick",
+   "+download the log {file} to my desktop",
+   "+compare the logs {file} and messages.1",
+   "+sort the log {file} by time",
+   "+rename the log {file}",
+   "+bring back the log file i deleted",
+   "+turn off logging for cron",
+   "+make sshd log more verbosely",
+   "+stop writing to the log {file}",
+   "+show my browser history",
+   "+show my shell history",
+   "+print the log {file} on paper",
+   "+upload the log {file} to a pastebin",
+   "+change the timestamps in {file} to local time",
+   "+keep the logs for only 7 days",
+   "+set a maximum size for the log {file}",
+   "+back up /var/log",
+   "+show the logs of the server 10.0.0.5",
+   "+show the windows event log",
+   "+remove the lines with my ip from {file}",
+   "+fix the errors that show up in {file}",
+   "=logrotate -f /etc/logrotate.conf",
+   "=rm /var/log/{file}",
+   "+mark the log {file} as read"
+  ]
+ }
+}
