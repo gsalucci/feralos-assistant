@@ -364,6 +364,8 @@ pub struct Dialogue<'a> {
     /// The last result shown, as readable text, and how many of its lines were shown: what
     /// "more" pages through. In memory only, and never sent to a model.
     last_result: Option<(String, usize)>,
+    /// "Fill in": the action and the argument now asked, to tell a control word from a value.
+    fill_arg: Option<(String, String)>,
 }
 
 /// One unconfirmed change that ran, numbered for the session ("wrong run 2").
@@ -388,6 +390,17 @@ pub struct Audit {
     /// The redacted request this dialogue began with (step 3).
     pub request: String,
 }
+
+/// Words that stop what is open like the cancel word of the language pack, in every state.
+// shortcut: English and in the code, move to the language pack when it gets a list of cancel words
+const STOP_WORDS: [&str; 6] = [
+    "stop",
+    "never mind",
+    "nevermind",
+    "back",
+    "go back",
+    "abort",
+];
 
 /// Unsuccessful rounds in a row after which the guided form is offered.
 const ROUNDS: u32 = 2;
@@ -461,6 +474,7 @@ impl<'a> Dialogue<'a> {
             audit_file: None,
             audit_error: None,
             last_result: None,
+            fill_arg: None,
         };
         d.install_direct_rule();
         d.refresh_list();
@@ -662,8 +676,40 @@ impl<'a> Dialogue<'a> {
         r
     }
 
+    /// Is this message a word that stops what is open ([`STOP_WORDS`]) and not an answer? It is an
+    /// answer where a hidden value is typed, where the question offers it as a choice (the service
+    /// operation `stop`), and where it is the string a destructive confirmation asks for.
+    fn stops(&self, raw: &str) -> bool {
+        let word = raw.trim().to_lowercase();
+        if !STOP_WORDS.contains(&word.as_str()) {
+            return false;
+        }
+        match &self.mode {
+            Mode::Fill { .. } => {
+                let offered = self.fill_arg.as_ref().is_some_and(|(action, arg)| {
+                    let arg = self.cat.action(action).and_then(|a| a.arg(arg));
+                    arg.is_some_and(|a| match &a.kind {
+                        Kind::Choice(choices) => choices.iter().any(|c| {
+                            c.label.to_lowercase() == word || c.value.as_str() == Some(&word)
+                        }),
+                        _ => false,
+                    })
+                });
+                !offered && !self.form.asking_secret()
+            }
+            Mode::Confirm { .. } => {
+                let typed = self.form.current_call();
+                typed.and_then(|c| self.cat.expected_typed(&c)).as_deref() != Some(raw)
+            }
+            _ => true,
+        }
+    }
+
     fn message_inner(&mut self, raw: &str, now: u64) -> Reply {
         self.now = now;
+        // a word that stops is read as the cancel word, whatever is open
+        let cancel = self.cat.say("word_cancel", &[]);
+        let raw = if self.stops(raw) { &cancel } else { raw };
         if matches!(self.mode, Mode::Idle) {
             if let Some(which) = self.parse_wrong_run(raw) {
                 return self.wrong_run(which, now);
@@ -695,7 +741,17 @@ impl<'a> Dialogue<'a> {
                 self.forward(raw, now, multi, false)
             }
             Mode::Choose { opts, multi } => self.answer_choose(opts, multi, raw, now),
-            Mode::AwaitRephrase => self.request(raw, now),
+            Mode::AwaitRephrase => {
+                // the control words hold here too: "cancel" is not a new request
+                if is_word(self.cat, raw, "word_cancel") {
+                    self.rounds = 0;
+                    return Reply::new(Tag::Cancelled, self.cat.say("form_cancelled", &[]));
+                }
+                if is_word(self.cat, raw, "word_guided_form") {
+                    return self.open_guided();
+                }
+                self.request(raw, now)
+            }
             Mode::Idle => {
                 if is_word(self.cat, raw, "word_guided_form") {
                     return self.open_guided();
@@ -897,7 +953,9 @@ impl<'a> Dialogue<'a> {
                     format!("{}\n{}", cat.say("prompt_rule", &[]), screen.text),
                 );
                 r.asked = Some(arg.clone());
-                r.call = self.form.current_call().map(|c| cat.masked_call(&c));
+                let call = self.form.current_call();
+                self.fill_arg = call.as_ref().map(|c| (c.action.clone(), arg.clone()));
+                r.call = call.map(|c| cat.masked_call(&c));
                 r
             }
             (None, Prompt::Confirm | Prompt::Typed) => {
