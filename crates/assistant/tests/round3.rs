@@ -44,7 +44,13 @@ impl SystemLists for Counted {
         self.1.borrow_mut().push(key.to_string());
         self.0.entries(key)
     }
+    fn fresh(&self) {
+        self.1.borrow_mut().push(FRESH.to_string());
+    }
 }
+
+/// What `Counted` writes down when the dialogue asks for the lists as the system has them now.
+const FRESH: &str = "fresh";
 
 fn entries(names: &[&str]) -> Vec<ListEntry> {
     let entry = |n: &&str| ListEntry {
@@ -338,4 +344,44 @@ fn a_request_with_a_secret_cue_and_only_known_words_reads_no_list() {
     let m = assistant::secret::redact_message(&cat, &vocab, &counted, line);
     assert_eq!(m.redacted, ["set the password of fatest1 to [hidden]"]);
     assert!(!reads.borrow().is_empty());
+}
+
+// ---- item 4: a list is reused in a conversation, never for a destructive target
+
+/// The lists kept from an earlier message are dropped (`fresh`) before the screen of a
+/// destructive confirmation reads them and again at every confirming event; the confirmation of
+/// an ordinary change is drawn from the lists at hand and checked at its confirming event.
+#[test]
+fn a_destructive_confirmation_and_every_confirming_event_ask_for_fresh_lists() {
+    let all = lists(&[("list_users.users", users())]);
+    let mut r = rig(json!({"action": "delete_user", "name": "fatest1"}), all);
+    let c = r.ask("delete the user fatest1", "delete_user");
+    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
+    let seen = r.reads.borrow().clone();
+    let asked = seen.iter().rposition(|k| k == FRESH).expect("fresh lists");
+    assert!(
+        seen[asked..].iter().any(|k| k == "list_users.users"),
+        "{seen:?}"
+    );
+    r.reads.borrow_mut().clear();
+    let done = r.say(&c.typed.clone().expect("a string to type"));
+    assert_eq!(done.tag, Tag::Executed, "{}", done.text);
+    assert_eq!(r.reads.borrow().first().map(String::as_str), Some(FRESH));
+
+    let all = lists(&[("list_services.services", services())]);
+    let answer = json!({"action": "service_action", "op": "restart", "name": "sshd"});
+    let mut r = rig(answer, all);
+    let c = r.ask("restart the sshd service", "service_action");
+    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
+    assert!(
+        !r.reads.borrow().iter().any(|k| k == FRESH),
+        "{:?}",
+        r.reads.borrow()
+    );
+    r.say("do it");
+    assert!(r.reads.borrow().iter().any(|k| k == FRESH));
+    assert_eq!(
+        r.calls.borrow().first().map(|c| c.action.as_str()),
+        Some("service_action")
+    );
 }

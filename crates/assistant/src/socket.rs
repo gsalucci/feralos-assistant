@@ -67,7 +67,18 @@ pub type AskPassword = Box<dyn FnMut(&str) -> Option<String>>;
 /// Runs one exchange with the daemon; `assistant chat` puts its notice of a long wait around it.
 pub type Awaiting = Box<dyn Fn(&mut dyn FnMut())>;
 
-/// The login and what was read in the turn of one message.
+/// Seconds a list read for one message may serve the screens of later messages.
+pub const LIST_REUSE_SECS: u64 = 30;
+
+/// One list as it was read: the message and the second of the read, and the entries (`None`: it
+/// could not be read).
+struct Kept {
+    turn: u64,
+    at: u64,
+    entries: Option<Vec<ListEntry>>,
+}
+
+/// The login and the lists read in this conversation.
 pub struct Session {
     path: PathBuf,
     user: String,
@@ -76,8 +87,15 @@ pub struct Session {
     token: Option<SessionToken>,
     /// Why the login failed during this message: nothing more is sent until the next one.
     login_error: Option<String>,
-    /// The entries of each row of `SOURCES` read during this message; `None`: it could not be read.
-    reads: BTreeMap<usize, Option<Vec<ListEntry>>>,
+    /// The entries of each row of `SOURCES` as last read. A read serves the message it was made
+    /// for and, for `LIST_REUSE_SECS`, the screens of the next ones; never after a change ran,
+    /// and never where `fresh` was asked for (a destructive confirmation, a confirming event).
+    reads: BTreeMap<usize, Kept>,
+    /// The number of the message being answered, and its second on the caller's clock.
+    turn: u64,
+    now: u64,
+    /// A change was sent during this message: every list is read again from the next one on.
+    changed: bool,
     /// The last call was a change whose answer was lost after the request went out.
     unknown: bool,
     awaiting: Option<Awaiting>,
@@ -104,6 +122,9 @@ impl Session {
             token: None,
             login_error: None,
             reads: BTreeMap::new(),
+            turn: 0,
+            now: 0,
+            changed: false,
             unknown: false,
             awaiting: None,
         }
@@ -139,10 +160,24 @@ impl Session {
         })
     }
 
-    /// A new message of the person: the lists are read again, and a failed login may be retried.
-    pub fn new_turn(&mut self) {
-        self.reads.clear();
+    /// A new message of the person, at the second `now` of the caller's clock: a failed login
+    /// may be retried, and a list is read again when a change ran since its read, when it could
+    /// not be read, or when its read is older than `LIST_REUSE_SECS`.
+    pub fn new_turn(&mut self, now: u64) {
+        self.turn += 1;
+        self.now = now;
+        let changed = std::mem::take(&mut self.changed);
+        self.reads.retain(|_, k| {
+            !changed && k.entries.is_some() && now.saturating_sub(k.at) < LIST_REUSE_SECS
+        });
         self.login_error = None;
+    }
+
+    /// From here on in this message, only a list read during this message is used: one kept from
+    /// an earlier message is read again.
+    pub fn fresh(&mut self) {
+        let turn = self.turn;
+        self.reads.retain(|_, k| k.turn == turn);
     }
 
     /// Why the login failed during this message, if it did.
@@ -283,6 +318,8 @@ impl Session {
     /// One action as the logged-in person; `Err` is what the person is told.
     pub fn call(&mut self, action: &Action) -> Result<Value, String> {
         self.unknown = false;
+        // the lists read before a change say nothing about the system after it
+        self.changed |= action.effect() != ursine_api::Effect::ReadOnly;
         // a session that ran out is renewed once with the password in memory
         for renewed in [false, true] {
             let token = self.login()?;
@@ -330,11 +367,12 @@ impl Session {
                         .ok()
                         .map(|v| entries_of(v, s.3, s.4, s.5))
                         .filter(|es| es.len() <= MAX_LIST_ENTRIES);
-                    self.reads.insert(i, entries);
+                    let (turn, at) = (self.turn, self.now);
+                    self.reads.insert(i, Kept { turn, at, entries });
                 }
             }
         }
-        self.reads[&row].clone()
+        self.reads[&row].entries.clone()
     }
 }
 
@@ -599,8 +637,8 @@ pub fn entries_of(result: &Value, path: &str, name: &str, value: &str) -> Vec<Li
         .collect()
 }
 
-/// The lists of the machine, each read from the daemon when the dialogue asks for it and at most
-/// once per message. A list that cannot be read is `None`: "a check that cannot be made makes no
+/// The lists of the machine, each read from the daemon when the dialogue asks for it, at most
+/// once per message, and kept for the next messages as `Session::new_turn` says. A list that cannot be read is `None`: "a check that cannot be made makes no
 /// candidate certain".
 pub struct LiveLists(pub Rc<RefCell<Session>>);
 
@@ -620,6 +658,10 @@ impl SystemLists for LiveLists {
             }
         }
         known.then_some(out)
+    }
+
+    fn fresh(&self) {
+        self.0.borrow_mut().fresh();
     }
 }
 
@@ -758,10 +800,34 @@ mod tests {
             ]
         );
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 3);
-        // only entries are kept from a message to the next one, and they are read again then
-        lists.0.borrow_mut().new_turn();
+        let n = || calls.load(std::sync::atomic::Ordering::SeqCst);
+        // the next message, a few seconds later: the entries are reused, nothing is read
+        lists.0.borrow_mut().new_turn(5);
         assert_eq!(names("get_network.devices"), ["eth0"]);
-        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 4);
+        assert_eq!(n(), 3);
+        // where a fresh read is asked for, a list of an earlier message is read again, once
+        lists.fresh();
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(names("get_network.connections"), ["home", "cafe"]);
+        lists.fresh();
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(n(), 4);
+        // a change ran: from the next message on every list is read again
+        lists.0.borrow_mut().new_turn(6);
+        let change = list_action_any(r#"{"action":"forget_network","connection":"cafe"}"#);
+        lists.0.borrow_mut().call(&change).unwrap();
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(n(), 5);
+        lists.0.borrow_mut().new_turn(7);
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(n(), 6);
+        // a list older than the limit is read again; the clock is the caller's
+        lists.0.borrow_mut().new_turn(7 + LIST_REUSE_SECS - 1);
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(n(), 6);
+        lists.0.borrow_mut().new_turn(7 + LIST_REUSE_SECS);
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(n(), 7);
         let _ = std::fs::remove_file(path);
     }
 

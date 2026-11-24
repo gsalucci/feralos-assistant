@@ -15,6 +15,11 @@ pub struct ListEntry {
 pub trait SystemLists {
     /// The entries of the list `key` (`list_users.users`); `None` when the list cannot be had.
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>>;
+
+    /// What is read after this must come from the system as it is during this message, not from
+    /// a copy kept from an earlier one: asked before a destructive confirmation is shown and at
+    /// every confirming event. Lists that keep nothing have nothing to do.
+    fn fresh(&self) {}
 }
 
 /// Fixed lists, for tests and for the command line driver.

@@ -288,6 +288,10 @@ impl SystemLists for SharedLists {
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>> {
         self.0.borrow().entries(key)
     }
+
+    fn fresh(&self) {
+        self.0.borrow().fresh();
+    }
 }
 
 /// The lists with these keys only; any other list reads as one that cannot be had.

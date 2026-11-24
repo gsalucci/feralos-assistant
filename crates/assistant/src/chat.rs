@@ -311,8 +311,9 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         if line.trim().is_empty() && !hidden {
             continue;
         }
-        session.borrow_mut().new_turn();
-        let r = d.message(&line, started.elapsed().as_secs());
+        let now = started.elapsed().as_secs();
+        session.borrow_mut().new_turn(now);
+        let r = d.message(&line, now);
         println!("{}", r.text);
         if let Some(e) = session.borrow().login_error() {
             // text of the daemon: behind the gutter and capped, as every result

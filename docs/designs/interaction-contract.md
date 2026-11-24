@@ -428,6 +428,16 @@ Every request ends in exactly one of five states. All of them are decided in cod
   vocabulary does not hold: no listed name can change the result otherwise. Read counts of the transcripts, before
   and after: "restart the bluetooth service" then its pick 2 and 1, "change my password" 3 before the first screen and
   0, "make sshd start at boot" 1 before the first screen and 0.
+  *A system list is reused within a conversation, never for a destructive target.* A list read for one message serves
+  the screens of the next messages for 30 seconds (`LIST_REUSE_SECS` in `socket.rs`), on the clock of the caller. It
+  is read again from the next message on when a change was sent (every list, not only those of the module of the
+  change), when it could not be read, and when it is older. Three places never use a copy of an earlier message and
+  read the list during their own message: the screen of a destructive confirmation (and the check that its picked
+  entry is still listed), a change that runs without a confirmation, and every confirming event, which re-renders
+  the bound action from the lists as read then ("A confirmation is bound"). The confirmation screen of an ordinary
+  change may be drawn from a copy of at most 30 seconds; its confirming event reads the list again and voids the
+  record when the text differs. In the transcript "make sshd start at boot", pick, "Enable at boot", the service
+  list was read three times; it is read once before the confirming event now.
 - **What runs without the person confirming the rendered action.** Reads run directly: a read that is certain runs
   at once, with the sentence of what was understood shown with the result, and is not confirmed (owner decision,
   2026-11-24), except a read on the list of reads confirmed anyway ("Settings", "What a read is"). Under

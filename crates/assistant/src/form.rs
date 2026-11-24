@@ -1214,11 +1214,16 @@ impl<'a> Form<'a> {
             s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
             return s;
         }
+        let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
+        // a destructive target, and a change that runs without a confirmation, are checked
+        // against the lists as the system has them now, never against a copy of an earlier message
+        if a.destructive || (direct && !a.read_only) {
+            self.lists.fresh();
+        }
         // an entry the person picked that the system no longer lists is a question, not a run
         if let Some(screen) = self.ask_again_if_gone(&call, now) {
             return screen;
         }
-        let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
         let unseen = self.cut_pick || (self.guessed && !a.read_only);
         if direct && !self.confirm_reads && !unseen && !self.list_unreadable(&call) {
             return self.would_run(call, false);
@@ -1385,6 +1390,8 @@ impl<'a> Form<'a> {
         let State::Confirm(conf) = std::mem::replace(&mut self.state, State::Module) else {
             unreachable!()
         };
+        // the confirming event re-renders the action from the lists as the system has them now
+        self.lists.fresh();
         let repeat = self.last_executed.as_ref() == Some(&self.cat.masked_call(&conf.call));
         let inputs = ConfirmInputs {
             opts: self.opts,
