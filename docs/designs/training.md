@@ -212,76 +212,7 @@ The trainer needs no change for this: `training/train.py` reads `/work/set/valid
 
 ### Dry run of round two, and the real run
 
-`training/run.sh dry` ran to the end on 2026-11-24 on the processor (no graphics card): the set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 591), two updates were made, two validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. The dry result was deleted. The dry run saw the set before the validation share was changed from one frame in twenty to one in twenty-five: 15,541 training lines, 5,126,233 tokens, 330 a line; the final set has 15,738 training lines, so about 5.19 million tokens.
-
-```bash
-cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-train2   # or the checkout this branch is merged into
-training/run.sh        # the real run, on the RTX 3060; keep the model fleet idle (gpu-unload first)
-```
-
-**Estimated duration: 45 to 55 minutes.** One pass of 5.19 million tokens at the 2,000 to 2,400 tokens per second measured in round one is 36 to 43 minutes; the one validation (563 lines, each with a generated answer) about 6; merge, conversion and quantization about 2. The log prints the measured rate and the minutes left after the first 160 steps. A second pass would bring the run to about 95 minutes, over the limit of 90, which is one more reason to start with one.
-
-The result overwrites `out/` of the work folder (`~/Backups/claude-jobs/feralos-assistant/training/out/`): copy round one's file and adapter away first if they are still needed. Then evaluate as in "How to evaluate", with a new tag (`hammer-ft2`), and run `evalrun traindiag --answers results/dialogue/hammer-ft2-answers.jsonl` to get this section's table for the new file.
-
-### Round two measured, 2026-11-24
-
-All three files recorded again under the code of commit `b56e9d8` (router of 2026-11-24, decline answer, large
-numbers fixed), careful person, every change confirmed. Round two's file is
-`Hammer2.1-1.5b-feralos-r2.Q4_K_M.gguf` (`results/dialogue/hammer-ft2/`); on its 563 validation lines, from
-frames the training never saw, 94.3% of the answers are exactly right.
-
-| Set | Model | Wrong reads shown as certain | Wrong non-destructive changes | Wrong destructive | Resolved without the form | In two turns | Ended in the form |
-|---|---|---|---|---|---|---|---|
-| development | untrained | 3 of 57 | 0 of 57 | 1 of 45 | 139 of 159 | 115 | 9 |
-| development | round one | 2 of 57 | 0 of 57 | 0 of 45 | 145 of 159 | 122 | 4 |
-| development | round two | 0 of 57 | 0 of 57 | 0 of 45 | 148 of 159 | 122 | 4 |
-| threshold half | untrained | 1 of 51 | 1 of 43 | 0 of 48 | 122 of 142 | 85 | 13 |
-| threshold half | round one | 1 of 51 | 0 of 43 | 0 of 48 | 125 of 142 | 94 | 10 |
-| threshold half | round two | 1 of 51 | 0 of 43 | 1 of 48 | 126 of 142 | 93 | 11 |
-| held-out half (reporting only) | untrained | 5 of 102 | 3 of 86 | 0 of 96 | 242 of 284 | 149 | 29 |
-| held-out half (reporting only) | round one | 2 of 102 | 2 of 86 | 0 of 96 | 256 of 284 | 164 | 19 |
-| held-out half (reporting only) | round two | 2 of 102 | 2 of 86 | 0 of 96 | 256 of 284 | 171 | 20 |
-
-Round two against round one: better on the development set, level elsewhere, and one wrong destructive
-candidate shown as certain on the threshold half, against a limit of 0: `network-set_network_ipv4-roundabout`,
-where the model proposes `set_network_ipv4` with the right connection and `method: static` but leaves out the
-address the request states. The engine does not notice a stated value that no argument carries. Round two's
-set was generated with the router of before `898edea`; the five requests with large numbers in the older two
-recordings were answered under the grammar of before `32daece`.
-
-## Round three
-
-Date: 2026-11-24, branch `fa-round3`. Nothing here read, ran or hashed `data/cases/test.jsonl`; no wording of the held-out half was shown (hashes only). No training run was made and no graphics card was used.
-
-### Why
-
-Two things measured on `hammer-ft2` (`docs/designs/dialogue-result.md`, "Direct answers", open work). First, the question for a missing value, `{"ask": "<parameter>"}`, named no action, so the engine showed the choice among five: 93 development requests and 3 of the 22 live requests. Second, on short everyday questions the trained model declined although an action serves ("printer queue", "what services failed?"): 3 of the 22 live requests. The training sets of rounds one and two are made of sentences that spell the action out; a person at a chat types four words.
-
-### The answer form
-
-The question now names its action and carries the stated values: `{"action": "create_user", "ask": "fullname", "name": "fatest1"}`. Schema, parser, engine and prompt: `docs/designs/dialogue-result.md`, "The question names its action". In the generator (`Generator::act`) every answer starts with the action; the question follows for the first required parameter the request does not state, then the values it does state, in the order of the answer schema. For the three actions that name exactly one of `uid` and `name` the question asks for the first of the two when the request names neither (before, such an answer was an action without either).
-
-### What changed in the generator
-
-- **The router of today.** The set is generated through `assistant::router` as it is on this branch (word lists of 2026-11-24). New: a wording the router declines still gives an example in the action's own module when that module is the router's best one with a score, because the product then asks the model about it whenever the embedding reading votes for it (`router::second_vote`). The generator has no embedding model, so it cannot know the vote; it trains the answer for the case that the vote comes.
-- **Bare wordings.** A wording that starts with `=` is typed as it stands: no opener ("hey, ", "can you "), no closer (" please", " asap"), no sentence of context. Typos, a lost apostrophe, a capital letter and a full stop still apply. Rounds one and two dress every line, which is how "hey, printers, thanks" came about and "printers" did not.
-- **651 new frames for the 52 read actions, by kind**, in three files, each with at least three wordings for every read action (tested):
-  - `data/training/round3-questions.json`, 214: short everyday questions ("is the wifi up?", "which services are running", "what's in my crontab");
-  - `data/training/round3-fragments.json`, 227: the thing alone, a state word, or the command people know ("firewall zones", "lsblk", "nix generations", "tail {file}");
-  - `data/training/round3-synonyms.json`, 210: the thing named only by an everyday synonym, never by the word of the action list ("which daemons are up" for services, "what backups do i have" for snapshots, "where can i print" for printers, "scheduled tasks" for the crontab). These are the frames against the wrong declines.
-  The reads with required values have their values in the short forms too ("apk search {query}", "grep {query} {file}") and a few without, answered with the question ("nix search", "aa-decode"). No wording was copied from a case file; the six live requests quoted in the task description were avoided on purpose.
-- **The live requests are guarded.** `data/cases/live-2026-11-24.jsonl` is an acceptance check, so it joined both overlap guards (exact match and shared runs of six words), next to the development set, the threshold half and, by hash only, the held-out half (`trainset::guarded_requests`; test `the_live_requests_are_guarded`).
-- The validation split by frame is unchanged: one frame in twenty-five gives all its examples to `valid.jsonl`.
-
-### The set, seed 1
-
-**19,540 examples from 3,764 frames; the most used frame gave 17 examples, 0.09 percent** (limit 0.5 percent). By answer: 13,658 actions with their arguments, 2,387 questions that name their action, 2,198 requests near a module that nothing serves, 851 about something else, 446 wordings the router sent to a module that does not serve them. Round two had 16,301 examples from 3,097 frames. The 52 read actions have 6,947 action answers and 468 questions, at least 120 examples each; every action has 65 to 600 examples in its own module. 85 frames give no example because the router sends them nowhere, 39 of them of round three ("daemons", "lsblk", "nmcli", "services": one word that several modules share or none has; the product would not ask the model either). 1,351 generated lines were left out by the overlap guards. **Validation: 131 frames, 703 lines; the other 18,837 lines train.**
-
-Guards (`crates/evalrun/tests/trainset.rs`, 14 tests): as in round two, and new: the parser reads every question as naming its action, its parameter and only values of that action, in the key order of the schema; the live requests are inside both guards; every read action has every kind of round three, all typed bare; at least 3,600 frames.
-
-### Dry run of round three
-
-`training/run.sh dry` ran to the end on 2026-11-24 on the processor (no graphics card; the RTX 3060 showed 125 MiB in use before and after): the set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 606), 16 steps (2 updates) were made with the loss falling from about 1.0 to under 0.1, 2 validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. **18,837 training lines, 6,521,495 tokens** (346 a line), counted with the model's own tokenizer. The dry result was deleted. The dry run left the round-three set in `set/` of the work folder, where the real run writes it again.
+`CPUS=10 training/run.sh dry` ran to the end on 2026-11-24 on the processor, after the move (no graphics card; the RTX 3060 showed 125 MiB in use before and after): the whole set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 622), 16 steps (2 updates) were made, 2 validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. **44,403 training lines, 16,056,294 tokens** (362 a line), counted with the model's own tokenizer. The dry result was deleted. The dry run left the whole round-four set in `set/` of the work folder, where the real run writes it again. `CPUS` is new in `training/run.sh` (default 12): the build jobs and the cores of the dry run.
 
 ### The real run
 
@@ -312,7 +243,7 @@ for tag in hammer-q4-ask hammer-ft3; do   # the 22 live requests: first states a
 done
 ```
 
-What to read: in `results/dialogue/hammer-ft3/summary-dev-careful.md` and `summary-threshold-careful.md` the first states (fewer `Choose`, more `FillIn`) and the three columns of wrong candidates shown as certain, against a limit of 0 for destructive ones; `wrong-certain.tsv`; in the diagnosis the rows "asked although the value was stated" and "declined although an action serves"; on the live requests the count of choices among five (12 for `hammer-ft2`, 9 for the untrained file under the old form). The held-out tables are written too and are for reporting only.
+What to read: in `results/dialogue/hammer-ft3/summary-dev-careful.md` and `summary-threshold-careful.md` the first states (fewer `Choose`, more `FillIn`) and the three columns of wrong candidates shown as certain, against a limit of 0 for destructive ones; `wrong-certain.tsv`; in the diagnosis the rows "asked although the value was stated" and "declined although an action serves"; on the live requests the count of choices among five (12 for `hammer-ft2`, 9 for the untrained file under the old form). The held-out tables are written too and are for reporting only. Afterwards the replay tests move to the new tags and their counts of requests without a recorded answer go back to 0 (`crates/evalrun/tests/direct_answers_replay.rs`), and the three reads the easy file lacks get their wordings (`docs/designs/ursine-main-migration.md`, section 9, item 6).
 
 ### Risks of this round
 
@@ -370,7 +301,7 @@ What round four must do: rename its frame files with the script once they land (
 
 ## Round four
 
-Date: 2026-11-24, branch `fa-round4`. Nothing here read, ran or hashed `data/cases/test.jsonl`; no wording of the held-out half was shown (hashes only). No training run was made and no graphics card was used.
+Date: 2026-11-24, branch `fa-round4`. Nothing here read or hashed `data/cases/test.jsonl`; no wording of the held-out half was shown (hashes only). No training run was made and no graphics card was used. The branch was then put on the move to ursine's main branch and on the base of the same day (result pages, easy requests): the figures of this section are the ones after that, and "After the move to ursine's main branch" below says what changed in the frames.
 
 ### Why
 
@@ -378,16 +309,16 @@ The owner's requirement: an easy everyday request works at once. Rounds one and 
 
 ### What was added
 
-Four files of frames written by hand and reviewed frame by frame, one per group of modules. Together they hold frames for every one of the 143 actions, read or changing (each action in exactly one file):
+Four files of frames written by hand and reviewed frame by frame, one per group of modules. Together they hold frames for every one of the 147 actions, read or changing (each action in exactly one file):
 
 | File | Modules | Action frames | Requests that nothing serves |
 |---|---|---|---|
-| `data/training/round4-packages.json` | packages_nix, packages_apk, packages_flatpak | 1,517 for 45 actions | 74 |
-| `data/training/round4-devices-network.json` | network, firewall, bluetooth, printers, scanners | 1,018 for 36 actions | 109 |
-| `data/training/round4-security-system.json` | apparmor, booster, crontab, system, config, capabilities, niri, theming | 986 for 36 actions | 201 |
-| `data/training/round4-storage-accounts.json` | disks, snapshots, users, services, logs | 877 for 26 actions | 135 |
+| `data/training/round4-packages.json` | packages_nix, packages_apk, packages_flatpak | 1,533 for 45 actions | 74 |
+| `data/training/round4-devices-network.json` | network, firewall, bluetooth, printers, scanners | 1,027 for 36 actions | 108 |
+| `data/training/round4-security-system.json` | apparmor, booster, crontab, system, config, capabilities, niri, theming | 1,130 for 40 actions | 206 |
+| `data/training/round4-storage-accounts.json` | disks, snapshots, users, services, logs | 882 for 26 actions | 131 |
 
-**4,917 new frames: 4,398 for actions and 519 near a module that nothing serves.** 2,937 of the action frames are typed bare (a leading `=`, as in round three: no opener, no closer, no sentence of context); every read action has at least ten bare frames and every changing action at least eight (tested). The kinds, per action:
+**5,091 new frames: 4,572 for actions and 519 near a module that nothing serves.** 3,042 of the action frames are typed bare (a leading `=`, as in round three: no opener, no closer, no sentence of context); every read action has at least ten bare frames and every changing action at least eight (tested). The kinds, per action:
 
 - bare everyday forms: the thing alone, verb plus thing, the short question, the terminal command people know, with and without "pls";
 - changes said the everyday way, with several verbs for one change and the value before the verb, after it, in quotes or after a colon;
@@ -398,6 +329,26 @@ Four files of frames written by hand and reviewed frame by frame, one per group 
 - requests near the module that none of its actions serves, with the honest decline ("open {port} for ten minutes only", "enable dark mode").
 
 No wording was copied from a case file. The reviewers removed the frames they found within one word of a development or live request; a few stay that come that near only with one value of a pool ("connect to {ssid}" with one network name of fifteen). The guards below cut every line that equals a guarded request or shares six words in a row with one.
+
+### After the move to ursine's main branch
+
+The four files were written on the catalogue of ursine v0.49.0. On the new one (`docs/designs/ursine-main-migration.md`):
+
+**Renamed.** `bench/rename-training-actions.sh data/training/round4-*.json` renamed the 14 nix action keys of `round4-packages.json` (`search` to `search_nix` and so on); the other three files hold no nix action.
+
+**Removed from the requests nothing serves, because an action serves them now** (11): "reboot", "reboot the computer", "shut the pc down", "rename this computer to workbox" and "change the system clock to utc" (system); "reboot into the new initramfs" (booster); "reboot the laptop now", "restart the whole machine, not a service", "shut down the pc" and "shutdown now" (services); "rename this computer on the network to ..." (network). Three of them came back as frames of their action. What stays unserved next to the new actions was added to the system module (11): a shutdown or restart with a delay or at a time, cancelling one, sleep, setting the clock itself, listing the time zones, showing the host name, automatic time zone detection.
+
+**Written, the four new actions** (`round4-security-system.json`, 144 frames): `reboot` 33 (19 bare), `poweroff` 33 (21 bare), `set_hostname` 40 (25 bare), `set_timezone` 38 (25 bare). Each has the everyday bare forms and the terminal commands (`sudo reboot`, `shutdown -h now`, `hostnamectl set-hostname`, `timedatectl set-timezone`, `setup-timezone -z`), the same change with several verbs, the value before the verb, after it, in quotes and after a colon, the request without its value (answered with the question for the name or the zone), light typos, and contrast frames: restart against power off against restarting a service, the time zone against the firewall zone, the host name against a user name. The other side of each contrast got frames too: `service_action` (3), `set_default_firewall_zone` (2), `create_user` (2). The pools `set_hostname.name` and `set_timezone.zone` of `recipe.json` grew from 6 to 14 values each. Nine in ten lines of `reboot` and `poweroff` hold a word of the verb family, as the test of destructive actions asks; their typos are therefore in the other words.
+
+**Written, the update list with a refresh** (`list_apk_updates`, 19 frames): 17 that ask to refresh or to check again ("refresh and list apk updates", "check again for apk updates", `apk update && apk list -u`) carry `"plus": {"refresh": true}`, and 2 that say not to refresh carry `false`. The 34 frames that only ask for the updates answer without the argument. In the set: 102 lines with `refresh` true, 13 with false, 290 without.
+
+**The reviewers' open concerns:**
+
+- *The same upgrade wording with two answers.* "nix upgrade", "nix profile upgrade", "upgrade with nix" and "run an upgrade in nix" had no value and were written as the question for `all`, next to "update nix" and "upgrade nix packages" with `all` true. Since `all` is optional the generator answered them with a call that names neither a package nor all, which ursine refuses. The four frames now carry `all` true, and so does "do a nix upgrade" of round two. Deleted: "system update" and "system upgrade" of `upgrade_apk` (one letter from the read "system updates"), and the typo "flatpak udpate" of `update_flatpak` (one letter from the read "flatpak udpates"). Kept on purpose: the real commands `apk upgrade` and `flatpak update` (also with `--user` and `--system`) next to the plurals "apk updates" and "flatpak updates" (also with `--user` and `--system`, round three), which list. The rule is the same in every file: the singular command changes, the plural noun lists, and the generator's typo cannot turn one into the other (it never drops the last letter of a word). A search over all frame files for two wordings of one module within one letter of each other and with different answers finds, besides these pairs and the two of "One character apart" below, only the same rule for snapshots ("snapshots" lists, "snapshot pls" creates) and real commands whose flag or name differs by one letter (`nix-env -q` and `-u`, `apk list -I` and `-u`, `apk add -s` and `-u`, `mount` and `umount`, `lpstat -o` and `-p`, `lpadmin -x` and `-d`, `crontab -l`, `-e` and `-r`, `apparmor_parser -r`, `-R` and `-Q`, `flatpak ls` and `flatpak ps`); each is answered as the command does.
+- *A port without its protocol.* No frame had a bare port number, so the model never saw "open port 8080". Seven frames were added to `add_firewall_port` and `remove_firewall_port` with a number and no protocol; the answer is the question for the port with the stated zone ("firewall: open 9090 in work"), or first the question for the zone when none is stated ("open port 25565"), never an invented protocol. The product's question for the port then offers the number with `tcp` and `udp` (`ground::suggestions`), so the person does not type it again.
+- *Declines that contradict ursine.* The 519 requests nothing serves were read against the new tool list; the 11 above were the ones an action serves.
+
+One frame of `booster_config_set` held the value "false" as plain text, where the generator's typo can land ("strip fase"); it now reads "strip=false".
 
 ### What changed in the generator
 
@@ -413,84 +364,87 @@ Frames repaired after the first generation (the checks were not loosened):
 
 ### The set, seed 1
 
-**45,061 examples from 8,531 frames; the most used frame gave 21 examples, 0.05 percent** (limit 0.5 percent). Round three's frames alone give 19,581 examples from 3,781 frames under today's router. By answer: 32,327 actions with their arguments, 5,708 questions that name their action, 4,849 requests near a module that nothing serves, 862 about something else, 1,315 wordings the router sent to a module that does not serve them. **Validation: 325 frames, 1,709 lines; the other 43,352 lines train.**
+**46,175 examples from 8,698 frames; the most used frame gave 24 examples, 0.05 percent** (limit 0.5 percent). By answer: 33,691 actions with their arguments, 5,369 questions that name their action, 4,831 requests near a module that nothing serves, 841 about something else, 1,443 wordings the router sent to a module that does not serve them. **Validation: 337 frames, 1,772 lines; the other 44,403 lines train.**
 
-Every action has 175 to 1,055 examples in its own module (round three: 65 to 600). The five with the fewest: `apparmor_notifications_enable` 175, `apparmor_reload_all` 175, `init_btrbk_config` 175, `apparmor_remove_unknown` 185, `init` 185; all five are actions without a parameter, so few wordings are possible.
+Every action has 175 to 1,055 examples in its own module (round three: 65 to 600). The five with the fewest: `apparmor_notifications_enable` 175, `apparmor_reload_all` 175, `init_btrbk_config` 175, `apparmor_remove_unknown` 185, `init` 185; all five are actions without a parameter, so few wordings are possible. The four new actions: `reboot` 185, `poweroff` 190, `set_hostname` 225 (52 of them the question for the name), `set_timezone` 215 (30 the question for the zone).
 
-The overlap guards left out 3,578 generated lines (1,413 for the frames of rounds one to three). The cause is mostly a value, not a wording: an address or a path from the pools reads as six words or more ("/etc/apparmor.d/usr.bin.firefox", a repository address), and the same value stands in a request of a case file.
+The overlap guards left out 4,245 generated lines. The cause is mostly a value, not a wording: an address or a path from the pools reads as six words or more ("/etc/apparmor.d/usr.bin.firefox", a repository address), and the same value stands in a request of a case file. The easy acceptance file of the base is inside both guards too.
 
-235 of the 8,766 frames give no example, 174 of them of round four.
+267 of the 8,965 frames give no example, 201 of them of round four.
 
 Guards (`crates/evalrun/tests/trainset.rs`, 17 tests): as in round three with the bounds raised (at least 8,000 frames, 35,000 to 55,000 examples), and new: the four files load and every action has its frames in exactly one of them with the minimum of bare frames, every module has requests that nothing serves; every frame of round four without an example is listed in this note; a share of the set keeps every frame.
 
 ### Dry run of round four
 
-`training/run.sh dry` ran to the end on 2026-11-24 on the processor (no graphics card; the RTX 3060 showed 125 MiB in use before and after): the whole set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 607), 16 steps (2 updates) were made with the loss falling from about 0.8 to under 0.1, 2 validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. **43,352 training lines, 15,398,706 tokens** (355 a line), counted with the model's own tokenizer. The dry result was deleted. The dry run left the whole round-four set in `set/` of the work folder, where the real run writes it again.
+`SHARE=40 CPUS=10 training/run.sh dry` ran to the end on 2026-11-24, after the move to ursine's main branch and the frames of the four new actions, on the processor (no graphics card; the RTX 3060 showed 125 MiB in use before and after): the set of the proposed share was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 622), 16 steps (2 updates) were made (the loss of single lines between 0.04 and 1.7, as expected of 16 lines), 2 validation lines were scored (both exactly right), and the adapter was merged, converted and quantized to a 940 MiB file. **20,751 training lines, 7,511,326 tokens** (362 a line), counted with the model's own tokenizer, and 845 validation lines. The dry result was deleted. The dry run left the 40 percent set in `set/` of the work folder, where the real run writes it again.
 
 ### The real run
 
-The whole set does not fit the limit of 75 minutes: 15,398,706 tokens at 2,400 tokens per second are 107 minutes, the validation of 1,709 lines about 19, merge, conversion and quantization about 2, so about 128 minutes.
+The whole set does not fit a run of about an hour: about 16.1 million tokens (the measured 7,511,326 of the 40 percent set, scaled by the size of the files) at 2,400 tokens per second are 112 minutes, the validation of 1,772 lines about 20, merge, conversion and quantization about 2, so about 133 minutes.
 
-**Proposal: train on 40 percent of the examples of each frame** (`SHARE=40`). Every one of the 8,531 frames stays, with two or three of its five or six examples: the model sees every wording, with fewer values and dresses per wording. That is 20,285 training lines, about 7.2 million tokens (by the size of the file against the whole set), and 797 validation lines from the same 325 unseen frames. The weakest action then has 86 examples.
+**Proposal: train on 40 percent of the examples of each frame** (`SHARE=40`), for a run of about 64 minutes. Every one of the 8,698 frames stays, with two or three of its five or six examples: the model sees every wording, with fewer values and dresses per wording. That is 20,751 training lines, 7,511,326 tokens (measured by the dry run), and 845 validation lines from the same 337 unseen frames. The weakest action then has 83 examples.
 
 | Share | Training lines | Tokens, about | Pass at 2,400 tokens per second | Validation | Whole run at 2,400 | Whole run at 2,000 |
 |---|---|---|---|---|---|---|
-| 40 percent (proposed) | 20,285 | 7.2 million | 50 minutes | 797 lines, about 9 minutes | about 61 minutes | about 71 minutes |
-| 50 percent | 23,825 | 8.5 million | 59 minutes | 948 lines, about 11 minutes | about 72 minutes | about 83 minutes |
-| 100 percent | 43,352 | 15.4 million | 107 minutes | 1,709 lines, about 19 minutes | about 128 minutes | about 150 minutes |
+| 40 percent (proposed) | 20,751 | 7.5 million (measured) | 52 minutes | 845 lines, about 9 minutes | about 64 minutes | about 74 minutes |
+| 50 percent (45 percent gives 24,298 lines: nearly the same) | 24,389 | 8.8 million | 61 minutes | 972 lines, about 11 minutes | about 74 minutes | about 86 minutes |
+| 100 percent | 44,403 | 16.1 million | 112 minutes | 1,772 lines, about 20 minutes | about 133 minutes | about 156 minutes |
 
-The run of round three (6.5 million tokens, 703 validation lines) took 47 minutes, so the 40 percent run should end near 55. One pass (`EPOCHS = 1`), trainer unchanged.
+The share moves in steps, because it is rounded up per frame: between 40 and 45 percent a frame of five examples goes from two to three. The run of round three (6.5 million tokens, 703 validation lines) took 47 minutes where this arithmetic gives 55, so the 40 percent run should end between 55 and 64 minutes. One pass (`EPOCHS = 1`), trainer unchanged.
 
 ```bash
 cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-round4   # or the checkout this branch is merged into
 mv ~/Backups/claude-jobs/feralos-assistant/training/out ~/Backups/claude-jobs/feralos-assistant/training/out-round3   # keep round three's file and adapter
+cargo build --release -j 10 -p evalrun
 gpu-unload                      # the model fleet must leave the RTX 3060 free
-SHARE=40 training/run.sh        # the real run, on the RTX 3060; keep the model fleet idle
+SHARE=40 CPUS=10 training/run.sh        # the real run, on the RTX 3060; keep the model fleet idle
 ```
 
-The log prints the measured rate and the minutes left after the first 160 steps. This branch was cut before the router changes and the list handling that landed on the base afterwards: after the rebase the set must be generated again (the run does that itself), and the counts of this section and the list below change with the router.
+The log prints the measured rate and the minutes left after the first 160 steps. The run generates the set again by itself; the counts of this section and the list below were made on the base of 2026-11-24 with ursine's main branch and change with the router.
 
 ### Measuring afterwards
 
-As in round three, with new tags. The untrained file is recorded again (`hammer-q4-r4`), because the router changed since `hammer-q4-ask` and the recording asks the model about the module the router ranks first.
+As in round three, with new tags. The untrained file is recorded again (`hammer-q4-r4`), because the router and the catalogue changed since `hammer-q4-ask` and the recording asks the model about the module the router ranks first. The embedding rankings are recorded again first, because the recorded ones do not hold the four new actions (`docs/designs/ursine-main-migration.md`, section 9). Both recordings need the RTX 3060 free.
 
 ```bash
 cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-round4   # or the checkout this branch is merged into
 cp ~/Backups/claude-jobs/feralos-assistant/training/out/Hammer2.1-1.5b-feralos.Q4_K_M.gguf /home/moze/Sources/feralos-assistant/models/Hammer2.1-1.5b-feralos-r4.Q4_K_M.gguf
 cargo build --release -j 10 -p evalrun
+bench/dialogue-embed.sh 48733                                                       # the embedding rankings, on the new catalogue
 bench/dialogue-record.sh hammer-q4-r4 Hammer2.1-1.5b.Q4_K_M.gguf 48731             # the untrained file
 bench/dialogue-record.sh hammer-ft4 Hammer2.1-1.5b-feralos-r4.Q4_K_M.gguf 48732    # round four
 bench/dialogue-report.sh hammer-q4-r4 4.5
 bench/dialogue-report.sh hammer-ft4 4.5
 target/release/evalrun traindiag --answers results/dialogue/hammer-ft4-answers.jsonl
-for tag in hammer-q4-r4 hammer-ft4; do   # the live requests of both files: first states and wrong candidates
-  for set in live live-b; do
+for tag in hammer-q4-r4 hammer-ft4; do   # the easy file and the live requests of both files: first states and wrong candidates
+  for set in easy live live-b; do
     target/release/evalrun dialogue sim --answers results/dialogue/$tag-answers.jsonl --set $set --threshold 4.5 --person careful --confirm destructive --json
   done
 done
 ```
 
-What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summary-threshold-careful.md` the first states (more direct reads and confirmations, fewer choices among five) and the three columns of wrong candidates shown as certain, against a limit of 0 for destructive ones; `wrong-certain.tsv`; in the diagnosis the rows "declined although an action serves" and "asked although the value was stated"; on the 37 live requests the count of first screens that are a direct read, a confirmation or a fill-in question. The validation figure of the training log is on 325 frames the training never saw. The held-out tables are written too and are for reporting only.
+What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summary-threshold-careful.md` the first states (more direct reads and confirmations, fewer choices among five) and the three columns of wrong candidates shown as certain, against a limit of 0 for destructive ones; `wrong-certain.tsv`; in the diagnosis the rows "declined although an action serves" and "asked although the value was stated"; on the 37 live requests and on the easy file (`--set easy`, the requirement of this round) the count of first screens that are a direct read, a confirmation or a fill-in question. The validation figure of the training log is on 337 frames the training never saw. The held-out tables are written too and are for reporting only.
 
 ### Risks of this round
 
 - **Bare changes.** "remove {package}" without a word for the package manager is taught in all three package modules, because the product asks each of them. A wrong module chosen in front of the model then gives a certain-looking candidate in that module; the confirmation of every change is the protection.
 - **Declines near core actions.** The honest declines ("open {port} for ten minutes only", "turn on the firewall only for the wifi interface") sit a few words from everyday changes. If "open port" or "turn on the firewall" starts declining after training, remove those frames first.
 - **One character apart.** "wifi on?" is a read and "wifi on" a switch; `apparmor_parser -r` loads and `apparmor_parser -R` unloads. Both pairs are right and both are kept; a small model may not hold the difference.
+- **One word that restarts or switches off the computer.** "reboot" and "poweroff" are taught as the action. Both are destructive in the product: the typed word (`rebootnow`, `poweroffnow`) stands between the answer and the machine, and a restart or shutdown with a delay stays a request nothing serves. If "restart sshd" starts to come back as `reboot` after training, look at the contrast frames of `reboot` and `service_action` first.
+- **"nix upgrade" means every package.** The wording without a package is taught with `all` true, as "update nix" already was. The confirmation of the change shows it before anything runs.
 - **A share is fewer values per wording.** With 40 percent each frame is seen two or three times. If the validation figure falls well under round three's 94.2 percent, train the 50 percent share next.
 
 ### Round four frames that give no example
 
-174 of the 4,917 frames of round four give no example at seed 1. The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list):
+201 of the 5,091 frames of round four give no example at seed 1. The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list):
 
 ```bash
 target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
 ```
 
-**The router sends it nowhere (162).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
+**The router sends it nowhere (180).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
 
 ```text
-action add_firewall_service: "=unblock {service} in {zone}"
 action apparmor_decode: "=decdoe {hex}"
 action apparmor_decode: "=readable form of {hex}"
 action apparmor_decode: "=unhex {hex}"
@@ -501,13 +455,10 @@ action apparmor_decode: "=which file is {hex}[?|]"
 action apparmor_decode: "={hex} in ascii"
 action apparmor_decode: "the value is {hex}, turn it into text"
 action apparmor_unconfined: "=unconfied processes"
-action bluetooth_action: {"t":"+reconnect {address}","plus":{"op":"connect"}}
 action bluetooth_action: {"t":"=conect {address}","plus":{"op":"connect"}}
 action bluetooth_action: {"t":"=dissconnect {address}","plus":{"op":"disconnect"}}
 action booster_regenerate: "=mkinitfs"
-action cancel_printer_jobs: "=clear queue {printer}"
 action cancel_printer_jobs: "=clear the queue of {printer} plz"
-action connect_network: "+bring up {device}, leave {other_device} down"
 action connect_network: "=bring up {device} plese"
 action connect_network: "=bring up {device}[ pls|]"
 action connect_network: "=conect {device}"
@@ -520,44 +471,43 @@ action connect_network: "{device} is down, bring it up"
 action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
 action crontab_get: "=cronjobs[ pls|]"
 action crontab_get: "=my sheduled jobs"
-action delete_firewall_service: "=remove custom service {service}[ pls|]"
 action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
+action disconnect_network: "+bring down {device}, leave {other_device} up"
 action disconnect_network: "=bring down {device}[ pls|]"
 action disconnect_network: "=dissconnect {device}"
 action disconnect_network: "=ifdown {device}"
 action disconnect_network: "=turn off {device}"
 action disconnect_network: "=unplug {device}"
 action disconnect_network: "={device} down"
+action format_disk: {"t":"=mkfs -t {fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
 action format_disk: {"t":"=mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
 action format_disk: {"t":"=mkfs.{fstype}","args":{"fstype":"{fstype}"}}
 action format_disk: {"t":"=reformat {device} to {fstype}","args":{"device":"{device}","fstype":"{fstype}","confirm_device":"{device}"}}
-action format_disk: {"t":"=sudo mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
+action format_disk: {"t":"=reformat {device}","args":{"device":"{device}","confirm_device":"{device}"}}
 action get_bluetooth: "=bluetoothctl info"
 action get_bluetooth: "=bluetoothctl show"
 action get_bluetooth: "=bluetoth status"
 action get_bluetooth: "=bt [working|up|ok]?"
 action get_bluetooth: "=bt devices"
 action get_bluetooth: "=bt on or off"
-action get_config: "=show ursine confg"
-action get_config: "=ursine settigns"
 action get_firewall: "=firewal status"
+action get_flatpak_info: "=what version is {app_id}"
+action get_flatpak_info: "={app_id} details"
 action get_network: "=ifconfig"
-action get_network: "=is {other_ssid} in range[?|]"
 action get_network: "=iwconfig"
 action get_network: "=nmcli device status"
 action get_network: "=show netwrok"
 action get_scanner_config: "=scaner config"
-action install: "=get {package}"
-action install: "=i need {package}"
-action install: "=i want {package}"
-action install: "=put {package} on here"
 action install_apk: "=get {package}"
 action install_apk: "=i need {package}"
 action install_apk: "=i want {package}"
 action install_apk: "=put {package} on here"
-action job_output: "=whats {job_id} doing"
+action install_apk: "{package} should be on this machine, use apk"
+action install_nix: "=get {package}"
+action install_nix: "=i need {package}"
+action install_nix: "=i want {package}"
+action install_nix: "=put {package} on here"
 action list: "=capabilites"
-action list: "=capability status"
 action list: "=what works on this box[?|]"
 action list: "=what's not available and why"
 action list_apk_repositories: "=list repos"
@@ -566,33 +516,36 @@ action list_apk_repositories: "=which repos do i have[?|]"
 action list_apk_updates: "=available updates"
 action list_apk_updates: "=is everything up to date[?|]"
 action list_apk_updates: "=list updates"
+action list_apk_updates: "=system updates[?|]"
 action list_disks: "=blkid"
 action list_disks: "=df -h"
 action list_disks: "=fdisk -l"
 action list_disks: "=how big is {other_device}[?|]"
 action list_disks: "=lsblk -f"
-action list_flatpak_remotes: "=repos"
-action list_nix_updates: "=available updates"
+action list_flatpak: "=flatpack list"
+action list_flatpak_updates: "=is everything up to date"
 action list_nix_updates: "=is everything up to date[?|]"
 action list_nix_updates: "=list updates"
 action list_printers: "=lpstat -a"
 action list_printers: "=lpstat -p"
 action list_scanners: "=is a scaner plugged in"
 action list_services: "=rc-status -a"
-action list_services: "=show servces and daemons"
 action list_services: "=what is running on this box[?|]"
 action list_snapshots: "=is there something i can roll back to[?|]"
 action list_users: "=cat /etc/passwd"
 action list_users: "=getent passwd"
-action log_list: "=which logs are there, just the names"
 action log_list: "not the content, only which logs exist"
+action log_read: {"t":"+show all of the end of {file}, no filter","args":{"file":"{file}","cursor":{"mode":"end"}}}
 action partition_create: {"t":"=parted {device} mkpart primary {start_mib}MiB {end_mib}MiB","args":{"device":"{device}","start_mib":"{start_mib}","end_mib":"{end_mib}","confirm_device":"{device}"}}
 action pause_printer: {"t":"=cupsdisable {name}","plus":{"pause":true}}
 action pause_printer: {"t":"=cupsenable {name}","plus":{"pause":false}}
 action pause_printer: {"t":"=unpause {name} pls","plus":{"pause":false}}
-action printer_jobs: "=jobs {printer}"
+action poweroff: "=halt"
+action poweroff: "=power off[ now|]"
+action printer_jobs: "=is {printer} [busy|printing|done][?|]"
 action printer_jobs: "=lpq -P {printer}"
 action printer_jobs: "=lpstat -o {printer}"
+action reboot: "+cycle the machine"
 action refresh: "=detect again"
 action refresh: "=detection again pls"
 action refresh: "=redetect capabilties"
@@ -600,28 +553,36 @@ action refresh: "=redetect"
 action refresh: "=rerun the capability scan"
 action refresh: "=rescan capabilites"
 action refresh: "=rescan[ pls|]"
-action remove: "=drop {package}"
-action remove: "=unistall {package}"
 action remove_apk: "=drop {package}"
 action remove_apk: "=unistall {package}"
 action remove_apk_repository: "=delete mirror {url}"
-action remove_firewall_port: "=drop {port} from {zone}"
-action remove_firewall_service: "=revoke {service} in {zone}"
-action remove_firewall_service: "=shut {service} in {zone}"
+action remove_apk_repository: "=remove repo {url}"
+action remove_firewall_service: "=block {service} in {zone}"
+action remove_firewall_service: "=stop letting {service} through in {zone}"
+action remove_flatpak: "=drop {app_id}"
+action remove_nix: "=drop {package}"
+action remove_nix: "=unistall {package}"
 action remove_printer: "=lpadmin -x {name}"
 action scan_bluetooth: "=bluetoothctl scan on"
 action scan_bluetooth: "=hcitool scan"
 action scan_bluetooth: "=rescan bt"
 action scan_bluetooth: "=scan bluetoth"
 action scan_bluetooth: "=scan bt"
-action search: "=find me a {query}"
-action search: "=find {query}"
+action search_apk: "=find me a {query}"
 action search_apk: "=find {query}"
 action search_apk: "=search for {query}"
-action search_apk: "=search {query}"
-action service_action: {"t":"+have {name} come up by itself when the machine boots","plus":{"op":"enable"}}
-action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
-action service_action: {"t":"{name} should always run after a reboot","plus":{"op":"enable"}}
+action search_flatpak: "=find {query}"
+action search_flatpak: "=flatpack search {query}"
+action search_flatpak: "=look for a {query}"
+action search_flatpak: "=search for {query}"
+action search_flatpak: "=search {query}"
+action search_nix: "=find me a {query}"
+action search_nix: "=search for {query}"
+action search_nix: "=search {query}"
+action service_action: {"t":"+start {name} automatically from now on","plus":{"op":"enable"}}
+action service_action: {"t":"+turn off {name} at boot","plus":{"op":"disable"}}
+action service_action: {"t":"=rc-update add {name} default","plus":{"op":"enable"}}
+action service_action: {"t":"=rc-update del {name} default","plus":{"op":"disable"}}
 action set_bluetooth_power: "=switch {on} bt pls"
 action set_bluetooth_power: "=turn bt {on}"
 action set_bluetooth_power: {"t":"=disable bt","plus":{"on":false}}
@@ -638,34 +599,55 @@ action set_default_printer: "=make {name} default"
 action set_default_printer: "=make {name} the default pritner"
 action set_default_printer: "=use {name} as default"
 action set_firewall_enabled: {"t":"=disable firewal","plus":{"enabled":false}}
-action set_groups: "=edit {name}'s groups"
-action set_groups: "=make {name} a member of {groups} only"
-action set_network_connection: {"t":"=stop vpn {connection}","plus":{"up":false}}
+action set_hostname: "+call this machine {name}"
+action set_hostname: "{name}, that is what this computer should be called"
 action set_password: "=passwd {name}"
+action set_printer_options: "=lpoptions -p {name} -o {options}"
+action set_timezone: "=tz {zone}"
 action set_wifi_enabled: "=wlan {enabled}"
 action set_wifi_enabled: {"t":"=disable wfii","plus":{"enabled":false}}
+action status: "=daemon ok[?|]"
+action status: "=is the daemon responding[?|]"
+action status: "=is ursine alive[?|]"
+action status: "=is ursine ok[?|]"
+action status: "=is ursine runing"
+action status: "=ursine -V"
+action status: "=ursine health"
+action status: "=ursine staus"
+action status: "=ursine there[?|]"
+action status: "=ursine up[?|]"
+action status: "=ursine verison"
+action status: "=ursine[?|]"
 action unmount_disk: "=detach {device} pls"
+action unmount_disk: "=disconnect drive {device}"
 action unmount_disk: "=dismount {device}"
-action unmount_disk: "=sudo umount {device}"
-action unmount_disk: "=umount {device} pls"
+action unmount_disk: "=release {device}"
 action unmount_disk: "=umount"
 action unmount_disk: "can i unplug {device}? eject it first"
-action upgrade: {"t":"=get the latest {package}","plus":{"all":false}}
-action upgrade_apk: "=update the system"
+action upgrade_nix: {"t":"=get the latest {package}","plus":{"all":false}}
 ```
 
-**The overlap guards cut its lines (10).** Every generated line shared six consecutive words with a request of a case file or equalled one; for most the shared run is a path or an address from the value pools.
+**The overlap guards cut its lines (19).** Every generated line shared six consecutive words with a request of a case file or equalled one; for most the shared run is a path or an address from the value pools.
 
 ```text
-action add_apk_repository: "=add mirror {url}"
-action apparmor_cleanprof: "+tidy the rules in {name} in place"
+action add_apk_repository: "=add {url} to apk"
+action apparmor_autodep: "+work out the hardlink dependencies and put them in {path}"
+action apparmor_check: "=syntax errors in {path}[?|]"
+action apparmor_load: "+relaod the profile {path}"
 action apparmor_load: "+start using the profile in {path}"
-action apparmor_profile_get: "=rules in {path}[?|]"
+action apparmor_profile_get: "what is written in {path}, not whether it is loaded"
 action apparmor_profile_set: "+change the text of {path} to {content}"
-action apparmor_profile_set: "=put {content} in {path}"
+action apparmor_remove: "+pull the profile {path} out of the kernel"
+action apparmor_remove: "=take {path} out of the kernel"
+action apparmor_remove: "take {path} out of the kernl"
+action apparmor_set_mode: "+set {path} to a different mode"
 action apparmor_set_mode: "the mode of {path} should be {mode} from now on, change it"
-action remove_all: "+uninstall everything that is in my nix profile"
-action remove_apk_repository: "=remove alpine repo {url} pls"
+action booster_config_get: "=show booster config"
+action crontab_get: "=show crontab"
+action crontab_get: "=what cron jobs do i have[?|]"
+action get_firewall: "=wich ports are open in the firewall"
+action remove_all_nix: "+uninstall everything that is in my nix profile"
+action remove_apk_repository: "=delete apk repo {url}"
 action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 ```
 
@@ -678,5 +660,5 @@ action preview_apk_install: "=what would installing {package} download[?|]"
 **Every line equals an earlier one (1).** The frame without a value gives one line, and another frame gave it first.
 
 ```text
-action set_password: "=reset password pls"
+action apparmor_profile_get: "=rules in {path}[?|]"
 ```

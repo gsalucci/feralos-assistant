@@ -11,6 +11,7 @@
 # converter and the quantizer are taken from, at the commit pinned below.
 # SHARE (default 100) is the percentage of the examples of each frame that is trained on: a
 # smaller share shortens the run (docs/designs/training.md, "Round four").
+# CPUS (default 12) is the number of build jobs and, for the dry run, of processor cores.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORK=${WORK:-$HOME/Backups/claude-jobs/feralos-assistant/training}
@@ -24,7 +25,7 @@ die() { echo "error: $*" >&2; exit 1; }
 case "$mode" in real | dry) ;; *) die "usage: training/run.sh [dry]" ;; esac
 
 mkdir -p "$WORK/set" "$WORK/hf"
-(cd "$ROOT" && cargo build --release -q -j 12 -p evalrun) || die "cargo build failed"
+(cd "$ROOT" && cargo build --release -q -j "${CPUS:-12}" -p evalrun) || die "cargo build failed"
 "$ROOT/target/release/evalrun" trainset --out "$WORK/set" --seed 1 --share "${SHARE:-100}" | tee "$WORK/set/counts.txt" | tail -n 2
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -56,7 +57,7 @@ fi
 args=("${common[@]}" --name "fa-train-$mode" --network none
   -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1)
 if [ "$mode" = dry ]; then
-  args+=(-e DRY=1 --cpus 12)
+  args+=(-e DRY=1 --cpus "${CPUS:-12}")
 else
   # the compute card by name, never by position, and only when the model fleet has left it free
   row=$(nvidia-smi --query-gpu=uuid,name,memory.free --format=csv,noheader,nounits | grep "$CARD") ||
