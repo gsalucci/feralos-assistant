@@ -189,6 +189,7 @@
   "word_list": "list",
   "list_long": "There are {total} to choose from. Type a name or a part of one, or say list to see them.",
   "list_matches": "These {n} of {total} match. Say list to see all {total}.",
+  "list_matches_one": "1 of {total} matches. Say list to see all {total}.",
   "list_matches_cut": "{matches} of {total} match; the first {n} are shown. Type more of the name, or say list to see all {total}.",
   "list_page": "{from} to {to} of {total}. Say more for the next ones.",
   "list_page_last": "{from} to {to} of {total}. That is the end of the list.",

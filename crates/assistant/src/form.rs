@@ -421,6 +421,8 @@ impl<'a> Form<'a> {
             ];
             let key = if count > shown.len() {
                 "list_matches_cut"
+            } else if count == 1 {
+                "list_matches_one"
             } else {
                 "list_matches"
             };

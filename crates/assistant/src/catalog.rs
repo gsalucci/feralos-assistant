@@ -1013,6 +1013,7 @@ pub const UI_KEYS: &[&str] = &[
     "word_list",
     "list_long",
     "list_matches",
+    "list_matches_one",
     "list_matches_cut",
     "list_page",
     "list_page_last",

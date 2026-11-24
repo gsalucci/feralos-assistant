@@ -442,7 +442,8 @@ fn the_one_entry_a_word_points_at_is_proposed_and_a_change_with_it_is_confirmed(
     );
     assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
     assert!(
-        q.text.contains("1. ‹block›\nThese 1 of 2 match."),
+        q.text
+            .contains("1. ‹block›\n1 of 2 matches. Say list to see all 2."),
         "{}",
         q.text
     );
