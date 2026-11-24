@@ -66,3 +66,48 @@ fn the_family_of_a_case_keeps_the_name_and_the_key_it_was_frozen_with() {
         assert!(t.params.iter().any(|p| p.name == param && !p.required));
     }
 }
+
+/// A frozen case that expects the question for the scope of a Flatpak action was written when
+/// ursine required `system`. It has a default now, so a call of that module that leaves the scope
+/// out misses no value and is not counted as a certain call where a value is missing. A call that
+/// states a scope the request did not give, a call of another module, and a question for a value
+/// that is still required are counted as before.
+#[test]
+fn a_question_the_catalogue_no_longer_needs_is_not_a_missing_value() {
+    use assistant::catalog::Call;
+    use evalrun::dialogue::{asks_for_defaults_only, Gold};
+    let tools = tools();
+    let call = |action: &str, args: serde_json::Value| Call {
+        action: action.into(),
+        args: serde_json::from_value(args).unwrap(),
+    };
+    let scope = Gold::Ask(vec![("packages_flatpak".into(), vec!["system".into()])]);
+    let info = json!({"app_id": "org.mozilla.firefox"});
+    assert!(asks_for_defaults_only(
+        &tools,
+        &call("get_flatpak_info", info.clone()),
+        &scope
+    ));
+    let stated = json!({"app_id": "org.mozilla.firefox", "system": true});
+    assert!(!asks_for_defaults_only(
+        &tools,
+        &call("get_flatpak_info", stated),
+        &scope
+    ));
+    assert!(!asks_for_defaults_only(
+        &tools,
+        &call("list_users", json!({})),
+        &scope
+    ));
+    let app = Gold::Ask(vec![("packages_flatpak".into(), vec!["app_id".into()])]);
+    assert!(!asks_for_defaults_only(
+        &tools,
+        &call("get_flatpak_info", json!({})),
+        &app
+    ));
+    assert!(!asks_for_defaults_only(
+        &tools,
+        &call("get_flatpak_info", info),
+        &Gold::NoAction
+    ));
+}

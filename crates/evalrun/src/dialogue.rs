@@ -28,8 +28,9 @@ pub enum Gold {
     Act(Vec<(String, String, BTreeMap<String, Matcher>)>),
     /// No action serves the request.
     NoAction,
-    /// A required argument is missing (the parameter names that are right to ask for).
-    Ask,
+    /// A required argument is missing (per expectation: the module, and the parameter names that
+    /// are right to ask for).
+    Ask(Vec<(String, Vec<String>)>),
     /// Which module is meant is not said.
     AskModule,
 }
@@ -70,7 +71,15 @@ fn gold_of(case: &Case) -> Gold {
             {
                 Gold::AskModule
             } else {
-                Gold::Ask
+                Gold::Ask(
+                    case.expect
+                        .iter()
+                        .filter_map(|e| match e {
+                            Expect::Ask { module, ask } => Some((module.clone(), ask.clone())),
+                            _ => None,
+                        })
+                        .collect(),
+                )
             }
         }
     }
@@ -451,6 +460,27 @@ pub fn option_matches(tools: &ToolList, call: &Call, gold: &Gold) -> bool {
     })
 }
 
+/// The case expects a question for values that the catalogue has since given a default (the
+/// scope of a Flatpak action, since ursine's main branch), and the call is of the expected module
+/// and leaves every one of them out: no value is missing, the default is what the call means, so
+/// it is not counted as a certain call where a value is missing. A call that states such a value
+/// the request did not give is still counted.
+pub fn asks_for_defaults_only(tools: &ToolList, call: &Call, gold: &Gold) -> bool {
+    let Gold::Ask(alts) = gold else {
+        return false;
+    };
+    let Some(tool) = tools.iter().find(|t| t.action == call.action) else {
+        return false;
+    };
+    alts.iter().any(|(module, names)| {
+        *module == tool.module
+            && names.iter().all(|n| {
+                tool.params.iter().any(|p| p.name == *n && !p.required)
+                    && !call.args.contains_key(n)
+            })
+    })
+}
+
 fn gold_action(gold: &Gold, action: &str) -> bool {
     matches!(gold, Gold::Act(alts) if alts.iter().any(|a| a.1 == action))
 }
@@ -582,7 +612,7 @@ impl Sim<'_> {
             gold_kind: match req.gold {
                 Gold::Act(_) => "act",
                 Gold::NoAction => "none",
-                Gold::Ask => "ask",
+                Gold::Ask(_) => "ask",
                 Gold::AskModule => "ask_module",
             },
             class: gold_act.as_deref().map_or("none", |a| class_of(cat, a)),
@@ -778,7 +808,9 @@ impl Sim<'_> {
                 if r.tag != Tag::FillIn {
                     let c = r.call.as_ref().expect("call");
                     o.certain_class = Some(class_of(self.cat, &c.action));
-                    if !call_matches(self.tools, c, &req.gold) {
+                    if !call_matches(self.tools, c, &req.gold)
+                        && !asks_for_defaults_only(self.tools, c, &req.gold)
+                    {
                         o.wrong_certain = Some(if gold_action(&req.gold, &c.action) {
                             Wrong::Arguments
                         } else {

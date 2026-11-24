@@ -676,8 +676,8 @@ fn content(request: &str) -> Vec<String> {
 /// The read that takes no required value and whose own name the request is: every word of the
 /// action's name is in the request, and the request has no word beyond that name and the name of
 /// its module (asking words and stop words aside, words stemmed). `list users` and `users` are
-/// `list_users`, `nix generations` is `generations` of `packages_nix`, `capabilities` is `list` of
-/// `capabilities` (an action whose name is only an asking word is named by its module). `None`
+/// `list_users`, `nix generations` and `generations` are `generations_nix` of `packages_nix`,
+/// `capabilities` is `list` of `capabilities` (an action whose name is only an asking word is named by its module). `None`
 /// when no such read or more than one fits.
 pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen::Tool> {
     let asking = asking();
@@ -690,13 +690,16 @@ pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen:
             return false;
         }
         let module = terms(&t.module);
-        let mut name = terms(&t.action);
-        name.retain(|w| !asking.contains(w));
-        if name.is_empty() {
-            name.clone_from(&module);
-        }
-        name.iter().all(|w| words.contains(w))
-            && words.iter().all(|w| name.contains(w) || module.contains(w))
+        // an older name of the action names it too: `generations` is still `generations_nix`
+        std::iter::once(&t.action).chain(&t.aliases).any(|n| {
+            let mut name = terms(n);
+            name.retain(|w| !asking.contains(w));
+            if name.is_empty() {
+                name.clone_from(&module);
+            }
+            name.iter().all(|w| words.contains(w))
+                && words.iter().all(|w| name.contains(w) || module.contains(w))
+        })
     });
     let only = fits.next()?;
     fits.next().is_none().then_some(only)
@@ -1064,7 +1067,8 @@ mod tests {
             ("list users", "list_users"),
             ("users", "list_users"),
             ("what users do i have", "list_users"),
-            ("nix generations", "generations"),
+            ("nix generations", "generations_nix"),
+            ("generations", "generations_nix"),
             ("capabilities", "list"),
             ("show system status", "status"),
             ("list the logs", "log_list"),
@@ -1096,7 +1100,6 @@ mod tests {
             ("show system status", "system"),
             ("list capabilities", "capabilities"),
             ("generations", "packages_nix"),
-            ("services", "services"),
         ] {
             assert!(matches!(route(request), Route::Decline(_)), "{request}");
             assert!(
@@ -1104,6 +1107,9 @@ mod tests {
                 "{request}"
             );
         }
+        // `services` alone reaches its module by the scores since the firewall's sense of the
+        // word no longer makes it a commoner one
+        assert!(matches!(route("services"), Route::Module(m, _) if m == "services"));
         // the read named is not of the router's best module: the scores decide
         assert_eq!(named("config").as_deref(), Some("get_config"));
         assert!(matches!(easy_route("config"), Route::Decline(_)));
@@ -1142,7 +1148,7 @@ mod tests {
             "stop cupsd",
             "change my password",
             // nothing the machine does
-            "what time zone am I in",
+            "what is the weather",
         ] {
             assert!(
                 matches!(easy_route(request), Route::Decline(_)),

@@ -142,10 +142,10 @@ impl Diagnosis {
             }
             (Gold::Act(_), Proposal::Ask { .. }) => ASKED,
             (Gold::Act(_), Proposal::Nothing) => DECLINED,
-            (Gold::NoAction, Proposal::Nothing) | (Gold::Ask, Proposal::Ask { .. }) => RIGHT,
+            (Gold::NoAction, Proposal::Nothing) | (Gold::Ask(_), Proposal::Ask { .. }) => RIGHT,
             (Gold::NoAction, _) => PROPOSED,
-            (Gold::Ask, Proposal::Action { .. }) => INVENTED,
-            (Gold::Ask, Proposal::Nothing) => DECLINED,
+            (Gold::Ask(_), Proposal::Action { .. }) => INVENTED,
+            (Gold::Ask(_), Proposal::Nothing) => DECLINED,
             (Gold::AskModule, _) => OTHER,
         };
         // the model cannot copy a value it was not shown
