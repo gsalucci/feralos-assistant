@@ -37,7 +37,7 @@ done
     echo "$j" | jq -r --arg t "$t" '.careless | "| \($t) | \(.wrong_read) | \(.wrong_change) | \(.wrong_destructive) | \(.unserved_certain_read) / \(.unserved_certain_change) | \(.resolved_no_form) of \(.act) | \(.resolved_two_turns) | \(.turns_all_act) |"'
   done
 } > "$out/calibration-threshold-half.md"
-for set in dev threshold heldout live live-b; do
+for set in dev threshold heldout live live-b easy; do
   "$E" dialogue sim --answers "$A" --set "$set" --threshold "$th" --confirm every > "$out/sim-$set-every-change.md"
 done
 "$E" dialogue signals --answers "$A" --set dev+threshold --threshold "$th" > "$out/signals.md"

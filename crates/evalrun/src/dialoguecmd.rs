@@ -85,9 +85,14 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
                     .filter(|r| s == "unseen" || r.set == s),
             ),
             // the tester's requests of 2026-11-24: an acceptance check, part of no tuning count
-            // (`live`), and those of round three later the same day (`live-b`)
-            "live" | "live-b" => {
-                let file = crate::trainset::LIVE[usize::from(s == "live-b")];
+            // (`live`), those of round three later the same day (`live-b`), and the easy requests a
+            // first-time person types, written from the catalogue (`easy`)
+            "live" | "live-b" | "easy" => {
+                let file = match s {
+                    "live" => crate::trainset::LIVE[0],
+                    "live-b" => crate::trainset::LIVE[1],
+                    _ => crate::trainset::EASY,
+                };
                 reqs.extend(
                     load_dev(&data.join(file))?
                         .into_iter()
@@ -96,7 +101,7 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
             }
             other => {
                 return Err(format!(
-                    "unknown set {other}: dev, threshold, heldout, unseen, live, live-b"
+                    "unknown set {other}: dev, threshold, heldout, unseen, live, live-b, easy"
                 ))
             }
         }
@@ -945,9 +950,11 @@ fn router_cases(f: &Flags) -> Result<String, String> {
     let sets = f.get("set").unwrap_or("dev+threshold");
     if sets
         .split('+')
-        .any(|s| !["dev", "threshold", "live", "live-b"].contains(&s))
+        .any(|s| !["dev", "threshold", "live", "live-b", "easy"].contains(&s))
     {
-        return Err("router-cases: only dev, threshold, live and live-b may be listed".into());
+        return Err(
+            "router-cases: only dev, threshold, live, live-b and easy may be listed".into(),
+        );
     }
     let mut env = load_env(f, sets)?;
     // any wordings, one per line, in place of a set: for looking at how the router reads a request
@@ -1030,7 +1037,7 @@ fn router_cases(f: &Flags) -> Result<String, String> {
         s.push_str(&format!(
             "{}\n",
             json!({"id": r.id, "set": r.set, "register": r.register, "request": r.request, "gold": gold, "kind": kind,
-                "route": route, "top": top, "words": words, "embed": embed})
+                "route": route, "top": top, "words": words, "terms": router::terms(&r.request), "embed": embed})
         ));
     }
     Ok(s)

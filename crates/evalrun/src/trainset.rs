@@ -231,13 +231,17 @@ pub const LIVE: [&str; 2] = [
     "cases/live-2026-11-24-b.jsonl",
 ];
 
-/// Every request the set may not hold or share a run of words with: `dev`, the live requests and
+/// The easy requests of 2026-11-24 (every read that needs no value in three wordings, twenty plain
+/// changes), written from the catalogue: an acceptance check, so never trained on.
+pub const EASY: &str = "cases/easy-2026-11-24.jsonl";
+
+/// Every request the set may not hold or share a run of words with: `dev`, the live and the easy requests and
 /// both halves of the blind wordings. Private: only hashes leave this file. The frozen
 /// `data/cases/test.jsonl` is not read: it may not even be hashed.
 fn guarded_requests() -> Result<Vec<String>, String> {
     let data = root().join("data");
     let mut reqs = crate::dialogue::load_dev(&data.join("cases/dev.jsonl"))?;
-    for live in LIVE {
+    for live in LIVE.into_iter().chain([EASY]) {
         reqs.extend(crate::dialogue::load_dev(&data.join(live))?);
     }
     reqs.extend(crate::dialogue::load_unseen(&data.join("unseen"))?);

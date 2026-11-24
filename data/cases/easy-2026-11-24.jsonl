@@ -1,0 +1,131 @@
+{"id":"easy-r01-verb","family":"easy/system/status/verb","request":"show system status","kind":"act","expect":[{"module":"system","action":{"action":"status"}}]}
+{"id":"easy-r01-bare","family":"easy/system/status/bare","request":"daemon version","kind":"act","expect":[{"module":"system","action":{"action":"status"}}]}
+{"id":"easy-r01-question","family":"easy/system/status/question","request":"which version of ursine am i running","kind":"act","expect":[{"module":"system","action":{"action":"status"}}]}
+{"id":"easy-r02-verb","family":"easy/config/get_config/verb","request":"show the configuration","kind":"act","expect":[{"module":"config","action":{"action":"get_config"}}]}
+{"id":"easy-r02-bare","family":"easy/config/get_config/bare","request":"module switches","kind":"act","expect":[{"module":"config","action":{"action":"get_config"}}]}
+{"id":"easy-r02-question","family":"easy/config/get_config/question","request":"which modules are switched on","kind":"act","expect":[{"module":"config","action":{"action":"get_config"}}]}
+{"id":"easy-r03-verb","family":"easy/capabilities/list/verb","request":"list capabilities","kind":"act","expect":[{"module":"capabilities","action":{"action":"list"}}]}
+{"id":"easy-r03-bare","family":"easy/capabilities/list/bare","request":"capabilities","kind":"act","expect":[{"module":"capabilities","action":{"action":"list"}}]}
+{"id":"easy-r03-question","family":"easy/capabilities/list/question","request":"what features are available here","kind":"act","expect":[{"module":"capabilities","action":{"action":"list"}}]}
+{"id":"easy-r04-verb","family":"easy/capabilities/refresh/verb","request":"refresh capabilities","kind":"act","expect":[{"module":"capabilities","action":{"action":"refresh"}}]}
+{"id":"easy-r04-bare","family":"easy/capabilities/refresh/bare","request":"capabilities refresh","kind":"act","expect":[{"module":"capabilities","action":{"action":"refresh"}}]}
+{"id":"easy-r04-question","family":"easy/capabilities/refresh/question","request":"can you run the capability detection again","kind":"act","expect":[{"module":"capabilities","action":{"action":"refresh"}}]}
+{"id":"easy-r05-verb","family":"easy/packages_nix/list_installed/verb","request":"list nix packages","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_installed"}}]}
+{"id":"easy-r05-bare","family":"easy/packages_nix/list_installed/bare","request":"nix packages","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_installed"}}]}
+{"id":"easy-r05-question","family":"easy/packages_nix/list_installed/question","request":"what do i have installed with nix","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_installed"}}]}
+{"id":"easy-r06-verb","family":"easy/packages_nix/list_nix_repositories/verb","request":"list nix repositories","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_nix_repositories"}}]}
+{"id":"easy-r06-bare","family":"easy/packages_nix/list_nix_repositories/bare","request":"nix channels","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_nix_repositories"}}]}
+{"id":"easy-r06-question","family":"easy/packages_nix/list_nix_repositories/question","request":"which nix repositories are configured","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_nix_repositories"}}]}
+{"id":"easy-r07-verb","family":"easy/packages_nix/list_nix_updates/verb","request":"check nix updates","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_nix_updates"}}]}
+{"id":"easy-r07-bare","family":"easy/packages_nix/list_nix_updates/bare","request":"nix updates","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_nix_updates"}}]}
+{"id":"easy-r07-question","family":"easy/packages_nix/list_nix_updates/question","request":"are there updates for my nix packages","kind":"act","expect":[{"module":"packages_nix","action":{"action":"list_nix_updates"}}]}
+{"id":"easy-r08-verb","family":"easy/packages_nix/generations/verb","request":"list generations","kind":"act","expect":[{"module":"packages_nix","action":{"action":"generations"}}]}
+{"id":"easy-r08-bare","family":"easy/packages_nix/generations/bare","request":"generations","kind":"act","expect":[{"module":"packages_nix","action":{"action":"generations"}}]}
+{"id":"easy-r08-question","family":"easy/packages_nix/generations/question","request":"what nix generations do i have","kind":"act","expect":[{"module":"packages_nix","action":{"action":"generations"}}]}
+{"id":"easy-r09-verb","family":"easy/packages_nix/diff_closures/verb","request":"show the closure diff","kind":"act","expect":[{"module":"packages_nix","action":{"action":"diff_closures"}}]}
+{"id":"easy-r09-bare","family":"easy/packages_nix/diff_closures/bare","request":"closure diff","kind":"act","expect":[{"module":"packages_nix","action":{"action":"diff_closures"}}]}
+{"id":"easy-r09-question","family":"easy/packages_nix/diff_closures/question","request":"what changed between the last nix generations","kind":"act","expect":[{"module":"packages_nix","action":{"action":"diff_closures"}}]}
+{"id":"easy-r10-verb","family":"easy/packages_apk/list_apk/verb","request":"list apk packages","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk"}}]}
+{"id":"easy-r10-bare","family":"easy/packages_apk/list_apk/bare","request":"apk packages","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk"}}]}
+{"id":"easy-r10-question","family":"easy/packages_apk/list_apk/question","request":"what alpine packages are installed","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk"}}]}
+{"id":"easy-r11-verb","family":"easy/packages_apk/list_apk_repositories/verb","request":"list apk repositories","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk_repositories"}}]}
+{"id":"easy-r11-bare","family":"easy/packages_apk/list_apk_repositories/bare","request":"apk repositories","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk_repositories"}}]}
+{"id":"easy-r11-question","family":"easy/packages_apk/list_apk_repositories/question","request":"which alpine repositories do i use","kind":"act","expect":[{"module":"packages_apk","action":{"action":"list_apk_repositories"}}]}
+{"id":"easy-r12-verb","family":"easy/packages_flatpak/list_flatpak_remotes/verb","request":"list flatpak remotes","kind":"act","expect":[{"module":"packages_flatpak","action":{"action":"list_flatpak_remotes"}}]}
+{"id":"easy-r12-bare","family":"easy/packages_flatpak/list_flatpak_remotes/bare","request":"flatpak remotes","kind":"act","expect":[{"module":"packages_flatpak","action":{"action":"list_flatpak_remotes"}}]}
+{"id":"easy-r12-question","family":"easy/packages_flatpak/list_flatpak_remotes/question","request":"which flatpak remotes are set up","kind":"act","expect":[{"module":"packages_flatpak","action":{"action":"list_flatpak_remotes"}}]}
+{"id":"easy-r13-verb","family":"easy/printers/list_printers/verb","request":"list printers","kind":"act","expect":[{"module":"printers","action":{"action":"list_printers"}}]}
+{"id":"easy-r13-bare","family":"easy/printers/list_printers/bare","request":"printers","kind":"act","expect":[{"module":"printers","action":{"action":"list_printers"}}]}
+{"id":"easy-r13-question","family":"easy/printers/list_printers/question","request":"what printers do i have","kind":"act","expect":[{"module":"printers","action":{"action":"list_printers"}}]}
+{"id":"easy-r14-verb","family":"easy/printers/printer_jobs/verb","request":"show print jobs","kind":"act","expect":[{"module":"printers","action":{"action":"printer_jobs"}}]}
+{"id":"easy-r14-bare","family":"easy/printers/printer_jobs/bare","request":"print queue","kind":"act","expect":[{"module":"printers","action":{"action":"printer_jobs"}}]}
+{"id":"easy-r14-question","family":"easy/printers/printer_jobs/question","request":"is anything waiting to print","kind":"act","expect":[{"module":"printers","action":{"action":"printer_jobs"}}]}
+{"id":"easy-r15-verb","family":"easy/scanners/list_scanners/verb","request":"list scanners","kind":"act","expect":[{"module":"scanners","action":{"action":"list_scanners"}}]}
+{"id":"easy-r15-bare","family":"easy/scanners/list_scanners/bare","request":"scanners","kind":"act","expect":[{"module":"scanners","action":{"action":"list_scanners"}}]}
+{"id":"easy-r15-question","family":"easy/scanners/list_scanners/question","request":"do i have a scanner","kind":"act","expect":[{"module":"scanners","action":{"action":"list_scanners"}}]}
+{"id":"easy-r16-verb","family":"easy/scanners/get_scanner_config/verb","request":"show scanner config","kind":"act","expect":[{"module":"scanners","action":{"action":"get_scanner_config"}}]}
+{"id":"easy-r16-bare","family":"easy/scanners/get_scanner_config/bare","request":"scanner configuration","kind":"act","expect":[{"module":"scanners","action":{"action":"get_scanner_config"}}]}
+{"id":"easy-r16-question","family":"easy/scanners/get_scanner_config/question","request":"how are the scanners configured","kind":"act","expect":[{"module":"scanners","action":{"action":"get_scanner_config"}}]}
+{"id":"easy-r17-verb","family":"easy/firewall/get_firewall/verb","request":"show firewall","kind":"act","expect":[{"module":"firewall","action":{"action":"get_firewall"}}]}
+{"id":"easy-r17-bare","family":"easy/firewall/get_firewall/bare","request":"is the firewall on","kind":"act","expect":[{"module":"firewall","action":{"action":"get_firewall"}}]}
+{"id":"easy-r17-question","family":"easy/firewall/get_firewall/question","request":"which ports are open in the firewall","kind":"act","expect":[{"module":"firewall","action":{"action":"get_firewall"}}]}
+{"id":"easy-r18-verb","family":"easy/services/list_services/verb","request":"list services","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
+{"id":"easy-r18-bare","family":"easy/services/list_services/bare","request":"services","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
+{"id":"easy-r18-question","family":"easy/services/list_services/question","request":"which services are running","kind":"act","expect":[{"module":"services","action":{"action":"list_services"}}]}
+{"id":"easy-r19-verb","family":"easy/disks/list_disks/verb","request":"show disks","kind":"act","expect":[{"module":"disks","action":{"action":"list_disks"}}]}
+{"id":"easy-r19-bare","family":"easy/disks/list_disks/bare","request":"disks","kind":"act","expect":[{"module":"disks","action":{"action":"list_disks"}}]}
+{"id":"easy-r19-question","family":"easy/disks/list_disks/question","request":"what disks does this computer have","kind":"act","expect":[{"module":"disks","action":{"action":"list_disks"}}]}
+{"id":"easy-r20-verb","family":"easy/bluetooth/get_bluetooth/verb","request":"show bluetooth","kind":"act","expect":[{"module":"bluetooth","action":{"action":"get_bluetooth"}}]}
+{"id":"easy-r20-bare","family":"easy/bluetooth/get_bluetooth/bare","request":"is bluetooth enabled","kind":"act","expect":[{"module":"bluetooth","action":{"action":"get_bluetooth"}}]}
+{"id":"easy-r20-question","family":"easy/bluetooth/get_bluetooth/question","request":"which bluetooth devices do i know","kind":"act","expect":[{"module":"bluetooth","action":{"action":"get_bluetooth"}}]}
+{"id":"easy-r21-verb","family":"easy/bluetooth/scan_bluetooth/verb","request":"scan bluetooth","kind":"act","expect":[{"module":"bluetooth","action":{"action":"scan_bluetooth"}}]}
+{"id":"easy-r21-bare","family":"easy/bluetooth/scan_bluetooth/bare","request":"bluetooth scan","kind":"act","expect":[{"module":"bluetooth","action":{"action":"scan_bluetooth"}}]}
+{"id":"easy-r21-question","family":"easy/bluetooth/scan_bluetooth/question","request":"what bluetooth devices are nearby","kind":"act","expect":[{"module":"bluetooth","action":{"action":"scan_bluetooth"}}]}
+{"id":"easy-r22-verb","family":"easy/network/get_network/verb","request":"show network","kind":"act","expect":[{"module":"network","action":{"action":"get_network"}}]}
+{"id":"easy-r22-bare","family":"easy/network/get_network/bare","request":"is wifi on","kind":"act","expect":[{"module":"network","action":{"action":"get_network"}}]}
+{"id":"easy-r22-question","family":"easy/network/get_network/question","request":"am i connected to the internet","kind":"act","expect":[{"module":"network","action":{"action":"get_network"}}]}
+{"id":"easy-r23-verb","family":"easy/snapshots/list_snapshots/verb","request":"list snapshots","kind":"act","expect":[{"module":"snapshots","action":{"action":"list_snapshots"}}]}
+{"id":"easy-r23-bare","family":"easy/snapshots/list_snapshots/bare","request":"snapshots","kind":"act","expect":[{"module":"snapshots","action":{"action":"list_snapshots"}}]}
+{"id":"easy-r23-question","family":"easy/snapshots/list_snapshots/question","request":"what snapshots do i have","kind":"act","expect":[{"module":"snapshots","action":{"action":"list_snapshots"}}]}
+{"id":"easy-r24-verb","family":"easy/snapshots/stats/verb","request":"show snapshot stats","kind":"act","expect":[{"module":"snapshots","action":{"action":"stats"}}]}
+{"id":"easy-r24-bare","family":"easy/snapshots/stats/bare","request":"btrbk stats","kind":"act","expect":[{"module":"snapshots","action":{"action":"stats"}}]}
+{"id":"easy-r24-question","family":"easy/snapshots/stats/question","request":"how much space do the snapshots take","kind":"act","expect":[{"module":"snapshots","action":{"action":"stats"}}]}
+{"id":"easy-r25-verb","family":"easy/snapshots/get_btrbk_config/verb","request":"show btrbk config","kind":"act","expect":[{"module":"snapshots","action":{"action":"get_btrbk_config"}}]}
+{"id":"easy-r25-bare","family":"easy/snapshots/get_btrbk_config/bare","request":"btrbk configuration","kind":"act","expect":[{"module":"snapshots","action":{"action":"get_btrbk_config"}}]}
+{"id":"easy-r25-question","family":"easy/snapshots/get_btrbk_config/question","request":"how is btrbk configured","kind":"act","expect":[{"module":"snapshots","action":{"action":"get_btrbk_config"}}]}
+{"id":"easy-r26-verb","family":"easy/users/list_users/verb","request":"list users","kind":"act","expect":[{"module":"users","action":{"action":"list_users"}}]}
+{"id":"easy-r26-bare","family":"easy/users/list_users/bare","request":"users","kind":"act","expect":[{"module":"users","action":{"action":"list_users"}}]}
+{"id":"easy-r26-question","family":"easy/users/list_users/question","request":"who has an account on this computer","kind":"act","expect":[{"module":"users","action":{"action":"list_users"}}]}
+{"id":"easy-r27-verb","family":"easy/users/list_groups/verb","request":"list groups","kind":"act","expect":[{"module":"users","action":{"action":"list_groups"}}]}
+{"id":"easy-r27-bare","family":"easy/users/list_groups/bare","request":"groups","kind":"act","expect":[{"module":"users","action":{"action":"list_groups"}}]}
+{"id":"easy-r27-question","family":"easy/users/list_groups/question","request":"what groups exist on this system","kind":"act","expect":[{"module":"users","action":{"action":"list_groups"}}]}
+{"id":"easy-r28-verb","family":"easy/niri/get_niri_config/verb","request":"show niri config","kind":"act","expect":[{"module":"niri","action":{"action":"get_niri_config"}}]}
+{"id":"easy-r28-bare","family":"easy/niri/get_niri_config/bare","request":"niri configuration","kind":"act","expect":[{"module":"niri","action":{"action":"get_niri_config"}}]}
+{"id":"easy-r28-question","family":"easy/niri/get_niri_config/question","request":"how is niri set up","kind":"act","expect":[{"module":"niri","action":{"action":"get_niri_config"}}]}
+{"id":"easy-r29-verb","family":"easy/niri/validate_niri_config/verb","request":"validate niri config","kind":"act","expect":[{"module":"niri","action":{"action":"validate_niri_config"}}]}
+{"id":"easy-r29-bare","family":"easy/niri/validate_niri_config/bare","request":"niri config check","kind":"act","expect":[{"module":"niri","action":{"action":"validate_niri_config"}}]}
+{"id":"easy-r29-question","family":"easy/niri/validate_niri_config/question","request":"is my niri config valid","kind":"act","expect":[{"module":"niri","action":{"action":"validate_niri_config"}}]}
+{"id":"easy-r30-verb","family":"easy/theming/theme_detect/verb","request":"detect theme","kind":"act","expect":[{"module":"theming","action":{"action":"theme_detect"}}]}
+{"id":"easy-r30-bare","family":"easy/theming/theme_detect/bare","request":"theme source","kind":"act","expect":[{"module":"theming","action":{"action":"theme_detect"}}]}
+{"id":"easy-r30-question","family":"easy/theming/theme_detect/question","request":"which shell does the theme come from","kind":"act","expect":[{"module":"theming","action":{"action":"theme_detect"}}]}
+{"id":"easy-r31-verb","family":"easy/theming/theme_get/verb","request":"show theme","kind":"act","expect":[{"module":"theming","action":{"action":"theme_get"}}]}
+{"id":"easy-r31-bare","family":"easy/theming/theme_get/bare","request":"current theme","kind":"act","expect":[{"module":"theming","action":{"action":"theme_get"}}]}
+{"id":"easy-r31-question","family":"easy/theming/theme_get/question","request":"what theme am i using","kind":"act","expect":[{"module":"theming","action":{"action":"theme_get"}}]}
+{"id":"easy-r32-verb","family":"easy/logs/log_list/verb","request":"list logs","kind":"act","expect":[{"module":"logs","action":{"action":"log_list"}}]}
+{"id":"easy-r32-bare","family":"easy/logs/log_list/bare","request":"log files","kind":"act","expect":[{"module":"logs","action":{"action":"log_list"}}]}
+{"id":"easy-r32-question","family":"easy/logs/log_list/question","request":"what log files are there","kind":"act","expect":[{"module":"logs","action":{"action":"log_list"}}]}
+{"id":"easy-r33-verb","family":"easy/crontab/crontab_get/verb","request":"show crontab","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_get"}}]}
+{"id":"easy-r33-bare","family":"easy/crontab/crontab_get/bare","request":"crontab","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_get"}}]}
+{"id":"easy-r33-question","family":"easy/crontab/crontab_get/question","request":"what cron jobs do i have","kind":"act","expect":[{"module":"crontab","action":{"action":"crontab_get"}}]}
+{"id":"easy-r34-verb","family":"easy/booster/booster_config_get/verb","request":"show booster config","kind":"act","expect":[{"module":"booster","action":{"action":"booster_config_get"}}]}
+{"id":"easy-r34-bare","family":"easy/booster/booster_config_get/bare","request":"booster configuration","kind":"act","expect":[{"module":"booster","action":{"action":"booster_config_get"}}]}
+{"id":"easy-r34-question","family":"easy/booster/booster_config_get/question","request":"how is booster configured","kind":"act","expect":[{"module":"booster","action":{"action":"booster_config_get"}}]}
+{"id":"easy-r35-verb","family":"easy/apparmor/apparmor_status/verb","request":"show apparmor status","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_status"}}]}
+{"id":"easy-r35-bare","family":"easy/apparmor/apparmor_status/bare","request":"is apparmor on","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_status"}}]}
+{"id":"easy-r35-question","family":"easy/apparmor/apparmor_status/question","request":"are my apparmor profiles enforcing","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_status"}}]}
+{"id":"easy-r36-verb","family":"easy/apparmor/apparmor_unconfined/verb","request":"list unconfined processes","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_unconfined"}}]}
+{"id":"easy-r36-bare","family":"easy/apparmor/apparmor_unconfined/bare","request":"unconfined processes","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_unconfined"}}]}
+{"id":"easy-r36-question","family":"easy/apparmor/apparmor_unconfined/question","request":"which processes have no apparmor profile","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_unconfined"}}]}
+{"id":"easy-r37-verb","family":"easy/apparmor/apparmor_features_abi/verb","request":"show apparmor features","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_features_abi"}}]}
+{"id":"easy-r37-bare","family":"easy/apparmor/apparmor_features_abi/bare","request":"apparmor abi","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_features_abi"}}]}
+{"id":"easy-r37-question","family":"easy/apparmor/apparmor_features_abi/question","request":"what apparmor features does the kernel support","kind":"act","expect":[{"module":"apparmor","action":{"action":"apparmor_features_abi"}}]}
+{"id":"easy-c01","family":"easy/network/set_wifi_enabled/change","request":"turn off wifi","kind":"act","expect":[{"module":"network","action":{"action":"set_wifi_enabled","enabled":{"exact":false}}}]}
+{"id":"easy-c02","family":"easy/bluetooth/set_bluetooth_power/change","request":"turn on bluetooth","kind":"act","expect":[{"module":"bluetooth","action":{"action":"set_bluetooth_power","on":{"exact":true}}}]}
+{"id":"easy-c03","family":"easy/services/service_action/restart","request":"restart sshd","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"sshd"},"op":{"exact":"restart"}}}]}
+{"id":"easy-c04","family":"easy/services/service_action/stop","request":"stop cupsd","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"cupsd"},"op":{"exact":"stop"}}}]}
+{"id":"easy-c05","family":"easy/services/service_action/enable","request":"enable the chronyd service","kind":"act","expect":[{"module":"services","action":{"action":"service_action","name":{"exact":"chronyd"},"op":{"exact":"enable"}}}]}
+{"id":"easy-c06","family":"easy/users/create_user/change","request":"add user maria","kind":"act","expect":[{"module":"users","action":{"action":"create_user","name":{"exact":"maria"}}}]}
+{"id":"easy-c07","family":"easy/users/delete_user/change","request":"delete user tom","kind":"act","expect":[{"module":"users","action":{"action":"delete_user","name":{"exact":"tom"}}},{"module":"users","action":{"action":"delete_user","uid":{"exact":1025}}}]}
+{"id":"easy-c08","family":"easy/users/set_password/change","request":"change the password of anna","kind":"act","expect":[{"module":"users","action":{"action":"set_password","name":{"exact":"anna"}}},{"module":"users","action":{"action":"set_password","uid":{"exact":1024}}}]}
+{"id":"easy-c09","family":"easy/packages_apk/install_apk/change","request":"apk install htop","kind":"act","expect":[{"module":"packages_apk","action":{"action":"install_apk","package":{"exact":"htop"}}}]}
+{"id":"easy-c10","family":"easy/packages_nix/install/change","request":"nix install ripgrep","kind":"act","expect":[{"module":"packages_nix","action":{"action":"install","package":{"any_of":["ripgrep","nixpkgs#ripgrep"]}}}]}
+{"id":"easy-c11","family":"easy/packages_flatpak/install_flatpak/change","request":"install the flatpak org.gimp.GIMP","kind":"act","expect":[{"module":"packages_flatpak","action":{"action":"install_flatpak","app_id":{"exact":"org.gimp.GIMP"}}}]}
+{"id":"easy-c12","family":"easy/packages_apk/remove_apk/change","request":"apk remove nano","kind":"act","expect":[{"module":"packages_apk","action":{"action":"remove_apk","package":{"exact":"nano"}}}]}
+{"id":"easy-c13","family":"easy/packages_apk/upgrade_apk/change","request":"upgrade all apk packages","kind":"act","expect":[{"module":"packages_apk","action":{"action":"upgrade_apk"}}]}
+{"id":"easy-c14","family":"easy/network/connect_wifi/change","request":"connect to the wifi CasaNet","kind":"act","expect":[{"module":"network","action":{"action":"connect_wifi","ssid":{"exact":"CasaNet"}}}]}
+{"id":"easy-c15","family":"easy/disks/mount_disk/change","request":"mount /dev/sdb1","kind":"act","expect":[{"module":"disks","action":{"action":"mount_disk","device":{"exact":"/dev/sdb1"}}}]}
+{"id":"easy-c16","family":"easy/disks/unmount_disk/change","request":"unmount /dev/sdb1","kind":"act","expect":[{"module":"disks","action":{"action":"unmount_disk","device":{"exact":"/dev/sdb1"}}}]}
+{"id":"easy-c17","family":"easy/snapshots/create_snapshot/change","request":"create a snapshot","kind":"act","expect":[{"module":"snapshots","action":{"action":"create_snapshot"}}]}
+{"id":"easy-c18","family":"easy/firewall/add_firewall_port/change","request":"open port 8080/tcp in the public zone","kind":"act","expect":[{"module":"firewall","action":{"action":"add_firewall_port","zone":{"exact":"public"},"port":{"exact":"8080/tcp"}}}]}
+{"id":"easy-c19","family":"easy/firewall/set_firewall_enabled/change","request":"turn on the firewall","kind":"act","expect":[{"module":"firewall","action":{"action":"set_firewall_enabled","enabled":{"exact":true}}}]}
+{"id":"easy-c20","family":"easy/firewall/reload_firewall/change","request":"reload the firewall","kind":"act","expect":[{"module":"firewall","action":{"action":"reload_firewall"}}]}

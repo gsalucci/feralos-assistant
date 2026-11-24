@@ -991,3 +991,134 @@
 {"module":"users","request":"add user maria as admin","answer":"{\"action\": \"create_user\", \"name\": \"maria\", \"fullname\": \"maria\", \"admin\": true}"}
 {"module":"users","request":"change my password","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
 {"module":"system","request":"whats my ip adress","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"show apparmor status","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"is apparmor on","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"are my apparmor profiles enforcing","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"list unconfined processes","answer":"{\"action\": \"apparmor_unconfined\"}"}
+{"module":"apparmor","request":"unconfined processes","answer":"{\"action\": \"apparmor_unconfined\"}"}
+{"module":"apparmor","request":"which processes have no apparmor profile","answer":"{\"action\": \"apparmor_unconfined\"}"}
+{"module":"apparmor","request":"show apparmor features","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"apparmor abi","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"what apparmor features does the kernel support","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"bluetooth","request":"show bluetooth","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"bluetooth","request":"is bluetooth enabled","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"bluetooth","request":"which bluetooth devices do i know","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"bluetooth","request":"scan bluetooth","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"bluetooth scan","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"what bluetooth devices are nearby","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"turn on bluetooth","answer":"{\"action\": \"set_bluetooth_power\", \"on\": true}"}
+{"module":"booster","request":"show booster config","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"booster configuration","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"how is booster configured","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"capabilities","request":"list capabilities","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"capabilities","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"what features are available here","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"refresh capabilities","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"capabilities refresh","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"can you run the capability detection again","answer":"{\"action\": \"refresh\"}"}
+{"module":"config","request":"module switches","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"which modules are switched on","answer":"{\"action\": \"get_config\"}"}
+{"module":"crontab","request":"show crontab","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"crontab","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"what cron jobs do i have","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"disks","request":"show disks","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"disks","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"what disks does this computer have","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"mount /dev/sdb1","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdb1\"}"}
+{"module":"disks","request":"unmount /dev/sdb1","answer":"{\"action\": \"unmount_disk\", \"device\": \"/dev/sdb1\"}"}
+{"module":"firewall","request":"show firewall","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"is the firewall on","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"which ports are open in the firewall","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"open port 8080/tcp in the public zone","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"public\", \"port\": \"8080/tcp\"}"}
+{"module":"firewall","request":"turn on the firewall","answer":"{\"action\": \"set_firewall_enabled\", \"enabled\": true}"}
+{"module":"firewall","request":"reload the firewall","answer":"{\"action\": \"reload_firewall\"}"}
+{"module":"logs","request":"list logs","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"log files","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"what log files are there","answer":"{\"action\": \"log_list\"}"}
+{"module":"network","request":"show network","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"is wifi on","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"am i connected to the internet","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"turn off wifi","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"network","request":"connect to the wifi CasaNet","answer":"{\"action\": \"connect_wifi\", \"ask\": \"password\", \"ssid\": \"CasaNet\"}"}
+{"module":"niri","request":"show the configuration","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"show niri config","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"niri configuration","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"how is niri set up","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"validate niri config","answer":"{\"action\": \"validate_niri_config\"}"}
+{"module":"niri","request":"niri config check","answer":"{\"action\": \"validate_niri_config\"}"}
+{"module":"niri","request":"is my niri config valid","answer":"{\"action\": \"validate_niri_config\"}"}
+{"module":"packages_apk","request":"list apk packages","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"apk packages","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"what alpine packages are installed","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"list apk repositories","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"apk repositories","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"which alpine repositories do i use","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"apk install htop","answer":"{\"action\": \"install_apk\", \"package\": \"htop\"}"}
+{"module":"packages_apk","request":"apk remove nano","answer":"{\"action\": \"remove_apk\", \"package\": \"nano\"}"}
+{"module":"packages_apk","request":"upgrade all apk packages","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_flatpak","request":"list flatpak remotes","answer":"{\"action\": \"list_flatpak_remotes\"}"}
+{"module":"packages_flatpak","request":"flatpak remotes","answer":"{\"action\": \"list_flatpak_remotes\"}"}
+{"module":"packages_flatpak","request":"which flatpak remotes are set up","answer":"{\"action\": \"list_flatpak_remotes\"}"}
+{"module":"packages_flatpak","request":"install the flatpak org.gimp.GIMP","answer":"{\"action\": \"install_flatpak\", \"ask\": \"system\", \"app_id\": \"org.gimp.GIMP\"}"}
+{"module":"packages_nix","request":"list nix packages","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"nix packages","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"what do i have installed with nix","answer":"{\"action\": \"list_installed\"}"}
+{"module":"packages_nix","request":"list nix repositories","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"nix channels","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"which nix repositories are configured","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"check nix updates","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"nix updates","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"are there updates for my nix packages","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"list generations","answer":"{\"action\": \"generations\"}"}
+{"module":"packages_nix","request":"generations","answer":"{\"action\": \"generations\"}"}
+{"module":"packages_nix","request":"what nix generations do i have","answer":"{\"action\": \"generations\"}"}
+{"module":"packages_nix","request":"show the closure diff","answer":"{\"action\": \"diff_closures\"}"}
+{"module":"packages_nix","request":"closure diff","answer":"{\"action\": \"diff_closures\"}"}
+{"module":"packages_nix","request":"what changed between the last nix generations","answer":"{\"action\": \"diff_closures\"}"}
+{"module":"packages_nix","request":"nix install ripgrep","answer":"{\"action\": \"install\", \"package\": \"ripgrep\"}"}
+{"module":"printers","request":"list printers","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"printers","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"what printers do i have","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"show print jobs","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"printers","request":"print queue","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"printers","request":"is anything waiting to print","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"scanners","request":"list scanners","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"scanners","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"do i have a scanner","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"show scanner config","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"scanner configuration","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"how are the scanners configured","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"services","request":"list services","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"services","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"which services are running","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"restart sshd","answer":"{\"action\": \"service_action\", \"name\": \"sshd\", \"op\": \"restart\"}"}
+{"module":"services","request":"stop cupsd","answer":"{\"action\": \"service_action\", \"name\": \"cupsd\", \"op\": \"stop\"}"}
+{"module":"services","request":"enable the chronyd service","answer":"{\"action\": \"service_action\", \"name\": \"chronyd\", \"op\": \"enable\"}"}
+{"module":"snapshots","request":"list snapshots","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"snapshots","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"what snapshots do i have","answer":"{\"action\": \"list_snapshots\"}"}
+{"module":"snapshots","request":"show snapshot stats","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"btrbk stats","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"how much space do the snapshots take","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"show btrbk config","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"snapshots","request":"btrbk configuration","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"snapshots","request":"how is btrbk configured","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"snapshots","request":"create a snapshot","answer":"{\"action\": \"create_snapshot\"}"}
+{"module":"system","request":"show system status","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"daemon version","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"which version of ursine am i running","answer":"{\"action\": \"status\"}"}
+{"module":"theming","request":"detect theme","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"theme source","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"which shell does the theme come from","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"show theme","answer":"{\"action\": \"theme_get\"}"}
+{"module":"theming","request":"current theme","answer":"{\"action\": \"theme_get\"}"}
+{"module":"theming","request":"what theme am i using","answer":"{\"action\": \"theme_get\"}"}
+{"module":"users","request":"list users","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"users","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"who has an account on this computer","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"list groups","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"groups","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"what groups exist on this system","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"add user maria","answer":"{\"action\": \"create_user\", \"ask\": \"fullname\", \"name\": \"maria\"}"}
+{"module":"users","request":"delete user tom","answer":"{\"action\": \"delete_user\", \"name\": \"tom\"}"}
+{"module":"users","request":"change the password of anna","answer":"{\"action\": \"set_password\", \"ask\": \"uid\", \"name\": \"anna\"}"}
