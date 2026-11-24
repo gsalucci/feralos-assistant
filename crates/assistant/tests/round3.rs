@@ -433,6 +433,19 @@ fn the_one_entry_a_word_points_at_is_proposed_and_a_change_with_it_is_confirmed(
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(c.text.contains("‹Stop› the service ‹cupsd›"), "{}", c.text);
     assert!(r.calls.borrow().is_empty());
+    // a verb or a cue word of the templates settles nothing by itself: "block" may be the zone or the verb
+    let zones = lists(&[("get_firewall.zones", entries(&["block", "public"]))]);
+    let mut r = rig(json!({"action": "set_default_firewall_zone"}), zones);
+    let q = r.ask(
+        "block every connection in the firewall",
+        "set_default_firewall_zone",
+    );
+    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+    assert!(
+        q.text.contains("1. ‹block›\nThese 1 of 2 match."),
+        "{}",
+        q.text
+    );
     // a read with the one entry runs; a word of the action's own texts ("log") points at nothing
     let files = entries(&["messages", "auth.log", "dinit/sshd.log", "kern.log"]);
     let answer = json!({"action": "log_read", "cursor": {"mode": "end"}});

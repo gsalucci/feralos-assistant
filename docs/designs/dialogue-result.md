@@ -1496,6 +1496,21 @@ Differs or not built:
 - The scripted person cannot answer compound fill-ins (settings, cursor, JSON) or a `free` gold value; they count as unanswerable (a few per run, shown in the tables).
 - The engine's choose list with an embedding reading differs from the plan's five passes by design (amendment 2); without a ranker it is exactly the plan's.
 
+## 2026-11-24, after the third round of real conversations
+
+The tables of `hammer-q4-ask` and `hammer-ft3` under `results/dialogue/` were made again with `bench/dialogue-report.sh` after the repairs of that round (a word of the request matched to a system list, "my" as the login user, the text of a search, "at boot", a change that does nothing, options shown without a list read). No answer of a model was recorded again. Policy `destructive_only`, list as shipped, decline: choose, careful person:
+
+| model, set | wrong candidates shown as certain (read, change, destructive) | resolved without the form | in two turns | ended in the form | turns of resolved |
+|---|---|---|---|---|---|
+| hammer-q4-ask, development | 3, 0, 0 (unchanged) | 141 to 142 of 159 | 121 to 125 | 8 to 7 | 236 to 231 |
+| hammer-q4-ask, held out | 6, 1, 0 (unchanged) | 244 to 243 of 284 | 157 to 161 | 28 to 29 | 587 to 567 |
+| hammer-q4-ask, threshold half | 1, 1, 0 (unchanged) | 120 of 142 (unchanged) | 87 to 88 | 15 (unchanged) | 256 to 255 |
+| hammer-ft3, development | 0, 0, 0 (unchanged) | 148 of 159 (unchanged) | 129 to 134 | 4 (unchanged) | 242 to 237 |
+| hammer-ft3, held out | 1, 2, 0 (unchanged) | 258 to 257 of 284 | 178 to 183 | 20 to 21 | 590 to 576 |
+| hammer-ft3, threshold half | 2, 0, 0 (unchanged) | 118 of 142 (unchanged) | 94 to 95 | 5 (unchanged) | 232 to 231 |
+
+No count of a wrong candidate shown as certain changed, and none of "no action serves, shown as certain". A first version of the matching settled a value from any word of the request and showed one new such candidate on the held-out set with the untrained model ("Block every connection coming from the country of Atlantis", zone `block`); a word that some action has as a verb or a cue now settles no value by itself and is only offered. One held-out request per model now ends in the guided form that did not before; it was not looked into. With the careless person (who accepts every proposal, measurement only), the wrong changes executed under "every non-destructive action unconfirmed" move by one: 2 to 1 on development, 11 to 12 held out, 3 to 4 on the threshold half for hammer-q4-ask; unchanged for hammer-ft3.
+
 ## Commands
 
 ```

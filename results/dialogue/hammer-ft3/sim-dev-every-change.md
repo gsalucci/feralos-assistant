@@ -14,10 +14,10 @@
 | wrong reads executed / wrong changes executed / wrong destructive executed | 0 / 0 / 0 |
 | wrong proposals refused by the person | 2 |
 | resolved without the guided form (any turns) | 148/159 (93.1%) |
-| resolved without the guided form in at most two turns | 129/159 (81.1%) |
+| resolved without the guided form in at most two turns | 134/159 (84.3%) |
 | ended in the guided form | 4/159 (2.5%) |
 | fill in the scripted person could not answer | 7 |
-| mean turns of resolved requests | 1.64 |
+| mean turns of resolved requests | 1.60 |
 | right action in the first offer: 1 / 3 / 5 | 153/159 (96.2%) / 156/159 (98.1%) / 157/159 (98.7%) |
 | no action serves: out of scope | 38/100 (38.0%) |
 | first state | Choose 211, Confirm 33, FillIn 61, OutOfScope 42, RunRead 41 |
@@ -37,10 +37,10 @@
 | wrong reads executed / wrong changes executed / wrong destructive executed | 3 / 0 / 0 |
 | wrong proposals refused by the person | 0 |
 | resolved without the guided form (any turns) | 147/159 (92.5%) |
-| resolved without the guided form in at most two turns | 127/159 (79.9%) |
+| resolved without the guided form in at most two turns | 132/159 (83.0%) |
 | ended in the guided form | 3/159 (1.9%) |
 | fill in the scripted person could not answer | 6 |
-| mean turns of resolved requests | 1.64 |
+| mean turns of resolved requests | 1.61 |
 | right action in the first offer: 1 / 3 / 5 | 153/159 (96.2%) / 156/159 (98.1%) / 157/159 (98.7%) |
 | no action serves: out of scope | 38/100 (38.0%) |
 | first state | Choose 211, Confirm 33, FillIn 61, OutOfScope 42, RunRead 41 |

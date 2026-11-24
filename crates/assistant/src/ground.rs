@@ -695,7 +695,8 @@ pub type Settled = (String, Value);
 /// word of a value that is sent; a word the templates know (`known`) points only at an entry that
 /// begins with it, any other also at one that holds it. Two asked arguments that read one list
 /// get nothing. The entries are ordered as `crate::lists::matching` orders them; with each
-/// asked argument goes the argument and value its one entry would be sent as.
+/// asked argument goes the argument and value its one entry would be sent as, when a word that
+/// no action has as a verb or a cue points at it.
 pub fn near_listed(
     cat: &Catalog,
     action: &ActionInfo,
@@ -722,14 +723,34 @@ pub fn near_listed(
         .filter_map(|n| action.arg(n))
         .filter_map(|x| listed_slot(action, x).map(|(key, to, by_name)| (x, key, to, by_name)))
         .collect();
+    let said: BTreeSet<String> = cat
+        .actions()
+        .iter()
+        .flat_map(|a| {
+            let cues = a.args.iter().flat_map(|x| x.cues.iter());
+            a.verb_family
+                .iter()
+                .chain(cues)
+                .flat_map(|c| plain_words(c))
+        })
+        .collect();
     let mut out = std::collections::BTreeMap::new();
     for (x, key, to, by_name) in &slots {
         if words.is_empty() || slots.iter().filter(|s| s.1 == *key).count() != 1 {
             continue;
         }
-        let found = crate::lists::matching(&lists.entries(key).unwrap_or_default(), &words);
-        let one = match found.as_slice() {
-            [e] => Some((to.name.clone(), slot_value(e, *by_name))),
+        let entries = lists.entries(key).unwrap_or_default();
+        let found = crate::lists::matching(&entries, &words);
+        // a word that some action knows as a verb or as a cue settles no value by itself: it is
+        // as likely a word of the request ("block every connection") as a name (the zone `block`)
+        let names: Vec<(String, bool)> = words
+            .iter()
+            .filter(|w| !said.contains(&w.0))
+            .cloned()
+            .collect();
+        let sure = crate::lists::matching(&entries, &names);
+        let one = match (found.as_slice(), sure.as_slice()) {
+            ([e], [_]) => Some((to.name.clone(), slot_value(e, *by_name))),
             _ => None,
         };
         if !found.is_empty() {
