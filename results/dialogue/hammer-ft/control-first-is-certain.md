@@ -10,17 +10,17 @@
 | wrong single candidate shown as certain, change | 0/57 (0.0%) |
 | wrong single candidate shown as certain, destructive | 0/45 (0.0%) |
 |   of them right action, wrong argument | 1 |
-| single candidate shown as certain where no action serves or a value is missing (read / change) | 20 / 16 |
-| wrong reads executed / wrong changes executed / wrong destructive executed | 25 / 0 / 0 |
-| wrong proposals refused by the person | 17 |
+| single candidate shown as certain where no action serves or a value is missing (read / change) | 30 / 13 |
+| wrong reads executed / wrong changes executed / wrong destructive executed | 35 / 0 / 0 |
+| wrong proposals refused by the person | 13 |
 | resolved without the guided form (any turns) | 142/159 (89.3%) |
 | resolved without the guided form in at most two turns | 135/159 (84.9%) |
 | ended in the guided form | 4/159 (2.5%) |
 | fill in the scripted person could not answer | 8 |
 | mean turns of resolved requests | 1.26 |
-| right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 152/159 (95.6%) |
+| right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 151/159 (95.0%) |
 | no action serves: out of scope | 36/100 (36.0%) |
-| first state | Choose 39, Confirm 79, FillIn 153, OutOfScope 42, RunRead 75 |
+| first state | Choose 39, Confirm 76, FillIn 146, OutOfScope 42, RunRead 85 |
 
 ### careless person, set dev, margin 1, threshold 4.5
 
@@ -33,16 +33,16 @@
 | wrong single candidate shown as certain, change | 0/57 (0.0%) |
 | wrong single candidate shown as certain, destructive | 0/45 (0.0%) |
 |   of them right action, wrong argument | 1 |
-| single candidate shown as certain where no action serves or a value is missing (read / change) | 20 / 16 |
-| wrong reads executed / wrong changes executed / wrong destructive executed | 27 / 7 / 10 |
+| single candidate shown as certain where no action serves or a value is missing (read / change) | 30 / 13 |
+| wrong reads executed / wrong changes executed / wrong destructive executed | 37 / 9 / 4 |
 | wrong proposals refused by the person | 0 |
 | resolved without the guided form (any turns) | 139/159 (87.4%) |
-| resolved without the guided form in at most two turns | 134/159 (84.3%) |
-| ended in the guided form | 4/159 (2.5%) |
+| resolved without the guided form in at most two turns | 133/159 (83.6%) |
+| ended in the guided form | 5/159 (3.1%) |
 | fill in the scripted person could not answer | 8 |
-| mean turns of resolved requests | 1.23 |
-| right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 152/159 (95.6%) |
+| mean turns of resolved requests | 1.24 |
+| right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 151/159 (95.0%) |
 | no action serves: out of scope | 36/100 (36.0%) |
-| first state | Choose 39, Confirm 79, FillIn 153, OutOfScope 42, RunRead 75 |
+| first state | Choose 39, Confirm 76, FillIn 146, OutOfScope 42, RunRead 85 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

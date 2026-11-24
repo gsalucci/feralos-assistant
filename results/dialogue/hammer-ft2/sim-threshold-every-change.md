@@ -17,10 +17,10 @@
 | resolved without the guided form in at most two turns | 96/142 (67.6%) |
 | ended in the guided form | 10/142 (7.0%) |
 | fill in the scripted person could not answer | 2 |
-| mean turns of resolved requests | 2.13 |
-| right action in the first offer: 1 / 3 / 5 | 122/142 (85.9%) / 130/142 (91.5%) / 132/142 (93.0%) |
+| mean turns of resolved requests | 2.10 |
+| right action in the first offer: 1 / 3 / 5 | 120/142 (84.5%) / 131/142 (92.3%) / 132/142 (93.0%) |
 | no action serves: out of scope | 9/30 (30.0%) |
-| first state | Choose 114, Confirm 17, FillIn 8, OutOfScope 11, RunRead 22 |
+| first state | Choose 111, Confirm 17, FillIn 8, OutOfScope 11, RunRead 25 |
 
 #### terse
 
@@ -38,10 +38,10 @@
 | resolved without the guided form in at most two turns | 33/48 (68.8%) |
 | ended in the guided form | 6/48 (12.5%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.02 |
-| right action in the first offer: 1 / 3 / 5 | 43/48 (89.6%) / 46/48 (95.8%) / 46/48 (95.8%) |
+| mean turns of resolved requests | 1.98 |
+| right action in the first offer: 1 / 3 / 5 | 42/48 (87.5%) / 46/48 (95.8%) / 46/48 (95.8%) |
 | no action serves: out of scope | n/a |
-| first state | Choose 33, Confirm 4, OutOfScope 2, RunRead 9 |
+| first state | Choose 31, Confirm 4, OutOfScope 2, RunRead 11 |
 
 #### plain
 
@@ -80,10 +80,10 @@
 | resolved without the guided form in at most two turns | 25/47 (53.2%) |
 | ended in the guided form | 4/47 (8.5%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.41 |
-| right action in the first offer: 1 / 3 / 5 | 34/47 (72.3%) / 37/47 (78.7%) / 39/47 (83.0%) |
+| mean turns of resolved requests | 2.38 |
+| right action in the first offer: 1 / 3 / 5 | 33/47 (70.2%) / 38/47 (80.9%) / 39/47 (83.0%) |
 | no action serves: out of scope | n/a |
-| first state | Choose 37, Confirm 3, FillIn 4, RunRead 3 |
+| first state | Choose 36, Confirm 3, FillIn 4, RunRead 4 |
 
 ### careless person, set threshold, margin 1, threshold 4.5
 
@@ -97,16 +97,16 @@
 | wrong single candidate shown as certain, destructive | 0/48 (0.0%) |
 |   of them right action, wrong argument | 0 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
-| wrong reads executed / wrong changes executed / wrong destructive executed | 10 / 2 / 4 |
+| wrong reads executed / wrong changes executed / wrong destructive executed | 13 / 2 / 2 |
 | wrong proposals refused by the person | 0 |
-| resolved without the guided form (any turns) | 118/142 (83.1%) |
-| resolved without the guided form in at most two turns | 91/142 (64.1%) |
+| resolved without the guided form (any turns) | 117/142 (82.4%) |
+| resolved without the guided form in at most two turns | 90/142 (63.4%) |
 | ended in the guided form | 4/142 (2.8%) |
 | fill in the scripted person could not answer | 2 |
-| mean turns of resolved requests | 2.05 |
-| right action in the first offer: 1 / 3 / 5 | 122/142 (85.9%) / 130/142 (91.5%) / 132/142 (93.0%) |
+| mean turns of resolved requests | 2.04 |
+| right action in the first offer: 1 / 3 / 5 | 120/142 (84.5%) / 131/142 (92.3%) / 132/142 (93.0%) |
 | no action serves: out of scope | 9/30 (30.0%) |
-| first state | Choose 114, Confirm 17, FillIn 8, OutOfScope 11, RunRead 22 |
+| first state | Choose 111, Confirm 17, FillIn 8, OutOfScope 11, RunRead 25 |
 
 #### terse
 
@@ -124,10 +124,10 @@
 | resolved without the guided form in at most two turns | 31/48 (64.6%) |
 | ended in the guided form | 1/48 (2.1%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.14 |
-| right action in the first offer: 1 / 3 / 5 | 43/48 (89.6%) / 46/48 (95.8%) / 46/48 (95.8%) |
+| mean turns of resolved requests | 2.17 |
+| right action in the first offer: 1 / 3 / 5 | 42/48 (87.5%) / 46/48 (95.8%) / 46/48 (95.8%) |
 | no action serves: out of scope | n/a |
-| first state | Choose 33, Confirm 4, OutOfScope 2, RunRead 9 |
+| first state | Choose 31, Confirm 4, OutOfScope 2, RunRead 11 |
 
 #### plain
 
@@ -160,15 +160,15 @@
 | wrong single candidate shown as certain, destructive | 0/13 (0.0%) |
 |   of them right action, wrong argument | 0 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
-| wrong reads executed / wrong changes executed / wrong destructive executed | 7 / 0 / 2 |
+| wrong reads executed / wrong changes executed / wrong destructive executed | 10 / 0 / 0 |
 | wrong proposals refused by the person | 0 |
-| resolved without the guided form (any turns) | 33/47 (70.2%) |
-| resolved without the guided form in at most two turns | 23/47 (48.9%) |
+| resolved without the guided form (any turns) | 32/47 (68.1%) |
+| resolved without the guided form in at most two turns | 22/47 (46.8%) |
 | ended in the guided form | 3/47 (6.4%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 2.33 |
-| right action in the first offer: 1 / 3 / 5 | 34/47 (72.3%) / 37/47 (78.7%) / 39/47 (83.0%) |
+| mean turns of resolved requests | 2.28 |
+| right action in the first offer: 1 / 3 / 5 | 33/47 (70.2%) / 38/47 (80.9%) / 39/47 (83.0%) |
 | no action serves: out of scope | n/a |
-| first state | Choose 37, Confirm 3, FillIn 4, RunRead 3 |
+| first state | Choose 36, Confirm 3, FillIn 4, RunRead 4 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0
