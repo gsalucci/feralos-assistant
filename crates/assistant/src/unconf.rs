@@ -46,7 +46,9 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
     m.insert(
         "program".to_string(),
         hash(&[
+            include_str!("../../../data/destructive-additions.json"),
             include_str!("../../../data/paste-markers.json"),
+            include_str!("../../../data/prompts/step2.txt"),
             include_str!("catalog.rs"),
             include_str!("chat.rs"),
             include_str!("choose.rs"),

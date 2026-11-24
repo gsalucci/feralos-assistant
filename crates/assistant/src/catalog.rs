@@ -850,6 +850,8 @@ pub const UI_KEYS: &[&str] = &[
     "ran_change",
     "reported_success",
     "reported_refusal",
+    "sent_change",
+    "reported_unknown",
     "not_verified",
     "check_failed",
     "limit_unconfirmed",

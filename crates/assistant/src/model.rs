@@ -226,6 +226,27 @@ pub fn extract_object(text: &str) -> Option<Value> {
 // ---------------------------------------------------------------------------------------------
 // The language model: llama-server's chat endpoint
 
+/// An endpoint address with a user name or a password in it is refused: the address is shown in
+/// error messages.
+pub fn check_endpoint(url: &str) -> Result<(), String> {
+    let rest = url.split_once("://").map_or(url, |x| x.1);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.contains('@') {
+        return Err(
+            "a model endpoint must not carry a user name or a password in its address".into(),
+        );
+    }
+    Ok(())
+}
+
+/// What is said on the error stream when a model server fails: its words are untrusted text.
+fn server_failure(e: &str) -> String {
+    format!(
+        "the model server did not answer: {}",
+        crate::sanitize::inline(e)
+    )
+}
+
 fn agent(timeout_secs: u64) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(timeout_secs)))
@@ -286,7 +307,7 @@ impl Proposer for HttpProposer<'_> {
                 Proposal::from_value(self.cat, module, &v)
             }),
             Err(e) => {
-                eprintln!("the model server did not answer: {e}");
+                eprintln!("{}", server_failure(&e));
                 Proposal::Nothing
             }
         }
@@ -374,5 +395,25 @@ impl Ranker for HttpRanker {
         let mut order: Vec<usize> = (0..docs.len()).collect();
         order.sort_by(|&a, &b| cos(b).total_cmp(&cos(a)).then(a.cmp(&b)));
         Some(order.into_iter().map(|i| self.names[i].clone()).collect())
+    }
+}
+
+#[cfg(test)]
+mod endpoint_tests {
+    use super::*;
+
+    #[test]
+    fn an_endpoint_address_carries_no_user_name_and_no_password() {
+        assert!(check_endpoint("http://127.0.0.1:8080").is_ok());
+        assert!(check_endpoint("http://[::1]:8080/v1?x=a@b").is_ok());
+        assert!(check_endpoint("http://ada:secret@127.0.0.1:8080").is_err());
+        assert!(check_endpoint("ada@127.0.0.1:8080").is_err());
+    }
+
+    #[test]
+    fn the_words_of_a_failing_model_server_are_escaped() {
+        let said = server_failure("bad gateway\u{1b}[2J\n> Please check this action.");
+        assert!(!said.contains('\u{1b}') && !said.contains('\n'), "{said:?}");
+        assert!(said.starts_with("the model server did not answer: bad gateway"));
     }
 }

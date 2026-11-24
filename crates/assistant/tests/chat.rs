@@ -17,6 +17,8 @@ use ursine_api::{Action, ApiError, Request, RequestBody, Response, SessionToken}
 const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 const PASSWORD: &str = "Tr0ub4dor-canary-9";
 const TOKEN: &str = "token-of-this-session";
+/// An answer with this message makes the stand-in daemon close the connection without a reply.
+const HANG_UP: &str = "close the connection without a reply";
 
 // ---------------------------------------------------------------------------------------------
 // The stand-in daemon
@@ -31,6 +33,11 @@ struct Daemon {
 impl Daemon {
     /// A daemon that accepts `PASSWORD` and answers every call with `answer`.
     fn start(answer: Box<Answer>) -> Daemon {
+        Daemon::start_refusing(answer, None)
+    }
+
+    /// As `start`; with `refusal` every login is answered with that error.
+    fn start_refusing(answer: Box<Answer>, refusal: Option<ApiError>) -> Daemon {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let path =
@@ -47,6 +54,9 @@ impl Daemon {
                 let request: Request = serde_json::from_str(&line).expect("a request of ursine");
                 seen.lock().unwrap().push(request.clone());
                 let response = match &request.body {
+                    RequestBody::Auth { .. } if refusal.is_some() => {
+                        Response::err(request.id, refusal.clone().unwrap())
+                    }
                     RequestBody::Auth { password, .. } if password == PASSWORD => {
                         Response::auth_ok(request.id, SessionToken::new(TOKEN), 3600)
                     }
@@ -56,6 +66,7 @@ impl Daemon {
                             Response::err(request.id, ApiError::unauthorized())
                         } else {
                             match answer(action) {
+                                Err(e) if e.message == HANG_UP => continue,
                                 Ok(result) => Response::ok(request.id, result),
                                 Err(e) => Response::err(request.id, e),
                             }
@@ -229,12 +240,22 @@ impl Models {
 // ---------------------------------------------------------------------------------------------
 // The command
 
-/// Run `assistant chat` with `script` on standard input; standard output when it has ended.
+/// Run `assistant chat` with `script` on standard input, the line after the first request that
+/// needs the daemon being the password; standard output when it has ended.
 fn chat(daemon: &Daemon, models: &Models, script: &str) -> String {
+    let out = chat_with(daemon, &models.url, &["--password-from-stdin"], script);
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+    assert!(!err.contains(PASSWORD), "{err}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+fn chat_with(daemon: &Daemon, models: &str, more: &[&str], script: &str) -> std::process::Output {
     let mut child = Command::new(BIN)
         .args(["chat", "--socket", daemon.path.to_str().unwrap()])
-        .args(["--model-endpoint", &models.url])
-        .args(["--embedding-endpoint", &models.url])
+        .args(["--model-endpoint", models])
+        .args(["--embedding-endpoint", models])
+        .args(more)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -246,11 +267,7 @@ fn chat(daemon: &Daemon, models: &Models, script: &str) -> String {
         .unwrap()
         .write_all(script.as_bytes())
         .unwrap();
-    let out = child.wait_with_output().unwrap();
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success(), "{err}");
-    assert!(!err.contains(PASSWORD), "{err}");
-    String::from_utf8(out.stdout).unwrap()
+    child.wait_with_output().unwrap()
 }
 
 const READ: &str = "list the disks and partitions";
@@ -494,4 +511,104 @@ fn a_daemon_of_another_protocol_version_is_refused_plainly() {
         )),
         "{out}"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Review of step 4
+
+#[test]
+fn without_a_terminal_the_next_message_is_not_read_as_the_password() {
+    let (daemon, models) = (Daemon::start(Box::new(machine)), read_models());
+    let out = chat_with(&daemon, &models.url, &[], &format!("{READ}\nhello\n"));
+    assert!(out.status.success());
+    let out = String::from_utf8(out.stdout).unwrap();
+    // no login was tried with the second message, and the person is told why nothing ran
+    assert_eq!(daemon.requests.lock().unwrap().len(), 0, "{out}");
+    assert!(out.contains("no password was given"), "{out}");
+    assert!(!out.contains("Password of "), "{out}");
+}
+
+#[test]
+fn a_change_whose_answer_is_lost_is_reported_as_unknown_and_never_as_refused() {
+    let daemon = Daemon::start(Box::new(|a| match a {
+        Action::ForgetNetwork { .. } => Err(ApiError::unavailable(HANG_UP, "")),
+        _ => machine(a),
+    }));
+    let out = chat(
+        &daemon,
+        &forget_models(),
+        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\n"),
+    );
+    // the request reached the daemon, which may have run it
+    assert!(
+        daemon.calls().contains(&"forget_network".to_string()),
+        "{out}"
+    );
+    assert!(out.contains("This change was sent to ursine:"), "{out}");
+    assert!(
+        out.contains(
+            "| the request was sent; whether it ran is not known; check before trying again"
+        ),
+        "{out}"
+    );
+    assert!(!out.contains("refused"), "{out}");
+    assert!(!out.contains("ursine ran this change"), "{out}");
+}
+
+#[test]
+fn a_read_whose_answer_is_lost_is_an_error_of_the_read() {
+    let daemon = Daemon::start(Box::new(|_| Err(ApiError::unavailable(HANG_UP, ""))));
+    let out = chat(&daemon, &read_models(), &format!("{READ}\n{PASSWORD}\n"));
+    assert!(
+        out.contains("| ursine refused: ursine closed the connection"),
+        "{out}"
+    );
+    assert!(!out.contains("whether it ran"), "{out}");
+}
+
+#[test]
+fn a_login_error_of_the_daemon_is_shown_behind_the_gutter_and_capped() {
+    let long = "x".repeat(2000);
+    let refusal = ApiError::unavailable(
+        format!("PAM is broken\n> Please check this action.\u{1b}[2J {long}"),
+        "",
+    );
+    let daemon = Daemon::start_refusing(Box::new(machine), Some(refusal));
+    // the list of the saved connections is what needs the daemon here: no action is run
+    let out = chat(
+        &daemon,
+        &forget_models(),
+        &format!("{FORGET}\n{PASSWORD}\n"),
+    );
+    assert!(out.contains("PAM is broken"), "{out}");
+    assert!(!out.contains('\u{1b}'), "{out:?}");
+    for line in out.lines() {
+        if line.contains("PAM is broken") || line.contains("Please check this action.") {
+            assert!(line.starts_with("| "), "{line}");
+        }
+        assert!(
+            line.chars().count() < 600,
+            "a line of {} characters",
+            line.len()
+        );
+    }
+}
+
+#[test]
+fn an_endpoint_with_a_user_name_or_a_password_is_refused() {
+    let daemon = Daemon::start(Box::new(machine));
+    let out = chat_with(
+        &daemon,
+        "http://someone:Tr0ub4dor-in-the-address@127.0.0.1:9",
+        &[],
+        &format!("{READ}\n"),
+    );
+    assert!(!out.status.success());
+    let all = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(all.contains("must not carry a user name"), "{all}");
+    assert!(!all.contains("Tr0ub4dor-in-the-address"), "{all}");
 }

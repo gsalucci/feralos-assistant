@@ -6,12 +6,12 @@
 //! it goes to the person through the output sanitizer of the dialogue and never to a model.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use ursine_api::{
@@ -26,8 +26,39 @@ use crate::lists::{ListEntry, SystemLists};
 pub const DEFAULT_SOCKET: &str = "/run/ursine.sock";
 /// Hard upper bound for one reply line, as in ursine's own client.
 const MAX_REPLY_BYTES: u64 = 8 * 1024 * 1024;
-/// A stuck daemon must not hold the dialogue for ever.
-const TIMEOUT: Duration = Duration::from_secs(900);
+/// What is said when the answer to a change was lost after the request went out.
+pub const OUTCOME_UNKNOWN: &str =
+    "the request was sent; whether it ran is not known; check before trying again";
+/// Entries of one list that are kept; a longer list counts as unreadable (no candidate is certain)
+/// instead of being cut, because a cut list would call a real name unknown.
+pub const MAX_LIST_ENTRIES: usize = 20_000;
+
+/// The whole time one request may take, from the connection to the last byte of the reply. A stuck
+/// daemon must not hold the dialogue for ever, and a read must not hold it as long as a change may:
+/// the numbers are ursine's own budgets (`ursine_api::timeouts`) plus its write budget, as its own
+/// client derives them. Reads and the login get the profile budget (the slowest list read measured
+/// on a real machine took 9 seconds), the two reads ursine itself allows 300 seconds get those,
+/// changes get the mutation budget and the store-wide garbage collection its own.
+fn time_limit(action: Option<&Action>) -> Duration {
+    use ursine_api::timeouts::{
+        GC_SECS, MUTATE_SECS, PROFILE_SECS, SEARCH_SECS, UPDATE_CHECK_SECS, WRITE_SECS,
+    };
+    let work = match action {
+        None => PROFILE_SECS,
+        Some(Action::Search { .. }) => SEARCH_SECS,
+        Some(Action::ListNixUpdates) => UPDATE_CHECK_SECS,
+        Some(Action::StoreGc) => GC_SECS,
+        Some(a) if a.effect() == ursine_api::Effect::ReadOnly => PROFILE_SECS,
+        Some(_) => MUTATE_SECS,
+    };
+    Duration::from_secs(work + WRITE_SECS)
+}
+
+/// Why a request got no usable answer, and whether its line had already gone out.
+struct Lost {
+    sent: bool,
+    why: String,
+}
 
 /// Asks the person for the password of the named user, without showing it; `None` when there is
 /// no answer.
@@ -42,8 +73,10 @@ pub struct Session {
     token: Option<SessionToken>,
     /// Why the login failed during this message: nothing more is sent until the next one.
     login_error: Option<String>,
-    /// Results of the reads made for the lists during this message, by request line.
-    reads: BTreeMap<String, Result<Value, String>>,
+    /// The entries of each row of `SOURCES` read during this message; `None`: it could not be read.
+    reads: BTreeMap<usize, Option<Vec<ListEntry>>>,
+    /// The last call was a change whose answer was lost after the request went out.
+    unknown: bool,
 }
 
 fn say(e: &ApiError) -> String {
@@ -67,6 +100,7 @@ impl Session {
             token: None,
             login_error: None,
             reads: BTreeMap::new(),
+            unknown: false,
         }
     }
 
@@ -81,48 +115,87 @@ impl Session {
         self.login_error.as_deref()
     }
 
+    /// The last call was a change that may or may not have run: its request went out and no
+    /// usable answer came back.
+    pub fn outcome_unknown(&self) -> bool {
+        self.unknown
+    }
+
     fn roundtrip(
         &self,
         token: Option<SessionToken>,
         body: RequestBody,
-    ) -> Result<ResponseBody, String> {
+        limit: Duration,
+    ) -> Result<ResponseBody, Lost> {
+        let deadline = Instant::now() + limit;
+        let lost = |sent: bool, why: String| Lost { sent, why };
         let request = Request {
             v: PROTOCOL_VERSION,
             id: Some(1),
             token,
             body,
         };
-        let line = serde_json::to_string(&request).map_err(|e| e.to_string())?;
+        let line = serde_json::to_string(&request).map_err(|e| lost(false, e.to_string()))?;
         let unreachable =
             |e: std::io::Error| format!("ursine does not answer at {}: {e}", self.path.display());
-        let mut stream = UnixStream::connect(&self.path).map_err(unreachable)?;
+        // the time left before every wait: the limit is for the whole request, not for each read
+        let left = || {
+            deadline
+                .checked_duration_since(Instant::now())
+                .filter(|d| !d.is_zero())
+                .ok_or_else(|| format!("ursine did not answer within {} seconds", limit.as_secs()))
+        };
+        let mut stream =
+            UnixStream::connect(&self.path).map_err(|e| lost(false, unreachable(e)))?;
         stream
-            .set_read_timeout(Some(TIMEOUT))
-            .map_err(unreachable)?;
-        stream
-            .set_write_timeout(Some(TIMEOUT))
-            .map_err(unreachable)?;
+            .set_write_timeout(Some(left().map_err(|e| lost(false, e))?))
+            .map_err(|e| lost(false, unreachable(e)))?;
+        // from the first byte written on, the daemon may have the request
         stream
             .write_all(format!("{line}\n").as_bytes())
-            .map_err(unreachable)?;
-        let mut reply = String::new();
-        BufReader::new(stream.take(MAX_REPLY_BYTES))
-            .read_line(&mut reply)
-            .map_err(unreachable)?;
-        if !reply.ends_with('\n') {
-            return Err("ursine closed the connection before the end of its answer".into());
+            .map_err(|e| lost(true, unreachable(e)))?;
+        let mut reply = Vec::new();
+        let mut buf = [0u8; 65536];
+        while !reply.contains(&b'\n') {
+            if reply.len() as u64 > MAX_REPLY_BYTES {
+                return Err(lost(true, "ursine sent an answer that is too long".into()));
+            }
+            stream
+                .set_read_timeout(Some(left().map_err(|e| lost(true, e))?))
+                .map_err(|e| lost(true, unreachable(e)))?;
+            match stream.read(&mut buf) {
+                Ok(0) => {
+                    let why = "ursine closed the connection before the end of its answer";
+                    return Err(lost(true, why.into()));
+                }
+                Ok(n) => reply.extend_from_slice(&buf[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    left().map_err(|e| lost(true, e))?;
+                }
+                Err(e) => return Err(lost(true, unreachable(e))),
+            }
         }
+        let reply = reply.split(|b| *b == b'\n').next().unwrap_or_default();
+        let unreadable =
+            |e: serde_json::Error| lost(true, format!("ursine sent an unreadable answer: {e}"));
         // the version first: a daemon of another protocol may answer in a shape this build cannot read
-        let v: Value = serde_json::from_str(&reply)
-            .map_err(|e| format!("ursine sent an unreadable answer: {e}"))?;
+        let v: Value = serde_json::from_slice(reply).map_err(unreadable)?;
         if v["v"] != json!(PROTOCOL_VERSION) {
-            return Err(format!(
-                "ursine speaks protocol version {}, this assistant speaks version {PROTOCOL_VERSION}",
-                v["v"]
+            return Err(lost(
+                true,
+                format!(
+                    "ursine speaks protocol version {}, this assistant speaks version {PROTOCOL_VERSION}",
+                    v["v"]
+                ),
             ));
         }
-        let response: Response = serde_json::from_value(v)
-            .map_err(|e| format!("ursine sent an unreadable answer: {e}"))?;
+        let response: Response = serde_json::from_value(v).map_err(unreadable)?;
         Ok(response.body)
     }
 
@@ -143,7 +216,10 @@ impl Session {
                 user: self.user.clone(),
                 password: password.clone(),
             };
-            match self.roundtrip(None, body)? {
+            match self
+                .roundtrip(None, body, time_limit(None))
+                .map_err(|l| l.why)?
+            {
                 ResponseBody::AuthOk { token, .. } => {
                     self.password = Some(password);
                     Ok(token)
@@ -171,6 +247,7 @@ impl Session {
 
     /// One action as the logged-in person; `Err` is what the person is told.
     pub fn call(&mut self, action: &Action) -> Result<Value, String> {
+        self.unknown = false;
         // a session that ran out is renewed once with the password in memory
         for renewed in [false, true] {
             let token = self.login()?;
@@ -179,7 +256,17 @@ impl Session {
                 action: action.clone(),
                 as_user: None,
             };
-            match self.roundtrip(Some(token), body)? {
+            let answer = self
+                .roundtrip(Some(token), body, time_limit(Some(action)))
+                .map_err(|l| {
+                    if l.sent && action.effect() != ursine_api::Effect::ReadOnly {
+                        self.unknown = true;
+                        format!("{OUTCOME_UNKNOWN} ({})", l.why)
+                    } else {
+                        l.why
+                    }
+                })?;
+            match answer {
                 ResponseBody::Ok { result } => return Ok(result),
                 ResponseBody::Err { error }
                     if error.code == ErrorCode::Unauthorized && !renewed =>
@@ -195,15 +282,24 @@ impl Session {
         unreachable!("the second pass returns")
     }
 
-    /// A read for a list, made once per message.
-    fn read(&mut self, action: &str, args: &str) -> Result<Value, String> {
-        let key = format!("{action} {args}");
-        if let Some(r) = self.reads.get(&key) {
-            return r.clone();
+    /// The entries of one row of `SOURCES`. Its read is made once per message and serves every
+    /// row of the same request; only the entries are kept, never the whole answer.
+    fn row(&mut self, row: usize) -> Option<Vec<ListEntry>> {
+        if !self.reads.contains_key(&row) {
+            let (_, action, args, ..) = SOURCES[row];
+            let result = list_action(action, args).and_then(|a| self.call(&a));
+            for (i, s) in SOURCES.iter().enumerate() {
+                if (s.1, s.2) == (action, args) {
+                    let entries = result
+                        .as_ref()
+                        .ok()
+                        .map(|v| entries_of(v, s.3, s.4, s.5))
+                        .filter(|es| es.len() <= MAX_LIST_ENTRIES);
+                    self.reads.insert(i, entries);
+                }
+            }
         }
-        let r = list_action(action, args).and_then(|a| self.call(&a));
-        self.reads.insert(key, r.clone());
-        r
+        self.reads[&row].clone()
     }
 }
 
@@ -219,6 +315,10 @@ impl Ursine for SocketUrsine<'_> {
         let action = self.cat.to_action(call)?;
         let result = self.session.borrow_mut().call(&action)?;
         Ok(serde_json::to_string_pretty(&result).unwrap_or_else(|_| result.to_string()))
+    }
+
+    fn outcome_unknown(&self) -> bool {
+        self.session.borrow().outcome_unknown()
     }
 }
 
@@ -468,12 +568,14 @@ pub struct LiveLists(pub Rc<RefCell<Session>>);
 impl SystemLists for LiveLists {
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>> {
         let mut out: Vec<ListEntry> = Vec::new();
+        let mut seen = BTreeSet::new();
         let mut known = false;
-        for (_, action, args, path, name, value) in SOURCES.iter().filter(|s| s.0 == key) {
+        for (row, source) in SOURCES.iter().enumerate().filter(|(_, s)| s.0 == key) {
             known = true;
-            let result = self.0.borrow_mut().read(action, args).ok()?;
-            for e in entries_of(&result, path, name, value) {
-                if !out.iter().any(|o| o.name == e.name) {
+            // the scope is the arguments of the read (`{"system":true}`): the same name in two
+            // scopes is two entries
+            for e in self.0.borrow_mut().row(row)? {
+                if seen.insert((e.name.clone(), source.2)) {
                     out.push(e);
                 }
             }
@@ -534,6 +636,157 @@ mod tests {
             names(entries_of(&network, "devices", "connection", "")),
             ["cafe"]
         );
+    }
+
+    /// A daemon for one test: every login is accepted, every call is answered by `answer` (`None`:
+    /// half a reply, then the connection stays open until the client leaves). The calls are counted.
+    fn daemon(
+        name: &str,
+        answer: fn(&Action) -> Option<Value>,
+    ) -> (PathBuf, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::BufRead;
+        let path =
+            std::env::temp_dir().join(format!("assistant-{name}-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = calls.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut line = String::new();
+                std::io::BufReader::new(&stream)
+                    .read_line(&mut line)
+                    .unwrap();
+                let request: Request = serde_json::from_str(&line).unwrap();
+                let response = match &request.body {
+                    RequestBody::Auth { .. } => {
+                        Response::auth_ok(request.id, SessionToken::new("t"), 60)
+                    }
+                    RequestBody::Call { action, .. } => {
+                        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        match answer(action) {
+                            Some(v) => Response::ok(request.id, v),
+                            None => {
+                                stream.write_all(b"{\"v\":").unwrap();
+                                // wait for the client to give up: the end of its side of the connection
+                                let _ = stream.read(&mut [0u8; 1]);
+                                continue;
+                            }
+                        }
+                    }
+                };
+                writeln!(stream, "{}", serde_json::to_string(&response).unwrap()).unwrap();
+            }
+        });
+        (path, calls)
+    }
+
+    fn lists(path: &Path) -> LiveLists {
+        let session = Session::new(path, "ada", Box::new(|_| Some("password".into())));
+        LiveLists(Rc::new(RefCell::new(session)))
+    }
+
+    #[test]
+    fn one_read_serves_every_list_of_its_answer_and_two_scopes_keep_their_entries() {
+        let (path, calls) = daemon("scopes", |a| {
+            Some(match a {
+                Action::GetNetwork => json!({"devices": [{"device": "eth0", "connection": "home"}],
+                    "profiles": [{"name": "home"}, {"name": "cafe"}]}),
+                Action::ListFlatpak { system } => json!({"packages": [
+                    {"app_id": "org.both.App"},
+                    {"app_id": if *system { "org.system.App" } else { "org.user.App" }}]}),
+                _ => json!({}),
+            })
+        });
+        let lists = lists(&path);
+        let names = |key: &str| -> Vec<String> {
+            let es = lists.entries(key).unwrap();
+            es.into_iter().map(|e| e.name).collect()
+        };
+        // the saved and the active connections are one list without a name twice
+        assert_eq!(names("get_network.connections"), ["home", "cafe"]);
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // an application installed for the person and for the system is there once per scope
+        assert_eq!(
+            names("list_flatpak.apps"),
+            [
+                "org.both.App",
+                "org.user.App",
+                "org.both.App",
+                "org.system.App"
+            ]
+        );
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 3);
+        // only entries are kept from a message to the next one, and they are read again then
+        lists.0.borrow_mut().new_turn();
+        assert_eq!(names("get_network.devices"), ["eth0"]);
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 4);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_list_longer_than_the_cap_is_unreadable_not_cut() {
+        let (path, _) = daemon("cap", |a| {
+            let n = match a {
+                Action::ListGroups => MAX_LIST_ENTRIES + 1,
+                _ => MAX_LIST_ENTRIES,
+            };
+            let names: Vec<String> = (0..n).map(|i| format!("g{i}")).collect();
+            Some(
+                json!({"groups": names, "services": names.iter().map(|n| json!({"name": n})).collect::<Vec<_>>()}),
+            )
+        });
+        let lists = lists(&path);
+        assert_eq!(lists.entries("list_groups.groups"), None);
+        assert_eq!(
+            lists.entries("list_services.services").map(|es| es.len()),
+            Some(MAX_LIST_ENTRIES)
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// The limit is for the whole request: a daemon that starts its answer and never ends it is
+    /// left when the limit is over, and the request counts as sent.
+    #[test]
+    fn a_request_ends_at_its_deadline_also_when_the_answer_has_begun() {
+        let (path, _) = daemon("deadline", |_| None);
+        let session = Session::new(&path, "ada", Box::new(|_| None));
+        let body = RequestBody::Call {
+            module: Action::ListGroups.spec().module,
+            action: Action::ListGroups,
+            as_user: None,
+        };
+        let lost = session
+            .roundtrip(
+                Some(SessionToken::new("t")),
+                body,
+                Duration::from_millis(20),
+            )
+            .expect_err("no answer");
+        assert!(lost.why.contains("did not answer within"), "{}", lost.why);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_read_gets_less_time_than_a_change_and_each_gets_the_budget_of_ursine() {
+        use ursine_api::timeouts::*;
+        let secs = |a: &Action| time_limit(Some(a)).as_secs();
+        assert_eq!(time_limit(None).as_secs(), PROFILE_SECS + WRITE_SECS);
+        assert_eq!(secs(&Action::ListUsers), PROFILE_SECS + WRITE_SECS);
+        assert_eq!(
+            secs(&Action::ListNixUpdates),
+            UPDATE_CHECK_SECS + WRITE_SECS
+        );
+        assert_eq!(secs(&Action::StoreGc), GC_SECS + WRITE_SECS);
+        let change = list_action_any(r#"{"action":"forget_network","connection":"x"}"#);
+        assert_eq!(secs(&change), MUTATE_SECS + WRITE_SECS);
+        assert!(secs(&Action::ListUsers) < secs(&change) / 5);
+    }
+
+    fn list_action_any(text: &str) -> Action {
+        serde_json::from_str(text).unwrap()
     }
 
     /// "Order of work", step 4: the file systems `format_disk` offers are ursine's own list.

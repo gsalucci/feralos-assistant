@@ -87,6 +87,12 @@ pub trait Ranker {
 /// ursine's side: runs one typed action as the logged-in person and returns what it said.
 pub trait Ursine {
     fn execute(&mut self, call: &Call) -> Result<String, String>;
+
+    /// The last `execute` failed after its request had gone out: whether the action ran is not
+    /// known, so it is never reported as refused.
+    fn outcome_unknown(&self) -> bool {
+        false
+    }
 }
 
 /// Everything the certainty rule is judged with; the numbers are the contract's starting values.
@@ -848,6 +854,7 @@ impl<'a> Dialogue<'a> {
             return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
         }
         let result = self.ursine.execute(&call);
+        let unknown = result.is_err() && self.ursine.outcome_unknown();
         let framed = |r: &Result<String, String>| match r {
             Ok(t) => crate::sanitize::frame(t),
             Err(e) => crate::sanitize::frame(&format!("ursine refused: {e}")),
@@ -869,11 +876,16 @@ impl<'a> Dialogue<'a> {
             let said = match &result {
                 Ok(_) => cat.say("reported_success", &[]),
                 Err(e) => cat.say(
-                    "reported_refusal",
+                    if unknown {
+                        "reported_unknown"
+                    } else {
+                        "reported_refusal"
+                    },
                     &[("reason", &crate::sanitize::frame(e))],
                 ),
             };
-            format!("{}\n{body}\n{said}", cat.say("ran_change", &[]))
+            let head = if unknown { "sent_change" } else { "ran_change" };
+            format!("{}\n{body}\n{said}", cat.say(head, &[]))
         };
         if !read && result.is_ok() {
             text.push_str(&format!("\n{}", self.read_back(&call)));
@@ -904,10 +916,10 @@ impl<'a> Dialogue<'a> {
             id: audit_id,
             sentence: cat.render(&call, &self.opts()),
             how,
-            outcome: if result.is_ok() {
-                "ok".into()
-            } else {
-                "refused".into()
+            outcome: match (&result, unknown) {
+                (Ok(_), _) => "ok".into(),
+                (Err(_), true) => "unknown".into(),
+                (Err(_), false) => "refused".into(),
             },
             readback_ran,
             request: String::new(),
