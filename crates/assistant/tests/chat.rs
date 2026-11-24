@@ -261,12 +261,12 @@ fn chat_with(daemon: &Daemon, models: &str, more: &[&str], script: &str) -> std:
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(script.as_bytes())
-        .unwrap();
+    // a command that ends before it reads its input (an option it refuses) closes the pipe:
+    // that is no failure of the test, its status and its output say what happened
+    let written = child.stdin.take().unwrap().write_all(script.as_bytes());
+    if let Err(e) = written {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+    }
     child.wait_with_output().unwrap()
 }
 
