@@ -138,6 +138,9 @@ pub struct Form<'a> {
     pending_which: Option<String>,
     /// Set while one answer is read: the name it picked was cut.
     read_cut: std::cell::Cell<bool>,
+    /// Answers offered as numbered options for a typed text argument, by argument name
+    /// (`crate::ground::suggestions`); any other answer is still typed.
+    suggested: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 /// Most entries of a system list offered as options, and the characters of a name on the screen.
@@ -186,7 +189,13 @@ impl<'a> Form<'a> {
             cut_pick: false,
             pending_which: None,
             read_cut: Default::default(),
+            suggested: Default::default(),
         }
+    }
+
+    /// The answers to offer for the arguments the next `begin` asks.
+    pub fn set_suggested(&mut self, s: std::collections::BTreeMap<String, Vec<String>>) {
+        self.suggested = s;
     }
 
     pub fn set_direct(&mut self, f: DirectFn) {
@@ -390,7 +399,17 @@ impl<'a> Form<'a> {
                     self.cut_stats.set((left_out, chars_cut));
                     options
                 })
-                .unwrap_or_default(),
+                .unwrap_or_else(|| {
+                    let offered = self.suggested.get(&arg.name);
+                    offered
+                        .into_iter()
+                        .flatten()
+                        .map(|v| FieldOption {
+                            label: fence(v, NonAscii::Always),
+                            value: Some(json!(v)),
+                        })
+                        .collect()
+                }),
             _ => Vec::new(),
         }
     }
@@ -825,6 +844,13 @@ impl<'a> Form<'a> {
             Kind::Text => {
                 if let Some(es) = self.entries(fill, arg) {
                     return self.pick(&es, trimmed).map(Read::Value);
+                }
+                // the number of an answer that was offered
+                let offered = canonical_number(trimmed)
+                    .and_then(|n| usize::try_from(n).ok()?.checked_sub(1))
+                    .and_then(|i| self.suggested.get(&arg.name)?.get(i));
+                if let Some(v) = offered {
+                    return Ok(Read::Value(json!(v)));
                 }
                 if input.trim().is_empty() && !(arg.allow_empty && input.is_empty()) {
                     return Err(reject("reason_empty"));

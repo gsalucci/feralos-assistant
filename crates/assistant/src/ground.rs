@@ -531,3 +531,76 @@ pub fn carry_listed(
     }
     changed
 }
+
+/// A pick of an action the model gave no value for: an asked text argument that has a shape and
+/// no system list takes the one word of the line that has that shape and is no word the
+/// templates know (`known`), or of several such words the one right after a cue word of the
+/// argument, as if the model had emitted it, so that condition 3 can ground it (`evaluate`
+/// decides, with every rule it has). So "create a user fatest1" does not ask for the name again.
+/// Returns whether a value was put in.
+pub fn carry_stated(
+    action: &ActionInfo,
+    proposed: &mut Args,
+    fill: &[String],
+    line: &str,
+    known: &dyn Fn(&str) -> bool,
+) -> bool {
+    let tokens: Vec<&str> = line
+        .split_whitespace()
+        .map(|t| t.trim_matches(|c: char| ".,;:!?\"'()".contains(c)))
+        .collect();
+    let mut changed = false;
+    for x in fill.iter().filter_map(|n| action.arg(n)) {
+        let Some(Valid::Shape(shape)) = &x.valid else {
+            continue;
+        };
+        if x.kind != Kind::Text || x.secret || x.list.is_some() || !x.one_of.is_empty() {
+            continue;
+        }
+        if proposed.get(&x.name).is_some_and(|v| !v.is_null()) {
+            continue;
+        }
+        let fits: Vec<usize> = (0..tokens.len())
+            .filter(|&i| crate::shape::ok(shape, tokens[i]) && !known(&tokens[i].to_lowercase()))
+            .collect();
+        let cued: Vec<usize> = fits
+            .iter()
+            .copied()
+            .filter(|&i| i > 0 && x.cues.contains(&tokens[i - 1].to_lowercase()))
+            .collect();
+        let ((&[i], _) | (_, &[i])) = (fits.as_slice(), cued.as_slice()) else {
+            continue;
+        };
+        proposed.insert(x.name.clone(), Value::String(tokens[i].to_string()));
+        changed = true;
+    }
+    changed
+}
+
+/// Answers the question for an asked argument can offer, by argument: for a port with its
+/// protocol, the one port number the line says with each usual protocol ("open port 8080" offers
+/// `8080/tcp` and `8080/udp`), so that the number is not typed again.
+pub fn suggestions(
+    action: &ActionInfo,
+    fill: &[String],
+    line: &str,
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let ports: Vec<String> = number_tokens(line)
+        .into_iter()
+        .map(|t| t.0)
+        .filter(|n| crate::shape::ok("port_proto", &format!("{n}/tcp")))
+        .collect();
+    let [port] = ports.as_slice() else {
+        return Default::default();
+    };
+    fill.iter()
+        .filter_map(|n| action.arg(n))
+        .filter(|x| x.valid == Some(Valid::Shape("port_proto".into())) && x.kind == Kind::Text)
+        .map(|x| {
+            (
+                x.name.clone(),
+                vec![format!("{port}/tcp"), format!("{port}/udp")],
+            )
+        })
+        .collect()
+}

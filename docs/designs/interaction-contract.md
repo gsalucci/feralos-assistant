@@ -387,8 +387,13 @@ Every request ends in exactly one of five states. All of them are decided in cod
   one name of that list as a whole span, code puts that name in as if the model had emitted it and condition 3
   grounds it with every rule it has; otherwise the question is asked as before. So "delete the user fatest1", a
   choice, then the pick of the delete action, goes to the confirmation for `fatest1` and does not ask for the
-  name again (`carry_listed` in `crates/assistant/src/ground.rs`). A value with no system list is still asked
-  after a pick. (2) *A complete action shows no bracketed argument name.* On a confirmation screen, in the text
+  name again (`carry_listed` in `crates/assistant/src/ground.rs`). A value with no system list is carried
+  by its shape and position (amended 2026-11-24, second round of real conversations): an asked text argument that has a shape and no system list takes the
+  one word of the line that has that shape and is no word of the templates, or of several such words the one right after a cue word
+  of the argument, and condition 3 grounds it as it grounds a value of the model (`carry_stated`); so "create a user fatest1"
+  then the pick asks for the full name, not for the name again. A port said as a number alone ("open port 8080") does not have the shape of a port
+  with its protocol: the question for the port then offers the number with each usual protocol as numbered answers (`8080/tcp`, `8080/udp`;
+  `suggestions`), and any other answer is still typed. Any other value is still asked after a pick. (2) *A complete action shows no bracketed argument name.* On a confirmation screen, in the text
   of a change that ran and on a "Showing:" line, an optional argument that was not given reads, in its slot, as
   what its default does, in plain words between parentheses (its `default_effect`, or "not set" for an argument
   of a read that has none): "Delete the user ‹fatest1› (the files of the user stay on the disk)". The "Not

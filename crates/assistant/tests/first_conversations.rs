@@ -182,3 +182,54 @@ fn a_typed_answer_without_the_shape_of_its_parameter_is_asked_again() {
     let s = form.answer("192.168.1.20/24, 10.0.0.2/8", 3);
     assert!(!s.text.contains("Not accepted"), "{}", s.text);
 }
+
+/// A new name is in no system list: "create a user fatest1" then the pick of the create action
+/// carries the name the request states by its shape, and asks for the next argument.
+#[test]
+fn a_new_name_the_request_states_is_carried_into_the_picked_action() {
+    let t = ask(BIN, "", USERS, "create a user fatest1\n1\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(t[0].text.contains("1. Create "), "{}", t[0].text);
+    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
+    assert!(
+        !t[1].text.contains("What is the user name"),
+        "{}",
+        t[1].text
+    );
+    assert!(t[1].text.contains("The full name"), "{}", t[1].text);
+    // a request that states no name, or two words that could be one with no cue word before, is asked
+    for request in ["create a user", "create a user for fatest1 and fatest2"] {
+        let t = ask(BIN, "", USERS, &format!("{request}\n1\n"));
+        assert!(
+            t[1].text.contains("What is the user name"),
+            "{request}: {}",
+            t[1].text
+        );
+    }
+}
+
+/// "open port 8080 on the firewall": the question for the port offers the number with each
+/// protocol, and the number of an offer answers it.
+#[test]
+fn a_port_number_the_request_states_is_offered_with_its_protocols() {
+    let zones = r#"{"get_firewall.zones": [{"name": "public", "value": "public"}]}"#;
+    let t = ask(BIN, "", zones, "open port 8080 on the firewall\n1\n1\n1\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(t[0].text.contains("1. Allow "), "{}", t[0].text);
+    let port = t
+        .iter()
+        .find(|x| x.text.contains("Which port"))
+        .expect("the port is asked");
+    assert!(
+        port.text.contains("1. ‹8080/tcp›\n2. ‹8080/udp›"),
+        "{}",
+        port.text
+    );
+    let last = t.last().unwrap();
+    assert_eq!(last.state, "Confirm", "{}", last.text);
+    assert!(
+        last.text.contains("‹8080/tcp›") && last.text.contains("‹public›"),
+        "{}",
+        last.text
+    );
+}

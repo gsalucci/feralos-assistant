@@ -17,7 +17,7 @@ use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
 use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
-use crate::ground::{carry_listed, evaluate, unclaimed, Eval};
+use crate::ground::{carry_listed, carry_stated, evaluate, suggestions, unclaimed, Eval};
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
@@ -1315,6 +1315,9 @@ impl<'a> Dialogue<'a> {
             action: o.action.clone(),
             args: ev.sent,
         };
+        if let Some(a) = self.cat.action(&o.action) {
+            self.form.set_suggested(suggestions(a, &ev.fill, &o.line));
+        }
         let screen = self.form.begin(call, ev.fill, ev.which, multi, now);
         self.form.set_bad(self.rounds);
         let mut r = self.after_form(screen, multi, false);
@@ -1396,7 +1399,10 @@ impl<'a> Dialogue<'a> {
             let a: &ActionInfo = cat.action(&o.action).expect("a listed action");
             let mut ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
             // a listed name the request states is not asked for again
-            if carry_listed(a, &mut o.proposed, &ev.fill, &o.line, &self.lists) {
+            let listed = carry_listed(a, &mut o.proposed, &ev.fill, &o.line, &self.lists);
+            // nor is a new name or another value the request states by its shape
+            let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
+            if carry_stated(a, &mut o.proposed, &ev.fill, &o.line, &known) || listed {
                 ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
             }
             return self.proceed(&o, ev, multi, o.line_no, now);
