@@ -46,20 +46,18 @@ fn the_conversation_names_every_kind_of_message_block_and_input() {
     LINES
         .lines()
         .for_each(|l| walk(&serde_json::from_str(l).unwrap(), &mut seen));
-    // `progress` and `close` need model servers and a second front end: the service's own tests
+    // `progress` needs model servers: the service's own tests
     let want = [
         "type:hello",
         "type:open",
         "type:say",
         "type:cancel",
         "type:size",
-        "type:toggle",
         "type:status",
         "type:stop",
         "type:welcome",
         "type:screen",
         "type:notice",
-        "type:toggled",
         "type:status",
         "type:error",
         "type:bye",

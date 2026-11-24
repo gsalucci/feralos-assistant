@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+pub mod settings;
 pub mod view;
 
 /// The version both sides state in `hello` and `welcome`. Another number is refused.
@@ -37,14 +38,15 @@ impl std::fmt::Debug for Typed {
     }
 }
 
-/// Which front end speaks. The service needs it for one thing: `toggle` closes the floating window.
+/// Which front end speaks; the service only counts them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClientKind {
     Terminal,
     Window,
-    FloatingWindow,
-    /// `assistant start`, `stop`, `status` and `assistant-window --toggle`: no conversation.
+    /// The balloon of the floating button.
+    Balloon,
+    /// `assistant start`, `stop`, `status`: no conversation.
     Control,
 }
 
@@ -81,8 +83,6 @@ pub enum Request {
         lines: u32,
         columns: u32,
     },
-    /// Open or close the floating window: answered with `toggled`.
-    Toggle,
     Status,
     /// Stop the service and the model servers.
     Stop,
@@ -193,15 +193,6 @@ pub enum ErrorCode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ToggleAction {
-    /// No floating window was open: the asking process becomes it.
-    Open,
-    /// The floating window was open and was told to close.
-    Closed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum ByeReason {
     Stopped,
     Idle,
@@ -227,11 +218,6 @@ pub enum Event {
         conversation: String,
         text: Option<String>,
     },
-    Toggled {
-        action: ToggleAction,
-    },
-    /// To the floating window: close (the conversation stays in the service).
-    Close,
     Status(Status),
     Error {
         code: ErrorCode,
@@ -333,5 +319,58 @@ impl Client {
     /// A second handle for a thread that only sends.
     pub fn sender(&self) -> Result<UnixStream, String> {
         self.output.try_clone().map_err(|e| e.to_string())
+    }
+}
+
+/// The key and the button reach a window that already runs through a socket of its own beside
+/// the service's: one for the overlay (the floating button), one for the ordinary window. The
+/// one message is the line "toggle"; a connection that says nothing only asks whether a window
+/// listens. The folder is the user's alone (mode 0700).
+pub mod toggle {
+    use std::os::unix::fs::DirBuilderExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::{Path, PathBuf};
+
+    use crate::settings::Form;
+
+    /// The toggle socket of `form`, beside the service's socket `service`.
+    pub fn socket(service: &Path, form: Form) -> PathBuf {
+        service.with_file_name(match form {
+            Form::Overlay => "overlay.sock",
+            Form::Window => "window.sock",
+        })
+    }
+
+    /// The line that is a press of the key.
+    pub const PRESS: &str = "toggle";
+
+    /// Tells the window that listens on `path` to toggle. False: none listens.
+    pub fn pass(path: &Path) -> bool {
+        use std::io::Write;
+        UnixStream::connect(path).is_ok_and(|mut window| writeln!(window, "{PRESS}").is_ok())
+    }
+
+    /// Whether what arrived on a toggle socket is a press of the key.
+    pub fn is_press(connection: UnixStream) -> bool {
+        use std::io::BufRead;
+        let mut line = String::new();
+        let read = std::io::BufReader::new(connection).read_line(&mut line);
+        read.is_ok() && line.trim_end() == PRESS
+    }
+
+    /// Becomes the window that listens on `path`. `None`: another one already does. A socket
+    /// file nobody answers on is one left behind, and is replaced.
+    pub fn listen(path: &Path) -> std::io::Result<Option<UnixListener>> {
+        if UnixStream::connect(path).is_ok() {
+            return Ok(None);
+        }
+        if let Some(dir) = path.parent().filter(|d| !d.exists()) {
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir)?;
+        }
+        let _ = std::fs::remove_file(path);
+        UnixListener::bind(path).map(Some)
     }
 }

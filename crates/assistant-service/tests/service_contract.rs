@@ -18,7 +18,17 @@ use serde_json::Value;
 const CONTRACT: &str = include_str!("../../assistant-proto/tests/contract.jsonl");
 const SECRET: &str = "hunter2-secret";
 
+/// The folder of one test's socket, removed with the test.
+struct Folder(PathBuf);
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct Service {
+    _folder: Folder,
     socket: PathBuf,
     handle: Handle,
     ended: std::thread::JoinHandle<ByeReason>,
@@ -27,9 +37,11 @@ struct Service {
 /// A service on a socket of its own. The idle time given is ten minutes: no test lasts that long,
 /// and the one that needs the idle stop reports the idle time itself (`Handle::idle_elapsed`).
 fn service(name: &str, servers: Vec<(Spec, Probe)>) -> Service {
-    let socket = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(name)
-        .join("s.sock");
+    // A socket path is at most 107 bytes, so not under the build folder, which can be deep: a
+    // short folder of this test in the system's temporary folder.
+    let folder = std::env::temp_dir().join(format!("fa-{}-{name}", std::process::id()));
+    let socket = folder.join("s.sock");
+    assert!(socket.as_os_str().len() <= 107, "{}", socket.display());
     let (listener, lock) = bind(&socket).unwrap_or_else(|e| panic!("{e}"));
     let (started, handle) = channel();
     let ended = std::thread::spawn(move || {
@@ -42,6 +54,7 @@ fn service(name: &str, servers: Vec<(Spec, Probe)>) -> Service {
         run(listener, config, |handle| started.send(handle).unwrap())
     });
     Service {
+        _folder: Folder(folder),
         socket,
         handle: handle.recv().unwrap(),
         ended,
@@ -208,7 +221,7 @@ fn a_hidden_value_is_in_no_message_to_any_front_end_now_or_later() {
         settled(&mut watching, &mut seen);
     }
     // a front end that attaches afterwards gets the whole conversation
-    let mut late = connect(&s, ClientKind::FloatingWindow);
+    let mut late = connect(&s, ClientKind::Balloon);
     open(&mut late);
     settled(&mut late, &mut seen);
     let all = serde_json::to_string(&seen).unwrap();
@@ -221,14 +234,14 @@ fn a_hidden_value_is_in_no_message_to_any_front_end_now_or_later() {
 #[test]
 fn a_front_end_that_disappears_at_a_question_leaves_the_question_for_the_next_one() {
     let s = service("gone", Vec::new());
-    let mut first = connect(&s, ClientKind::FloatingWindow);
+    let mut first = connect(&s, ClientKind::Balloon);
     open(&mut first);
     let hello = settled(&mut first, &mut Vec::new());
     say(&mut first, hello.seq, "login");
     let asked = settled(&mut first, &mut Vec::new());
     assert_eq!(asked.input, Input::Hidden);
     drop(first);
-    let mut second = connect(&s, ClientKind::FloatingWindow);
+    let mut second = connect(&s, ClientKind::Balloon);
     open(&mut second);
     let replay = settled(&mut second, &mut Vec::new());
     assert_eq!((replay.seq, &replay.input), (asked.seq, &Input::Hidden));
@@ -240,35 +253,6 @@ fn a_front_end_that_disappears_at_a_question_leaves_the_question_for_the_next_on
             text: "Logged in.".into()
         }]
     );
-    s.handle.stop();
-    s.ended.join().unwrap();
-}
-
-#[test]
-fn the_toggle_closes_the_floating_window_that_is_open_and_opens_one_when_none_is() {
-    let s = service("toggle", Vec::new());
-    let mut floating = connect(&s, ClientKind::FloatingWindow);
-    let mut key = connect(&s, ClientKind::Control);
-    key.send(&Request::Toggle).unwrap();
-    let action = assistant_proto::ToggleAction::Closed;
-    assert_eq!(key.event().unwrap(), Some(Event::Toggled { action }));
-    assert_eq!(floating.event().unwrap(), Some(Event::Close));
-    drop(floating);
-    // the service has seen the window go once it answers the next question: one client is left
-    let mut again = connect(&s, ClientKind::Control);
-    drop(key);
-    let status = loop {
-        again.send(&Request::Status).unwrap();
-        match again.event().unwrap() {
-            Some(Event::Status(status)) if status.clients == 1 => break status,
-            Some(_) => {}
-            None => panic!("closed"),
-        }
-    };
-    assert_eq!(status.conversations, 0);
-    again.send(&Request::Toggle).unwrap();
-    let action = assistant_proto::ToggleAction::Open;
-    assert_eq!(again.event().unwrap(), Some(Event::Toggled { action }));
     s.handle.stop();
     s.ended.join().unwrap();
 }

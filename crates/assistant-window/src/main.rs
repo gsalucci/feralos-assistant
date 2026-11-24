@@ -1,7 +1,15 @@
-//! The window of the FeralOS assistant, in two forms: an ordinary window, and with `--floating` a
-//! quick window at the top centre of the screen (a layer-shell surface, so the compositor needs
-//! no rule for it) that closes on Escape and on the loss of focus. `--toggle` asks the service
-//! first: when a floating window is open it is closed and this program ends.
+//! The windows of the FeralOS assistant.
+//!
+//! - `assistant-window`: the ordinary window.
+//! - `assistant-window --button`: the overlay. A small round button with the FeralOS logo in a
+//!   corner of the screen (a layer-shell surface that never takes the keyboard). A click opens the
+//!   conversation as a speech balloon beside it; a click again, Escape, or a click elsewhere
+//!   closes the balloon, and the conversation stays. Nothing starts, and nothing is shown, before
+//!   the first click: the assistant speaks only when asked. Afterwards the button shows one of
+//!   two small marks: the assistant is working, or an answer came while the balloon was closed.
+//! - `assistant-window --toggle`: what the one key (`Mod+A`) runs. With the overlay on in the
+//!   settings it opens or closes the balloon; with it off it opens the ordinary window, or closes
+//!   the one that is open.
 //!
 //! This file only draws. What is shown and what a key or a button sends is decided by
 //! `assistant_proto::view::Front`, which is tested without a screen. Three rules of the drawing:
@@ -9,16 +17,16 @@
 //! stands in a framed block of its own with a caption, in a fixed-width font, and never beside a
 //! control; a destructive confirmation gets an entry field and no button.
 
-use std::os::unix::net::UnixStream;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
-use assistant_proto::view::{table_lines, Effect, Escape, Front};
+use assistant_proto::settings::{Corner, Form, Settings};
+use assistant_proto::view::{table_lines, Escape, Front};
 use assistant_proto::{
-    write_line, Block, ByeReason, Client, ClientKind, Event, Input, Request, ToggleAction, Typed,
-    MAIN,
+    toggle, write_line, Block, ByeReason, Client, ClientKind, Event, Input, Request, Typed, MAIN,
 };
-use cosmic::app::{Core, Settings, Task};
+use cosmic::app::{Core, Settings as AppSettings, Task};
 use cosmic::iced::event::wayland::{Event as WaylandEvent, LayerEvent};
 use cosmic::iced::event::PlatformSpecific;
 use cosmic::iced::futures::channel::mpsc;
@@ -27,21 +35,31 @@ use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
     IcedMargin, SctkLayerSurfaceSettings,
 };
 use cosmic::iced::platform_specific::shell::commands::layer_surface::{
-    get_layer_surface, Anchor, KeyboardInteractivity, Layer,
+    destroy_layer_surface, get_layer_surface, Anchor, KeyboardInteractivity, Layer,
 };
-use cosmic::iced::{window, Length, Size, Subscription};
+use cosmic::iced::{window, Alignment, Background, Border, Color, Length, Size, Subscription};
 use cosmic::widget;
 use cosmic::ApplicationExt;
 use cosmic::Element;
 
-/// The floating window: placed and sized like a launcher.
-const FLOATING_SIZE: (u32, u32) = (720, 480);
-const FLOATING_FROM_TOP: i32 = 96;
+/// The button: its side, and its distance from the two edges of its corner.
+const BUTTON: u32 = 56;
+const EDGE: i32 = 16;
+/// The balloon, tail included.
+const BALLOON: (u32, u32) = (440, 560);
+/// The balloon stands this far from the button.
+const GAP: i32 = 6;
+
+/// Where the toggles of the key arrive: taken in `main`, before any window exists.
+static TOGGLES: OnceLock<UnixListener> = OnceLock::new();
 
 #[derive(Debug, Clone, Hash)]
 struct Flags {
     socket: PathBuf,
-    floating: bool,
+    form: Form,
+    corner: Corner,
+    /// The overlay: open the balloon at once (the key started this program).
+    open: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -54,6 +72,8 @@ enum Message {
     Typed(Typed),
     Submit,
     Press(usize),
+    /// The button was clicked, or the key pressed.
+    Toggle,
     Unfocused,
 }
 
@@ -61,9 +81,63 @@ struct Window {
     core: Core,
     flags: Flags,
     front: Front,
+    /// The service is asked for only once the person opened the conversation.
+    wanted: bool,
     out: Option<Arc<Mutex<UnixStream>>>,
     lost: Option<String>,
     entry: widget::Id,
+    button: window::Id,
+    balloon: Option<window::Id>,
+}
+
+fn corner_anchor(corner: Corner) -> Anchor {
+    let vertical = if corner.top() {
+        Anchor::TOP
+    } else {
+        Anchor::BOTTOM
+    };
+    let horizontal = if corner.left() {
+        Anchor::LEFT
+    } else {
+        Anchor::RIGHT
+    };
+    vertical | horizontal
+}
+
+/// A margin of `vertical` from the corner's top or bottom edge and `EDGE` from its side edge.
+fn corner_margin(corner: Corner, vertical: i32) -> IcedMargin {
+    IcedMargin {
+        top: if corner.top() { vertical } else { 0 },
+        bottom: if corner.top() { 0 } else { vertical },
+        left: if corner.left() { EDGE } else { 0 },
+        right: if corner.left() { 0 } else { EDGE },
+    }
+}
+
+fn colors() -> (Color, Color, Color) {
+    let theme = cosmic::theme::active();
+    let theme = theme.cosmic();
+    (
+        theme.bg_color().into(),
+        theme.bg_divider().into(),
+        theme.accent_color().into(),
+    )
+}
+
+/// A filled, rounded shape in the colors of the theme: the button and the balloon.
+fn rounded(radius: f32) -> cosmic::theme::Container<'static> {
+    cosmic::theme::Container::custom(move |_| {
+        let (fill, line, _) = colors();
+        cosmic::iced::widget::container::Style {
+            background: Some(Background::Color(fill)),
+            border: Border {
+                color: line,
+                width: 1.0,
+                radius: radius.into(),
+            },
+            ..Default::default()
+        }
+    })
 }
 
 impl Window {
@@ -131,7 +205,8 @@ impl Window {
         }
     }
 
-    fn content(&self) -> Element<'_, Message> {
+    /// The conversation and its entry field: the same in the ordinary window and in the balloon.
+    fn conversation(&self) -> Element<'_, Message> {
         let view = &self.front.view;
         let mut conversation = widget::Column::new().spacing(10).padding(4);
         for block in &view.blocks {
@@ -172,11 +247,105 @@ impl Window {
                     .on_submit(|_| Message::Submit),
             );
         }
-        widget::container(page)
-            .class(cosmic::theme::Container::WindowBackground)
+        page.into()
+    }
+
+    /// The button: the logo, and at most one small mark. It never moves by itself.
+    fn button_view(&self) -> Element<'_, Message> {
+        let logo = widget::icon::from_name("feralos-logo").size(36).icon();
+        let (_, _, accent) = colors();
+        let mark = if self.front.working() {
+            "…"
+        } else if self.front.unread {
+            "●"
+        } else {
+            ""
+        };
+        let face = cosmic::iced::widget::stack![
+            widget::container(logo).center(Length::Fill),
+            widget::container(widget::text::body(mark).class(cosmic::theme::Text::Color(accent)))
+                .align_x(Alignment::End)
+                .align_y(Alignment::Start)
+                .padding([0, 6])
+                .width(Length::Fill)
+                .height(Length::Fill),
+        ];
+        let round = widget::container(face)
+            .class(rounded(BUTTON as f32 / 2.0))
+            .width(Length::Fill)
+            .height(Length::Fill);
+        cosmic::iced::widget::mouse_area(round)
+            .on_press(Message::Toggle)
+            .into()
+    }
+
+    /// The balloon: a rounded body and a tail that points at the button.
+    fn balloon_view(&self) -> Element<'_, Message> {
+        let corner = self.flags.corner;
+        let body: Element<'_, Message> = widget::container(self.conversation())
+            .class(rounded(18.0))
             .width(Length::Fill)
             .height(Length::Fill)
-            .into()
+            .into();
+        let (fill, _, _) = colors();
+        // shortcut: the tail is a triangle glyph in the balloon's color, not a drawn shape joined
+        // to the outline. Upgrade to a canvas path when the look is settled on FeralOS.
+        let glyph = if corner.top() { "▲" } else { "▼" };
+        let tail =
+            widget::container(widget::text::title3(glyph).class(cosmic::theme::Text::Color(fill)))
+                .align_x(if corner.left() {
+                    Alignment::Start
+                } else {
+                    Alignment::End
+                })
+                .padding([0, 16])
+                .width(Length::Fill);
+        let mut all = widget::Column::new().spacing(-8.0);
+        all = if corner.top() {
+            all.push(tail).push(body)
+        } else {
+            all.push(body).push(tail)
+        };
+        all.into()
+    }
+
+    fn open_balloon(&mut self) -> Task<Message> {
+        let id = window::Id::unique();
+        self.balloon = Some(id);
+        self.wanted = true;
+        let corner = self.flags.corner;
+        Task::batch([
+            get_layer_surface(SctkLayerSurfaceSettings {
+                id,
+                layer: Layer::Top,
+                // focus on demand: a click elsewhere takes the focus away, and that closes it
+                keyboard_interactivity: KeyboardInteractivity::OnDemand,
+                anchor: corner_anchor(corner),
+                margin: corner_margin(corner, EDGE + BUTTON as i32 + GAP),
+                size: Some((Some(BALLOON.0), Some(BALLOON.1))),
+                namespace: "feralos-assistant-balloon".into(),
+                ..SctkLayerSurfaceSettings::default()
+            }),
+            widget::text_input::focus(self.entry.clone()),
+        ])
+    }
+
+    fn close_balloon(&mut self) -> Task<Message> {
+        self.front.close();
+        match self.balloon.take() {
+            Some(id) => destroy_layer_surface(id),
+            None => Task::none(),
+        }
+    }
+
+    /// The button was clicked or the key pressed.
+    fn toggle(&mut self) -> Task<Message> {
+        match self.flags.form {
+            // the key closes the ordinary window that is open
+            Form::Window => close(),
+            Form::Overlay if self.front.toggle() => self.open_balloon(),
+            Form::Overlay => self.close_balloon(),
+        }
     }
 }
 
@@ -188,10 +357,9 @@ fn service(flags: &Flags) -> impl cosmic::iced::futures::Stream<Item = Message> 
         std::thread::spawn(move || {
             let tell = |m: Message| events.unbounded_send(m).is_ok();
             let lost = |why: String| drop(events.unbounded_send(Message::Lost(why)));
-            let kind = if flags.floating {
-                ClientKind::FloatingWindow
-            } else {
-                ClientKind::Window
+            let kind = match flags.form {
+                Form::Overlay => ClientKind::Balloon,
+                Form::Window => ClientKind::Window,
             };
             let connected = Client::connect(&flags.socket, kind).or_else(|_| {
                 // no service: the one command starts it and returns when the models are loaded
@@ -203,7 +371,10 @@ fn service(flags: &Flags) -> impl cosmic::iced::futures::Stream<Item = Message> 
                     .status();
                 match started {
                     Ok(status) if status.success() => Client::connect(&flags.socket, kind),
-                    Ok(_) => Err("The assistant could not be started; `assistant start` in a terminal says why.".into()),
+                    Ok(_) => Err(
+                        "The assistant could not be started; `assistant start` in a terminal says why."
+                            .into(),
+                    ),
                     Err(e) => Err(format!("The program `assistant` could not be run: {e}")),
                 }
             });
@@ -220,10 +391,31 @@ fn service(flags: &Flags) -> impl cosmic::iced::futures::Stream<Item = Message> 
                     return;
                 }
             }
-            tell(Message::Lost(
-                "The assistant's service closed the connection.".into(),
-            ));
+            lost("The assistant's service closed the connection.".into());
         });
+        while let Some(message) = received.next().await {
+            if output.send(message).await.is_err() {
+                return;
+            }
+        }
+    })
+}
+
+/// The presses of the key that reach this program through its toggle socket.
+fn toggles() -> impl cosmic::iced::futures::Stream<Item = Message> {
+    cosmic::iced::stream::channel(8, async move |mut output: mpsc::Sender<Message>| {
+        let (presses, mut received) = mpsc::unbounded();
+        if let Some(listener) = TOGGLES.get().and_then(|l| l.try_clone().ok()) {
+            std::thread::spawn(move || {
+                for connection in listener.incoming().flatten() {
+                    if toggle::is_press(connection)
+                        && presses.unbounded_send(Message::Toggle).is_err()
+                    {
+                        return;
+                    }
+                }
+            });
+        }
         while let Some(message) = received.next().await {
             if output.send(message).await.is_err() {
                 return;
@@ -248,43 +440,65 @@ impl cosmic::Application for Window {
     }
 
     fn init(core: Core, flags: Flags) -> (Self, Task<Message>) {
-        let task = if flags.floating {
-            get_layer_surface(SctkLayerSurfaceSettings {
-                id: window::Id::unique(),
-                // above a full-screen window too, as a launcher is
-                layer: Layer::Overlay,
-                // focus on demand: a click elsewhere takes the focus away, and that closes the window
-                keyboard_interactivity: KeyboardInteractivity::OnDemand,
-                anchor: Anchor::TOP,
-                margin: IcedMargin {
-                    top: FLOATING_FROM_TOP,
-                    ..IcedMargin::default()
-                },
-                size: Some((Some(FLOATING_SIZE.0), Some(FLOATING_SIZE.1))),
-                namespace: "feralos-assistant".into(),
-                ..SctkLayerSurfaceSettings::default()
-            })
-        } else {
-            Task::none()
-        };
+        let overlay = flags.form == Form::Overlay;
         let mut window = Window {
             core,
-            front: Front::new(MAIN, flags.floating),
+            front: Front::new(MAIN, overlay),
+            wanted: !overlay,
             flags,
             out: None,
             lost: None,
             entry: widget::Id::unique(),
+            button: window::Id::unique(),
+            balloon: None,
         };
         window.set_header_title("Assistant".to_string());
-        (window, task)
+        if !overlay {
+            return (window, Task::none());
+        }
+        let corner = window.flags.corner;
+        let mut tasks = vec![get_layer_surface(SctkLayerSurfaceSettings {
+            id: window.button,
+            // above the windows, under a full-screen one: the button never covers a film
+            layer: Layer::Top,
+            // the button never takes the keyboard
+            keyboard_interactivity: KeyboardInteractivity::None,
+            anchor: corner_anchor(corner),
+            margin: corner_margin(corner, EDGE),
+            size: Some((Some(BUTTON), Some(BUTTON))),
+            namespace: "feralos-assistant-button".into(),
+            ..SctkLayerSurfaceSettings::default()
+        })];
+        if window.flags.open {
+            tasks.push(window.toggle());
+        }
+        (window, Task::batch(tasks))
+    }
+
+    /// The surfaces of the overlay are see-through around the round button and the balloon.
+    fn style(&self) -> Option<cosmic::iced::theme::Style> {
+        let text: Color = cosmic::theme::active().cosmic().on_bg_color().into();
+        (self.flags.form == Form::Overlay).then_some(cosmic::iced::theme::Style {
+            background_color: Color::TRANSPARENT,
+            text_color: text,
+            icon_color: text,
+        })
     }
 
     fn view(&self) -> Element<'_, Message> {
-        self.content()
+        widget::container(self.conversation())
+            .class(cosmic::theme::Container::WindowBackground)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
     }
 
-    fn view_window(&self, _id: window::Id) -> Element<'_, Message> {
-        self.content()
+    fn view_window(&self, id: window::Id) -> Element<'_, Message> {
+        if id == self.button {
+            self.button_view()
+        } else {
+            self.balloon_view()
+        }
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -294,16 +508,17 @@ impl cosmic::Application for Window {
             )) => Some(Message::Unfocused),
             _ => None,
         });
-        Subscription::batch([
-            Subscription::run_with(self.flags.clone(), service),
-            unfocused,
-        ])
+        let mut all = vec![unfocused, Subscription::run(toggles)];
+        if self.wanted {
+            all.push(Subscription::run_with(self.flags.clone(), service));
+        }
+        Subscription::batch(all)
     }
 
     fn on_escape(&mut self) -> Task<Message> {
         match self.front.escape() {
             Escape::Cancel(request) => self.send(Some(request)),
-            Escape::Close => close(),
+            Escape::Close => return self.close_balloon(),
             Escape::Nothing => {}
         }
         Task::none()
@@ -317,9 +532,7 @@ impl cosmic::Application for Window {
                 self.send(Some(Request::Open { conversation }));
             }
             Message::Service(event) => {
-                if self.front.apply(event) == Effect::Close {
-                    close();
-                }
+                self.front.apply(event);
                 // the keyboard is always in the entry field: the window needs no pointer
                 return widget::text_input::focus(self.entry.clone());
             }
@@ -336,54 +549,70 @@ impl cosmic::Application for Window {
                 let request = self.front.press(number);
                 self.send(request);
             }
-            Message::Unfocused if self.flags.floating => close(),
+            Message::Toggle => return self.toggle(),
+            Message::Unfocused if self.balloon.is_some() => return self.close_balloon(),
             Message::Unfocused => {}
         }
         Task::none()
     }
 }
 
-const USAGE: &str = "usage: assistant-window [--floating [--toggle]] [--socket PATH]\n\n  --floating   the quick window at the top of the screen; Escape or a click elsewhere closes it\n  --toggle     close the floating window when one is open (for a key binding and the panel's logo)";
+/// Ends the program. It holds nothing worth an orderly end: the conversation lives in the
+/// service. (The toolkit's own exit panics at this revision when no main window exists.)
+fn close() -> ! {
+    std::process::exit(0)
+}
+
+const USAGE: &str = "usage: assistant-window [--button | --toggle] [--socket PATH]\n\n  (nothing)  the ordinary window\n  --button   the floating button with its balloon (the settings may switch it off)\n  --toggle   for the key: the balloon, or with the overlay off the ordinary window; again to close";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (mut floating, mut toggle, mut socket) = (false, false, assistant_proto::socket_path());
+    let (mut button, mut pressed, mut socket) = (false, false, assistant_proto::socket_path());
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--floating" => floating = true,
-            "--toggle" => toggle = true,
+            "--button" => button = true,
+            "--toggle" => pressed = true,
             "--socket" => socket = args.next().map(PathBuf::from),
             _ => return Err(USAGE.into()),
         }
     }
     let socket =
         socket.ok_or("XDG_RUNTIME_DIR is not set: the assistant's service has no socket")?;
-    if toggle {
-        // no service means no window is open: this one opens
-        if let Ok(mut control) = Client::connect(&socket, ClientKind::Control) {
-            control.send(&Request::Toggle)?;
-            while let Some(event) = control.event()? {
-                match event {
-                    Event::Toggled {
-                        action: ToggleAction::Closed,
-                    } => return Ok(()),
-                    Event::Toggled {
-                        action: ToggleAction::Open,
-                    } => break,
-                    _ => {}
-                }
-            }
-        }
+    // a settings file that cannot be read is said, and the defaults hold
+    let settings = Settings::load().unwrap_or_else(|why| {
+        eprintln!("assistant-window: {why}");
+        Settings::default()
+    });
+    let form = if button || (pressed && settings.toggled_form() == Form::Overlay) {
+        Form::Overlay
+    } else {
+        Form::Window
+    };
+    if form == Form::Overlay && !settings.overlay {
+        // `--button` at the start of the session, with the overlay switched off
+        return Ok(());
     }
-    let settings = Settings::default()
+    // One overlay, and one window that the key knows: a press reaches the one that runs.
+    let known = toggle::socket(&socket, form);
+    match toggle::listen(&known)? {
+        Some(listener) => drop(TOGGLES.set(listener)),
+        None if pressed => {
+            toggle::pass(&known);
+            return Ok(());
+        }
+        // a second button is not needed; a second ordinary window is allowed
+        None if button => return Ok(()),
+        None => {}
+    }
+    let flags = Flags {
+        socket,
+        form,
+        corner: settings.overlay_corner,
+        open: pressed,
+    };
+    let app = AppSettings::default()
         .size(Size::new(760.0, 600.0))
-        .no_main_window(floating);
-    cosmic::app::run::<Window>(settings, Flags { socket, floating })?;
+        .no_main_window(form == Form::Overlay);
+    cosmic::app::run::<Window>(app, flags)?;
     Ok(())
-}
-
-/// Closes the window. The process holds nothing worth an orderly end: the conversation lives in
-/// the service. (The toolkit's own exit panics at this revision when no main window exists.)
-fn close() -> ! {
-    std::process::exit(0)
 }

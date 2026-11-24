@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use assistant_proto::{
     read_line, write_line, Block, ByeReason, ClientKind, ErrorCode, Event, Input, Request, Screen,
-    Server, ServerState, Status, ToggleAction, HIDDEN_SHOWN, PROTOCOL,
+    Server, ServerState, Status, HIDDEN_SHOWN, PROTOCOL,
 };
 
 use crate::supervise::{supervise, Change, Probe, Spec, Supervised};
@@ -605,21 +605,6 @@ impl Service {
                 if let Some(c) = self.conversations.get(&conversation) {
                     let _ = c.to_engine.send(ToEngine::Size(lines, columns));
                 }
-            }
-            Request::Toggle => {
-                let floating: Vec<u64> = self
-                    .clients
-                    .iter()
-                    .filter(|(id, c)| **id != client && c.kind == Some(ClientKind::FloatingWindow))
-                    .map(|(id, _)| *id)
-                    .collect();
-                let action = if floating.is_empty() {
-                    ToggleAction::Open
-                } else {
-                    ToggleAction::Closed
-                };
-                self.send_all(floating, &Event::Close);
-                self.send(client, &Event::Toggled { action });
             }
             Request::Status => {
                 let status = self.status();

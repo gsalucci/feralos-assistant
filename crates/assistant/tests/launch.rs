@@ -17,6 +17,9 @@ fn assistant(home: &Path, args: &[&str]) -> (i32, String) {
         .args(["--socket", SOCKET])
         .current_dir(home)
         .env("XDG_STATE_HOME", home.join("state"))
+        // the settings of the test, never the ones of the person who runs it
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CONFIG_DIRS", home.join("xdg"))
         .output()
         .unwrap();
     let text =
@@ -126,6 +129,59 @@ fn start_status_and_stop_and_the_log_never_holds_what_was_typed() {
         "{log}"
     );
     assert!(!log.contains(SECRET), "{log}");
+    drop(guard);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn the_settings_file_sets_the_idle_time_a_flag_overrides_it_and_a_broken_file_stops_only_a_start() {
+    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("settings");
+    let _ = std::fs::remove_dir_all(&home);
+    let (system, user) = (
+        home.join("xdg/feralos-assistant/settings.conf"),
+        home.join("config/feralos-assistant/settings.conf"),
+    );
+    for file in [&system, &user] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    }
+    std::fs::create_dir_all(home.join("run")).unwrap();
+    let guard = Stopped(home.clone());
+    let idle = |home: &Path| {
+        let (code, status) = assistant(home, &["status"]);
+        assert_eq!(code, 0, "{status}");
+        status.lines().last().unwrap_or_default().trim().to_string()
+    };
+    // the system's file, then the user's over it, then the flag over both
+    std::fs::write(&system, "idle_seconds = 120\n").unwrap();
+    assert_eq!(assistant(&home, &["start", "--no-model-servers"]).0, 0);
+    assert_eq!(
+        idle(&home),
+        "it stops by itself after 120 seconds without a message"
+    );
+    assistant(&home, &["stop"]);
+    std::fs::write(&user, "idle_seconds = 0   # never\n").unwrap();
+    assert_eq!(assistant(&home, &["start", "--no-model-servers"]).0, 0);
+    assert_eq!(idle(&home), "it runs until `assistant stop`");
+    assistant(&home, &["stop"]);
+    let flag = ["start", "--no-model-servers", "--idle-seconds", "45"];
+    assert_eq!(assistant(&home, &flag).0, 0);
+    assert_eq!(
+        idle(&home),
+        "it stops by itself after 45 seconds without a message"
+    );
+    // a broken file: a start says where, and the running service can still be asked and stopped
+    std::fs::write(&user, "idle_seconds = soon\n").unwrap();
+    let (code, said) = assistant(&home, &["start", "--no-model-servers"]);
+    assert_eq!(code, 2);
+    assert!(
+        said.contains("settings.conf, line 1: idle_seconds takes a whole number"),
+        "{said}"
+    );
+    assert_eq!(assistant(&home, &["status"]).0, 0);
+    assert_eq!(
+        assistant(&home, &["stop"]),
+        (0, "The assistant is stopped.\n".into())
+    );
     drop(guard);
     let _ = std::fs::remove_dir_all(&home);
 }

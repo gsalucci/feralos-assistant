@@ -13,4 +13,4 @@ Actions=quick;
 
 [Desktop Action quick]
 Name=Quick window
-Exec=assistant-window --floating --toggle
+Exec=assistant-window --toggle

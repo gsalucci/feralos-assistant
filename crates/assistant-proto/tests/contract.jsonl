@@ -40,7 +40,5 @@
 {"service":{"type":"error","code":"not_open","message":"This conversation is not open on this connection.","reply_to":1}}
 {"front":{"type":"status"}}
 {"service":{"type":"status","servers":[],"clients":1,"conversations":1,"idle_stop_seconds":600}}
-{"front":{"type":"toggle"}}
-{"service":{"type":"toggled","action":"open"}}
 {"front":{"type":"stop"}}
 {"service":{"type":"bye","reason":"stopped"}}

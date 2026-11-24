@@ -1,10 +1,15 @@
-// The FeralOS assistant's key binding. Installed as /usr/share/feralos-assistant/niri.kdl and
-// taken in by one line of the niri configuration (niri 25.11 or later):
+// The FeralOS assistant in niri. Installed as /usr/share/feralos-assistant/niri.kdl and taken in
+// by one line of the niri configuration (niri 25.11 or later):
 //
 //     include "/usr/share/feralos-assistant/niri.kdl"
 //
-// The floating window is a layer-shell surface that places itself: it needs no window rule.
-// Mod+A is free in the FeralOS configuration (src/chrootPhase/desktops/niri_wayle.go).
+// The floating button and its balloon are layer-shell surfaces that place themselves: they need
+// no window rule. The button starts with the session and does nothing until it is clicked; with
+// `overlay = off` in the settings it ends at once.
+// Mod+A is free in the FeralOS configuration (src/chrootPhase/desktops/niri_wayle.go). It runs
+// one command under every setting: the balloon, or with the overlay off the ordinary window.
+spawn-at-startup "assistant-window" "--button"
+
 binds {
-    Mod+A hotkey-overlay-title="Ask the Assistant" { spawn "assistant-window" "--floating" "--toggle"; }
+    Mod+A hotkey-overlay-title="Ask the Assistant" { spawn "assistant-window" "--toggle"; }
 }

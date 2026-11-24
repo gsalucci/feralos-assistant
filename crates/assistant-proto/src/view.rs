@@ -8,14 +8,6 @@
 
 use crate::{Block, ByeReason, Event, Input, Request, Screen, Typed};
 
-/// What the front end does besides drawing, after an event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Effect {
-    Nothing,
-    /// The floating window closes; the conversation stays in the service.
-    Close,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     pub conversation: String,
@@ -47,7 +39,7 @@ impl View {
         }
     }
 
-    pub fn apply(&mut self, event: Event) -> Effect {
+    pub fn apply(&mut self, event: Event) {
         match event {
             Event::Screen(Screen {
                 conversation,
@@ -57,7 +49,7 @@ impl View {
             }) => {
                 // another conversation, or a screen that was already shown
                 if conversation != self.conversation || self.seq.is_some_and(|s| seq <= s) {
-                    return Effect::Nothing;
+                    return;
                 }
                 self.blocks.extend(blocks);
                 self.input = input;
@@ -81,10 +73,8 @@ impl View {
                 self.input = Input::Busy;
                 self.notice = None;
             }
-            Event::Close => return Effect::Close,
-            Event::Toggled { .. } | Event::Status(_) => {}
+            Event::Status(_) => {}
         }
-        Effect::Nothing
     }
 
     /// Whether the entry field hides what is typed.
@@ -140,7 +130,7 @@ impl View {
 pub enum Escape {
     /// At a question: send this, the question is dropped.
     Cancel(Request),
-    /// The floating window closes.
+    /// The balloon closes; the button and the conversation stay.
     Close,
     Nothing,
 }
@@ -152,39 +142,73 @@ pub struct Front {
     pub view: View,
     /// What is typed in the entry field. It may be a password: no debug print shows it.
     pub entry: String,
-    /// The floating window: Escape and the loss of focus close it.
-    pub floating: bool,
+    /// The floating button with its balloon, not the ordinary window.
+    pub overlay: bool,
+    /// The conversation is on the screen: always for the ordinary window, for the overlay while
+    /// its balloon is open.
+    pub open: bool,
+    /// An answer arrived while the balloon was closed: the button shows a mark until it opens.
+    pub unread: bool,
 }
 
 impl std::fmt::Debug for Front {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Front {{ view: {:?}, entry: [typed], floating: {} }}",
-            self.view, self.floating
+            "Front {{ view: {:?}, entry: [typed], overlay: {}, open: {}, unread: {} }}",
+            self.view, self.overlay, self.open, self.unread
         )
     }
 }
 
 impl Front {
-    pub fn new(conversation: &str, floating: bool) -> Front {
+    /// The balloon of the overlay starts closed: the assistant shows nothing before it is asked.
+    pub fn new(conversation: &str, overlay: bool) -> Front {
         Front {
             view: View::new(conversation),
             entry: String::new(),
-            floating,
+            overlay,
+            open: !overlay,
+            unread: false,
         }
     }
 
-    pub fn apply(&mut self, event: Event) -> Effect {
+    /// The button was clicked or the key pressed: the balloon opens or closes. Returns whether
+    /// it is open now. Opening it is what reads the answers that came meanwhile.
+    pub fn toggle(&mut self) -> bool {
+        self.open = !self.open || !self.overlay;
+        self.unread &= !self.open;
+        self.open
+    }
+
+    /// The balloon lost the focus.
+    pub fn close(&mut self) {
+        self.open = !self.overlay;
+    }
+
+    /// Whether the button shows that the assistant is working. It is the only thing the button
+    /// ever shows by itself, and only after the person asked something.
+    pub fn working(&self) -> bool {
+        let view = &self.view;
+        view.ended.is_none()
+            && (view.notice.is_some() || (view.seq.is_some() && view.input == Input::Busy))
+    }
+
+    pub fn apply(&mut self, event: Event) {
         let (before, was_hidden) = (self.view.seq, self.view.entry_hidden());
-        let effect = self.view.apply(event);
+        let shown = self.view.blocks.len();
+        self.view.apply(event);
+        // an answer (anything but the echo of the person's own line) while nobody looks
+        let answered = |b: &Block| !matches!(b, Block::Person { .. });
+        if !self.open && self.view.blocks[shown..].iter().any(answered) {
+            self.unread = true;
+        }
         // What was typed hidden is never shown by a later, open field, and what was typed in the
         // open is never taken for a hidden value.
         if self.view.seq != before && (was_hidden || self.view.entry_hidden() || !self.view.waits())
         {
             self.entry.clear();
         }
-        effect
     }
 
     /// The entry field changed to `now`. A digit typed into the empty field at a choice answers
@@ -220,7 +244,10 @@ impl Front {
                 self.entry.clear();
                 Escape::Cancel(request)
             }
-            None if self.floating => Escape::Close,
+            None if self.overlay => {
+                self.open = false;
+                Escape::Close
+            }
             None => Escape::Nothing,
         }
     }
@@ -382,15 +409,15 @@ mod tests {
         assert!(v.problem.is_some() && v.blocks.is_empty());
         v.apply(screen(2, vec![], Input::Line));
         assert_eq!(v.problem, None);
-        assert_eq!(v.apply(Event::Close), Effect::Close);
         v.apply(Event::Bye {
             reason: ByeReason::Idle,
         });
         assert_eq!((v.say("hello"), v.ended), (None, Some(ByeReason::Idle)));
     }
 
-    fn front_at(input: Input, floating: bool) -> Front {
-        let mut f = Front::new("main", floating);
+    fn front_at(input: Input, overlay: bool) -> Front {
+        let mut f = Front::new("main", overlay);
+        f.toggle();
         f.apply(screen(1, vec![], input));
         f
     }
@@ -461,7 +488,7 @@ mod tests {
     }
 
     #[test]
-    fn escape_drops_a_question_first_and_closes_only_the_floating_window() {
+    fn escape_drops_a_question_first_and_closes_only_the_balloon() {
         let mut floating = front_at(Input::Hidden, true);
         assert!(matches!(
             floating.escape(),
@@ -469,8 +496,43 @@ mod tests {
         ));
         floating.apply(screen(2, vec![], Input::Line));
         assert_eq!(floating.escape(), Escape::Close);
+        assert!(!floating.open);
         let mut window = front_at(Input::Line, false);
         assert_eq!(window.escape(), Escape::Nothing);
+    }
+
+    #[test]
+    fn the_button_shows_work_and_an_unread_answer_and_nothing_before_it_is_asked() {
+        let mut f = Front::new("main", true);
+        // connected, greeted, the opening screen: the balloon stays closed and nothing is marked
+        f.apply(screen(1, vec![], Input::Line));
+        assert_eq!((f.open, f.unread, f.working()), (false, false, false));
+        assert!(f.toggle());
+        // the person asks and closes the balloon while the assistant works
+        let asked = Block::Person {
+            text: "users".into(),
+        };
+        f.apply(screen(2, vec![asked], Input::Busy));
+        assert!(!f.toggle());
+        assert_eq!(
+            (f.unread, f.working()),
+            (false, true),
+            "the echo of the own line is no answer"
+        );
+        f.apply(screen(3, vec![says("These are the users.")], Input::Line));
+        assert_eq!((f.unread, f.working()), (true, false));
+        // opening the balloon reads it; losing the focus closes it again
+        assert!(f.toggle());
+        assert!(!f.unread);
+        f.close();
+        assert!(!f.open);
+        // the ordinary window is always open and marks nothing
+        let mut window = Front::new("main", false);
+        window.apply(screen(1, vec![says("Hello.")], Input::Line));
+        assert_eq!((window.open, window.unread), (true, false));
+        assert!(window.toggle());
+        window.close();
+        assert!(window.open);
     }
 
     #[test]

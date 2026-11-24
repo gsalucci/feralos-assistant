@@ -11,3 +11,5 @@ f16
 --jinja
 --chat-template-kwargs
 {"enable_thinking":false}
+--cache-ram
+256

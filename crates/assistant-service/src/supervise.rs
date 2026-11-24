@@ -33,6 +33,16 @@ pub fn shared_args(file: &str) -> Vec<String> {
         .collect()
 }
 
+/// `args` with the cap of the cache of earlier prompts set to `mib` (`--cache-ram`): the value
+/// in the shared flags is the default, the settings may name another.
+pub fn with_cache_cap(mut args: Vec<String>, mib: u64) -> Vec<String> {
+    match args.iter().position(|a| a == "--cache-ram") {
+        Some(at) if at + 1 < args.len() => args[at + 1] = mib.to_string(),
+        _ => args.extend(["--cache-ram".to_string(), mib.to_string()]),
+    }
+    args
+}
+
 /// Physical cores in the text of `/proc/cpuinfo`: the distinct pairs of `physical id` and
 /// `core id`. A text without them (some virtual machines) counts its `processor` lines.
 pub fn physical_cores(cpuinfo: &str) -> usize {
@@ -80,13 +90,13 @@ pub fn llama_server(
     name: &str,
     program: &Path,
     model: &Path,
-    shared: &str,
+    shared: &[String],
     threads: usize,
     port: u16,
 ) -> Spec {
     let mut args = vec!["-m".to_string(), model.display().to_string()];
     args.extend(["-t".to_string(), threads.to_string()]);
-    args.extend(shared_args(shared));
+    args.extend(shared.iter().cloned());
     args.extend(
         ["--device", "none", "--host", "127.0.0.1", "--port"]
             .iter()
@@ -301,7 +311,7 @@ mod tests {
             "chat",
             Path::new("/usr/bin/llama-server"),
             Path::new("/usr/share/feralos-assistant/models/chat.gguf"),
-            CHAT_ARGS,
+            &with_cache_cap(shared_args(CHAT_ARGS), 512),
             4,
             40123,
         );
@@ -310,9 +320,21 @@ mod tests {
             line,
             "-m /usr/share/feralos-assistant/models/chat.gguf -t 4 -c 4096 --parallel 1 \
              --load-mode none --cache-type-k f16 --cache-type-v f16 --jinja --chat-template-kwargs \
-             {\"enable_thinking\":false} --device none --host 127.0.0.1 --port 40123"
+             {\"enable_thinking\":false} --cache-ram 512 --device none --host 127.0.0.1 --port 40123"
         );
         assert_eq!(spec.model, "chat.gguf");
+        // the default cap is in the shared flags, and it is the default of the settings
+        let cap = assistant_proto::settings::PROMPT_CACHE_MIB.to_string();
+        let shared = shared_args(CHAT_ARGS);
+        let at = shared
+            .iter()
+            .position(|a| a == "--cache-ram")
+            .expect("the cap is a shared flag");
+        assert_eq!(shared[at + 1], cap);
+        assert_eq!(
+            with_cache_cap(vec!["-c".into(), "4096".into()], 64).join(" "),
+            "-c 4096 --cache-ram 64"
+        );
         assert_eq!(
             shared_args(EMBEDDING_ARGS).join(" "),
             "-c 4096 -b 4096 -ub 4096 --parallel 1 --embedding"

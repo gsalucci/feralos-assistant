@@ -14,23 +14,27 @@ use std::time::Duration;
 use assistant_proto::{Client, ClientKind, Event, Request, ServerState};
 
 use crate::serve::{bind, default_socket, run, Config, Factory};
-use crate::supervise::{health_probe, llama_server, threads, CHAT_ARGS, EMBEDDING_ARGS};
+use crate::supervise::{
+    health_probe, llama_server, shared_args, threads, with_cache_cap, CHAT_ARGS, EMBEDDING_ARGS,
+};
+use assistant_proto::settings::Settings;
 
-pub const USAGE: &str = "assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --no-model-servers     start no model server (for tests of the service)";
+pub const USAGE: &str = "assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --no-model-servers     start no model server (for tests of the service)";
 
 /// The system's models, and the name each has there.
 pub const SYSTEM_MODELS: &str = "/usr/share/feralos-assistant/models";
 pub const CHAT_MODEL: &str = "chat.gguf";
 pub const EMBEDDING_MODEL: &str = "embedding.gguf";
-/// Measured: both servers are up in 2 to 5 seconds and hold 1.2 GiB together, so the service
-/// outlives its front ends and lets go of the memory after ten quiet minutes.
-pub const IDLE_SECONDS: u64 = 600;
 /// What the service writes on its standard output once it takes connections.
 const LISTENING: &str = "listening";
 
 struct Options {
     socket: PathBuf,
-    idle_seconds: u64,
+    /// From the command line; else the settings say.
+    idle_seconds: Option<u64>,
+    /// The settings files of this user and machine, or why they cannot be used. Only starting
+    /// needs them: a broken file must not keep anyone from stopping the service.
+    settings: Result<Settings, String>,
     models: Option<PathBuf>,
     llama_server: PathBuf,
     model_servers: bool,
@@ -39,7 +43,8 @@ struct Options {
 fn options(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
         socket: PathBuf::new(),
-        idle_seconds: IDLE_SECONDS,
+        idle_seconds: None,
+        settings: Settings::load(),
         models: std::env::var_os("FERALOS_ASSISTANT_MODELS").map(PathBuf::from),
         llama_server: PathBuf::from("llama-server"),
         model_servers: true,
@@ -56,9 +61,11 @@ fn options(args: &[String]) -> Result<Options, String> {
             "--models" => o.models = Some(PathBuf::from(value()?)),
             "--llama-server" => o.llama_server = PathBuf::from(value()?),
             "--idle-seconds" => {
-                o.idle_seconds = value()?
-                    .parse()
-                    .map_err(|_| "--idle-seconds: a whole number of seconds")?
+                o.idle_seconds = Some(
+                    value()?
+                        .parse()
+                        .map_err(|_| "--idle-seconds: a whole number of seconds")?,
+                )
             }
             "--no-model-servers" => o.model_servers = false,
             other => return Err(format!("unknown option {other}\nusage: {USAGE}")),
@@ -110,20 +117,39 @@ fn free_port() -> Result<u16, String> {
 
 fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
     let o = options(args)?;
+    let settings = o.settings.clone()?;
+    let idle_seconds = o.idle_seconds.unwrap_or(settings.idle_seconds);
     let mut servers = Vec::new();
     if o.model_servers {
         let folders = model_folders(o.models.as_deref(), data_home());
         let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
-        for (name, file, shared) in [
-            ("chat", CHAT_MODEL, CHAT_ARGS),
-            ("embedding", EMBEDDING_MODEL, EMBEDDING_ARGS),
+        let chat = with_cache_cap(shared_args(CHAT_ARGS), settings.prompt_cache_mib);
+        for (name, file, named, shared) in [
+            ("chat", CHAT_MODEL, &settings.chat_model, chat),
+            (
+                "embedding",
+                EMBEDDING_MODEL,
+                &settings.embedding_model,
+                shared_args(EMBEDDING_ARGS),
+            ),
         ] {
-            let (model, port) = (find_model(&folders, file)?, free_port()?);
+            // a file the settings name is taken as named, and must be there
+            let model = match named {
+                Some(path) if path.is_file() => path.clone(),
+                Some(path) => {
+                    return Err(format!(
+                        "the model file {} of the settings is missing",
+                        path.display()
+                    ))
+                }
+                None => find_model(&folders, file)?,
+            };
+            let port = free_port()?;
             let spec = llama_server(
                 name,
                 &o.llama_server,
                 &model,
-                shared,
+                &shared,
                 threads(&cpuinfo),
                 port,
             );
@@ -132,7 +158,7 @@ fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
     }
     let (listener, _lock) = bind(&o.socket)?;
     let config = Config {
-        idle: (o.idle_seconds > 0).then(|| Duration::from_secs(o.idle_seconds)),
+        idle: (idle_seconds > 0).then(|| Duration::from_secs(idle_seconds)),
         servers,
         factory,
     };
@@ -184,6 +210,8 @@ pub fn connect_or_start(
     say: impl FnMut(&str),
 ) -> Result<(Client, bool), String> {
     let o = options(args)?;
+    // a settings file that cannot be used is said here, by the command the person ran
+    o.settings.clone()?;
     if let Ok(mut client) = Client::connect(&o.socket, kind) {
         await_ready(&mut client, say)?;
         return Ok((client, false));
@@ -337,7 +365,7 @@ mod tests {
         .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             (o.socket, o.idle_seconds, o.model_servers),
-            (PathBuf::from("/run/x.sock"), 0, false)
+            (PathBuf::from("/run/x.sock"), Some(0), false)
         );
         assert!(options(&args(&["--socket", "/x", "--idle-seconds", "soon"])).is_err());
         assert!(options(&args(&["--socket", "/x", "--forever"])).is_err());
