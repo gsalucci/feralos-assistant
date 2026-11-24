@@ -1,0 +1,353 @@
+{
+ "about": "Round three of the training wordings, reads only: wordings where the thing is named only by an everyday synonym, never by the word of the action list (\"daemons\" for services, \"backups\" for snapshots): the model must not decline these. Written by kind for every read action from the action catalogue and general knowledge of how people type to a machine; no wording is copied from a case file (the generator drops any line that equals a request of a case file or shares six words in a row with one). Syntax as in round2-packages.json; a leading = marks a wording that is typed bare, without opener, closer or a sentence of context.",
+ "actions": {
+  "status": [
+   "=is the backend alive[?|]",
+   "=what build of the system service is this",
+   "=is the control service [answering|running|there][?|]",
+   "=which release of the admin daemon [is on here|runs here]",
+   "=what am i talking to, which release"
+  ],
+  "job_output": [
+   "=how is the install going, task {job_id}",
+   "=what's the background task {job_id} saying[?|]",
+   "=what has the running task {job_id} written so far",
+   "=is the long-running thing {job_id} through[?|]"
+  ],
+  "get_config": [
+   "=daemon settings",
+   "=which parts of ursine are active[?|]",
+   "=preferences of the daemon",
+   "=what's the current setup of the modules[?|]",
+   "=module options"
+  ],
+  "list": [
+   "=which features [work|are available] here[?|]",
+   "=feature list",
+   "=what features are missing and how do i fix them[?|]",
+   "=supported features[?|]"
+  ],
+  "refresh": [
+   "=recheck the features",
+   "=re-run feature detection",
+   "=probe the features again",
+   "=update the feature list, i installed something"
+  ],
+  "list_installed": [
+   "=nix programs on this machine",
+   "=which software came from nixpkgs[?|]",
+   "=nix apps i have",
+   "=nix inventory"
+  ],
+  "search": [
+   "=look for {query} software in nix",
+   "=find me a {query} program on nixpkgs",
+   "=any nix application for {query}[?|]",
+   "=hunt for {query} in the nix registry"
+  ],
+  "list_nix_repositories": [
+   "=nix sources",
+   "=nix package sources i have",
+   "=which flake registries are there for nix[?|]",
+   "=nix feeds configured"
+  ],
+  "list_nix_updates": [
+   "=newer versions of my nix programs[?|]",
+   "=is any nix software out of date[?|]",
+   "=nix stuff that got a new release",
+   "=stale nix packages"
+  ],
+  "generations": [
+   "=earlier states of my nix profile",
+   "=past versions of the nix profile",
+   "=nix profile timeline",
+   "=how often did my nix profile change, show the list"
+  ],
+  "diff_closures": [
+   "=what's different in my nix profile since last time[?|]",
+   "=nix before and after of generation {generation}",
+   "=what did the newest nix profile state bring in[?|]",
+   "=compare nix generations"
+  ],
+  "list_apk": [
+   "=alpine programs installed",
+   "=system packages from alpine",
+   "=alpine software on this box",
+   "=apk inventory"
+  ],
+  "search_apk": [
+   "=look for {query} software on alpine",
+   "=find a {query} program in the alpine repos",
+   "=any alpine app for {query}[?|]",
+   "=hunt for {query} in apk"
+  ],
+  "list_apk_repositories": [
+   "=apk sources",
+   "=alpine mirrors in use",
+   "=alpine package feeds",
+   "=where alpine packages come from"
+  ],
+  "preview_apk_install": [
+   "=what comes along if i put {package} on via alpine[?|] don't install",
+   "=test-run an alpine install of {package}",
+   "=size and deps of {package} from alpine before i install"
+  ],
+  "list_flatpak": [
+   "=flathub apps installed",
+   "=apps from flathub on this machine",
+   "=sandboxed apps i have",
+   "=which flathub programs are installed[?|]"
+  ],
+  "list_flatpak_remotes": [
+   "=flatpak sources",
+   "=flatpak app stores configured",
+   "=which flatpak repositories are there[?|]",
+   "=flatpak feeds"
+  ],
+  "list_flatpak_updates": [
+   "=newer versions of my flathub apps[?|]",
+   "=flathub apps with a new release",
+   "=stale flatpak apps",
+   "=is any flathub app out of date[?|]"
+  ],
+  "search_flatpak": [
+   "=look for a {query} app on flathub",
+   "=find a {query} application as flatpak",
+   "=any flathub program for {query}[?|]",
+   "=hunt for {query} among the flatpak apps"
+  ],
+  "get_flatpak_info": [
+   "=details of the flathub app {app_id}",
+   "=tell me about the app {app_id} before i install it",
+   "=facts on {app_id}: release and size"
+  ],
+  "list_printers": [
+   "=where can i print[?|]",
+   "=what can i print on[?|]",
+   "=cups queues",
+   "=print devices set up here",
+   "=anything to print on[?|]"
+  ],
+  "printer_jobs": [
+   "=pending printouts",
+   "=what's waiting for paper[?|]",
+   "=documents stuck at the printer {printer}",
+   "=pending pages on {printer}",
+   "=did my printout go through[?|]"
+  ],
+  "list_scanners": [
+   "=what can i scan with[?|]",
+   "=anything to scan documents with[?|]",
+   "=scanning devices",
+   "=is the flatbed there[?|]"
+  ],
+  "get_scanner_config": [
+   "=scan setup",
+   "=scanning configuration file",
+   "=how scanning is set up here",
+   "=manual scan devices on file"
+  ],
+  "get_firewall": [
+   "=what's blocked and what's allowed[?|]",
+   "=which incoming traffic is allowed[?|]",
+   "=firewalld zones and services",
+   "=allowed ports and services",
+   "=am i shielded from incoming traffic[?|]"
+  ],
+  "list_services": [
+   "=which daemons are up[?|]",
+   "=daemons",
+   "=what's launched at startup[?|]",
+   "=background programs that autostart",
+   "=openrc overview"
+  ],
+  "list_disks": [
+   "=drives on this machine",
+   "=storage overview",
+   "=is the external drive plugged in[?|]",
+   "=what storage do i have[?|]",
+   "=usb sticks and hard drives"
+  ],
+  "get_bluetooth": [
+   "=is my headset linked[?|]",
+   "=known wireless headphones and speakers",
+   "=which gadgets are bonded[?|]",
+   "=is the wireless speaker paired[?|]"
+  ],
+  "scan_bluetooth": [
+   "=look for new headphones to pair",
+   "=search for a speaker in pairing mode",
+   "=find wireless gadgets nearby",
+   "=discover nearby headsets"
+  ],
+  "get_network": [
+   "=is the internet working[?|]",
+   "=do i have a link[?|]",
+   "=which hotspots are visible[?|]",
+   "=signal strength[?|]",
+   "=is the cable plugged in[?|]"
+  ],
+  "list_snapshots": [
+   "=what backups do i have[?|]",
+   "=available checkpoints",
+   "=states i can roll back to",
+   "=backups made so far"
+  ],
+  "stats": [
+   "=backup statistics",
+   "=backup counts per subvolume",
+   "=totals of the backups",
+   "=how many checkpoints in total[?|]"
+  ],
+  "get_btrbk_config": [
+   "=backup setup",
+   "=backup schedule and retention settings",
+   "=how the backups are set up",
+   "=what the backup tool is told to keep"
+  ],
+  "list_users": [
+   "=who uses this computer[?|]",
+   "=people with a login",
+   "=logins on this box",
+   "=everyone with an account here"
+  ],
+  "list_groups": [
+   "=unix groups",
+   "=/etc/group",
+   "=available groups to put an account in",
+   "=group names for memberships"
+  ],
+  "get_niri_config": [
+   "=window manager settings",
+   "=my tiling setup",
+   "=compositor config",
+   "=how are my windows and workspaces set up[?|]"
+  ],
+  "validate_niri_config": [
+   "=is the window manager config ok[?|]",
+   "=lint the compositor config",
+   "=sanity-check my tiling config",
+   "=does the compositor setup parse[?|]"
+  ],
+  "theme_detect": [
+   "=who decides the colours here, wayle or dms[?|]",
+   "=which program owns the appearance[?|]",
+   "=where do the colors originate[?|]",
+   "=which desktop shell drives the look[?|]"
+  ],
+  "theme_get": [
+   "=current colour scheme",
+   "=what's the look right now[?|]",
+   "=accent color in use[?|]",
+   "=dark or light appearance[?|]"
+  ],
+  "log_list": [
+   "=which journals exist[?|]",
+   "=what message files does the system keep[?|]",
+   "=list of syslog files",
+   "=error and warning files i can open"
+  ],
+  "log_read": [
+   {
+    "t": "=recent entries of the journal {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=latest messages in {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=what did the system write to {file} just now[?|]",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=peek at the bottom of {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   }
+  ],
+  "log_search": [
+   "=hunt for {query} in the journal {file}",
+   "=find lines with {query} in {file}",
+   "=look through {file} for {query}",
+   "=comb {file} for the text {query}"
+  ],
+  "crontab_get": [
+   "=scheduled tasks",
+   "=what runs on a timer for me[?|]",
+   "=my recurring jobs",
+   "=things scheduled to run automatically"
+  ],
+  "booster_config_get": [
+   "=initramfs settings",
+   "=initrd config",
+   "=how the boot image gets built",
+   "=early boot image options"
+  ],
+  "apparmor_status": [
+   "=is confinement active[?|]",
+   "=which programs are sandboxed[?|]",
+   "=security profiles in force",
+   "=is the mandatory access control up[?|]"
+  ],
+  "apparmor_check": [
+   "=lint the security profile {path}",
+   "=sanity-check the confinement file {path}",
+   "=does the sandbox profile {path} parse[?|]"
+  ],
+  "apparmor_unconfined": [
+   "=which programs run outside the sandbox[?|]",
+   "=unprotected listening programs",
+   "=what's running unrestricted[?|]",
+   "=programs with no security profile"
+  ],
+  "apparmor_profile_get": [
+   "=open the confinement file {path}",
+   "=contents of the sandbox rules in {path}",
+   "=read me the security profile {path}",
+   "=text of {path}"
+  ],
+  "apparmor_features_abi": [
+   "=what confinement features does the kernel offer[?|]",
+   "=sandboxing abilities of this kernel",
+   "=kernel security feature set for profiles",
+   "=which profile abi is this kernel[?|]"
+  ],
+  "apparmor_decode": [
+   "=turn the audit token {hex} into text",
+   "=unscramble {hex} from the denied message",
+   "=translate the hex name {hex} from the security log"
+  ],
+  "apparmor_easyprof": [
+   "=sketch a sandbox profile for {binary}",
+   "=generate confinement rules for {binary}, just print them",
+   "=starter security profile for {binary}"
+  ],
+  "apparmor_easyprof_list": [
+   "=available {what} for generating a sandbox profile",
+   "={what} to build a confinement profile from",
+   "=what {what} ship with the profile generator[?|]"
+  ]
+ },
+ "unserved": {},
+ "out_of_scope": []
+}

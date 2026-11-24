@@ -20,4 +20,9 @@ mkdir -p "$ROOT/results/dialogue"
 "$ROOT/target/release/evalrun" dialogue sim --set dev+unseen --threshold 0 --person careful \
   --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
   > "$ROOT/results/dialogue/$tag-record.log"
+# the tester's live requests go into the same answer file, with a log of their own: they are an
+# acceptance check and part of no tuning count
+"$ROOT/target/release/evalrun" dialogue sim --set live --threshold 0 --person careful \
+  --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
+  > "$ROOT/results/dialogue/$tag-record-live.log"
 tail -3 "$ROOT/results/dialogue/$tag-record.log"

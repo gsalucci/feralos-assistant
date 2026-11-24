@@ -56,7 +56,7 @@ fn the_validation_frames_are_not_in_the_training_file() {
     }
 }
 
-/// Round two: at least 3,000 frames give examples, and no frame gives more than 0.5% of them.
+/// Round three: at least 3,600 frames give examples, and no frame gives more than 0.5% of them.
 #[test]
 fn many_frames_and_none_dominates() {
     for set in sets() {
@@ -64,7 +64,7 @@ fn many_frames_and_none_dominates() {
         for e in set {
             *per.entry(&e.frame).or_default() += 1;
         }
-        assert!(per.len() >= 3000, "{} frames", per.len());
+        assert!(per.len() >= 3600, "{} frames", per.len());
         assert!(
             (15_000..=25_000).contains(&set.len()),
             "{} examples",
@@ -141,16 +141,35 @@ fn the_product_parser_reads_every_answer() {
                 cat.to_action(&call)
                     .unwrap_or_else(|err| panic!("{}: {err}", e.answer));
             }
-            (Kind::Ask, Proposal::Ask(p)) => {
-                let tool = tools
-                    .iter()
-                    .find(|t| Some(&t.action) == e.action.as_ref())
-                    .unwrap();
+            (
+                Kind::Ask,
+                Proposal::Ask {
+                    action,
+                    args,
+                    param,
+                },
+            ) => {
+                // the question names its action, then the value asked, then the stated values
+                assert_eq!(Some(&action), e.action.as_ref());
+                assert_eq!(args.len() + 2, v.as_object().unwrap().len(), "{}", e.answer);
                 assert!(
-                    tool.params.iter().any(|x| x.name == p && x.required),
-                    "{}: {p} is not a required parameter",
-                    tool.action
+                    e.answer
+                        .starts_with(&format!("{{\"action\": \"{action}\", \"ask\": \"{param}\"")),
+                    "{}",
+                    e.answer
                 );
+                let tool = tools.iter().find(|t| t.action == action).unwrap();
+                assert!(
+                    tool.params.iter().any(|x| x.name == param
+                        && (x.required || tool.exactly_one.first() == Some(&param))),
+                    "{action}: {param} is not a value the action needs"
+                );
+                // and the answer is one the answer schema allows
+                let o = v.as_object().unwrap();
+                assert!(o
+                    .keys()
+                    .skip(2)
+                    .all(|k| tool.params.iter().any(|p| p.name == *k)));
             }
             (Kind::Misrouted | Kind::Unserved | Kind::OutOfScope, Proposal::Nothing) => {}
             (kind, other) => panic!("{kind:?} read as {other:?}: {}", e.answer),
@@ -338,4 +357,56 @@ fn the_diagnosis_never_takes_the_held_out_half() {
     let reqs = evalrun::traindiag::allowed_requests().unwrap();
     assert!(reqs.iter().all(|r| r.set == "dev" || r.set == "threshold"));
     assert!(reqs.iter().any(|r| r.set == "threshold"));
+}
+
+/// The live requests of 2026-11-24 are an acceptance check: each is inside both guards, so the
+/// two tests above hold for them too (compared by hash).
+#[test]
+fn the_live_requests_are_guarded() {
+    let live = evalrun::dialogue::load_dev(std::path::Path::new(
+        "../../data/cases/live-2026-11-24.jsonl",
+    ))
+    .unwrap();
+    assert!(live.len() >= 20, "{} live requests", live.len());
+    let (hashes, runs) = (forbidden_hashes().unwrap(), forbidden_runs().unwrap());
+    for r in &live {
+        assert!(hashes.contains(&evalrun::trainset::request_hash(&r.request)));
+        assert!(evalrun::trainset::run_hashes(&r.request)
+            .iter()
+            .all(|h| runs.contains(h)));
+    }
+}
+
+/// Round three: every read action has wordings of each kind (short questions, fragments, the thing
+/// named by an everyday synonym), all typed bare, and each kind gives examples for every read
+/// action whose wordings the router sends anywhere.
+#[test]
+fn round_three_has_every_kind_for_every_read_action() {
+    let tools = assistant::catalog::builtin_tools();
+    let mut frames = 0;
+    for kind in ["questions", "fragments", "synonyms"] {
+        let path = format!("../../data/training/round3-{kind}.json");
+        let book: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for t in tools.iter().filter(|t| t.read_only) {
+            let list = book["actions"][&t.action].as_array().unwrap();
+            assert!(list.len() >= 3, "{kind}: {} has {}", t.action, list.len());
+            for w in list {
+                let text = w.as_str().or_else(|| w["t"].as_str()).unwrap();
+                assert!(text.starts_with('='), "{kind}: {text} is not typed bare");
+            }
+            frames += list.len();
+        }
+        assert_eq!(
+            book["actions"].as_object().unwrap().len(),
+            tools.iter().filter(|t| t.read_only).count(),
+            "{kind}: wordings of an action that is not a read"
+        );
+    }
+    assert!(frames >= 600, "{frames} frames of round three");
+    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it
+    let bare = set()
+        .into_iter()
+        .filter(|e| e.raw.to_lowercase().trim_end_matches(['?', '.']) == "disks")
+        .count();
+    assert!(bare >= 1, "the fragment \"disks\" is in the set as typed");
 }

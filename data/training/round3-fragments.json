@@ -1,0 +1,404 @@
+{
+ "about": "Round three of the training wordings, reads only: fragments: the thing alone, a state word, or the command people know (\"firewall zones\", \"lsblk\"). Written by kind for every read action from the action catalogue and general knowledge of how people type to a machine; no wording is copied from a case file (the generator drops any line that equals a request of a case file or shares six words in a row with one). Syntax as in round2-packages.json; a leading = marks a wording that is typed bare, without opener, closer or a sentence of context.",
+ "actions": {
+  "status": [
+   "=daemon version[ pls|]",
+   "=ursine status",
+   "=version[?| info|]",
+   "=status[ pls| please|]",
+   "=auth method",
+   "=ursine version"
+  ],
+  "job_output": [
+   "=job {job_id} output",
+   "=job {job_id} log[ pls|]",
+   "=output of {job_id}",
+   "=progress {job_id}",
+   "=job log"
+  ],
+  "get_config": [
+   "=daemon config",
+   "=module switches",
+   "=config[ pls|]",
+   "=enabled modules",
+   "=ursine config"
+  ],
+  "list": [
+   "=capabilities",
+   "=capability list[ pls|]",
+   "=available capabilities",
+   "=capabilities and fixes"
+  ],
+  "refresh": [
+   "=refresh capabilities",
+   "=re-detect capabilities",
+   "=capabilities rescan",
+   "=detect capabilities again",
+   "=capabilities refresh[ pls|]"
+  ],
+  "list_installed": [
+   "=nix packages",
+   "=nix profile list",
+   "=installed nix packages[ pls|]",
+   "=my nix stuff"
+  ],
+  "search": [
+   "=nix search {query}",
+   "=search nix {query}",
+   "=nixpkgs {query}",
+   "=nix search"
+  ],
+  "list_nix_repositories": [
+   "=nix channels",
+   "=nix registry list",
+   "=nix repos[ pls|]",
+   "=nix-channel --list"
+  ],
+  "list_nix_updates": [
+   "=nix updates",
+   "=nix outdated",
+   "=nix upgradable[ pls|]",
+   "=pending nix upgrades"
+  ],
+  "generations": [
+   "=nix generations",
+   "=nix profile history",
+   "=generations[ pls|]",
+   "=nix history"
+  ],
+  "diff_closures": [
+   "=nix diff-closures",
+   "=nix generation diff",
+   "=closure diff {generation}",
+   "=nix changes generation {generation}"
+  ],
+  "list_apk": [
+   "=apk list",
+   "=apk info",
+   "=installed apk packages[ pls|]",
+   "=apk packages"
+  ],
+  "search_apk": [
+   "=apk search {query}",
+   "=search apk {query}",
+   "=alpine {query} package[?|]",
+   "=apk search"
+  ],
+  "list_apk_repositories": [
+   "=apk repos",
+   "=apk repositories[ pls|]",
+   "=/etc/apk/repositories",
+   "=alpine repos"
+  ],
+  "preview_apk_install": [
+   "=apk add {package} --simulate",
+   "=apk install preview {package}",
+   "=simulate apk add {package}",
+   "=apk install preview"
+  ],
+  "list_flatpak": [
+   "=flatpak list",
+   "=flatpaks[ pls|]",
+   "=installed flatpaks",
+   {
+    "t": "=flatpak list --user",
+    "plus": {
+     "system": false
+    }
+   },
+   {
+    "t": "=flatpak list --system",
+    "plus": {
+     "system": true
+    }
+   },
+   {
+    "t": "=my flatpaks",
+    "plus": {
+     "system": false
+    }
+   }
+  ],
+  "list_flatpak_remotes": [
+   "=flatpak remotes",
+   "=flatpak remote-list",
+   "=flatpak remotes[ pls|]",
+   "=remotes flatpak"
+  ],
+  "list_flatpak_updates": [
+   "=flatpak updates",
+   "=flatpak outdated",
+   "=pending flatpak updates[ pls|]",
+   {
+    "t": "=flatpak updates --user",
+    "plus": {
+     "system": false
+    }
+   },
+   {
+    "t": "=flatpak updates --system",
+    "plus": {
+     "system": true
+    }
+   }
+  ],
+  "search_flatpak": [
+   "=flatpak search {query}",
+   "=search flathub {query}",
+   "=flathub {query}",
+   "=flatpak search"
+  ],
+  "get_flatpak_info": [
+   "=flatpak info {app_id}",
+   "=flatpak remote-info {remote} {app_id}",
+   "={app_id} info",
+   "={app_id} size and version",
+   "=flatpak info"
+  ],
+  "list_printers": [
+   "=printers",
+   "=printer list[ pls|]",
+   "=default printer",
+   "=cups printers state"
+  ],
+  "printer_jobs": [
+   "=print jobs",
+   "=print queue[ pls|]",
+   "=printer jobs {printer}",
+   "=queue of {printer}",
+   "=lpq",
+   "=lpstat -o"
+  ],
+  "list_scanners": [
+   "=scanners",
+   "=scanner list[ pls|]",
+   "=scanimage -L",
+   "=sane devices"
+  ],
+  "get_scanner_config": [
+   "=airscan.conf",
+   "=scanner config[ pls|]",
+   "=sane airscan config",
+   "=scanner settings"
+  ],
+  "get_firewall": [
+   "=firewall state",
+   "=firewall zones",
+   "=open ports[ pls|]",
+   "=firewall-cmd --list-all",
+   "=firewall rules"
+  ],
+  "list_services": [
+   "=services",
+   "=rc-status",
+   "=service list[ pls|]",
+   "=running services",
+   "=services state"
+  ],
+  "list_disks": [
+   "=disks",
+   "=lsblk",
+   "=disk list[ pls|]",
+   "=partitions",
+   "=block devices"
+  ],
+  "get_bluetooth": [
+   "=bluetooth",
+   "=bluetooth devices[ pls|]",
+   "=bt state",
+   "=paired devices",
+   "=bluetoothctl devices"
+  ],
+  "scan_bluetooth": [
+   "=bluetooth scan",
+   "=bt scan[ pls|]",
+   "=scan for bluetooth",
+   "=discover bluetooth devices"
+  ],
+  "get_network": [
+   "=network",
+   "=wifi networks[ pls|]",
+   "=nmcli",
+   "=connections",
+   "=network state",
+   "=ip address"
+  ],
+  "list_snapshots": [
+   "=snapshots",
+   "=snapshot list[ pls|]",
+   "=btrbk list snapshots",
+   "=btrfs snapshots"
+  ],
+  "stats": [
+   "=btrbk stats",
+   "=snapshot stats[ pls|]",
+   "=snapshot statistics",
+   "=btrbk numbers"
+  ],
+  "get_btrbk_config": [
+   "=btrbk.conf",
+   "=btrbk config[ pls|]",
+   "=snapshot config",
+   "=btrbk settings"
+  ],
+  "list_users": [
+   "=users",
+   "=user list[ pls|]",
+   "=accounts",
+   "=user accounts"
+  ],
+  "list_groups": [
+   "=groups",
+   "=group list[ pls|]",
+   "=getent group",
+   "=system groups"
+  ],
+  "get_niri_config": [
+   "=niri config",
+   "=config.kdl",
+   "=niri settings[ pls|]",
+   "=niri layout settings"
+  ],
+  "validate_niri_config": [
+   "=niri validate",
+   "=validate niri config",
+   "=check config.kdl",
+   "=niri config check[ pls|]"
+  ],
+  "theme_detect": [
+   "=theme source",
+   "=detect theme source",
+   "=theme detection[ pls|]",
+   "=theming targets"
+  ],
+  "theme_get": [
+   "=current theme",
+   "=theme[ pls|]",
+   "=theme colours",
+   "=theme snapshot"
+  ],
+  "log_list": [
+   "=log files",
+   "=logs list[ pls|]",
+   "=ls /var/log",
+   "=available logs"
+  ],
+  "log_read": [
+   {
+    "t": "=tail {file}",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=tail -n {lines} /var/log/{file}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "={file} last {lines}",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=log {file}[ pls|]",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=tail the log",
+    "args": {
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   }
+  ],
+  "log_search": [
+   "=grep {query} {file}",
+   "=grep -i {query} /var/log/{file}",
+   "=search {file} for {query}",
+   "={query} in {file}[ pls|]",
+   "=grep the log"
+  ],
+  "crontab_get": [
+   "=crontab -l",
+   "=crontab[ pls|]",
+   "=cron jobs",
+   "=my cron"
+  ],
+  "booster_config_get": [
+   "=booster config",
+   "=/etc/booster.yaml",
+   "=booster settings[ pls|]",
+   "=booster.yaml"
+  ],
+  "apparmor_status": [
+   "=aa-status",
+   "=apparmor state",
+   "=apparmor[ pls|]",
+   "=apparmor profiles loaded"
+  ],
+  "apparmor_check": [
+   "=apparmor_parser -Q {path}",
+   "=check {path}",
+   "=syntax check {path}",
+   "=apparmor check"
+  ],
+  "apparmor_unconfined": [
+   "=aa-unconfined",
+   "=unconfined processes[ pls|]",
+   "=apparmor unconfined",
+   "=processes without profile"
+  ],
+  "apparmor_profile_get": [
+   "=cat {path}",
+   "=show {path}",
+   "=profile {path}[ pls|]",
+   "=apparmor profile content"
+  ],
+  "apparmor_features_abi": [
+   "=aa-features-abi",
+   "=apparmor abi",
+   "=kernel apparmor features[ pls|]",
+   "=features abi extract"
+  ],
+  "apparmor_decode": [
+   "=aa-decode {hex}",
+   "=decode {hex}",
+   "={hex} decoded[ pls|]",
+   "=aa-decode"
+  ],
+  "apparmor_easyprof": [
+   "=aa-easyprof {binary}",
+   "=easyprof {binary}",
+   "=profile draft {binary}",
+   "=aa-easyprof"
+  ],
+  "apparmor_easyprof_list": [
+   "=easyprof {what}",
+   "=list easyprof {what}",
+   "=apparmor {what}[ pls|]",
+   "=easyprof list"
+  ]
+ },
+ "unserved": {},
+ "out_of_scope": []
+}

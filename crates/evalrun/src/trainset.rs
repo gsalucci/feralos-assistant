@@ -3,7 +3,8 @@
 //! Every example is one request as the product would send it: the wording goes through the
 //! product's own redaction and router, and the system text is step two's prompt of the module the
 //! router picked. The answer is what the product reads (`Proposal::from_value`): the action with
-//! its arguments, `{"ask": "<parameter>"}` when a required value is not in the request, or
+//! its arguments, `{"action": "<name>", "ask": "<parameter>"}` with the values the request does
+//! state when a required value is not in it, or
 //! `{"action": "none"}` when no action of the module serves the request (an action name the
 //! parser reads as "proposes nothing").
 //!
@@ -30,6 +31,13 @@ const ROUND_TWO: [&str; 4] = [
     include_str!("../../../data/training/round2-devices.json"),
     include_str!("../../../data/training/round2-system.json"),
     include_str!("../../../data/training/round2-negatives.json"),
+];
+/// The frames of round three (docs/designs/training.md, "Round three"): short everyday questions
+/// and fragments for the reads. A leading `=` marks a wording that is typed bare, as it stands.
+const ROUND_THREE: [&str; 3] = [
+    include_str!("../../../data/training/round3-questions.json"),
+    include_str!("../../../data/training/round3-fragments.json"),
+    include_str!("../../../data/training/round3-synonyms.json"),
 ];
 const STEP2: &str = include_str!("../../../data/prompts/step2.txt");
 
@@ -85,6 +93,14 @@ struct Frame {
     /// Round two marks the wordings a verb opener ("can you ") fits with a leading `+`; the
     /// wordings of round one are judged by their first word.
     marked: bool,
+}
+
+/// How a wording is dressed: `None` judges a verb opener by the first word (round one), `Verb`
+/// says whether one fits, `Bare` is typed as it stands, without opener, closer or context.
+#[derive(Clone, Copy, PartialEq)]
+enum Dress {
+    Verb(Option<bool>),
+    Bare,
 }
 
 /// SplitMix64: the whole set is a function of the seed.
@@ -209,13 +225,26 @@ fn root() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
-/// The hashes of every request of `dev` and of both halves of the blind wordings. Only hashes
-/// leave this function. The frozen `data/cases/test.jsonl` is not read: it may not even be hashed.
-pub fn forbidden_hashes() -> Result<BTreeSet<String>, String> {
+/// The live requests of 2026-11-24: an acceptance check, so never trained on.
+const LIVE: &str = "cases/live-2026-11-24.jsonl";
+
+/// Every request the set may not hold or share a run of words with: `dev`, the live requests and
+/// both halves of the blind wordings. Private: only hashes leave this file. The frozen
+/// `data/cases/test.jsonl` is not read: it may not even be hashed.
+fn guarded_requests() -> Result<Vec<String>, String> {
     let data = root().join("data");
     let mut reqs = crate::dialogue::load_dev(&data.join("cases/dev.jsonl"))?;
+    reqs.extend(crate::dialogue::load_dev(&data.join(LIVE))?);
     reqs.extend(crate::dialogue::load_unseen(&data.join("unseen"))?);
-    Ok(reqs.iter().map(|r| request_hash(&r.request)).collect())
+    Ok(reqs.into_iter().map(|r| r.request).collect())
+}
+
+/// The hashes of every guarded request.
+pub fn forbidden_hashes() -> Result<BTreeSet<String>, String> {
+    Ok(guarded_requests()?
+        .iter()
+        .map(|r| request_hash(r))
+        .collect())
 }
 
 /// How many examples, typed or redacted, equal a forbidden request.
@@ -239,13 +268,12 @@ pub fn run_hashes(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The runs of `RUN` words of every request of `dev` and of both halves of the blind wordings,
-/// as hashes only.
+/// The runs of `RUN` words of every guarded request, as hashes only.
 pub fn forbidden_runs() -> Result<BTreeSet<String>, String> {
-    let data = root().join("data");
-    let mut reqs = crate::dialogue::load_dev(&data.join("cases/dev.jsonl"))?;
-    reqs.extend(crate::dialogue::load_unseen(&data.join("unseen"))?);
-    Ok(reqs.iter().flat_map(|r| run_hashes(&r.request)).collect())
+    Ok(guarded_requests()?
+        .iter()
+        .flat_map(|r| run_hashes(r))
+        .collect())
 }
 
 /// How many examples, typed or redacted, share a run of `RUN` words with a case file.
@@ -276,8 +304,7 @@ struct Generator {
 
 /// A wording with its values filled in.
 struct Filled {
-    /// Whether a verb opener fits, when the wording says so itself.
-    verb: Option<bool>,
+    verb: Dress,
     /// `(text, is a value)`: a typo never lands in a value.
     parts: Vec<(String, bool)>,
     args: Map<String, Value>,
@@ -373,9 +400,12 @@ impl Generator {
             .as_str()
             .or_else(|| wording["t"].as_str())
             .ok_or(format!("{}: a wording without text", frame.id))?;
-        let verb = frame.marked.then(|| text.starts_with('+'));
+        let verb = match (frame.marked, text.strip_prefix('=')) {
+            (true, Some(_)) => Dress::Bare,
+            _ => Dress::Verb(frame.marked.then(|| text.starts_with('+'))),
+        };
         let text = text
-            .strip_prefix('+')
+            .strip_prefix(['+', '='])
             .filter(|_| frame.marked)
             .unwrap_or(text);
         let cut = pieces(&alternate(text, &mut self.rng));
@@ -479,12 +509,7 @@ impl Generator {
 
     /// Opener, closer, now and then a sentence of context before the request, a capital letter
     /// and a full stop, a question mark, a typo outside the values, a lost apostrophe.
-    fn dress(
-        &mut self,
-        mut parts: Vec<(String, bool)>,
-        verb: Option<bool>,
-        module: &str,
-    ) -> String {
+    fn dress(&mut self, mut parts: Vec<(String, bool)>, verb: Dress, module: &str) -> String {
         if self.rng.chance(8) {
             let at: Vec<usize> = (0..parts.len()).filter(|&i| !parts[i].1).collect();
             let i = *self.rng.pick(&at);
@@ -499,21 +524,24 @@ impl Generator {
         let first = body.split_whitespace().next().unwrap_or("").to_lowercase();
         let no_verb = self.words("no_verb_opener_first_words");
         let bare = first.trim_end_matches([':', ',']);
-        let takes_verb = verb.unwrap_or(bare == first && !no_verb.contains(&first));
-        let mut openers = self.words("soft_openers");
-        if takes_verb {
-            openers.extend(self.words("verb_openers"));
-        }
-        let closers = self.words("closers");
-        let mut text = format!(
-            "{}{body}{}",
-            self.rng.pick(&openers),
-            self.rng.pick(&closers)
-        );
-        let context = self.recipe["context"][module].as_array().cloned();
-        if let Some(lines) = context.filter(|l| !l.is_empty() && self.rng.chance(12)) {
-            let joint = *self.rng.pick(&[", ", ". ", " so ", ", "]);
-            text = format!("{}{joint}{text}", plain(self.rng.pick(&lines)));
+        let mut text = body;
+        if let Dress::Verb(verb) = verb {
+            let takes_verb = verb.unwrap_or(bare == first && !no_verb.contains(&first));
+            let mut openers = self.words("soft_openers");
+            if takes_verb {
+                openers.extend(self.words("verb_openers"));
+            }
+            let closers = self.words("closers");
+            text = format!(
+                "{}{text}{}",
+                self.rng.pick(&openers),
+                self.rng.pick(&closers)
+            );
+            let context = self.recipe["context"][module].as_array().cloned();
+            if let Some(lines) = context.filter(|l| !l.is_empty() && self.rng.chance(12)) {
+                let joint = *self.rng.pick(&[", ", ". ", " so ", ", "]);
+                text = format!("{}{joint}{text}", plain(self.rng.pick(&lines)));
+            }
         }
         let asks = self.words("question_first_words").contains(&first);
         if text.ends_with(|c: char| c.is_alphanumeric()) {
@@ -557,8 +585,15 @@ impl Generator {
     }
 
     /// The typed line, what the model receives of it, and the modules the product asks the model
-    /// about (`fallback`: the module asked when the router declines; without one, none is).
-    fn route(&self, raw: &str, fallback: Option<&str>) -> Option<(String, String, Vec<String>)> {
+    /// about (`fallback`: the module asked when the router declines; without one, none is). With
+    /// `voted` the fallback counts only when it is the router's best module with a score: the
+    /// module the product asks about when the embedding reading votes for it (`router::second_vote`).
+    fn route(
+        &self,
+        raw: &str,
+        fallback: Option<&str>,
+        voted: bool,
+    ) -> Option<(String, String, Vec<String>)> {
         let message = redact_message(&self.cat, &self.vocab, &StaticLists::default(), raw);
         let ([line], [shown]) = (message.lines.as_slice(), message.redacted.as_slice()) else {
             return None;
@@ -568,7 +603,13 @@ impl Generator {
         let modules = match router::decide(&ranked, line, params.router_threshold, params.ask) {
             Route::Module(m, _) => vec![m],
             Route::AskModule(ms) => ms,
-            Route::Decline(_) => fallback.map(str::to_string).into_iter().collect(),
+            Route::Decline(score) => fallback
+                .filter(|f| {
+                    !voted || score > 0.0 && ranked.first().is_some_and(|best| best.0 == *f)
+                })
+                .map(str::to_string)
+                .into_iter()
+                .collect(),
         };
         Some((line.clone(), shown.clone(), modules))
     }
@@ -595,7 +636,7 @@ impl Generator {
             evidence,
         } = self.fill(Some(tool), frame)?;
         let raw = self.dress(parts, verb, &tool.module);
-        let Some((line, shown, modules)) = self.route(&raw, None) else {
+        let Some((line, shown, modules)) = self.route(&raw, Some(&tool.module), true) else {
             return Ok(false);
         };
         if shown != line {
@@ -607,23 +648,33 @@ impl Generator {
                     .all(|text| visible.contains(&folded(text)))
             });
         }
+        // the first required value the request lacks is asked for; of a group of which a call
+        // names exactly one (`uid` or `name`), the first member when the request names none
+        let group = tool
+            .exactly_one
+            .first()
+            .filter(|_| !tool.exactly_one.iter().any(|name| args.contains_key(name)));
         let missing = tool
             .params
             .iter()
-            .find(|p| p.required && !args.contains_key(&p.name));
-        let (answer, kind) = match missing {
-            Some(p) => (spaced(&json!({"ask": p.name})), Kind::Ask),
-            None => {
-                let mut o = Map::new();
-                o.insert("action".into(), Value::from(tool.action.as_str()));
-                for p in &tool.params {
-                    if let Some(v) = args.get(&p.name) {
-                        o.insert(p.name.clone(), v.clone());
-                    }
-                }
-                (spaced(&Value::Object(o)), Kind::Act)
+            .find(|p| !args.contains_key(&p.name) && (p.required || Some(&p.name) == group));
+        // keys in the order of the answer schema: the action, the question, the stated values
+        let mut o = Map::new();
+        o.insert("action".into(), Value::from(tool.action.as_str()));
+        if let Some(p) = missing {
+            o.insert("ask".into(), Value::from(p.name.as_str()));
+        }
+        for p in &tool.params {
+            if let Some(v) = args.get(&p.name) {
+                o.insert(p.name.clone(), v.clone());
             }
+        }
+        let kind = if missing.is_some() {
+            Kind::Ask
+        } else {
+            Kind::Act
         };
+        let answer = spaced(&Value::Object(o));
         let mut own = false;
         for module in modules {
             let example = Example {
@@ -664,7 +715,7 @@ impl Generator {
             .unwrap_or_default();
         let ranked = router::rank(&self.tools, &self.descs, &raw, router::Text::Full);
         let best = ranked.first().map_or(fallback, |r| r.0.clone());
-        let Some((_, shown, modules)) = self.route(&raw, Some(home.unwrap_or(&best))) else {
+        let Some((_, shown, modules)) = self.route(&raw, Some(home.unwrap_or(&best)), false) else {
             return Ok(false);
         };
         let mut fresh = false;
@@ -736,8 +787,9 @@ pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String>
         serde_json::from_str::<Value>(PHRASES).map_err(|e| format!("phrases.json: {e}"))?,
         false,
     )];
-    for (n, text) in ROUND_TWO.iter().enumerate() {
-        let book = serde_json::from_str(text).map_err(|e| format!("round two, file {n}: {e}"))?;
+    for (n, text) in ROUND_TWO.iter().chain(&ROUND_THREE).enumerate() {
+        let book =
+            serde_json::from_str(text).map_err(|e| format!("later rounds, file {n}: {e}"))?;
         books.push((book, true));
     }
     let mut g = Generator {

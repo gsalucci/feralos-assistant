@@ -1,0 +1,363 @@
+{
+ "about": "Round three of the training wordings, reads only: short everyday questions, as a person types them into a chat (\"is the wifi up?\"). Written by kind for every read action from the action catalogue and general knowledge of how people type to a machine; no wording is copied from a case file (the generator drops any line that equals a request of a case file or shares six words in a row with one). Syntax as in round2-packages.json; a leading = marks a wording that is typed bare, without opener, closer or a sentence of context.",
+ "actions": {
+  "status": [
+   "=what version is the daemon[?|]",
+   "=which ursine version [is this|am i on|is running][?|]",
+   "=is the daemon up[?|]",
+   "=what protocol version [is it|does the daemon speak][?|]",
+   "=how does the daemon authenticate[?|]"
+  ],
+  "job_output": [
+   "=what did job {job_id} output[?|]",
+   "=how far is job {job_id}[?|]",
+   "=is job {job_id} done yet[?|]",
+   "=any output from job {job_id}[?|]",
+   "=did the job finish[?|]"
+  ],
+  "get_config": [
+   "=which modules are [on|enabled|switched on][?|]",
+   "=what's turned off in the daemon config[?|]",
+   "=which modules did i disable[?|]",
+   "=is every module of the daemon enabled[?|]"
+  ],
+  "list": [
+   "=what can this machine do[?|]",
+   "=which capabilities are [missing|unavailable|available][?|]",
+   "=why is a capability unavailable[?|]",
+   "=is everything ursine needs installed[?|]"
+  ],
+  "refresh": [
+   "=can you check the capabilities again[?|]",
+   "=did the capabilities change[?|] detect again",
+   "=is the new capability there now[?|] re-run detection"
+  ],
+  "list_installed": [
+   "=what do i have installed with nix[?|]",
+   "=which nix packages are [installed|in my profile][?|]",
+   "=is anything installed via nix[?|]",
+   "=what's in my nix profile[?|]"
+  ],
+  "search": [
+   "=is there a {query} in nixpkgs[?|]",
+   "=does nix have [a|any] {query}[?|]",
+   "=what {query} packages does nix offer[?|]",
+   "=can i get {query} from nix[?|]"
+  ],
+  "list_nix_repositories": [
+   "=which nix channels do i have[?|]",
+   "=what nix registries are [set up|configured][?|]",
+   "=where does nix get its packages from[?|]",
+   "=is a channel set up for nix[?|]"
+  ],
+  "list_nix_updates": [
+   "=are there nix updates[?|]",
+   "=is my nix profile [up to date|current][?|]",
+   "=anything to upgrade in nix[?|]",
+   "=which nix packages are outdated[?|]"
+  ],
+  "generations": [
+   "=which nix generations exist[?|]",
+   "=what generation am i on in nix[?|]",
+   "=how many nix generations are there[?|]",
+   "=what's my nix profile history[?|]"
+  ],
+  "diff_closures": [
+   "=what changed in the last nix generation[?|]",
+   "=what changed in nix generation {generation}[?|]",
+   "=what did the last nix upgrade change[?|]",
+   "=which packages changed since generation {generation}[?|]"
+  ],
+  "list_apk": [
+   "=what apk packages are installed[?|]",
+   "=which alpine packages do i have[?|]",
+   "=what's installed with apk[?|]",
+   "=is anything installed through apk[?|]"
+  ],
+  "search_apk": [
+   "=is there a {query} in apk[?|]",
+   "=does alpine have {query}[?|]",
+   "=can i get a {query} from apk[?|]",
+   "=what does apk have for {query}[?|]"
+  ],
+  "list_apk_repositories": [
+   "=which apk repositories are [configured|enabled][?|]",
+   "=where does apk download from[?|]",
+   "=is the community repo enabled in apk[?|]",
+   "=what mirrors does apk use[?|]"
+  ],
+  "preview_apk_install": [
+   "=what would installing {package} with apk pull in[?|]",
+   "=how big is {package} on apk[?|]",
+   "=what does apk need for {package}[?|]",
+   "=which dependencies would apk add for {package}[?|]"
+  ],
+  "list_flatpak": [
+   "=which flatpaks do i have[?|]",
+   "=what flatpak apps are installed[?|]",
+   "=is any flatpak installed[?|]",
+   "=what flatpaks are on here[?|]",
+   {
+    "t": "=which flatpaks are in my user installation[?|]",
+    "plus": {
+     "system": false
+    }
+   }
+  ],
+  "list_flatpak_remotes": [
+   "=which flatpak remotes [are set up|do i have][?|]",
+   "=is flathub [added|configured|set up][?|]",
+   "=where do my flatpaks come from[?|]",
+   "=what flatpak remotes exist[?|]"
+  ],
+  "list_flatpak_updates": [
+   "=are there flatpak updates[?|]",
+   "=any flatpak to update[?|]",
+   "=are my flatpaks up to date[?|]",
+   "=which flatpaks are outdated[?|]"
+  ],
+  "search_flatpak": [
+   "=is there a {query} on flathub[?|]",
+   "=does flatpak have a {query}[?|]",
+   "=can i get a {query} as a flatpak[?|]",
+   "=what {query} apps are on flathub[?|]"
+  ],
+  "get_flatpak_info": [
+   "=how big is {app_id}[?|]",
+   "=which version of {app_id} is on flathub[?|]",
+   "=what's the download size of {app_id}[?|]",
+   "=what version would i get of {app_id}[?|]"
+  ],
+  "list_printers": [
+   "=which printers are there[?|]",
+   "=is a printer set up[?|]",
+   "=what's the default printer[?|]",
+   "=is my printer installed[?|]",
+   "=are any printers [known|configured|added][?|]"
+  ],
+  "printer_jobs": [
+   "=is anything printing[?|]",
+   "=what's in the print queue[?|]",
+   "=are there print jobs waiting[?|]",
+   "=is my document still printing on {printer}[?|]",
+   "=what's queued on {printer}[?|]"
+  ],
+  "list_scanners": [
+   "=is a scanner connected[?|]",
+   "=which scanners are there[?|]",
+   "=is my scanner detected[?|]",
+   "=are any scanners [found|attached|plugged in][?|]",
+   "=can ursine see a scanner[?|]"
+  ],
+  "get_scanner_config": [
+   "=what's in the scanner config[?|]",
+   "=how is airscan configured[?|]",
+   "=which scanner devices are in airscan.conf[?|]",
+   "=is a network scanner configured by hand[?|]"
+  ],
+  "get_firewall": [
+   "=is the firewall [up|active|running|enabled][?|]",
+   "=which ports are open[?|]",
+   "=what's the default zone[?|]",
+   "=is ssh allowed through the firewall[?|]",
+   "=what does the firewall let in[?|]"
+  ],
+  "list_services": [
+   "=which services are running[?|]",
+   "=is sshd [running|enabled|up][?|]",
+   "=what starts at boot[?|]",
+   "=did any service crash[?|]",
+   "=which services are [stopped|enabled|disabled][?|]"
+  ],
+  "list_disks": [
+   "=which disks are there[?|]",
+   "=is my usb stick [detected|there|showing up][?|]",
+   "=what partitions do i have[?|]",
+   "=what's mounted[?|]",
+   "=how big is my disk[?|]"
+  ],
+  "get_bluetooth": [
+   "=is bluetooth [enabled|working|up|active][?|]",
+   "=which bluetooth devices are paired[?|]",
+   "=are my headphones connected[?|]",
+   "=is the bluetooth adapter there[?|]",
+   "=what's paired[?|]"
+  ],
+  "scan_bluetooth": [
+   "=what bluetooth devices are nearby[?|]",
+   "=is anything in bluetooth range[?|]",
+   "=which bluetooth devices are around[?|]",
+   "=can bluetooth see my new headphones[?|] scan"
+  ],
+  "get_network": [
+   "=am i online[?|]",
+   "=is the wifi [connected|up|working][?|]",
+   "=which wifi networks are in range[?|]",
+   "=what's my ip[?|]",
+   "=am i on ethernet or wifi[?|]",
+   "=which network am i on[?|]"
+  ],
+  "list_snapshots": [
+   "=which snapshots exist[?|]",
+   "=do i have snapshots[?|]",
+   "=when was the last snapshot[?|]",
+   "=is there a snapshot from [today|yesterday|this week][?|]"
+  ],
+  "stats": [
+   "=how much space do the snapshots take[?|]",
+   "=how many snapshots and backups are there[?|]",
+   "=what does btrbk stats say[?|]"
+  ],
+  "get_btrbk_config": [
+   "=how is btrbk configured[?|]",
+   "=what's the snapshot retention[?|]",
+   "=how long are snapshots kept[?|]",
+   "=which subvolumes get snapshotted[?|]"
+  ],
+  "list_users": [
+   "=which users are there[?|]",
+   "=who has an account[?|]",
+   "=is there a user called {other_name}[?|]",
+   "=who can log in[?|]",
+   "=how many users are on this machine[?|]"
+  ],
+  "list_groups": [
+   "=which groups exist[?|]",
+   "=is there a [docker|wheel|video|audio] group[?|]",
+   "=what groups are on this system[?|]",
+   "=does the group [wheel|plugdev|lp] exist[?|]"
+  ],
+  "get_niri_config": [
+   "=how is niri configured[?|]",
+   "=what are my niri gaps[?|]",
+   "=what's in my niri config[?|]",
+   "=which focus ring width does niri use[?|]"
+  ],
+  "validate_niri_config": [
+   "=is my niri config valid[?|]",
+   "=does my config.kdl have errors[?|]",
+   "=will niri accept my config[?|]",
+   "=any mistakes in the niri config[?|]"
+  ],
+  "theme_detect": [
+   "=which shell provides the theme[?|]",
+   "=is wayle or dms the theme source[?|]",
+   "=where does the theme come from[?|]",
+   "=which theme targets are available[?|]"
+  ],
+  "theme_get": [
+   "=what theme am i using[?|]",
+   "=is dark mode active[?|]",
+   "=which colours does the theme have[?|]",
+   "=am i on the light or the dark theme[?|]"
+  ],
+  "log_list": [
+   "=which log files are there[?|]",
+   "=what logs can i read[?|]",
+   "=is there a log for [cups|nginx|cron][?|]",
+   "=what's in /var/log[?|]"
+  ],
+  "log_read": [
+   {
+    "t": "=what's at the end of {file}[?|]",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=what are the last {lines} lines of {file}[?|]",
+    "args": {
+     "file": "{file}",
+     "lines": "{lines}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=anything new in {file}[?|]",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   },
+   {
+    "t": "=what does {file} say lately[?|]",
+    "args": {
+     "file": "{file}",
+     "cursor": {
+      "mode": "end"
+     }
+    }
+   }
+  ],
+  "log_search": [
+   "=is there {query} in {file}[?|]",
+   "=does {file} mention {query}[?|]",
+   "=any {query} in {file}[?|]",
+   "=where does {query} show up in {file}[?|]"
+  ],
+  "crontab_get": [
+   "=what's in my crontab[?|]",
+   "=do i have any cron jobs[?|]",
+   "=is anything scheduled[?|]",
+   "=which cron jobs run [tonight|daily|every hour][?|]"
+  ],
+  "booster_config_get": [
+   "=how is booster configured[?|]",
+   "=what's in booster.yaml[?|]",
+   "=which compression does booster use[?|]",
+   "=is booster set to universal[?|]"
+  ],
+  "apparmor_status": [
+   "=is apparmor [enabled|running|active|on][?|]",
+   "=which profiles are enforced[?|]",
+   "=how many apparmor profiles are loaded[?|]",
+   "=is anything in complain mode[?|]"
+  ],
+  "apparmor_check": [
+   "=is {path} valid[?|]",
+   "=does {path} have syntax errors[?|]",
+   "=will {path} load[?|]",
+   "=any mistakes in {path}[?|]"
+  ],
+  "apparmor_unconfined": [
+   "=which processes are unconfined[?|]",
+   "=is anything running without a profile[?|]",
+   "=what's not confined by apparmor[?|]",
+   "=which network programs have no apparmor profile[?|]"
+  ],
+  "apparmor_profile_get": [
+   "=what's in {path}[?|]",
+   "=what does {path} allow[?|]",
+   "=what does the profile {path} say[?|]"
+  ],
+  "apparmor_features_abi": [
+   "=which apparmor abi does the kernel have[?|]",
+   "=what apparmor features does this kernel support[?|]",
+   "=what's the kernel's apparmor abi[?|]"
+  ],
+  "apparmor_decode": [
+   "=what does {hex} mean[?|]",
+   "=what is {hex} in plain text[?|]",
+   "=which path is {hex}[?|]"
+  ],
+  "apparmor_easyprof": [
+   "=what would a profile for {binary} look like[?|]",
+   "=can you draft an apparmor profile for {binary}[?|]",
+   "=what does easyprof give for {binary}[?|]"
+  ],
+  "apparmor_easyprof_list": [
+   "=which easyprof {what} are there[?|]",
+   "=what {what} does aa-easyprof know[?|]",
+   "=which {what} can i use for a profile[?|]"
+  ]
+ },
+ "unserved": {},
+ "out_of_scope": []
+}

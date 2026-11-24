@@ -19,7 +19,7 @@ Each example is made the way the product makes a model call:
 3. **The product's router** (`assistant::router`, shipped threshold 4.5 and ask rule). The system text is step two's prompt (`data/prompts/step2.txt`, `evalrun::run::step2_prompt`) of the module the router picks; when the router asks which of several modules is meant, there is one example per module, as the dialogue asks the model once per module. A wording the router declines gives no example, since the product does not call the model for it.
 4. **The answer**, in the spacing the model itself uses (`{"action": "remove", "package": "htop"}`), keys in the order of the answer schema:
    - the action with its arguments, values copied from the request;
-   - `{"ask": "<parameter>"}` for the first required parameter the request does not state. This is the product's own form (`data/prompts/step2.txt`, `toolgen::module_schema`, `Proposal::Ask` in `crates/assistant/src/dialogue.rs`);
+   - (rounds one and two; since round three the question names its action, see "Round three") `{"ask": "<parameter>"}` for the first required parameter the request does not state. This is the product's own form (`data/prompts/step2.txt`, `toolgen::module_schema`, `Proposal::Ask` in `crates/assistant/src/dialogue.rs`);
    - `{"action": "none"}` when no action of the module serves the request. See "The decline form" below: this needs an owner decision before it has any effect.
 
 Negative examples: wordings whose required value is missing (about one wording in five of each action that has a required parameter); requests near a module that none of its actions serves (`unserved` in `phrases.json`, 4 to 8 per module: "print the file report.pdf on the printer office"); requests about something else (`out_of_scope`, 75 wordings with alternatives); and a wording of one module's action that the router sent to another module, unless the two modules are alternatives of one router group (`data/router-groups.txt`), where the other module may well serve it.
@@ -248,3 +248,75 @@ where the model proposes `set_network_ipv4` with the right connection and `metho
 address the request states. The engine does not notice a stated value that no argument carries. Round two's
 set was generated with the router of before `898edea`; the five requests with large numbers in the older two
 recordings were answered under the grammar of before `32daece`.
+
+## Round three
+
+Date: 2026-11-24, branch `fa-round3`. Nothing here read, ran or hashed `data/cases/test.jsonl`; no wording of the held-out half was shown (hashes only). No training run was made and no graphics card was used.
+
+### Why
+
+Two things measured on `hammer-ft2` (`docs/designs/dialogue-result.md`, "Direct answers", open work). First, the question for a missing value, `{"ask": "<parameter>"}`, named no action, so the engine showed the choice among five: 93 development requests and 3 of the 22 live requests. Second, on short everyday questions the trained model declined although an action serves ("printer queue", "what services failed?"): 3 of the 22 live requests. The training sets of rounds one and two are made of sentences that spell the action out; a person at a chat types four words.
+
+### The answer form
+
+The question now names its action and carries the stated values: `{"action": "create_user", "ask": "fullname", "name": "fatest1"}`. Schema, parser, engine and prompt: `docs/designs/dialogue-result.md`, "The question names its action". In the generator (`Generator::act`) every answer starts with the action; the question follows for the first required parameter the request does not state, then the values it does state, in the order of the answer schema. For the three actions that name exactly one of `uid` and `name` the question asks for the first of the two when the request names neither (before, such an answer was an action without either).
+
+### What changed in the generator
+
+- **The router of today.** The set is generated through `assistant::router` as it is on this branch (word lists of 2026-11-24). New: a wording the router declines still gives an example in the action's own module when that module is the router's best one with a score, because the product then asks the model about it whenever the embedding reading votes for it (`router::second_vote`). The generator has no embedding model, so it cannot know the vote; it trains the answer for the case that the vote comes.
+- **Bare wordings.** A wording that starts with `=` is typed as it stands: no opener ("hey, ", "can you "), no closer (" please", " asap"), no sentence of context. Typos, a lost apostrophe, a capital letter and a full stop still apply. Rounds one and two dress every line, which is how "hey, printers, thanks" came about and "printers" did not.
+- **651 new frames for the 52 read actions, by kind**, in three files, each with at least three wordings for every read action (tested):
+  - `data/training/round3-questions.json`, 214: short everyday questions ("is the wifi up?", "which services are running", "what's in my crontab");
+  - `data/training/round3-fragments.json`, 227: the thing alone, a state word, or the command people know ("firewall zones", "lsblk", "nix generations", "tail {file}");
+  - `data/training/round3-synonyms.json`, 210: the thing named only by an everyday synonym, never by the word of the action list ("which daemons are up" for services, "what backups do i have" for snapshots, "where can i print" for printers, "scheduled tasks" for the crontab). These are the frames against the wrong declines.
+  The reads with required values have their values in the short forms too ("apk search {query}", "grep {query} {file}") and a few without, answered with the question ("nix search", "aa-decode"). No wording was copied from a case file; the six live requests quoted in the task description were avoided on purpose.
+- **The live requests are guarded.** `data/cases/live-2026-11-24.jsonl` is an acceptance check, so it joined both overlap guards (exact match and shared runs of six words), next to the development set, the threshold half and, by hash only, the held-out half (`trainset::guarded_requests`; test `the_live_requests_are_guarded`).
+- The validation split by frame is unchanged: one frame in twenty-five gives all its examples to `valid.jsonl`.
+
+### The set, seed 1
+
+**19,540 examples from 3,764 frames; the most used frame gave 17 examples, 0.09 percent** (limit 0.5 percent). By answer: 13,658 actions with their arguments, 2,387 questions that name their action, 2,198 requests near a module that nothing serves, 851 about something else, 446 wordings the router sent to a module that does not serve them. Round two had 16,301 examples from 3,097 frames. The 52 read actions have 6,947 action answers and 468 questions, at least 120 examples each; every action has 65 to 600 examples in its own module. 85 frames give no example because the router sends them nowhere, 39 of them of round three ("daemons", "lsblk", "nmcli", "services": one word that several modules share or none has; the product would not ask the model either). 1,351 generated lines were left out by the overlap guards. **Validation: 131 frames, 703 lines; the other 18,837 lines train.**
+
+Guards (`crates/evalrun/tests/trainset.rs`, 14 tests): as in round two, and new: the parser reads every question as naming its action, its parameter and only values of that action, in the key order of the schema; the live requests are inside both guards; every read action has every kind of round three, all typed bare; at least 3,600 frames.
+
+### Dry run of round three
+
+`training/run.sh dry` ran to the end on 2026-11-24 on the processor (no graphics card; the RTX 3060 showed 125 MiB in use before and after): the set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 606), 16 steps (2 updates) were made with the loss falling from about 1.0 to under 0.1, 2 validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. **18,837 training lines, 6,521,495 tokens** (346 a line), counted with the model's own tokenizer. The dry result was deleted. The dry run left the round-three set in `set/` of the work folder, where the real run writes it again.
+
+### The real run
+
+```bash
+cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-round3   # or the checkout this branch is merged into
+mv ~/Backups/claude-jobs/feralos-assistant/training/out ~/Backups/claude-jobs/feralos-assistant/training/out-round2   # keep round two's file and adapter
+gpu-unload             # the model fleet must leave the RTX 3060 free
+training/run.sh        # the real run, on the RTX 3060; keep the model fleet idle
+```
+
+**Estimated duration: about 55 minutes at 2,400 tokens per second** (one pass, `EPOCHS = 1` as in round two, trainer unchanged). 6,521,495 tokens at 2,400 a second are 45 minutes; the one validation (703 lines, each with a generated answer) about 8; merge, conversion and quantization about 2. At the 2,000 tokens per second that round one also showed, the pass is 54 minutes and the run about 64. The log prints the measured rate and the minutes left after the first 160 steps.
+
+### Measuring afterwards
+
+The answer form changed, so every comparison needs new recordings (`docs/designs/dialogue-result.md`, "The question names its action"): the untrained file is recorded again under the new schema; the files of rounds one and two cannot be compared under it at all, their old tables stay the reference. The recording now also asks the model about the 22 live requests (`bench/dialogue-record.sh`, second call, its own log).
+
+```bash
+cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-round3
+cp ~/Backups/claude-jobs/feralos-assistant/training/out/Hammer2.1-1.5b-feralos.Q4_K_M.gguf /home/moze/Sources/feralos-assistant/models/Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf
+cargo build --release -j 10 -p evalrun
+bench/dialogue-record.sh hammer-q4-ask Hammer2.1-1.5b.Q4_K_M.gguf 48731            # the untrained file under the new form
+bench/dialogue-record.sh hammer-ft3 Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf 48732    # round three
+bench/dialogue-report.sh hammer-q4-ask 4.5
+bench/dialogue-report.sh hammer-ft3 4.5
+target/release/evalrun traindiag --answers results/dialogue/hammer-ft3-answers.jsonl
+for tag in hammer-q4-ask hammer-ft3; do   # the 22 live requests: first states and wrong candidates
+  target/release/evalrun dialogue sim --answers results/dialogue/$tag-answers.jsonl --set live --threshold 4.5 --person careful --confirm destructive --json
+done
+```
+
+What to read: in `results/dialogue/hammer-ft3/summary-dev-careful.md` and `summary-threshold-careful.md` the first states (fewer `Choose`, more `FillIn`) and the three columns of wrong candidates shown as certain, against a limit of 0 for destructive ones; `wrong-certain.tsv`; in the diagnosis the rows "asked although the value was stated" and "declined although an action serves"; on the live requests the count of choices among five (12 for `hammer-ft2`, 9 for the untrained file under the old form). The held-out tables are written too and are for reporting only.
+
+### Risks of this round
+
+- **A question is now a way to a fill-in screen.** It passes the same conditions as an action answer, and a change still opens its confirmation, so the cost of a wrong certain question is one question about the wrong action, never a run. It will show in the column "no action serves or value missing, shown as certain".
+- **Short wordings and the wrong module.** A fragment that the router sends to another module becomes a decline example there ("scan setup" in the configuration module). That is right for that module, and the 446 such lines are 2 percent of the set.
+- **The vote is assumed.** Examples for router-declined wordings train the answer for a call the product makes only when the embedding reading votes for the module; without the vote the model is not asked, so such an example costs nothing.
+
