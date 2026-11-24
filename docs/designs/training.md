@@ -351,3 +351,5 @@ shown as certain (untrained: 1).
 Against round two the threshold half shows one more wrong read as certain (2 of 51, was 1 of 51): the
 scanner list where the scanner settings were asked, a confusion every earlier model also showed on other
 wordings. The two wrong reads are in `results/dialogue/hammer-ft3/wrong-certain.tsv`.
+
+Later the same day (branch `fa-reach`): the second live file, `data/cases/live-2026-11-24-b.jsonl` (the 15 requests of round three), is inside both guards too (`trainset::LIVE`). The router changed with it (`docs/designs/routed-strategy.md`, "Everyday wordings"), so the training data has to be generated again before a next round.

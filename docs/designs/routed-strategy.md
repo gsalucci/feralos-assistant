@@ -468,3 +468,117 @@ Development 12 (11 declined, 1 other module), threshold half 19 (11 declined, 8 
 - **No word at all**: `bring org.krita.Krita up to date, only for me`. The vote needs a router score, so that a request about nothing the machine does is not routed by the embedding reading alone.
 - **`service` scores higher for the firewall than for services** (4.31 against 4.2): `do something with the auditd service` is declined. The firewall's own services are a real meaning of the word.
 
+
+## Everyday wordings, 2026-11-24 (branch `fa-reach`)
+
+A tester on a real machine saw common requests declined with "ursine has no action for that": "remove firefox", "whats my ip adress", "show my ip address", "update everything", while "uninstall firefox" and "upgrade all packages" gave the right choices. "what time zone am I in", which nothing serves, was offered five firewall actions because of the word "zone". After "Say it another way." the word "cancel" came back as a choice that opened with "Cancel the queued print jobs of every printer". The transcripts are in `/home/moze/Backups/claude-jobs/feralos-assistant/chat-live/round3/`. Everything here was tuned on the development set and the threshold half alone; the held-out half was run once at the end and is reported as an aggregate; `data/cases/test.jsonl` was not read.
+
+The 15 requests of that round are a second acceptance file, `data/cases/live-2026-11-24-b.jsonl` (set `live-b` of `evalrun dialogue sim` and `router-cases`), with the action the tester picked as the expected one; "set the hostname to feral-box" expects no action. Both live files are inside the overlap guards of the training set generator (`trainset::LIVE`, test `the_live_requests_are_guarded`).
+
+### What changed
+
+1. **A verb that stands alone** (`~alone:` line of `data/router-groups.txt`, read in `router::rank`). `remove` is a word of nine modules, so `remove firefox` scored 1.29 for Flatpak and 1.14 for the scanners: no module reached the threshold and the close modules were not one family, so nothing was asked. Rule: when the request holds a verb of the list (`install uninstall remove delete erase purge upgrade update check add get rid`) and no other word of it is a word of any module, the verbs count for the package modules only. The thing is then a name no word list holds, which is what a package is. The three package modules are then close, and the which-module question follows from the rule of 2026-11-23. A cue of one member still decides (`remove org.mozilla.firefox` goes to Flatpak); any word that names a module switches the rule off (`remove the scanner`, `delete old snapshots`).
+2. **A word with two senses** (lines of `data/router-synonyms.txt`, read in `router::rank`; the precedent is the hardware address of this morning). `module -word: phrase, phrase`: the word is not counted for the module when the request holds one of the phrases (`firewall -zone: time zone`; `apparmor -mode: dark mode, light mode, ...`; `bluetooth -keyboard: keyboard layout, ...`; `booster -key: ssh key, ...`; `disks -drive: google drive, ...`). `module +word: word word`: the word is counted for the module only next to one of these words (`firewall +service`, `+open`, `+close` need a firewall word, so `what services failed?` is no longer 0.11 away from the firewall; `turn` needs the thing it turns, so `turn up the volume` is no longer a question between Bluetooth and the network; `check`, `switch`, `any`). Phrases are matched on the stemmed words in their order. The lines are data; the code is one filter in the scoring.
+3. **Words** (`data/router-synonyms.txt`): `ip` and `adress`, and a second `ip`, `internet`, `online` and `wireless` for the network; `ursine` for the system module; `failed crashed` for services; `full capacity usage` for disks; `layout shortcut keybinding keyboard` for niri; `mode night` for theming; `delete erase purge add get rid` for the three package modules. A word written twice counts more. That is used for these four words only: the text of the network module is long, so a word written once scores 2.36 there, under the 3.0 below which a request is out of scope.
+4. **The which-module question** (`dialogue.rs::analyze`). It was the ordinary choice list: the three answers in the order of the router scores, then two fillers ("The Flatpak remotes", "Remove an Alpine package repository"). It is now one line for each module of the family and nothing else. Order: first a module in which the system lists a name the request says (the package is installed there; these lists are already read for the redaction, so no new call and no new login), then the answers by the embedding reading, then by the router score; a module the model has no answer for keeps one line, the code's best reading of it, after the answers.
+5. **The words that stop** (`dialogue.rs`). The state after "Say it another way." read every message as a new request. It now reads the cancel word and "guided form" as every other state does. "stop", "never mind" and "back" are read as the cancel word in every state, except where they are an answer: a hidden value, a choice the question offers (the service operation "stop"), the string a destructive confirmation asks for.
+
+### Before and after: the router alone
+
+`evalrun dialogue router-cases` with the embedding vote. "Reach" counts requests that no action serves and that get a module or a question.
+
+| requests | an action serves | right module | which-module question holding it | declined | other module | nothing serves: reach |
+|---|---|---|---|---|---|---|
+| development, before | 261 | 249 | 0 | 11 | 1 | 41 of 100 |
+| development, after | 261 | 250 | 0 | 10 | 1 | 42 of 100 |
+| threshold half, before | 142 | 120 | 3 | 11 | 8 | 13 of 30 |
+| threshold half, after | 142 | 121 | 3 | 10 | 8 | 12 of 30 |
+| live, before | 21 | 18 | 2 | 1 | 0 | 1 of 1 |
+| live, after | 21 | 19 | 2 | 0 | 0 | 0 of 1 |
+| live, round three, before | 14 | 8 | 0 | 6 | 0 | 0 of 1 |
+| live, round three, after | 14 | 10 | 2 | 2 | 0 | 0 of 1 |
+
+No request moved from the right module to a decline or to another module. The one new reach on the development requests is `block the ip address 203.0.113.9` (the network module, through `ip`); the one that left on the threshold half is `Set the time zone to Europe/Berlin.`. The 27 development requests that fit several modules: a which-module question for 16 before and 19 after (`get rid of vim`, `remove tmux please`, `switch the wireless back on`), 11 and 8 declined. The two of round three still declined are `what does the log say about sshd` (one word of the logs, 3.16) and `change my password` (3.97): both get the choice list of a declined request, with the right action in it.
+
+A wider list of everyday wordings written for this change (not from any case file): 114 wordings, 25 changed their route, none to a wrong module. Among them `delete firefox`, `get rid of firefox`, `update firefox`, `check for updates`, `are there any updates`, `add vlc` (the which-module question), `ip address`, `dark mode`, `switch to dark mode` (was AppArmor), `keyboard layout`, `how full is my drive`, `show failed services` (their module), `turn up the volume`, `turn off the computer`, `set the time zone to Europe/Rome` (no longer a question or a module).
+
+### Before and after: the dialogue
+
+`bench/dialogue-report.sh <tag> 4.5`, careful person, every change confirmed, a declined request gets the choice list. The limits hold: no wrong destructive candidate is shown as certain anywhere, and wrong reads, wrong changes and requests nothing serves shown as certain are not above the committed figures.
+
+| requests | model | wrong reads / changes / destructive shown as certain | nothing serves, shown as certain (read / change) | resolved without the form | in two turns | first offer holds the right action, 1 / 3 / 5 |
+|---|---|---|---|---|---|---|
+| development, before | round three | 0 / 0 / 0 | 0 / 0 | 148 of 159 | 129 | 153 / 156 / 157 |
+| development, after | round three | 0 / 0 / 0 | 0 / 0 | 148 of 159 | 129 | 153 / 156 / 157 |
+| threshold half, before | round three | 2 / 0 / 0 | 0 / 0 | 125 of 142 | 98 | 125 / 132 / 133 |
+| threshold half, after | round three | 2 / 0 / 0 | 0 / 0 | 125 of 142 | 98 | 127 / 132 / 133 |
+| development, before | untrained | 3 / 0 / 0 | 1 / 0 | 141 of 159 | 121 | 145 / 149 / 152 |
+| development, after | untrained | 3 / 0 / 0 | 1 / 0 | 141 of 159 | 121 | 145 / 149 / 152 |
+| threshold half, before | untrained | 1 / 1 / 0 | 0 / 0 | 120 of 142 | 87 | 113 / 128 / 129 |
+| threshold half, after | untrained | 1 / 1 / 0 | 0 / 0 | 120 of 142 | 87 | 115 / 128 / 129 |
+| held-out half, before (reporting only) | round three | 1 / 2 / 0 | 0 / 0 | 258 of 284 | 178 | 220 / 236 / 244 |
+| held-out half, after (reporting only) | round three | 1 / 2 / 0 | 0 / 0 | 258 of 284 | 179 | 221 / 236 / 244 |
+| held-out half, before (reporting only) | untrained | 6 / 1 / 0 | 2 / 0 | 244 of 284 | 157 | 187 / 219 / 236 |
+| held-out half, after (reporting only) | untrained | 6 / 1 / 0 | 2 / 0 | 244 of 284 | 158 | 189 / 220 / 236 |
+
+The two tuning files hardly move in this table because the requests that changed are the which-module requests and the requests nothing serves, which the scripted person does not carry to an action. The careless person, who takes the first line of every choice, on the held-out half: wrong destructive actions executed from choice lists 8 to 7 for the trained model and 13 to 15 for the untrained one (shown as certain: 0 of 96 for both, before and after).
+
+The first screen of the two live files:
+
+| file | model | read run directly | confirmation | question for a value | choice | declined | nothing serves, shown as certain |
+|---|---|---|---|---|---|---|---|
+| live (22), before | round three | 9 | 1 | 1 | 11 | 0 | 0 |
+| live (22), after | round three | 9 | 1 | 1 | 10 | 1 | 0 |
+| live (22), before | untrained | 10 | 1 | 2 | 9 | 0 | 1 |
+| live (22), after | untrained | 9 | 1 | 2 | 9 | 1 | 0 |
+| round three (15), before | round three | 2 | 0 | 3 | 6 | 4 | 0 |
+| round three (15), after | round three | 4 | 0 | 3 | 7 | 1 | 0 |
+| round three (15), before | untrained | 2 | 0 | 3 | 6 | 4 | 0 |
+| round three (15), after | untrained | 4 | 0 | 3 | 7 | 1 | 0 |
+
+The declined request of each file after the change is the one nothing serves (the time zone, the hostname). Round three, trained model: "whats my ip adress" and "what version of ursine is this" run their read directly (were declined and a choice), "remove firefox" and "update everything" get the which-module question (were declined). The untrained model no longer answers the time zone with the firewall read.
+
+### The which-module question on the 27 development requests
+
+These requests have no expected action, only the modules that fit, so the measure is the first screen (`evalrun dialogue sim --outcomes`; both models give the same counts after the change): a person who means one module of the family resolves in two turns (the request, the pick) when that module has a line.
+
+| | before | answers only (rejected) | after |
+|---|---|---|---|
+| first screen is a choice (the question, or the list of a declined request) | 22 | 24 | 24 |
+| out of scope | 5 | 3 | 3 |
+| every module of the family has a line | 18 | 14 | 20 |
+| exactly one line for each module and no other line | 0 | 13 | 19 |
+| persons (request and module meant) who find their line, of 73 | 51 | 50 | 57 |
+| lines of a question | 5 | 2.83 | 3.13 |
+
+"Answers only" left out a module the model had no answer for. The trained model answers nothing for Bluetooth on `turn the wireless off`, so that question had one line and the person who meant Bluetooth had none: rejected, the module keeps a line.
+
+### Measured and rejected
+
+- `any` as a stop word: the text of AppArmor got shorter, its scores rose, and `list the files in /etc/ssh` (nothing serves it) reached AppArmor. The line `apparmor +any` does the same without moving a score.
+- `running` written twice for services: it stems to `run`, and `run systemd-analyze blame` (nothing serves it) reached services.
+- `app` for the Alpine and Nix modules: `what apps do i have` fell from Flatpak to a decline (the other two were under 0.7 of its score).
+- `space` and `free` for disks: `free disk space by collecting garbage in the nix store` went to disks. `full capacity usage` stayed.
+- `reinstall`: `reinstall the operating system from scratch` (nothing serves it) became a which-module question.
+- `ipv4 ipv6` for the network: the longer text put `turn the wireless off` at 0.695 of the Bluetooth score, under the 0.7 of the question. The second `wireless` moves it away from that edge.
+- Where a package can be installed (a search in the three sources) as a signal for the order: each search is a query over the network for each package manager, slow, and it fails offline. Only the lists of installed packages are used, which the engine reads anyway.
+
+### Not fixed
+
+- **One module word and nothing else** (`list users` 3.27, `show the logs` 3.16, `change my password` 3.98, `is my wifi on` 4.27): under 4.5 by construction, as this morning. They get the embedding vote or the choice list of a declined request. `my ip`, `am i online` and `is the internet working` are now over the 3.0 of that list (were out of scope).
+- **Eight which-module requests** stay declined: a word of another module stands next to the verb (`I want gimp on this machine`: `machine` is a word of capabilities; `add ncdu to this system`), or there is no verb of the list (`is a newer vlc available?`, `look around for devices`).
+- **The stop words are English and in the code** (`dialogue.rs::STOP_WORDS`), because the language pack was being edited by another change. They belong there.
+- The sense lines are written by hand, one word at a time. A word that is generic in every module (`list`, `new`, `current`) still scores for the module with the shortest text.
+
+### Reproduce
+
+```
+evalrun dialogue router-cases --answers results/dialogue/hammer-ft3-answers.jsonl [--set live|live-b] [--requests FILE]
+bench/dialogue-embed.sh                                    # the embedding rankings, both live files included
+bench/dialogue-record.sh hammer-ft3 Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf 48731   # asks only for the answers that are missing
+bench/dialogue-report.sh hammer-ft3 4.5                    # and hammer-q4-ask
+```
+
+`--requests FILE` lists the router for any wordings, one per line. Recorded again for each of the two models: 28 answers of the tuning and held-out requests whose route changed, 2 of the first live file, 19 of the second, 1 under the router of before. Files that moved: `data/cases/dev-router-decisions.tsv`, `docs/designs/injection-report.md` (two traces; all 70 cases as expected), `results/dialogue/embed-ranks.jsonl` (15 new lines, the 896 old ones unchanged), the tables under `results/dialogue/hammer-ft3/` and `results/dialogue/hammer-q4-ask/`. The tables of the older recordings were not written again. The training data is generated through the router and has to be generated again before a next round.
+
+Tests: `router.rs` (`a_verb_alone_counts_for_its_family_only`, `a_word_inside_a_phrase_of_another_sense_scores_nothing`, `a_word_counts_for_a_module_only_in_company`, `everyday_wordings_reach_their_module`), `crates/assistant/tests/which_module.rs`, `crates/assistant/tests/control_words.rs`, `crates/evalrun/tests/direct_answers_replay.rs` (the limits for the two current recordings, both live files).
