@@ -243,6 +243,16 @@ Recorded files that moved: `results/dialogue/embed-ranks.jsonl` (22 rankings add
 - **The similar-pair rule** is the only failed condition for 22 development and 7 threshold-half requests where the trained model named the right action.
 - **A change the embedding ranking does not put first** ("restart the bluetooth service": the embedding reads Bluetooth, the router and the model read services). Every relaxation measured raised the wrong candidates of the untrained model.
 
+## The second round of real conversations: what the screens say (2026-11-24, branch `fa-screen`)
+
+Ten repairs of what a person sees and is asked (`docs/designs/interaction-contract.md`, "Four repairs after the first real conversations", "Output hygiene"; tests in `crates/assistant/tests/first_conversations.rs`). Three of them move the replayed tables; none moves a count of wrong candidates shown as certain, which are the same for the three recorded models on the three sets.
+
+- **A value the request states by its shape is carried after a pick** (a new user name, an application identifier, an encoded value, a path): fewer questions. Requests resolved in two turns, careful / careless person, policy `destructive_only`, a declined request is a choice: development 117 / 112 to 118 / 113 (`hammer-q4`), 123 / 120 to 124 / 121 (`hammer-ft`), 124 / 121 to 125 / 122 (`hammer-ft2`).
+- **A typed answer is checked for the shape of its parameter.** The three requests for the output of the job `a1b2c3` (one on the threshold half, two on the held-out half) now end in the offer of the guided form: ursine takes a job identifier of 16 hexadecimal digits only (`jobs.rs`, `JOB_ID_LEN`) and would have refused the read, which the replay counted as resolved for the models that reached it. That is the whole change of "resolved without the form": `hammer-ft2` 126 / 118 to 125 / 117 of 142 on the threshold half and 256 / 233 to 254 / 231 of 284 on the held-out half; "ended in the form" rises by the same requests for the three models. "install nixpkgs#hello" kept its outcome because the package of the Nix install now has the shape `nix_installable` (a package name or a flake reference).
+- **A request with a secret cue word reads only the lists of its modules** for the redaction: "Create an ssh key for my account." (no action serves it) is a choice where it was a question; nothing else moved.
+
+The tables under `results/dialogue/hammer-q4`, `hammer-ft` and `hammer-ft2` are regenerated (`bench/dialogue-report.sh <model>`, no model server). 537 tests in the workspace.
+
 ## A stated value no argument carries, and the first real conversations (2026-11-24, branch `fa-engine`)
 
 Measured on the threshold half with the model of the second training round (`hammer-ft2`): the request "The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed." got the candidate `set_network_ipv4` with the connection and the method only, shown as certain for its confirmation. The address was dropped; the limit for wrong destructive candidates shown as certain is 0. The untrained model (`hammer-q4`) had the same kind of case on a development request.

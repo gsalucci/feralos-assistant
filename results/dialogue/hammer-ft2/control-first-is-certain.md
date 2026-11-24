@@ -17,10 +17,10 @@
 | resolved without the guided form in at most two turns | 137/159 (86.2%) |
 | ended in the guided form | 5/159 (3.1%) |
 | fill in the scripted person could not answer | 7 |
-| mean turns of resolved requests | 1.27 |
+| mean turns of resolved requests | 1.26 |
 | right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 151/159 (95.0%) |
 | no action serves: out of scope | 36/100 (36.0%) |
-| first state | Choose 39, Confirm 74, FillIn 146, OutOfScope 42, RunRead 87 |
+| first state | Choose 39, Confirm 75, FillIn 145, OutOfScope 42, RunRead 87 |
 
 ### careless person, set dev, margin 1, threshold 4.5
 
@@ -40,9 +40,9 @@
 | resolved without the guided form in at most two turns | 135/159 (84.9%) |
 | ended in the guided form | 5/159 (3.1%) |
 | fill in the scripted person could not answer | 7 |
-| mean turns of resolved requests | 1.25 |
+| mean turns of resolved requests | 1.24 |
 | right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 151/159 (95.0%) |
 | no action serves: out of scope | 36/100 (36.0%) |
-| first state | Choose 39, Confirm 74, FillIn 146, OutOfScope 42, RunRead 87 |
+| first state | Choose 39, Confirm 75, FillIn 145, OutOfScope 42, RunRead 87 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0
