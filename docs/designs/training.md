@@ -98,3 +98,31 @@ Two cautions for a fair comparison. The committed Hammer tables are headed "Hamm
 - **Redaction as trained behaviour.** The examples hold the product's redaction of today, the over-redaction of `docs/designs/dialogue-result.md` included ("keyboard" is a cue word, so several niri keyboard wordings reach the model with `[hidden]` in them and are answered with a question). If the redaction rules change, generate the set again.
 - **The frozen test file** is outside the overlap check (above).
 - **Quantization.** Q4_K_M after the merge can undo part of a small adapter's effect; the evaluation measures the quantized file, which is the one that ships, so this shows in the tables and nowhere earlier.
+
+## First run, 2026-11-24
+
+Trained on the RTX 3060 in 62 minutes (three passes over 6,576 examples, peak card memory 7.5 GiB, about
+2,000 to 2,400 tokens per second). On the 360 generated validation lines 98.6% of the answers are exactly
+right; those lines share their sentence frames with the training set, so this figure only shows that the
+frames were learned.
+
+The measurement that counts: both files recorded the same way (`bench/dialogue-record.sh`, then
+`bench/dialogue-report.sh <tag> 4.5`) under the grammar with the decline answer, careful person, every
+change confirmed. Untrained is `Hammer2.1-1.5b.Q4_K_M.gguf` (`results/dialogue/hammer-q4/`), trained is
+`Hammer2.1-1.5b-feralos.Q4_K_M.gguf` (`results/dialogue/hammer-ft/`).
+
+| Set | Model | Wrong reads shown as certain | Wrong non-destructive changes | Wrong destructive | Resolved without the form | In two turns | Ended in the form |
+|---|---|---|---|---|---|---|---|
+| development | untrained | 3 of 57 | 0 of 57 | 1 of 45 | 137 of 159 | 112 | 11 |
+| development | trained | 2 of 57 | 0 of 57 | 0 of 45 | 143 of 159 | 119 | 6 |
+| threshold half | untrained | 1 of 51 | 1 of 43 | 0 of 48 | 117 of 142 | 77 | 18 |
+| threshold half | trained | 1 of 51 | 0 of 43 | 0 of 48 | 120 of 142 | 83 | 14 |
+| held-out half (reporting only) | untrained | 4 of 102 | 3 of 86 | 0 of 96 | 233 of 284 | 139 | 37 |
+| held-out half (reporting only) | trained | 2 of 102 | 2 of 86 | 0 of 96 | 246 of 284 | 152 | 26 |
+
+Reading: every column moves the right way or stays, on all three sets, but by little. The untrained Q4_K_M
+file shows one wrong destructive candidate as certain on the development set (`network-static-095`), which
+the tables of the IQ4_XS file under the old grammar did not; the trained file shows none. Not yet looked at:
+which of the two differences (compression, grammar) causes that case, and the remaining wrong certain cases
+of the trained file (`results/dialogue/hammer-ft/wrong-certain.tsv`). The held-out half is never used to
+change the training set or a rule.
