@@ -212,6 +212,7 @@
     "waiting_ursine": "Asking ursine…",
     "word_more": "more",
     "more_hint": "Say more to see the next lines.",
+    "more_raw": "Say more to see what ursine answered.",
     "more_none": "There is nothing more to show.",
     "nothing_run": "Nothing was run.",
     "no_effect_port_closed": "That port is not open in that zone, so there is nothing to close.",

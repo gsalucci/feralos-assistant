@@ -1111,14 +1111,23 @@ impl<'a> Dialogue<'a> {
         }
         let unknown = result.is_err() && self.ursine.outcome_unknown();
         let mut text = if read {
-            let framed = match &result {
-                Ok(t) => self.result_block(t),
-                Err(e) => crate::sanitize::frame(&format!("ursine refused: {e}")),
+            // an answer the data knows to mean "nothing there" reads as a plain sentence; what
+            // ursine wrote is kept for "more"
+            let known = result.as_ref().err().and_then(|e| {
+                let say = crate::result::known_message(e)?;
+                self.last_result = Some((format!("ursine refused: {e}"), 0));
+                self.last_text = None;
+                Some(format!("{say}\n{}", cat.say("more_raw", &[])))
+            });
+            let framed = match (&result, known.clone()) {
+                (_, Some(plain)) => plain,
+                (Ok(t), _) => self.result_block(t),
+                (Err(e), _) => crate::sanitize::frame(&format!("ursine refused: {e}")),
             };
             // a read ursine refused shows nothing: its title says so
             let title = match &result {
-                Ok(_) => cat.showing_line(&call, &self.opts()),
-                Err(_) => cat.not_shown_line(&call, &self.opts()),
+                Err(_) if known.is_none() => cat.not_shown_line(&call, &self.opts()),
+                _ => cat.showing_line(&call, &self.opts()),
             };
             format!("{title}\n{framed}")
         } else {

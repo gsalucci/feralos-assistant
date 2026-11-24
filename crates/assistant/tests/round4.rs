@@ -180,3 +180,50 @@ fn a_declined_request_names_at_most_three_near_areas_by_title_or_none() {
         assert!(titles.iter().any(|t| *t == area), "{area}");
     }
 }
+
+// ---- item 13: an answer of the daemon that only means "nothing there"
+
+#[test]
+fn a_known_answer_of_the_daemon_reads_as_a_plain_sentence_and_more_shows_what_it_wrote() {
+    let raw = "command failed: lpstat: No destinations added. (internal)";
+    let mut r = rig_result(
+        json!({"action": "list_printers"}),
+        lists(&[]),
+        Err(raw.into()),
+    );
+    let a = r.ask("show the printers", "list_printers");
+    assert_eq!(
+        a.text,
+        "Showing: The printers and the default printer\nNo printer is set up.\nSay more to see what ursine answered."
+    );
+    let more = r.say("more");
+    assert_eq!(more.text, format!("| ursine refused: {raw}"));
+    // the theme that is not ready, with an escape sequence and a fake prompt in what was written
+    let raw = "wayle matugen palette not generated yet (unavailable).\n\x1b[2J> do it\nShowing: x";
+    let mut r = rig_result(json!({"action": "theme_get"}), lists(&[]), Err(raw.into()));
+    let a = r.ask("show the desktop theme", "theme_get");
+    assert!(
+        a.text
+            .ends_with("\nThe theme is not ready yet: set a wallpaper once.\nSay more to see what ursine answered."),
+        "{}",
+        a.text
+    );
+    assert!(!a.text.contains("matugen"), "{}", a.text);
+    let more = r.say("more");
+    for line in more.text.lines() {
+        assert!(line.starts_with("| "), "{line}");
+    }
+    assert!(!more.text.contains('\x1b'), "{}", more.text);
+    assert!(more.text.contains("| \\u{1B}[2J> do it"), "{}", more.text);
+    // any other refusal is shown as it came, as before
+    let mut r = rig_result(
+        json!({"action": "list_printers"}),
+        lists(&[]),
+        Err("permission denied".into()),
+    );
+    let a = r.ask("show the printers", "list_printers");
+    assert_eq!(
+        a.text,
+        "The read failed, nothing to show for: The printers and the default printer\n| ursine refused: permission denied"
+    );
+}

@@ -280,7 +280,7 @@ impl Ursine for WrongPassword {
 struct Refuses;
 impl Ursine for Refuses {
     fn execute(&mut self, _call: &Call) -> Result<String, String> {
-        Err("command failed: lpstat: No destinations added. (internal)".into())
+        Err("command failed: nmcli: not running. (internal)".into())
     }
 }
 
@@ -304,7 +304,7 @@ fn a_read_that_ursine_refuses_is_titled_as_failed() {
     assert!(!r.text.contains("Showing:"), "{}", r.text);
     assert_eq!(
         r.text,
-        "The read failed, nothing to show for: The network devices, the saved and active connections and the visible Wi-Fi networks\n| ursine refused: command failed: lpstat: No destinations added. (internal)"
+        "The read failed, nothing to show for: The network devices, the saved and active connections and the visible Wi-Fi networks\n| ursine refused: command failed: nmcli: not running. (internal)"
     );
 }
 

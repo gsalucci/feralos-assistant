@@ -1040,6 +1040,12 @@ messages, names from scans and lists.
   request as before. A table wider than the screen gives up its widest column, again and again until it fits or one column is left, and
   the values of a column that left stand under each row as `field: value` (the simplest rule: nothing is cut, and a long text gets
   lines of its own). An empty list reads "none". Every one of these lines is text of the result: sanitized and behind the gutter.
+- **A refusal that only means "nothing there" is said plainly** (added 2026-11-24, fourth round of real conversations, where a
+  computer without a printer answered "ursine refused: command failed: lpstat: No destinations added. (internal)"). The data file
+  `data/templates/results.json` holds a table of known messages of the daemon (`known_messages`: a part of the message, and the plain
+  sentence shown in its place, "No printer is set up." or "The theme is not ready yet: set a wallpaper once."). A read whose refusal
+  holds such a part shows its title, that sentence and "Say more to see what ursine answered."; `more` then shows what the daemon
+  wrote, sanitized and behind the gutter like every result. Any other refusal is shown as before. The table is data, not code.
 - **Results are framed.** Every line of a result is printed with a fixed gutter prefix the prompts never
   use, and a result never shares a line with a prompt. The confirmation prompt, the numbered options and the
   "do it" words are drawn by code after the result, from a screen state the result cannot write into, and

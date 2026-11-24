@@ -3,9 +3,50 @@
 //! Generic: nothing here knows an action. What comes out is still untrusted text; every line of
 //! it goes through `crate::sanitize::frame` exactly as the raw result did. Never sent to a model.
 
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::text::split_breaks;
+
+const HINTS: &str = include_str!("../../../data/templates/results.json");
+
+/// What `data/templates/results.json` says about results: data, read once.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hints {
+    #[allow(dead_code)]
+    version: u32,
+    /// Answers of the daemon that only mean "nothing there", each with the plain sentence shown
+    /// in its place.
+    pub known_messages: Vec<Known>,
+    /// By action name.
+    pub actions: BTreeMap<String, Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Known {
+    /// A part of the message of the daemon, as it writes it.
+    pub holds: String,
+    pub say: String,
+}
+
+pub fn hints() -> &'static Hints {
+    static READ: OnceLock<Hints> = OnceLock::new();
+    READ.get_or_init(|| serde_json::from_str(HINTS).expect("data/templates/results.json"))
+}
+
+/// The plain sentence for a message of the daemon that the data file knows.
+pub fn known_message(message: &str) -> Option<&'static str> {
+    let known = hints().known_messages.iter();
+    known
+        .filter(|k| message.contains(&k.holds))
+        .map(|k| k.say.as_str())
+        .next()
+}
 
 /// How a result is laid out for one screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "known_messages": [
+    {
+      "holds": "lpstat: No destinations added",
+      "say": "No printer is set up."
+    },
+    {
+      "holds": "matugen palette not generated yet",
+      "say": "The theme is not ready yet: set a wallpaper once."
+    }
+  ],
+  "actions": {}
+}

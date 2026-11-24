@@ -1037,6 +1037,7 @@ pub const UI_KEYS: &[&str] = &[
     "more_hint",
     "more_none",
     "more_lists",
+    "more_raw",
     "nothing_run",
     "no_effect_port_closed",
     "no_effect_port_open",

@@ -41,6 +41,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
         hash(&[
             include_str!("../../../data/templates/en.json"),
             include_str!("../../../data/templates/structure.json"),
+            include_str!("../../../data/templates/results.json"),
         ]),
     );
     m.insert(
