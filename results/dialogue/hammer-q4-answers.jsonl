@@ -973,3 +973,6 @@
 {"module":"snapshots","request":"show me my snapshots","answer":"{\"action\": \"list_snapshots\"}"}
 {"module":"snapshots","request":"make a snapshot befor i break something","answer":"{\"action\": \"create_snapshot\", \"section\": \"default\"}"}
 {"module":"theming","request":"which theme am i using","answer":"{\"action\": \"theme_get\"}"}
+{"module":"network","request":"change the [hidden] password policy to [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"users","request":"i [hidden] is [hidden] on this [hidden] through [hidden] log for [hidden] password","answer":"{\"action\": \"set_password\", \"new_password\": \"[hidden]\", \"name\": \"[hidden]\"}"}
+{"module":"users","request":"create an [hidden] key for my account","answer":"{\"action\": \"set_password\", \"new_password\": \"hidden\"}"}

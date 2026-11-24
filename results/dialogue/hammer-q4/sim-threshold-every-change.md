@@ -171,4 +171,4 @@
 | no action serves: out of scope | n/a |
 | first state | Choose 34, Confirm 4, FillIn 4, RunRead 5 |
 
-answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 3
+answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

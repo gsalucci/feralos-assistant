@@ -947,3 +947,6 @@
 {"module":"users","request":"who painted the mona lisa","answer":"{\"action\": \"none\"}"}
 {"module":"users","request":"Tell me which release of the admin service is running and how it checks who I am.","answer":"{\"action\": \"none\"}"}
 {"module":"users","request":"List the people who have accounts on this machine.","answer":"{\"action\": \"list_users\"}"}
+{"module":"network","request":"change the [hidden] password policy to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"i [hidden] is [hidden] on this [hidden] through [hidden] log for [hidden] password","answer":"{\"ask\": \"new_password\"}"}
+{"module":"users","request":"create an [hidden] key for my account","answer":"{\"action\": \"none\"}"}
