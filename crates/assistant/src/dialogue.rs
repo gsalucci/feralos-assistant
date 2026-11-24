@@ -17,7 +17,10 @@ use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
 use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
-use crate::ground::{carry_listed, carry_stated, evaluate, suggestions, unclaimed, Eval};
+use crate::ground::{
+    carry_listed, carry_search, carry_stated, evaluate, near_listed, own_user, suggestions,
+    unclaimed, Eval,
+};
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
@@ -370,6 +373,8 @@ pub struct Dialogue<'a> {
     last_result: Option<(String, usize)>,
     /// "Fill in": the action and the argument now asked, to tell a control word from a value.
     fill_arg: Option<(String, String)>,
+    /// The login name of the person of this conversation: who "my" and "me" mean.
+    login_user: Option<String>,
 }
 
 /// One unconfirmed change that ran, numbered for the session ("wrong run 2").
@@ -479,6 +484,7 @@ impl<'a> Dialogue<'a> {
             audit_error: None,
             last_result: None,
             fill_arg: None,
+            login_user: None,
         };
         d.install_direct_rule();
         d.refresh_list();
@@ -649,6 +655,11 @@ impl<'a> Dialogue<'a> {
             &self.in_force.borrow(),
             a,
         )
+    }
+
+    /// The login name of the person who talks: the user "my", "me" and "mine" mean.
+    pub fn set_login_user(&mut self, name: &str) {
+        self.login_user = Some(name.to_string());
     }
 
     pub fn set_ranker(&mut self, r: Box<dyn Ranker + 'a>) {
@@ -1490,7 +1501,22 @@ impl<'a> Dialogue<'a> {
         match v {
             Verdict::OutOfScope(near) => self.out_of_scope(near),
             Verdict::Choose(opts) => self.show_choose(opts, multi, &[]),
-            Verdict::One(o, ev) => self.proceed(&o, ev, multi, lines.first().copied(), now),
+            Verdict::One(mut o, mut ev) => {
+                // the text a search looks for, said after "about" or "for" or in quotes, is not
+                // asked for when the model left it out: condition 3 grounds it as its own value
+                if let Some(a) = self.cat.action(&o.action) {
+                    if carry_search(a, &mut o.proposed, &ev.fill, &o.line) {
+                        let again = evaluate(self.cat, a, &o.proposed, &o.line, &self.lists);
+                        for (name, value) in again.sent {
+                            if !ev.sent.contains_key(&name) {
+                                ev.fill.retain(|n| *n != name);
+                                ev.sent.insert(name, value);
+                            }
+                        }
+                    }
+                }
+                self.proceed(&o, ev, multi, lines.first().copied(), now)
+            }
         }
     }
 
@@ -1512,13 +1538,42 @@ impl<'a> Dialogue<'a> {
         line_no: Option<usize>,
         now: u64,
     ) -> Reply {
+        let mut ev = ev;
+        if let Some(a) = self.cat.action(&o.action) {
+            self.form.set_suggested(suggestions(a, &ev.fill, &o.line));
+            // a value code matches to the request instead of asking for it: the login user for
+            // "my", and the one entry of a system list that a word of the request points at.
+            // Several such entries are the short choice of the question. A change with a matched
+            // value never runs directly: its confirmation shows the value.
+            let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
+            let mut settled: Vec<(String, (String, Value))> = Vec::new();
+            if let Some(login) = &self.login_user {
+                let me = own_user(a, &ev.fill, &ev.sent, &o.line, login, &self.lists, &known);
+                settled.extend(me);
+            }
+            let unsettled = |n: &&String| !settled.iter().any(|s| s.0 == **n);
+            let asked: Vec<String> = ev.fill.iter().filter(unsettled).cloned().collect();
+            let lists = &self.lists;
+            let near = near_listed(self.cat, a, &asked, &ev.sent, &o.line, lists, &known);
+            let mut offered = std::collections::BTreeMap::new();
+            for (name, (found, one)) in near {
+                match one {
+                    Some(value) => settled.push((name, value)),
+                    None => {
+                        offered.insert(name, found);
+                    }
+                }
+            }
+            for (asked, (to, value)) in &settled {
+                ev.fill.retain(|n| n != asked);
+                ev.sent.insert(to.clone(), value.clone());
+            }
+            self.form.set_near(offered, !settled.is_empty());
+        }
         let call = Call {
             action: o.action.clone(),
             args: ev.sent,
         };
-        if let Some(a) = self.cat.action(&o.action) {
-            self.form.set_suggested(suggestions(a, &ev.fill, &o.line));
-        }
         let screen = self.form.begin(call, ev.fill, ev.which, multi, now);
         self.form.set_bad(self.rounds);
         let mut r = self.after_form(screen, multi, false);
@@ -1599,7 +1654,9 @@ impl<'a> Dialogue<'a> {
             let listed = carry_listed(a, &mut o.proposed, &ev.fill, &o.line, &self.lists);
             // nor is a new name or another value the request states by its shape
             let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
-            if carry_stated(a, &mut o.proposed, &ev.fill, &o.line, &known) || listed {
+            // nor is the text a search looks for, said after "about" or "for" or in quotes
+            let searched = carry_search(a, &mut o.proposed, &ev.fill, &o.line);
+            if carry_stated(a, &mut o.proposed, &ev.fill, &o.line, &known) || listed || searched {
                 ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
             }
             return self.proceed(&o, ev, multi, o.line_no, now);

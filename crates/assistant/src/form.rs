@@ -974,7 +974,7 @@ impl<'a> Form<'a> {
                 return Ok(View::Pages(*to, (to + self.page).min(all.len())));
             }
         }
-        let found = crate::lists::matching(all, &[t.to_lowercase()]);
+        let found = crate::lists::matching(all, &[(t.to_lowercase(), false)]);
         if t.is_empty() || found.is_empty() {
             return Err(reject("reason_not_listed"));
         }

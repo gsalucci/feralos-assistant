@@ -33,25 +33,23 @@ impl SystemLists for StaticLists {
 }
 
 /// The entries these lowercase words point at: the entries named exactly by one of them when
-/// there are any, else the ones whose name holds one of the words, a name that begins with a
-/// word first, then the shorter name.
-pub fn matching(entries: &[ListEntry], words: &[String]) -> Vec<ListEntry> {
-    let has = |e: &&ListEntry, test: fn(&str, &str) -> bool| {
+/// there are any, else the ones whose name begins with a word or, for a word that is not marked
+/// "beginning only", holds it; a name that begins with a word first, then the shorter name.
+pub fn matching(entries: &[ListEntry], words: &[(String, bool)]) -> Vec<ListEntry> {
+    let has = |e: &&ListEntry, test: fn(&str, &str, bool) -> bool| {
         let name = e.name.to_lowercase();
-        words.iter().any(|w| !w.is_empty() && test(&name, w))
+        words
+            .iter()
+            .any(|(w, begins)| !w.is_empty() && test(&name, w, *begins))
     };
-    let exact: Vec<ListEntry> = entries
-        .iter()
-        .filter(|e| has(e, |n, w| n == w))
-        .cloned()
-        .collect();
+    let exact = entries.iter().filter(|e| has(e, |n, w, _| n == w));
+    let exact: Vec<ListEntry> = exact.cloned().collect();
     if !exact.is_empty() {
         return exact;
     }
-    let mut found: Vec<&ListEntry> = entries
-        .iter()
-        .filter(|e| has(e, |n, w| n.contains(w)))
-        .collect();
-    found.sort_by_key(|e| (!has(e, |n, w| n.starts_with(w)), e.name.chars().count()));
+    let begins = |n: &str, w: &str, _: bool| n.starts_with(w);
+    let holds = |n: &str, w: &str, begins: bool| n.starts_with(w) || (!begins && n.contains(w));
+    let mut found: Vec<&ListEntry> = entries.iter().filter(|e| has(e, holds)).collect();
+    found.sort_by_key(|e| (!has(e, begins), e.name.chars().count()));
     found.into_iter().cloned().collect()
 }

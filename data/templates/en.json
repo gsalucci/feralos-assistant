@@ -3368,6 +3368,9 @@
           "cues": [
             "contain",
             "contains",
+            "containing",
+            "about",
+            "mentioning",
             "search",
             "for",
             "matching"

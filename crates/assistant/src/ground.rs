@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::{ActionInfo, ArgInfo, Args, Catalog, Class, Kind, Valid};
@@ -154,12 +154,28 @@ fn ground_choice(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G
         return G::No;
     };
     let said = |i: usize| only(i).iter().any(|w| have.contains(w));
+    // a boot word turns "start" into the choice `enable` and "stop" into `disable`: the request
+    // is then about the start at boot, not about starting or stopping now
+    let at = |v: &str| choices.iter().position(|c| c.value == json!(v));
+    let boot = BOOT_WORDS.iter().any(|w| have.contains(*w));
+    if let (true, Some(enable), Some(disable)) = (boot, at("enable"), at("disable")) {
+        let off = said(disable) || at("stop").is_some_and(said);
+        return if me == if off { disable } else { enable } {
+            G::Yes(v.clone(), Vec::new())
+        } else {
+            G::No
+        };
+    }
     if said(me) && (0..choices.len()).all(|j| j == me || !said(j)) {
         G::Yes(v.clone(), Vec::new())
     } else {
         G::No
     }
 }
+
+/// Words that say "when the computer starts": with them, "start" asks for the choice `enable`
+/// and "stop" for the choice `disable`, where a fixed list has both ("make sshd start at boot").
+const BOOT_WORDS: &[&str] = &["boot", "startup", "automatically", "autostart"];
 
 const END_WORDS: &[&str] = &[
     "end", "last", "latest", "newest", "tail", "recent", "new", "bottom",
@@ -603,4 +619,214 @@ pub fn suggestions(
             )
         })
         .collect()
+}
+
+/// The words of a line as typed, without the punctuation around them.
+fn tokens(line: &str) -> Vec<&str> {
+    line.split_whitespace()
+        .map(|t| t.trim_matches(|c: char| ".,;:!?\"'()".contains(c)))
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+/// The lowercase words the texts of an action hold: its sentences, and the words that lead to,
+/// stand for and point at its arguments and their fixed values. None of them names an entry.
+fn own_words(action: &ActionInfo) -> BTreeSet<String> {
+    let mut texts: Vec<&str> = vec![&action.sentence];
+    texts.extend(action.verb_family.iter().map(String::as_str));
+    for x in &action.args {
+        texts.extend(x.cues.iter().map(String::as_str));
+        texts.extend(
+            [&x.lead, &x.noun, &x.unset]
+                .into_iter()
+                .flatten()
+                .map(String::as_str),
+        );
+        if let Kind::Choice(cs) = &x.kind {
+            texts.extend(cs.iter().map(|c| c.label.as_str()));
+            texts.extend(cs.iter().flat_map(|c| c.cues.iter().map(String::as_str)));
+        }
+    }
+    texts.into_iter().flat_map(plain_words).collect()
+}
+
+/// The lowercase words of these values: no word of the line that is one of them names
+/// something else.
+fn carried_words(sent: &Args) -> BTreeSet<String> {
+    let mut texts = Vec::new();
+    sent.values().for_each(|v| value_texts(v, &mut texts));
+    texts.iter().flat_map(|t| plain_words(t)).collect()
+}
+
+/// The list an asked argument reads (its own, or the one of its group), and the argument and
+/// value an entry of it is put in as: the name for the text member, the listed value otherwise.
+fn listed_slot<'a>(action: &'a ActionInfo, x: &'a ArgInfo) -> Option<(String, &'a ArgInfo, bool)> {
+    let members = || {
+        action
+            .args
+            .iter()
+            .filter(|y| y.name == x.name || x.one_of.contains(&y.name))
+    };
+    let key = members().find_map(|y| y.list.clone())?;
+    if members().any(|y| y.secret) {
+        return None;
+    }
+    match members().find(|y| y.kind == Kind::Text) {
+        Some(text) => Some((key, text, true)),
+        None if matches!(x.kind, Kind::Number { .. }) => Some((key, x, false)),
+        None => None,
+    }
+}
+
+fn slot_value(e: &ListEntry, by_name: bool) -> Value {
+    if by_name {
+        Value::String(e.name.clone())
+    } else {
+        e.value.clone()
+    }
+}
+
+/// A value of a list as an asked argument takes it: the argument that is filled and the value.
+pub type Settled = (String, Value);
+
+/// For each asked argument with a system list, the entries the words of the line point at
+/// without naming one whole: "cups" points at `cupsd` and `cups-browsed`. A word counts when it
+/// has three letters or more, is no stopword, no word of the action's own texts, no number and no
+/// word of a value that is sent; a word the templates know (`known`) points only at an entry that
+/// begins with it, any other also at one that holds it. Two asked arguments that read one list
+/// get nothing. The entries are ordered as `crate::lists::matching` orders them; with each
+/// asked argument goes the argument and value its one entry would be sent as.
+pub fn near_listed(
+    cat: &Catalog,
+    action: &ActionInfo,
+    fill: &[String],
+    sent: &Args,
+    line: &str,
+    lists: &dyn SystemLists,
+    known: &dyn Fn(&str) -> bool,
+) -> std::collections::BTreeMap<String, (Vec<ListEntry>, Option<Settled>)> {
+    let (own, carried) = (own_words(action), carried_words(sent));
+    let words: Vec<(String, bool)> = tokens(line)
+        .into_iter()
+        .map(str::to_lowercase)
+        .filter(|w| w.chars().count() >= 3 && !w.chars().all(|c| c.is_ascii_digit()))
+        .filter(|w| !cat.stopwords.contains(w) && !own.contains(w) && !carried.contains(w))
+        .filter(|w| !w.contains(&crate::secret::HIDDEN.to_lowercase()))
+        .map(|w| {
+            let begins = known(&w);
+            (w, begins)
+        })
+        .collect();
+    let slots: Vec<(&ArgInfo, String, &ArgInfo, bool)> = fill
+        .iter()
+        .filter_map(|n| action.arg(n))
+        .filter_map(|x| listed_slot(action, x).map(|(key, to, by_name)| (x, key, to, by_name)))
+        .collect();
+    let mut out = std::collections::BTreeMap::new();
+    for (x, key, to, by_name) in &slots {
+        if words.is_empty() || slots.iter().filter(|s| s.1 == *key).count() != 1 {
+            continue;
+        }
+        let found = crate::lists::matching(&lists.entries(key).unwrap_or_default(), &words);
+        let one = match found.as_slice() {
+            [e] => Some((to.name.clone(), slot_value(e, *by_name))),
+            _ => None,
+        };
+        if !found.is_empty() {
+            out.insert(x.name.clone(), (found, one));
+        }
+    }
+    out
+}
+
+/// "my", "me", "mine": the user an action asks for is the person who is logged in.
+const SELF_WORDS: &[&str] = &["my", "me", "mine", "myself"];
+const USERS_LIST: &str = "list_users.users";
+
+/// The asked user argument and what it is filled with when the line says "my", "me" or "mine"
+/// and names nobody else: the login user of the conversation, as the user list of the system
+/// holds them. Nothing when the line holds a word that could be another name (one the templates
+/// do not know and no sent value carries), or when the list does not hold the login user.
+pub fn own_user(
+    action: &ActionInfo,
+    fill: &[String],
+    sent: &Args,
+    line: &str,
+    login: &str,
+    lists: &dyn SystemLists,
+    known: &dyn Fn(&str) -> bool,
+) -> Option<(String, Settled)> {
+    let words: Vec<String> = tokens(line).into_iter().map(str::to_lowercase).collect();
+    let carried = carried_words(sent);
+    let other = |w: &String| {
+        !known(w) && !carried.contains(w) && !w.chars().all(|c| c.is_ascii_digit()) && w != login
+    };
+    if !words.iter().any(|w| SELF_WORDS.contains(&w.as_str())) || words.iter().any(other) {
+        return None;
+    }
+    fill.iter().filter_map(|n| action.arg(n)).find_map(|x| {
+        let (key, to, by_name) = listed_slot(action, x).filter(|s| s.0 == USERS_LIST)?;
+        let entries = lists.entries(&key)?;
+        let e = entries.iter().find(|e| e.name == login)?;
+        Some((x.name.clone(), (to.name.clone(), slot_value(e, by_name))))
+    })
+}
+
+/// The words after which a searched text stands, and the words that end it.
+const SEARCH_CUES: &[&str] = &[
+    "about",
+    "for",
+    "containing",
+    "contains",
+    "matching",
+    "mentioning",
+];
+const SEARCH_ENDS: &[&str] = &["in", "on", "from", "of", "at", "inside", "within"];
+
+/// A pick of an action the model gave no value for: an asked free text that one of the words
+/// "about", "for", "containing", "contains", "matching", "mentioning" is a cue of (the text a
+/// search looks for) takes the quoted text of the line, or else the words after the last such cue
+/// word up to a word that leads to another value ("in", "from"), as if the model had emitted it,
+/// so that condition 3 can ground it (`evaluate` decides). So "what does the log say about
+/// sshd" does not ask which text to search for. Returns whether a value was put in.
+pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], line: &str) -> bool {
+    let toks = tokens(line);
+    let quoted = ['"', '\'', '`']
+        .iter()
+        .find_map(|q| {
+            let mut parts = line.split(*q);
+            parts.next()?;
+            parts.next().filter(|_| parts.next().is_some())
+        })
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let mut changed = false;
+    for x in fill.iter().filter_map(|n| action.arg(n)) {
+        let free = x.kind == Kind::Text && x.valid == Some(Valid::Free) && !x.secret;
+        let cue = |t: &&str| -> bool {
+            let w = t.to_lowercase();
+            SEARCH_CUES.contains(&w.as_str()) && x.cues.contains(&w)
+        };
+        if !free || x.multiline || proposed.get(&x.name).is_some_and(|v| !v.is_null()) {
+            continue;
+        }
+        let after = toks.iter().rposition(cue).map(|i| {
+            let rest = toks[i + 1..].iter();
+            let words: Vec<&str> = rest
+                .take_while(|t| !SEARCH_ENDS.contains(&t.to_lowercase().as_str()))
+                .copied()
+                .collect();
+            words.join(" ")
+        });
+        let Some(text) = quoted
+            .map(String::from)
+            .or(after)
+            .filter(|s| !s.is_empty() && !s.contains(crate::secret::HIDDEN))
+        else {
+            continue;
+        };
+        proposed.insert(x.name.clone(), Value::String(text));
+        changed = true;
+    }
+    changed
 }

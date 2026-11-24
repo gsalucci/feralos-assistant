@@ -300,6 +300,7 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         Params::default(),
     )?;
     d.set_ranker(ranker);
+    d.set_login_user(&user);
     let started = Instant::now();
     let mut hidden = false;
     loop {

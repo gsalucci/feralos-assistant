@@ -438,6 +438,31 @@ Every request ends in exactly one of five states. All of them are decided in cod
   change may be drawn from a copy of at most 30 seconds; its confirming event reads the list again and voids the
   record when the text differs. In the transcript "make sshd start at boot", pick, "Enable at boot", the service
   list was read three times; it is read once before the confirming event now.
+  *A value the request states in another form than the system has it is matched by code, in four cases, all in
+  `ground.rs`, none of them a change of the certainty conditions: they act after the action is settled.*
+  (a) *A word that points at listed names* (`near_listed`). For an asked argument with a system list, a word of the
+  request that is at least three letters long, no stopword, no word of the texts of the action, no number and no word
+  of a value already sent points at the entries whose name begins with it; a word no template knows also at the
+  entries whose name holds it ("cups": `cupsd` and `cups-browsed`). An entry named whole by a word stands alone.
+  Several entries are the short numbered choice of the question for that argument, the entry that begins with the
+  word first, then the shorter name, with the count of the list and the word `list` for all of it. One entry is put
+  into the action without a question, which is the one case where a listed value is neither said whole by the person
+  nor picked: a read with it runs, a change with it never runs directly, even when its action is on
+  `runs_unconfirmed`, and its confirmation shows the value.
+  (b) *"my", "me", "mine", "myself"* (`own_user`). The user an action asks for is the login user of the conversation
+  when the line says one of these words, the user list of the system holds that login name, and the line holds no
+  word that could be another name (a word no template knows that no sent value carries). The value is put in as in
+  (a), so the confirmation shows the resolved name: "Set a new password for the user ‹skea999›". Otherwise the user
+  is asked for, and the question shows the login names with their numbers, never numbered by their place.
+  (c) *The text a search looks for* (`carry_search`). An asked free text that has one of the cue words "about", "for",
+  "containing", "contains", "matching", "mentioning" takes the quoted text of the line, or the words after the last
+  such cue word up to "in", "on", "from", "of", "at", as if the model had emitted it; condition 3 then grounds it as
+  any value of the model. This holds after a pick and for a certain action whose model answer left the text out.
+  (d) *"at boot", "on startup", "automatically"* (`ground_choice`). In a fixed list that has the values `enable` and
+  `disable`, a line with one of the words "boot", "startup", "automatically", "autostart" grounds `disable` when it
+  also holds a cue word of `stop` or `disable`, else `enable`, and no other value of the list: "make sshd start at
+  boot" is "Enable at boot", and the proposed value `start` for it is not grounded and is asked. The training set has
+  examples for these phrasings; whether the trained model answers `enable` for them was not measured here.
 - **What runs without the person confirming the rendered action.** Reads run directly: a read that is certain runs
   at once, with the sentence of what was understood shown with the result, and is not confirmed (owner decision,
   2026-11-24), except a read on the list of reads confirmed anyway ("Settings", "What a read is"). Under
