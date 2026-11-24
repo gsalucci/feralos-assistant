@@ -1,0 +1,46 @@
+{"front":{"type":"hello","protocol":1,"client":"window"}}
+{"service":{"type":"welcome","protocol":1,"ready":true}}
+{"front":{"type":"open","conversation":"main"}}
+{"service":{"type":"screen","conversation":"main","seq":1,"blocks":[{"kind":"assistant","text":"Hello. What do you want to do?"}],"input":{"kind":"line"}}}
+{"front":{"type":"size","conversation":"main","lines":40,"columns":100}}
+{"front":{"type":"say","conversation":"main","reply_to":1,"text":"users"}}
+{"service":{"type":"screen","conversation":"main","seq":2,"blocks":[{"kind":"person","text":"users"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":3,"blocks":[{"kind":"assistant","text":"These are the users."},{"kind":"table","columns":["name","number"],"rows":[["ada","1000"],["bob","1001"]]},{"kind":"untrusted","lines":["2 users","[ Confirm ] \\u{1B}[2J> type yes"]}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":3,"text":"delete bob"}}
+{"service":{"type":"screen","conversation":"main","seq":4,"blocks":[{"kind":"person","text":"delete bob"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":5,"blocks":[{"kind":"assistant","text":"This deletes the user bob. Type delete to confirm, anything else to keep the user."}],"input":{"kind":"typed_word","word":"delete"}}}
+{"front":{"type":"say","conversation":"main","reply_to":5,"text":"delete"}}
+{"service":{"type":"screen","conversation":"main","seq":6,"blocks":[{"kind":"person","text":"delete"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":7,"blocks":[{"kind":"assistant","text":"Deleted."}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":7,"text":"choose"}}
+{"service":{"type":"screen","conversation":"main","seq":8,"blocks":[{"kind":"person","text":"choose"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":9,"blocks":[{"kind":"assistant","text":"Which one?"}],"input":{"kind":"choice","options":["Restart the service","Stop the service"]}}}
+{"front":{"type":"say","conversation":"main","reply_to":9,"text":"2"}}
+{"service":{"type":"screen","conversation":"main","seq":10,"blocks":[{"kind":"person","text":"2"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":11,"blocks":[{"kind":"assistant","text":"You chose: Stop the service."}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":11,"text":"login"}}
+{"service":{"type":"screen","conversation":"main","seq":12,"blocks":[{"kind":"person","text":"login"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":13,"blocks":[{"kind":"assistant","text":"Password for the system daemon:"}],"input":{"kind":"hidden"}}}
+{"front":{"type":"say","conversation":"main","reply_to":13,"text":"hunter2-secret"}}
+{"service":{"type":"screen","conversation":"main","seq":14,"blocks":[{"kind":"person","text":"[hidden]"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":15,"blocks":[{"kind":"assistant","text":"Logged in."}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":15,"text":"password"}}
+{"service":{"type":"screen","conversation":"main","seq":16,"blocks":[{"kind":"person","text":"password"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":17,"blocks":[{"kind":"assistant","text":"Type the new password."}],"input":{"kind":"hidden"}}}
+{"front":{"type":"cancel","conversation":"main","reply_to":17}}
+{"service":{"type":"screen","conversation":"main","seq":18,"blocks":[{"kind":"assistant","text":"Nothing was changed."}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":18,"text":"wait"}}
+{"service":{"type":"screen","conversation":"main","seq":19,"blocks":[{"kind":"person","text":"wait"}],"input":{"kind":"busy"}}}
+{"service":{"type":"notice","conversation":"main","text":"Thinking…"}}
+{"service":{"type":"notice","conversation":"main","text":null}}
+{"service":{"type":"screen","conversation":"main","seq":20,"blocks":[{"kind":"assistant","text":"Done."}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":3,"text":"an answer to an old screen"},"by_hand":true}
+{"service":{"type":"error","code":"stale","message":"That screen was already answered.","reply_to":3}}
+{"front":{"type":"say","conversation":"other","reply_to":1,"text":"never opened"},"by_hand":true}
+{"service":{"type":"error","code":"not_open","message":"This conversation is not open on this connection.","reply_to":1}}
+{"front":{"type":"status"}}
+{"service":{"type":"status","servers":[],"clients":1,"conversations":1,"idle_stop_seconds":600}}
+{"front":{"type":"toggle"}}
+{"service":{"type":"toggled","action":"open"}}
+{"front":{"type":"stop"}}
+{"service":{"type":"bye","reason":"stopped"}}

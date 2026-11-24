@@ -1,0 +1,128 @@
+//! `assistant start`, `status` and `stop` as a person runs them: the built program, a runtime
+//! folder of its own, no model servers. The scenario with the real model servers runs in a
+//! FeralOS container (`docs/designs/launcher-and-windows.md`, "Acceptance").
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use assistant_proto::{Client, ClientKind, Event, Input, Request, Typed, MAIN};
+
+const SECRET: &str = "hunter2-secret";
+const SOCKET: &str = "run/s.sock";
+
+fn assistant(home: &Path, args: &[&str]) -> (i32, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_assistant"))
+        .args(args)
+        // a relative socket path: the folder of a test can be deeper than a socket path is long
+        .args(["--socket", SOCKET])
+        .current_dir(home)
+        .env("XDG_STATE_HOME", home.join("state"))
+        .output()
+        .unwrap();
+    let text =
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    (out.status.code().unwrap_or(-1), text)
+}
+
+/// Stops the service of the test whatever the test does.
+struct Stopped(PathBuf);
+
+impl Drop for Stopped {
+    fn drop(&mut self) {
+        assistant(&self.0, &["stop"]);
+    }
+}
+
+#[test]
+fn start_status_and_stop_and_the_log_never_holds_what_was_typed() {
+    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("launch");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("run")).unwrap();
+    let guard = Stopped(home.clone());
+    assert_eq!(
+        assistant(&home, &["status"]),
+        (3, "The assistant is not running.\n".into())
+    );
+    assert_eq!(
+        assistant(&home, &["stop"]),
+        (0, "The assistant is not running.\n".into())
+    );
+    let started = assistant(
+        &home,
+        &["start", "--no-model-servers", "--idle-seconds", "0"],
+    );
+    assert_eq!(started, (0, "The assistant is running.\n".into()));
+    let again = assistant(&home, &["start", "--no-model-servers"]);
+    assert_eq!(again, (0, "The assistant was already running.\n".into()));
+
+    // a conversation with a hidden value, as a window has it
+    let socket = home.join(SOCKET);
+    let mut window = Client::connect(&socket, ClientKind::Window).unwrap();
+    let conversation = MAIN.to_string();
+    window.send(&Request::Open { conversation }).unwrap();
+    for line in [
+        "login",
+        SECRET,
+        "password",
+        SECRET,
+        "a line that is no JSON at all",
+    ] {
+        let seq = loop {
+            match window.event().unwrap().expect("open") {
+                Event::Screen(s) if s.input != Input::Busy => break s.seq,
+                _ => {}
+            }
+        };
+        let text = Typed(line.to_string());
+        window
+            .send(&Request::Say {
+                conversation: MAIN.into(),
+                reply_to: seq,
+                text,
+            })
+            .unwrap();
+    }
+    // a line that is no message, with the value in it: refused, and its content is not repeated
+    use std::io::Write;
+    let mut raw = window.sender().unwrap();
+    writeln!(raw, "{{\"type\":\"say\",\"text\":\"{SECRET}\"").unwrap();
+    let refused = loop {
+        if let Event::Error { message, .. } = window.event().unwrap().expect("open") {
+            break message;
+        }
+    };
+    assert!(!refused.contains(SECRET), "{refused}");
+
+    let (code, status) = assistant(&home, &["status"]);
+    assert_eq!(code, 0);
+    assert!(
+        status.contains("front ends connected: 1, conversations: 1"),
+        "{status}"
+    );
+    assert!(
+        status.contains("it runs until `assistant stop`"),
+        "{status}"
+    );
+
+    assert_eq!(
+        assistant(&home, &["stop"]),
+        (0, "The assistant is stopped.\n".into())
+    );
+    // the window is told, and then its connection is closed
+    let reason = assistant_proto::ByeReason::Stopped;
+    let mut last = None;
+    while let Some(event) = window.event().unwrap() {
+        last = Some(event);
+    }
+    assert_eq!(last, Some(Event::Bye { reason }));
+    assert!(!socket.exists(), "the socket is removed with the service");
+    assert_eq!(assistant(&home, &["status"]).0, 3);
+    let log = std::fs::read_to_string(home.join("state/feralos-assistant/service.log")).unwrap();
+    assert!(
+        log.contains("service: starts on") && log.contains("service: ends (Stopped)"),
+        "{log}"
+    );
+    assert!(!log.contains(SECRET), "{log}");
+    drop(guard);
+    let _ = std::fs::remove_dir_all(&home);
+}

@@ -8,8 +8,10 @@ LIMIT=1500m
 CACHE_RAM_MIB=128 # prompt cache cap of the memory run: 128 MiB holds about two cached prompts
 MEMORY_CASES=60
 # The fixed server settings of the plan ("Fixed inputs"); the container adds --cpuset-cpus 0-3.
-SERVER_ARGS=(-t 4 -c 4096 --parallel 1 --load-mode none --cache-type-k f16 --cache-type-v f16
-  --jinja --chat-template-kwargs '{"enable_thinking":false}' --host 0.0.0.0 --port 8080)
+# The model flags are data/model-servers/chat.args, one argument per line: the file the product
+# (`assistant serve`, crates/assistant/src/supervise.rs) starts its own server with.
+mapfile -t CHAT_ARGS < "$ROOT/data/model-servers/chat.args"
+SERVER_ARGS=(-t 4 "${CHAT_ARGS[@]}" --host 0.0.0.0 --port 8080)
 SETTINGS="llama-server ${SERVER_ARGS[*]}; cpuset 0-3; image $IMAGE"
 SERVER_EXTRA=() # per-start llama-server flags after the fixed ones (row.sh: the capped prompt cache)
 NAME=""

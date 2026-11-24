@@ -1,0 +1,345 @@
+//! `assistant start`, `stop`, `status`, and `serve` (the service itself, which `start` runs in the
+//! background). `docs/designs/launcher-and-windows.md`, "The single command".
+//!
+//! `start` returns when the service takes connections and both model servers answered their
+//! health check, or says why not. It waits on what the service tells it (a line on a pipe, then
+//! the protocol's `progress` events), never on a clock.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use assistant_proto::{Client, ClientKind, Event, Request, ServerState};
+
+use crate::serve::{bind, default_socket, run, Config, Factory};
+use crate::supervise::{health_probe, llama_server, threads, CHAT_ARGS, EMBEDDING_ARGS};
+
+pub const USAGE: &str = "assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --no-model-servers     start no model server (for tests of the service)";
+
+/// The system's models, and the name each has there.
+pub const SYSTEM_MODELS: &str = "/usr/share/feralos-assistant/models";
+pub const CHAT_MODEL: &str = "chat.gguf";
+pub const EMBEDDING_MODEL: &str = "embedding.gguf";
+/// Measured: both servers are up in 2 to 5 seconds and hold 1.2 GiB together, so the service
+/// outlives its front ends and lets go of the memory after ten quiet minutes.
+pub const IDLE_SECONDS: u64 = 600;
+/// What the service writes on its standard output once it takes connections.
+const LISTENING: &str = "listening";
+
+struct Options {
+    socket: PathBuf,
+    idle_seconds: u64,
+    models: Option<PathBuf>,
+    llama_server: PathBuf,
+    model_servers: bool,
+}
+
+fn options(args: &[String]) -> Result<Options, String> {
+    let mut o = Options {
+        socket: PathBuf::new(),
+        idle_seconds: IDLE_SECONDS,
+        models: std::env::var_os("FERALOS_ASSISTANT_MODELS").map(PathBuf::from),
+        llama_server: PathBuf::from("llama-server"),
+        model_servers: true,
+    };
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = || {
+            it.next()
+                .cloned()
+                .ok_or_else(|| format!("{a} needs a value"))
+        };
+        match a.as_str() {
+            "--socket" => o.socket = PathBuf::from(value()?),
+            "--models" => o.models = Some(PathBuf::from(value()?)),
+            "--llama-server" => o.llama_server = PathBuf::from(value()?),
+            "--idle-seconds" => {
+                o.idle_seconds = value()?
+                    .parse()
+                    .map_err(|_| "--idle-seconds: a whole number of seconds")?
+            }
+            "--no-model-servers" => o.model_servers = false,
+            other => return Err(format!("unknown option {other}\nusage: {USAGE}")),
+        }
+    }
+    if o.socket.as_os_str().is_empty() {
+        o.socket = default_socket()?;
+    }
+    Ok(o)
+}
+
+/// The folders a model is looked for in, the first that has it wins: the one named on the
+/// command line or in `FERALOS_ASSISTANT_MODELS`, the user's own, the system's.
+fn model_folders(named: Option<&Path>, data_home: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = named.map(Path::to_path_buf).into_iter().collect();
+    folders.extend(data_home.map(|d| d.join("feralos-assistant").join("models")));
+    folders.push(PathBuf::from(SYSTEM_MODELS));
+    folders
+}
+
+fn data_home() -> Option<PathBuf> {
+    std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))
+}
+
+fn find_model(folders: &[PathBuf], name: &str) -> Result<PathBuf, String> {
+    folders
+        .iter()
+        .map(|f| f.join(name))
+        .find(|p| p.is_file())
+        .ok_or_else(|| {
+            let looked: Vec<String> = folders.iter().map(|f| f.display().to_string()).collect();
+            format!("the model file {name} is in none of: {}", looked.join(", "))
+        })
+}
+
+/// A port of the loopback that is free now.
+/// shortcut: the port is let go before the server takes it, so another program can take it in
+/// between (the server then fails to start and says so). Upgrade with the move to a socket file
+/// (`--host <path>.sock`), which also closes the servers to the other users of the machine.
+fn free_port() -> Result<u16, String> {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .and_then(|l| l.local_addr())
+        .map(|a| a.port())
+        .map_err(|e| format!("no free port on the loopback: {e}"))
+}
+
+fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
+    let o = options(args)?;
+    let mut servers = Vec::new();
+    if o.model_servers {
+        let folders = model_folders(o.models.as_deref(), data_home());
+        let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+        for (name, file, shared) in [
+            ("chat", CHAT_MODEL, CHAT_ARGS),
+            ("embedding", EMBEDDING_MODEL, EMBEDDING_ARGS),
+        ] {
+            let (model, port) = (find_model(&folders, file)?, free_port()?);
+            let spec = llama_server(
+                name,
+                &o.llama_server,
+                &model,
+                shared,
+                threads(&cpuinfo),
+                port,
+            );
+            servers.push((spec, health_probe(port)));
+        }
+    }
+    let (listener, _lock) = bind(&o.socket)?;
+    let config = Config {
+        idle: (o.idle_seconds > 0).then(|| Duration::from_secs(o.idle_seconds)),
+        servers,
+        factory,
+    };
+    eprintln!("service: starts on {}", o.socket.display());
+    run(listener, config, |_| {
+        // tells `assistant start` that connections are taken; nothing else is ever written here
+        let mut out = std::io::stdout();
+        let _ = writeln!(out, "{LISTENING}").and_then(|()| out.flush());
+    });
+    let _ = std::fs::remove_file(&o.socket);
+    Ok(0)
+}
+
+fn log_file() -> Result<std::fs::File, String> {
+    let dir = std::env::var_os("XDG_STATE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))
+        .ok_or("neither XDG_STATE_HOME nor HOME is set: no place for the service's log")?
+        .join("feralos-assistant");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join("service.log");
+    // one start, one log: the file never grows over the runs
+    std::fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Follows the service's `progress` until the model servers are ready; `say` gets each line.
+fn await_ready(client: &mut Client, mut say: impl FnMut(&str)) -> Result<(), String> {
+    let mut ready = client.ready;
+    while !ready {
+        match client.event()? {
+            Some(Event::Progress { text, ready: now }) => {
+                say(&text);
+                ready = now;
+            }
+            Some(Event::Error { message, .. }) => return Err(message),
+            Some(_) => {}
+            None => return Err("the service ended while the model servers were starting".into()),
+        }
+    }
+    Ok(())
+}
+
+/// Connects to the service of `args`, starting it first when none runs. The returned client's
+/// service has both model servers ready.
+pub fn connect_or_start(
+    args: &[String],
+    kind: ClientKind,
+    say: impl FnMut(&str),
+) -> Result<(Client, bool), String> {
+    let o = options(args)?;
+    if let Ok(mut client) = Client::connect(&o.socket, kind) {
+        await_ready(&mut client, say)?;
+        return Ok((client, false));
+    }
+    let program = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut service = Command::new(program)
+        .arg("serve")
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(log_file()?)
+        // a group of its own: the interrupt key of this terminal does not reach the service
+        .process_group(0)
+        .spawn()
+        .map_err(|e| format!("the service could not be started: {e}"))?;
+    let mut line = String::new();
+    let out = service.stdout.take().ok_or("no pipe from the service")?;
+    let _ = BufReader::new(out).read_line(&mut line);
+    if line.trim() != LISTENING {
+        let _ = service.wait();
+        return Err(
+            "the service did not start; its reason is in ~/.local/state/feralos-assistant/service.log"
+                .into(),
+        );
+    }
+    let mut client = Client::connect(&o.socket, kind)?;
+    await_ready(&mut client, say)?;
+    Ok((client, true))
+}
+
+fn start(args: &[String]) -> Result<i32, String> {
+    let (_, started) = connect_or_start(args, ClientKind::Control, |text| println!("{text}"))?;
+    println!(
+        "{}",
+        if started {
+            "The assistant is running."
+        } else {
+            "The assistant was already running."
+        }
+    );
+    Ok(0)
+}
+
+fn stop(args: &[String]) -> Result<i32, String> {
+    let o = options(args)?;
+    let Ok(mut client) = Client::connect(&o.socket, ClientKind::Control) else {
+        println!("The assistant is not running.");
+        return Ok(0);
+    };
+    client.send(&Request::Stop)?;
+    // the service closes the connection once the model servers are gone
+    while client.event().is_ok_and(|e| e.is_some()) {}
+    println!("The assistant is stopped.");
+    Ok(0)
+}
+
+fn status(args: &[String]) -> Result<i32, String> {
+    let o = options(args)?;
+    let Ok(mut client) = Client::connect(&o.socket, ClientKind::Control) else {
+        println!("The assistant is not running.");
+        return Ok(3);
+    };
+    client.send(&Request::Status)?;
+    let status = loop {
+        match client.event()? {
+            Some(Event::Status(status)) => break status,
+            Some(_) => {}
+            None => return Err("the service ended before it answered".into()),
+        }
+    };
+    println!("The assistant is running.");
+    for s in &status.servers {
+        let state = match s.state {
+            ServerState::Starting => "starting",
+            ServerState::Ready => "ready",
+            ServerState::Restarting => "starting again",
+            ServerState::Failed => "stopped after two failures",
+            ServerState::Stopped => "stopped",
+        };
+        let memory = s
+            .memory_kib
+            .map_or_else(String::new, |k| format!(", {} MiB of memory", k / 1024));
+        println!("  {} model: {} ({state}{memory})", s.name, s.model);
+    }
+    // this command is one of the front ends counted
+    println!(
+        "  front ends connected: {}, conversations: {}",
+        status.clients.saturating_sub(1),
+        status.conversations
+    );
+    match status.idle_stop_seconds {
+        0 => println!("  it runs until `assistant stop`"),
+        n => println!("  it stops by itself after {n} seconds without a message"),
+    }
+    Ok(0)
+}
+
+/// The subcommands of this file; `None` for any other first word. `engine` makes the
+/// conversations of `serve`.
+pub fn run_command(args: &[String], engine: Factory) -> Option<i32> {
+    let rest = args.get(1..).unwrap_or_default();
+    let done = match args.first().map(String::as_str)? {
+        "start" => start(rest),
+        "stop" => stop(rest),
+        "status" => status(rest),
+        "serve" => serve(rest, engine),
+        _ => return None,
+    };
+    Some(done.unwrap_or_else(|e| {
+        eprintln!("{e}");
+        2
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_is_taken_from_the_named_folder_then_the_users_then_the_systems() {
+        let folders = model_folders(
+            Some(Path::new("/named")),
+            Some(PathBuf::from("/home/ada/.local/share")),
+        );
+        let shown: Vec<String> = folders.iter().map(|f| f.display().to_string()).collect();
+        assert_eq!(
+            shown,
+            [
+                "/named",
+                "/home/ada/.local/share/feralos-assistant/models",
+                SYSTEM_MODELS
+            ]
+        );
+        let missing = find_model(&folders, CHAT_MODEL).unwrap_err();
+        assert!(
+            missing.contains("chat.gguf") && missing.contains("/named"),
+            "{missing}"
+        );
+    }
+
+    #[test]
+    fn the_options_are_read_and_an_unknown_one_is_refused() {
+        let args = |a: &[&str]| a.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        let o = options(&args(&[
+            "--socket",
+            "/run/x.sock",
+            "--idle-seconds",
+            "0",
+            "--no-model-servers",
+        ]))
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            (o.socket, o.idle_seconds, o.model_servers),
+            (PathBuf::from("/run/x.sock"), 0, false)
+        );
+        assert!(options(&args(&["--socket", "/x", "--idle-seconds", "soon"])).is_err());
+        assert!(options(&args(&["--socket", "/x", "--forever"])).is_err());
+    }
+}

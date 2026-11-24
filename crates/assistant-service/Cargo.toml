@@ -1,0 +1,22 @@
+[package]
+name = "assistant-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The assistant's session service: the socket, the conversations behind a trait, the model servers"
+
+# Apart from the crate `assistant` on purpose: every source file there is part of the program hash
+# the measured lists are tied to (`unconf.rs`), and nothing here can change what the dialogue says.
+
+[dependencies]
+assistant-proto.workspace = true
+# The user of the process at the other end of the service's socket, asked of the kernel (unsafe code is forbidden here).
+rustix = { version = "1", features = ["net", "process"] }
+# Blocking client, plain http only: the health address of a model server on the loopback.
+ureq = { version = "3", default-features = false }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,8 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/toolgen", "crates/evalrun", "crates/assistant"]
+members = ["crates/toolgen", "crates/evalrun", "crates/assistant", "crates/assistant-proto", "crates/assistant-service"]
 # ursine is a git submodule with its own workspace; only its api crate is used, by path.
-exclude = ["vendor"]
+# assistant-window carries the window toolkit and is its own workspace, so this build stays fast.
+exclude = ["vendor", "crates/assistant-window"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +13,8 @@ license = "ISC"
 [workspace.dependencies]
 ursine-api = { path = "vendor/ursine/src/ursine-api" }
 toolgen = { path = "crates/toolgen" }
+assistant-proto = { path = "crates/assistant-proto" }
+assistant-service = { path = "crates/assistant-service" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

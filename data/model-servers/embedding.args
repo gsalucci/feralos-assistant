@@ -1,0 +1,9 @@
+-c
+4096
+-b
+4096
+-ub
+4096
+--parallel
+1
+--embedding

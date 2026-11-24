@@ -104,6 +104,12 @@ fn form(cat: &Catalog, args: &[String]) -> Result<i32, String> {
 }
 
 pub fn run(args: Vec<String>) -> i32 {
+    // The service and its commands (crate `assistant-service`) need no templates. The engine handed
+    // in is the stand-in, until the dialogue is put behind the service (the plan's step 6).
+    let engine = assistant_service::serve::FakeEngine::factory();
+    if let Some(code) = assistant_service::launch::run_command(&args, engine) {
+        return code;
+    }
     let cat = match Catalog::builtin() {
         Ok(c) => c,
         Err(problems) => {
@@ -146,7 +152,7 @@ pub fn run(args: Vec<String>) -> i32 {
             }
         },
         _ => {
-            eprintln!("{USAGE}");
+            eprintln!("{USAGE}\n       {}", assistant_service::launch::USAGE);
             2
         }
     }

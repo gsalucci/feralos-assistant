@@ -1,0 +1,813 @@
+//! The session service: one process per desktop user that owns the conversations and the model
+//! servers, and speaks the line protocol (`assistant-proto`) to the front ends on a socket of the
+//! user. `docs/designs/launcher-and-windows.md`, "The service".
+//!
+//! One thread owns all state and handles one message at a time: a connection, a request, the end
+//! of a connection, what an engine said, what happened to a model server, the idle time passing.
+//! Nothing here reads a clock; the idle time is the one wait with a limit, and it is given from
+//! outside (`Config::idle`), so no test waits on time.
+//!
+//! What a person typed is never written to the log: requests are logged by their kind only, and
+//! `assistant_proto::Typed` prints no content.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::BufReader;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
+use std::time::Duration;
+
+use assistant_proto::{
+    read_line, write_line, Block, ByeReason, ClientKind, ErrorCode, Event, Input, Request, Screen,
+    Server, ServerState, Status, ToggleAction, HIDDEN_SHOWN, PROTOCOL,
+};
+
+use crate::supervise::{supervise, Change, Probe, Spec, Supervised};
+
+/// Blocks of a conversation kept for a front end that attaches later.
+const TRANSCRIPT_BLOCKS: usize = 400;
+/// A front end that takes no bytes for this long is dropped, so it cannot hold the service.
+const WRITE_LIMIT: Duration = Duration::from_secs(5);
+
+// ---------------------------------------------------------------------------------------------
+// The conversation behind a trait
+
+/// What a conversation shows after a message, and what it then waits for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    pub blocks: Vec<Block>,
+    pub input: Input,
+}
+
+/// The dialogue as the service drives it. An engine lives on a thread of its own and need not be
+/// `Send`: the real one (`dialogue::Dialogue`) is not.
+pub trait Engine {
+    /// The first screen of a new conversation.
+    fn opening(&mut self) -> Turn;
+    /// A message as the conversation shows it back to the person (redacted).
+    fn shown(&self, text: &str) -> String;
+    /// `now`: seconds since the conversation began.
+    fn message(&mut self, text: &str, now: u64) -> Turn;
+    /// The person dropped what was asked.
+    fn cancel(&mut self, now: u64) -> Turn;
+    fn set_screen(&mut self, _lines: u32, _columns: u32) {}
+}
+
+enum ToEngine {
+    Say { text: String, hidden: bool },
+    Cancel,
+    Size(u32, u32),
+}
+
+enum FromEngine {
+    Echo(String),
+    Ask(String),
+    Notice(Option<String>),
+    Turn(Turn),
+    Broken(String),
+}
+
+/// What an engine may ask of the front ends in the middle of a message.
+#[derive(Clone)]
+pub struct Host {
+    conversation: String,
+    service: Sender<Msg>,
+    answers: Rc<Receiver<ToEngine>>,
+}
+
+impl Host {
+    fn tell(&self, what: FromEngine) {
+        let _ = self
+            .service
+            .send(Msg::Engine(self.conversation.clone(), what));
+    }
+
+    /// Ask for a value that is typed hidden (the login password). `None`: none was given.
+    pub fn hidden(&self, prompt: &str) -> Option<String> {
+        self.tell(FromEngine::Ask(prompt.to_string()));
+        loop {
+            match self.answers.recv() {
+                Ok(ToEngine::Say { text, .. }) => return Some(text),
+                Ok(ToEngine::Size(..)) => {}
+                Ok(ToEngine::Cancel) | Err(_) => return None,
+            }
+        }
+    }
+
+    /// Set (`Some`) or remove the waiting line of the conversation.
+    pub fn notice(&self, text: Option<&str>) {
+        self.tell(FromEngine::Notice(text.map(str::to_string)));
+    }
+}
+
+/// Makes the engine of a new conversation, on the conversation's own thread.
+pub type Factory = Arc<dyn Fn(Host) -> Result<Box<dyn Engine>, String> + Send + Sync>;
+
+fn engine_thread(factory: Factory, host: Host) {
+    let answers = host.answers.clone();
+    let service = host.clone();
+    let mut engine = match factory(host) {
+        Ok(engine) => engine,
+        Err(why) => return service.tell(FromEngine::Broken(why)),
+    };
+    service.tell(FromEngine::Turn(engine.opening()));
+    let began = std::time::Instant::now();
+    while let Ok(message) = answers.recv() {
+        let now = began.elapsed().as_secs();
+        match message {
+            ToEngine::Say { text, hidden } => {
+                if !hidden {
+                    service.tell(FromEngine::Echo(engine.shown(&text)));
+                }
+                service.tell(FromEngine::Turn(engine.message(&text, now)));
+            }
+            ToEngine::Cancel => service.tell(FromEngine::Turn(engine.cancel(now))),
+            ToEngine::Size(lines, columns) => engine.set_screen(lines, columns),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The stand-in engine
+
+/// The engine of this step: a few fixed answers that show every kind of screen. It stands where
+/// `dialogue::Dialogue` goes (the plan's step "the real conversation behind the service"), is
+/// what `tests/contract.jsonl` was recorded against, and touches nothing on the machine.
+pub struct FakeEngine {
+    host: Host,
+    waits_for: Option<&'static str>,
+}
+
+impl FakeEngine {
+    pub fn factory() -> Factory {
+        Arc::new(|host| {
+            Ok(Box::new(FakeEngine {
+                host,
+                waits_for: None,
+            }))
+        })
+    }
+}
+
+/// Without its control characters: enough for a stand-in. The real engine shows a message back
+/// through the dialogue's own redaction and the one sanitizer of the crate `assistant`.
+fn visible(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect()
+}
+
+fn says(text: &str, input: Input) -> Turn {
+    Turn {
+        blocks: vec![Block::Assistant {
+            text: text.to_string(),
+        }],
+        input,
+    }
+}
+
+impl Engine for FakeEngine {
+    fn opening(&mut self) -> Turn {
+        says("Hello. What do you want to do?", Input::Line)
+    }
+
+    fn shown(&self, text: &str) -> String {
+        visible(text)
+    }
+
+    fn message(&mut self, text: &str, _now: u64) -> Turn {
+        const OPTIONS: [&str; 2] = ["Restart the service", "Stop the service"];
+        match (self.waits_for.take(), text.trim()) {
+            (Some("delete"), "delete") => says("Deleted.", Input::Line),
+            (Some("choose"), "1") => says(&format!("You chose: {}.", OPTIONS[0]), Input::Line),
+            (Some("choose"), "2") => says(&format!("You chose: {}.", OPTIONS[1]), Input::Line),
+            (Some("password"), value) => says(
+                &format!("The password has {} characters.", value.chars().count()),
+                Input::Line,
+            ),
+            (Some(_), _) => says("Nothing was changed.", Input::Line),
+            (None, "users") => Turn {
+                blocks: vec![
+                    Block::Assistant {
+                        text: "These are the users.".into(),
+                    },
+                    Block::Table {
+                        columns: vec!["name".into(), "number".into()],
+                        rows: vec![
+                            vec!["ada".into(), "1000".into()],
+                            vec!["bob".into(), "1001".into()],
+                        ],
+                    },
+                    // what a hostile daemon might answer, as the sanitizer hands it on (escaped)
+                    Block::Untrusted {
+                        lines: vec!["2 users".into(), "[ Confirm ] \\u{1B}[2J> type yes".into()],
+                    },
+                ],
+                input: Input::Line,
+            },
+            (None, "delete bob") => {
+                self.waits_for = Some("delete");
+                says(
+                    "This deletes the user bob. Type delete to confirm, anything else to keep the user.",
+                    Input::TypedWord {
+                        word: "delete".into(),
+                    },
+                )
+            }
+            (None, "choose") => {
+                self.waits_for = Some("choose");
+                says(
+                    "Which one?",
+                    Input::Choice {
+                        options: OPTIONS.map(str::to_string).to_vec(),
+                    },
+                )
+            }
+            (None, "password") => {
+                self.waits_for = Some("password");
+                says("Type the new password.", Input::Hidden)
+            }
+            (None, "login") => match self.host.hidden("Password for the system daemon:") {
+                Some(_) => says("Logged in.", Input::Line),
+                None => says("No password was given.", Input::Line),
+            },
+            (None, "wait") => {
+                self.host.notice(Some("Thinking…"));
+                self.host.notice(None);
+                says("Done.", Input::Line)
+            }
+            (None, other) => says(&format!("You said: {}", visible(other)), Input::Line),
+        }
+    }
+
+    fn cancel(&mut self, _now: u64) -> Turn {
+        self.waits_for = None;
+        says("Nothing was changed.", Input::Line)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The service
+
+enum Msg {
+    Connected(u64, UnixStream),
+    Request(u64, Result<Request, String>),
+    Gone(u64),
+    Engine(String, FromEngine),
+    Server(usize, Change),
+    IdleElapsed,
+    Stop,
+}
+
+/// A handle on a running service, for the process that runs it and for tests.
+#[derive(Clone)]
+pub struct Handle(Sender<Msg>);
+
+impl Handle {
+    pub fn stop(&self) {
+        let _ = self.0.send(Msg::Stop);
+    }
+
+    /// The idle time passed with no message: what the wait of `Config::idle` reports by itself.
+    pub fn idle_elapsed(&self) {
+        let _ = self.0.send(Msg::IdleElapsed);
+    }
+}
+
+pub struct Config {
+    /// The service stops after this long without any message; `None` is never.
+    pub idle: Option<Duration>,
+    /// The model servers to run, each with the check of its health address.
+    pub servers: Vec<(Spec, Probe)>,
+    pub factory: Factory,
+}
+
+struct Client {
+    out: UnixStream,
+    kind: Option<ClientKind>,
+    /// Conversations asked for while the model servers were not ready.
+    wants: Vec<String>,
+}
+
+struct Conversation {
+    to_engine: Sender<ToEngine>,
+    seq: u64,
+    input: Input,
+    /// The service passed a line on and waits for the engine: nothing more is taken.
+    working: bool,
+    transcript: Vec<Block>,
+    notice: Option<String>,
+    attached: BTreeSet<u64>,
+}
+
+struct Running {
+    spec: Spec,
+    state: ServerState,
+    supervised: Supervised,
+}
+
+struct Service {
+    config_idle: Option<Duration>,
+    factory: Factory,
+    inbox: Sender<Msg>,
+    clients: BTreeMap<u64, Client>,
+    conversations: BTreeMap<String, Conversation>,
+    servers: Vec<Running>,
+}
+
+/// The folder and the socket of the service belong to the user alone; a second service on the
+/// same socket is refused. The returned lock file is held as long as the service runs.
+pub fn bind(socket: &Path) -> Result<(UnixListener, std::fs::File), String> {
+    let dir = socket.parent().ok_or("the socket path has no folder")?;
+    let said = |e: std::io::Error| format!("{}: {e}", dir.display());
+    if !dir.exists() {
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)
+            .map_err(said)?;
+    }
+    // fails for a folder of another user: no socket is ever made in one
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(said)?;
+    let lock = std::fs::File::create(dir.join("service.lock")).map_err(said)?;
+    if lock.try_lock().is_err() {
+        return Err("the assistant's service already runs".into());
+    }
+    // the lock is ours: a socket file left here belongs to a service that is gone
+    let _ = std::fs::remove_file(socket);
+    let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| format!("{}: {e}", socket.display()))?;
+    Ok((listener, lock))
+}
+
+/// Whether the process at the other end of `stream` runs as the user of this process. The
+/// kernel is asked; nothing the peer sends is believed.
+fn same_user(stream: &UnixStream) -> bool {
+    rustix::net::sockopt::socket_peercred(stream)
+        .is_ok_and(|peer| peer.uid == rustix::process::getuid())
+}
+
+fn accept_loop(listener: UnixListener, inbox: Sender<Msg>) {
+    for (id, stream) in (1u64..).zip(listener.incoming()) {
+        let Ok(stream) = stream else { continue };
+        if !same_user(&stream) {
+            eprintln!("service: a connection of another user was refused");
+            continue;
+        }
+        let _ = stream.set_write_timeout(Some(WRITE_LIMIT));
+        let Ok(reading) = stream.try_clone() else {
+            continue;
+        };
+        if inbox.send(Msg::Connected(id, stream)).is_err() {
+            return;
+        }
+        let inbox = inbox.clone();
+        std::thread::spawn(move || {
+            let mut input = BufReader::new(reading);
+            while let Ok(Some(request)) = read_line::<Request>(&mut input) {
+                if inbox.send(Msg::Request(id, request)).is_err() {
+                    return;
+                }
+            }
+            let _ = inbox.send(Msg::Gone(id));
+        });
+    }
+}
+
+impl Service {
+    fn send(&mut self, client: u64, event: &Event) {
+        let failed = self
+            .clients
+            .get_mut(&client)
+            .is_some_and(|c| write_line(&mut c.out, event).is_err());
+        if failed {
+            self.gone(client);
+        }
+    }
+
+    fn send_all(&mut self, clients: impl IntoIterator<Item = u64>, event: &Event) {
+        for client in clients {
+            self.send(client, event);
+        }
+    }
+
+    fn refuse(&mut self, client: u64, code: ErrorCode, message: &str, reply_to: Option<u64>) {
+        let message = message.to_string();
+        self.send(
+            client,
+            &Event::Error {
+                code,
+                message,
+                reply_to,
+            },
+        );
+    }
+
+    fn gone(&mut self, client: u64) {
+        if let Some(c) = self.clients.remove(&client) {
+            let _ = c.out.shutdown(std::net::Shutdown::Both);
+        }
+        for conversation in self.conversations.values_mut() {
+            conversation.attached.remove(&client);
+        }
+    }
+
+    fn ready(&self) -> bool {
+        self.servers.iter().all(|s| s.state == ServerState::Ready)
+    }
+
+    /// Adds a screen to the conversation and shows it to every front end attached.
+    fn screen(&mut self, name: &str, blocks: Vec<Block>, input: Input) {
+        let Some(c) = self.conversations.get_mut(name) else {
+            return;
+        };
+        c.seq += 1;
+        c.working = input == Input::Busy;
+        c.input = input.clone();
+        c.transcript.extend(blocks.iter().cloned());
+        let extra = c.transcript.len().saturating_sub(TRANSCRIPT_BLOCKS);
+        c.transcript.drain(..extra);
+        let event = Event::Screen(Screen {
+            conversation: name.to_string(),
+            seq: c.seq,
+            blocks,
+            input,
+        });
+        let attached: Vec<u64> = c.attached.iter().copied().collect();
+        self.send_all(attached, &event);
+    }
+
+    fn open(&mut self, client: u64, name: String) {
+        if !self.conversations.contains_key(&name) {
+            let (to_engine, answers) = std::sync::mpsc::channel();
+            let (factory, service, conversation) =
+                (self.factory.clone(), self.inbox.clone(), name.clone());
+            std::thread::spawn(move || {
+                let host = Host {
+                    conversation,
+                    service,
+                    answers: Rc::new(answers),
+                };
+                engine_thread(factory, host);
+            });
+            self.conversations.insert(
+                name.clone(),
+                Conversation {
+                    to_engine,
+                    seq: 0,
+                    input: Input::Busy,
+                    working: true,
+                    transcript: Vec::new(),
+                    notice: None,
+                    attached: BTreeSet::new(),
+                },
+            );
+        }
+        let c = self.conversations.get_mut(&name).expect("just made");
+        c.attached.insert(client);
+        let (seq, notice) = (c.seq, c.notice.clone());
+        // a conversation that showed nothing yet sends its first screen to everyone attached
+        if seq > 0 {
+            let event = Event::Screen(Screen {
+                conversation: name.clone(),
+                seq,
+                blocks: c.transcript.clone(),
+                input: c.input.clone(),
+            });
+            self.send(client, &event);
+        }
+        if notice.is_some() {
+            let conversation = name;
+            self.send(
+                client,
+                &Event::Notice {
+                    conversation,
+                    text: notice,
+                },
+            );
+        }
+    }
+
+    /// The conversation of a `say` or `cancel`, when the request may be passed on.
+    fn answering(&mut self, client: u64, name: &str, reply_to: u64) -> Option<&mut Conversation> {
+        let refusal = match self.conversations.get(name) {
+            Some(c) if c.attached.contains(&client) => {
+                if reply_to != c.seq {
+                    Some((ErrorCode::Stale, "That screen was already answered."))
+                } else if c.working || c.input == Input::Busy {
+                    Some((ErrorCode::Busy, "The assistant is still working."))
+                } else {
+                    None
+                }
+            }
+            _ => Some((
+                ErrorCode::NotOpen,
+                "This conversation is not open on this connection.",
+            )),
+        };
+        if let Some((code, message)) = refusal {
+            self.refuse(client, code, message, Some(reply_to));
+            return None;
+        }
+        self.conversations.get_mut(name)
+    }
+
+    fn status(&self) -> Status {
+        let servers = self
+            .servers
+            .iter()
+            .map(|s| {
+                let pid = s.supervised.pid();
+                let memory_kib = pid
+                    .and_then(|p| std::fs::read_to_string(format!("/proc/{p}/status")).ok())
+                    .and_then(|text| crate::supervise::resident_kib(&text));
+                Server {
+                    name: s.spec.name.clone(),
+                    state: s.state,
+                    model: s.spec.model.clone(),
+                    pid,
+                    memory_kib,
+                }
+            })
+            .collect();
+        Status {
+            servers,
+            clients: self.clients.len() as u32,
+            conversations: self.conversations.len() as u32,
+            idle_stop_seconds: self.config_idle.map_or(0, |d| d.as_secs()),
+        }
+    }
+
+    fn request(&mut self, client: u64, request: Request) -> Option<ByeReason> {
+        let greeted = self.clients.get(&client).is_some_and(|c| c.kind.is_some());
+        match request {
+            Request::Hello {
+                protocol,
+                client: kind,
+            } if !greeted && protocol == PROTOCOL => {
+                if let Some(c) = self.clients.get_mut(&client) {
+                    c.kind = Some(kind);
+                }
+                let ready = self.ready();
+                self.send(client, &Event::Welcome { protocol, ready });
+            }
+            _ if !greeted => {
+                let message = format!("This service speaks protocol {PROTOCOL}, after a greeting.");
+                self.refuse(client, ErrorCode::Protocol, &message, None);
+                self.gone(client);
+            }
+            Request::Hello { .. } => {
+                self.refuse(client, ErrorCode::UnknownMessage, "Already greeted.", None);
+            }
+            Request::Open { conversation } => {
+                if self.ready() {
+                    self.open(client, conversation);
+                } else if let Some(c) = self.clients.get_mut(&client) {
+                    c.wants.push(conversation);
+                }
+            }
+            Request::Say {
+                conversation,
+                reply_to,
+                text,
+            } => {
+                let c = self.answering(client, &conversation, reply_to)?;
+                let hidden = c.input == Input::Hidden;
+                c.working = true;
+                let _ = c.to_engine.send(ToEngine::Say {
+                    text: text.0,
+                    hidden,
+                });
+                if hidden {
+                    // the value went to the engine and to nothing else; this is all that shows
+                    let shown = Block::Person {
+                        text: HIDDEN_SHOWN.to_string(),
+                    };
+                    self.screen(&conversation, vec![shown], Input::Busy);
+                }
+            }
+            Request::Cancel {
+                conversation,
+                reply_to,
+            } => {
+                if let Some(c) = self.answering(client, &conversation, reply_to) {
+                    c.working = true;
+                    let _ = c.to_engine.send(ToEngine::Cancel);
+                }
+            }
+            Request::Size {
+                conversation,
+                lines,
+                columns,
+            } => {
+                if let Some(c) = self.conversations.get(&conversation) {
+                    let _ = c.to_engine.send(ToEngine::Size(lines, columns));
+                }
+            }
+            Request::Toggle => {
+                let floating: Vec<u64> = self
+                    .clients
+                    .iter()
+                    .filter(|(id, c)| **id != client && c.kind == Some(ClientKind::FloatingWindow))
+                    .map(|(id, _)| *id)
+                    .collect();
+                let action = if floating.is_empty() {
+                    ToggleAction::Open
+                } else {
+                    ToggleAction::Closed
+                };
+                self.send_all(floating, &Event::Close);
+                self.send(client, &Event::Toggled { action });
+            }
+            Request::Status => {
+                let status = self.status();
+                self.send(client, &Event::Status(status));
+            }
+            Request::Stop => return Some(ByeReason::Stopped),
+        }
+        None
+    }
+
+    fn engine(&mut self, name: String, what: FromEngine) {
+        match what {
+            FromEngine::Echo(text) => {
+                self.screen(&name, vec![Block::Person { text }], Input::Busy);
+            }
+            FromEngine::Ask(text) => {
+                self.screen(&name, vec![Block::Assistant { text }], Input::Hidden);
+            }
+            FromEngine::Turn(turn) => self.screen(&name, turn.blocks, turn.input),
+            FromEngine::Notice(text) => {
+                let Some(c) = self.conversations.get_mut(&name) else {
+                    return;
+                };
+                c.notice = text.clone();
+                let attached: Vec<u64> = c.attached.iter().copied().collect();
+                let conversation = name;
+                self.send_all(attached, &Event::Notice { conversation, text });
+            }
+            FromEngine::Broken(why) => {
+                eprintln!("service: a conversation could not be started: {why}");
+                let attached = self
+                    .conversations
+                    .remove(&name)
+                    .map(|c| c.attached)
+                    .unwrap_or_default();
+                for client in attached {
+                    self.refuse(client, ErrorCode::Engine, &why, None);
+                }
+            }
+        }
+    }
+
+    fn server(&mut self, index: usize, change: Change) {
+        let Some(server) = self.servers.get_mut(index) else {
+            return;
+        };
+        let what = match server.spec.name.as_str() {
+            "chat" => "language model",
+            "embedding" => "embedding model",
+            other => other,
+        }
+        .to_string();
+        eprintln!("service: {}: {change:?}", server.spec.name);
+        let everyone: Vec<u64> = self.clients.keys().copied().collect();
+        let (state, text) = match change {
+            Change::Starting => (ServerState::Starting, format!("Starting the {what}…")),
+            Change::Ready => (ServerState::Ready, format!("The {what} is ready.")),
+            Change::Restarting(_) => (
+                ServerState::Restarting,
+                format!("The {what} stopped and is starting again…"),
+            ),
+            Change::Stopped => (ServerState::Stopped, String::new()),
+            Change::Failed(_) => {
+                server.state = ServerState::Failed;
+                // the reason is in the service's log; the front ends get words of our own
+                let message = format!(
+                    "The {what} stopped twice and stays stopped. `assistant stop`, then `assistant`, starts it again."
+                );
+                for client in everyone {
+                    self.refuse(client, ErrorCode::ServerDown, &message, None);
+                }
+                return;
+            }
+        };
+        server.state = state;
+        if state == ServerState::Stopped {
+            return;
+        }
+        let ready = self.ready();
+        self.send_all(everyone.clone(), &Event::Progress { text, ready });
+        if ready {
+            for client in everyone {
+                let wants = self
+                    .clients
+                    .get_mut(&client)
+                    .map(|c| std::mem::take(&mut c.wants))
+                    .unwrap_or_default();
+                for conversation in wants {
+                    self.open(client, conversation);
+                }
+            }
+        }
+    }
+
+    fn end(mut self, reason: ByeReason) -> ByeReason {
+        let everyone: Vec<u64> = self.clients.keys().copied().collect();
+        self.send_all(everyone.clone(), &Event::Bye { reason });
+        everyone.into_iter().for_each(|c| self.gone(c));
+        // the engines end with their conversations; the servers are stopped and waited for
+        self.conversations.clear();
+        self.servers.iter_mut().for_each(|s| s.supervised.stop());
+        reason
+    }
+}
+
+/// Runs the service on `listener` until it is stopped or idle; returns why it ended. `started`
+/// receives the handle once the service takes connections.
+pub fn run(listener: UnixListener, config: Config, started: impl FnOnce(Handle)) -> ByeReason {
+    let (inbox, messages) = std::sync::mpsc::channel();
+    let mut service = Service {
+        config_idle: config.idle,
+        factory: config.factory,
+        inbox: inbox.clone(),
+        clients: BTreeMap::new(),
+        conversations: BTreeMap::new(),
+        servers: Vec::new(),
+    };
+    for (index, (spec, probe)) in config.servers.into_iter().enumerate() {
+        let report = inbox.clone();
+        let supervised = supervise(
+            spec.clone(),
+            probe,
+            Box::new(move |change| {
+                let _ = report.send(Msg::Server(index, change));
+            }),
+        );
+        service.servers.push(Running {
+            spec,
+            state: ServerState::Starting,
+            supervised,
+        });
+    }
+    let accepting = inbox.clone();
+    std::thread::spawn(move || accept_loop(listener, accepting));
+    started(Handle(inbox));
+    loop {
+        let message = match config.idle {
+            // shortcut: every message restarts the idle time, a `status` too. Upgrade to "the
+            // last line of a person" when something asks for the status on a timer.
+            Some(idle) => messages.recv_timeout(idle).unwrap_or(Msg::IdleElapsed),
+            None => messages.recv().unwrap_or(Msg::Stop),
+        };
+        let ended = match message {
+            Msg::Connected(id, out) => {
+                let (kind, wants) = (None, Vec::new());
+                service.clients.insert(id, Client { out, kind, wants });
+                None
+            }
+            Msg::Request(id, Ok(request)) => service.request(id, request),
+            Msg::Request(id, Err(why)) => {
+                service.refuse(id, ErrorCode::UnknownMessage, &why, None);
+                None
+            }
+            Msg::Gone(id) => {
+                service.gone(id);
+                None
+            }
+            Msg::Engine(conversation, what) => {
+                service.engine(conversation, what);
+                None
+            }
+            Msg::Server(index, change) => {
+                service.server(index, change);
+                None
+            }
+            // a conversation that is being answered is not idle, whatever the wait says
+            Msg::IdleElapsed
+                if service
+                    .conversations
+                    .values()
+                    .any(|c| c.working && c.seq > 0) =>
+            {
+                None
+            }
+            Msg::IdleElapsed => Some(ByeReason::Idle),
+            Msg::Stop => Some(ByeReason::Stopped),
+        };
+        if let Some(reason) = ended {
+            eprintln!("service: ends ({reason:?})");
+            return service.end(reason);
+        }
+    }
+}
+
+/// Where the service of this user listens, or why it cannot.
+pub fn default_socket() -> Result<PathBuf, String> {
+    assistant_proto::socket_path().ok_or_else(|| {
+        "XDG_RUNTIME_DIR is not set: there is no folder of this user for the service's socket"
+            .to_string()
+    })
+}

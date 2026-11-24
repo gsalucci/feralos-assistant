@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 toolgen.workspace = true
+assistant-service.workspace = true
 ursine-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -20,6 +21,8 @@ unicode-normalization = "0.1"
 termios = "0.3"
 # Blocking client, plain http only: the model servers are on the loopback.
 ureq = { version = "3", default-features = false, features = ["json"] }
+[dev-dependencies]
+assistant-proto.workspace = true
 
 [lints]
 workspace = true

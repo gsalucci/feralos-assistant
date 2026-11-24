@@ -1,0 +1,13 @@
+[package]
+name = "assistant-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The line protocol between the assistant's session service and its front ends"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

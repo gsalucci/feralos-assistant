@@ -1,0 +1,13 @@
+-c
+4096
+--parallel
+1
+--load-mode
+none
+--cache-type-k
+f16
+--cache-type-v
+f16
+--jinja
+--chat-template-kwargs
+{"enable_thinking":false}
