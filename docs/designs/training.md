@@ -40,7 +40,7 @@ The training set answers such requests with `{"action": "none"}`. The parser alr
 
 ## The trainer
 
-`training/run.sh` is the only thing to run. It builds `evalrun`, generates the set, builds the image `feralos-assistant-train:1` from `training/Containerfile` when it is missing, and runs `training/train.py` inside it. Python exists only inside that image. The converter and the quantizer come from the local llama.cpp checkout (`~/.local/state/x570-engines/llama.cpp`, commit `de32b268`), not from the network.
+`training/run.sh` is the only thing to run. It builds `evalrun`, generates the set, builds the image `feralos-assistant-train:1` from `training/Containerfile` when it is missing, and runs `training/train.py` inside it. Python exists only inside that image. The converter and the quantizer come from the local llama.cpp checkout (`~/.local/state/x570-engines/llama.cpp`, commit `de32b268`), not from the network. The network is contacted in one step only (2026-11-24): the download of the base weights of the pinned revision, made once in a container of its own (`FETCH=1`) and marked done in `hf/fetched-<revision>` of the work folder. Every other step (training, merge, conversion, quantization) runs in a container started with `--network none`, `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`; before, the merge asked Hugging Face for `config.json` of the branch `main`. `bash training/test-offline.sh` checks this with stand-ins for docker and cargo.
 
 | setting | value | why |
 |---|---|---|

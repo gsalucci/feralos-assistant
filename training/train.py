@@ -96,7 +96,18 @@ def validate(model, core, tok, rows):
     return total / len(rows), exact / len(rows)
 
 
+def fetch():
+    """The one step with a network: the base weights of the pinned revision, into HF_HOME."""
+    from huggingface_hub import snapshot_download
+
+    print(snapshot_download(BASE, revision=REVISION), flush=True)
+
+
 def main():
+    if os.environ.get("FETCH") == "1":
+        return fetch()
+    # training/run.sh starts every other step without a network: a run by hand must not reach one
+    assert os.environ.get("HF_HUB_OFFLINE") == "1", "start through training/run.sh (offline)"
     torch.manual_seed(SEED)
     torch.set_num_threads(THREADS)
     rng = random.Random(SEED)
