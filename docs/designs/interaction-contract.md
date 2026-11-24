@@ -76,7 +76,7 @@ report. The sections on prompt injection are not touched.
   machine holds only data and the built program, so the identity has two groups. The **running parts**, which the
   assistant computes itself at start from what ships: the model identity (the hash of the model's weights file together with its quantization
   and the runtime settings that change its output, so two 4-bit builds of one model differ); the router tables
-and thresholds, with `data/router-groups.txt`; the policy of reads (`reads`: `direct`, the default, or `listed`, a setting of step 2 under which, with `destructive_only`, a read runs directly only when its action is on the list); the templates file of the language in use together with
+and thresholds, with `data/router-groups.txt`; the policy of reads (`reads`: `direct`, the only value; a certain read runs directly or, when its action is on the list of reads confirmed anyway, after "do it", and no setting makes every read ask); the templates file of the language in use together with
 `data/templates/structure.json` (the cue words, stopwords, similar pairs, consequence lines and the validity
 decision of every parameter); `data/paste-markers.json` (the build hashes it together with the program, which reads it, so a change to the file or to the paste check voids the list at start like any other running part); the hash of the embedding model's weights file and its quantization together with the runtime settings that change its ranking (context length, pooling and normalisation flags, backend), together with the
 values of `embed_top`, `oos_floor` and `decline` in force; the hash of the built program (which carries the grounding and certainty code); and ursine's
@@ -100,7 +100,7 @@ values of `embed_top`, `oos_floor` and `decline` in force; the hash of the built
   figures 60 and 10 are in `data/runs-unconfirmed-rule.json`, which the list command reads and the owner alone
   changes, together with the figure 10 of the held-out check ("How it is measured"). **Data volume.** An action
   can reach them only when the request files hold at least 50 development wordings for it and the unseen
-  wordings hold at least 20 for it (10 per half). The 140 development requests for 142 actions of today do not
+  wordings hold at least 20 for it (10 per half). The 140 development requests for 143 actions of today do not
   reach it, so the list is empty until wordings are written; an empty list is a correct result, not a defect,
   and the evaluation tool prints, per action, how many wordings it holds and how many it lacks.
   **Decided by the owner, 2026-11-23 and 2026-11-24 (measured in step 2): every non-destructive change stays
@@ -111,7 +111,7 @@ values of `embed_top`, `oos_floor` and `decline` in force; the hash of the built
   `docs/designs/dialogue-result.md`). The owner was offered three options: (1) lower the figures 60, 50, 20 and 10,
   which lowers the coverage the evidence behind an unconfirmed run must have (and the held-out bound 3/n gets
   weaker with a smaller n); (2) write many more wordings per action, the builder's estimate being about 70 for each
-  of the 142 actions, about 10,000 requests in all; (3) keep every change confirmed, with the empty list, until the
+  of the 143 actions, about 10,000 requests in all; (3) keep every change confirmed, with the empty list, until the
   material exists. He was also shown what a bar of 5, 4, 3 and 2 certain right wordings would admit for the default
   model: `bluetooth_action` at 5; `set_default_firewall_zone` added at 4; `apparmor_reload_all` at 3; nix
   `install`, `set_default_printer`, `mount_disk`, nix `init` and `connect_network` at 2; while `set_niri_section`
@@ -152,7 +152,7 @@ values of `embed_top`, `oos_floor` and `decline` in force; the hash of the built
   each give an empty list in force; a failed append keeps the action removed until the process ends; an entry recorded for another list identity is ignored. At start the assistant computes the running parts and compares each with the part recorded in the
   list; a list that differs in any running part, or that lacks one, is read as empty: every change is confirmed.
 Named test: a list recorded for one cue word, another language pack, other weights, another embedding model file,
-another `embed_top`, `oos_floor`, `decline` or `reads` policy, another `data/templates/structure.json`, another `data/router-groups.txt`,
+another `embed_top`, `oos_floor`, `decline` policy, another `data/templates/structure.json`, another `data/router-groups.txt`,
 another `data/paste-markers.json`, another build of the program or another `data/tools.json` is read as empty on a machine that holds none of the request or source
   files.
 - **Known point for the next ursine version, not a rule yet (2026-11-24).** In ursine after v0.49.0 (commit
@@ -167,14 +167,18 @@ another `data/paste-markers.json`, another build of the program or another `data
 - **What a read is** (defined by the builder on the owner's delegation, 2026-11-24; the owner decided on 2026-11-24
   that a read that is certain runs directly, is not confirmed, and is shown with the sentence of what was
   understood). A read is an action that ursine's own catalogue marks read-only (`read_only` in `data/tools.json`,
-  from `Action::is_read_only`, `catalogue.rs:1642`: 52 of the 142 actions), **whose result is shown only to the
+  from `Action::is_read_only`, `catalogue.rs:1642`: 52 of the 143 actions, 51 before `list_scanners` was added), **whose result is shown only to the
   person and is never sent to any model** ("Prompt injection", item 1). Ursine's marking is the base: the project's
   set of reads equals it, except for the **list of reads confirmed anyway**, a short data file
   (`data/reads-confirmed.json`, a list of `{action, reason}`; the name is the builder's; read at start; a missing or
   unreadable file means every read is confirmed, the safe side) for a read found to have an effect a person would
-  notice. A read on that list goes to "Confirm a change" with the plain "do it", under both values of `reads`; it is
-  never in the destructive set. **Rule for filling the list:** an action whose handler itself writes a file or
-  changes a stored setting goes on it. `scan_bluetooth` does not (owner decision, 2026-11-24): it follows ursine's
+  notice. A read on that list goes to "Confirm a change" with the plain "do it", under every policy; it is
+  never in the destructive set. **Rule for filling the list:** an action whose handler, when the request is carried out as intended, writes, changes or
+  deletes a file or a stored setting, or starts a device or a program that does, goes on it. Two things are not counted, and the
+  table names each: the daemon's own housekeeping of its expired job logs, which every call of a job action performs
+  whatever the request (`job_output`, no), and a command that is started with its answer fixed to refuse, so that nothing
+  is removed (`list_flatpak`, no). The list is fixed by a test that names its entries (today only `validate_niri_config`),
+  so a builder cannot add or leave out an entry by reading the rule differently. `scan_bluetooth` does not (owner decision, 2026-11-24): it follows ursine's
   marking, is a read and runs without confirmation, although it switches the radio to scanning for about 8 seconds
   (`bluetoothctl --timeout 8 scan on`) and the controller's device list may gain entries. A test fails when an entry
   of the list is not read-only in `data/tools.json`, or when a read that is not on the list does not run directly
@@ -191,8 +195,8 @@ another `data/paste-markers.json`, another build of the program or another `data
   | `preview_apk_install` | `apk add --simulate <package>` as root (`modules/packages_apk/mod.rs:81-84`, `run` at line 652) | nothing is installed; the simulation does not refresh the indexes | no |
   | `validate_niri_config` | a user script: `mkdir -p` of the config directory, `mktemp` of a `.niri-validate.XXXXXX` file in it, the proposed or current text written there, `niri validate -c`, the file removed on exit (`modules/niri/mod.rs:39-53`; `modules/packages_nix/exec.rs:632-652`) | **writes a file** in the person's config directory for the length of the call and may create that directory; the config file itself is never changed | **yes**, by the rule's letter (the file is removed at once and a person would hardly notice it; the owner may take it off the list) |
   | `diff_closures` | `nix profile diff-closures [--to N]` as the user (`modules/packages_nix/mod.rs:1222-1230`) | prints the difference between generations; ursine writes nothing | no |
-  | `list_flatpak` | `flatpak list`, and for the count of unused runtimes `flatpak uninstall --unused` with the answer `n` on its input (`modules/packages_flatpak/mod.rs:31-36`; `unused_count` at 527-545) | nothing is removed as long as flatpak takes the `n`; a read starts a removal command | no |
-  | `job_output` | reads the job's log from an offset (`jobs.rs:454-490`); the registry first sweeps expired jobs | the daemon's own housekeeping of old job logs, not an effect of the request | no |
+  | `list_flatpak` | `flatpak list`, and for the count of unused runtimes `flatpak uninstall --unused` with the answer `n` on its input (`modules/packages_flatpak/mod.rs:31-36`; `unused_count` at 527-545) | nothing is removed as long as flatpak takes the `n`; the command is started with its answer fixed to refuse, which the rule does not count | no |
+  | `job_output` | reads the job's log from an offset (`jobs.rs:454-490`); the registry first sweeps expired jobs | the daemon's own housekeeping of its expired job logs, which every call of a job action performs whatever the request; the rule does not count it | no |
   | 6: `apparmor_check`, `apparmor_unconfined`, `apparmor_features_abi`, `apparmor_decode`, `apparmor_easyprof_list`, `apparmor_status` | `apparmor_parser -d <path>` (ursine's own spec: syntax only, never loads, `vendor/ursine/docs/specs/SPEC-apparmor.md:19`; not run here), `aa-unconfined`, `aa-features-abi --extract`, `aa-decode`, `aa-easyprof --list-*`, `aa-status` (`modules/apparmor.rs:112-259`) | print only | no |
   | 16: `status`, `get_config`, `capabilities.list`, `get_btrbk_config`, `get_niri_config`, `theme_detect`, `theme_get`, `log_list`, `log_read`, `log_search`, `apparmor_profile_get`, `booster_config_get`, `list_users`, `list_groups`, `list_apk_repositories`, `crontab_get` | read a file or the daemon's state; the only programs are `crontab -u <user> -l`, `niri --version` and `apk info -e kernel-hooks` (`modules/crontab.rs:105-120`, `modules/niri/mod.rs:86-99`, `modules/booster.rs:557-565`) | read only | no |
   | 16: `list_apk`, `search_apk`, `list_printers`, `printer_jobs`, `list_scanners`, `get_scanner_config`, `get_network`, `get_bluetooth`, `list_disks`, `list_services`, `get_firewall`, `list_snapshots`, `stats`, `list_nix_repositories`, `generations`, `list_flatpak_remotes` | the listing command of each module's tool (`scanimage -L` probes the scanners, `modules/scanners/mod.rs:84`) | read only | no |
@@ -413,7 +417,7 @@ Every request ends in exactly one of five states. All of them are decided in cod
   argument or `confirm_word`; a test fails when one of the destructive set lacks it, when a `confirm_word` is missing, is not
   shown on the confirmation screen, or is shared with another destructive action. "do it" is never accepted for these.
 - **The guided form is always available**: module, then action, then one field at a time, built from the tool
-  list alone. It needs no model, so every one of the 142 actions can be selected when understanding fails.
+  list alone. It needs no model, so every one of the 143 actions can be selected when understanding fails.
   **It is a way to find an action, not a way around the states.** What the person selects and types in it
   builds a typed action like any other candidate, and that action goes through the same states: a read runs, and so does a listed non-destructive change under `destructive_only`
   (a typed free-text field is the person's own words, grounded by being typed; an argument whose values
@@ -504,7 +508,7 @@ action, so from then on only condition 3 is tested again.
    "remove nix packages matching foo.*" (`remove_regex` changes the system) is not dropped: it is asked as "Fill in" for `dry_run`, with yes, no and "leave it unset". Nothing hides: the rendered
    sentence and the confirmation screen list every optional argument of the action, those sent with their
    value and those dropped as "not set: ‹what the default does›", and that text is part of what the
-   confirmation is bound to. The tool list names no default (0 of 181 parameters carry one), so every optional
+   confirmation is bound to. The tool list names no default (0 of 185 parameters carry one), so every optional
    argument of a changing action has a `default_effect` field in the templates data file: one plain sentence
    of what happens when it is not set ("every printer's jobs are cancelled"), written by hand, never by the
    model. Tests fail when a changing action has an optional argument without `default_effect`, when its
@@ -543,7 +547,7 @@ action, so from then on only condition 3 is tested again.
      nearer; equally near to two leaves both in Fill in", put the span 100 equally near to `from` and `to` and
      made its own example "Fill in"; no table, found when building, `docs/designs/dialogue-result.md`, "Plan
      amendments needed" item 5.)
-   - **Validity.** A value that is in the person's words is not yet a valid value. Every parameter of the 142
+   - **Validity.** A value that is in the person's words is not yet a valid value. Every parameter of the 143
      actions has exactly one recorded validity decision in `data/templates/structure.json` (the key `valid`),
      and a value is grounded only when it passes its parameter's decision: a **system list** (the value is a
      name the system lists, equal by code point as in "Look-alike characters", and it is in the person's words;
@@ -555,8 +559,8 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
      text, package name, user name, word, uniform resource locator, and the others `crates/assistant/src/shape.rs`
      lists); **free text** (grounded by its span alone: descriptions, query text, expressions, contents);
      **typed** (a number range, a fixed list or a flag, checked by its type as the rules above say); **copied**
-     from another argument (the value is that argument's and is not asked). Of the 181 parameters, 55 are system
-     lists, 34 shapes, 29 free text, 60 typed and 3 copied (the counts of the data file today; the decision below moves
+     from another argument (the value is that argument's and is not asked). Of the 185 parameters, 55 are system
+     lists, 37 shapes, 30 free text, 60 typed and 3 copied (the counts of the data file today; the decision below moves
      `fstype` of `format_disk` from typed to system list, which makes them 56 and 59 once the file is changed). A parameter with a list key must be decided as a
      system list. A test fails when a parameter lacks a decision, or a decision does not fit it (a list without a
      list key, a shape the code does not have, free text or a shape on a number or a fixed list, typed on a
@@ -597,7 +601,7 @@ a value that is not listed is not grounded, the state is "Fill in" and the quest
    builds, and only that list. (a) *The word-overlap reading*: code scores every action of the module by word
    overlap between the request and the action's sentence template and cue words, and the model's action must
    score at least the top score minus the margin and be in no similar pair. (b) *The embedding reading*: a
-   small embedding model (starting model: granite-embedding-30m-english, 8-bit) ranks all 142 actions, best
+   small embedding model (starting model: granite-embedding-30m-english, 8-bit) ranks all 143 actions, best
    first, by the similarity of the request to each action's rendered sentence template together with the first
    head of its description (the text up to its first period-space, which "The embedding reading, frozen" below fixes and which replaces any "first sentence" wording), whatever the module, and the model's action must be among the first `embed_top`
    actions of that ranking; `embed_top` is 1, so the model's action must be the ranking's first. The embedding
@@ -730,7 +734,7 @@ the list is skipped where it comes again:
 Code scores tie by the action's position in the tool list. **With the embedding reading** ("When is a candidate
 certain", item 4 (b)) passes 1 and 2 stay as written, and passes 3 to 5 are taken as one sequence (the top code
 score of each top module, in module order; then the partners of those top scores; then the next code scores of
-the first top module, from highest) that is interleaved with the embedding ranking of all 142 actions: for
+the first top module, from highest) that is interleaved with the embedding ranking of all 143 actions: for
 position 0, 1, 2 and on, first the action at that position of the embedding ranking, then the action at that
 position of the sequence, an action already in the list being skipped. So the embedding's action comes first
 at each position. Without an embedding ranking the list is exactly the five passes. The list is cut after its
@@ -763,7 +767,7 @@ unfilled slot (see "Picking is not confirming").
 
 ## Rendering is code, not the model
 
-The data file holds one sentence template for each of the 142 actions, with a slot for every argument, for example
+The data file holds one sentence template for each of the 143 actions, with a slot for every argument, for example
 "Remove the Alpine package {package}" or "Format {device} as {fstype}. Everything on it is lost." The same
 templates produce the confirmation text, the options, the guided form and the "Showing:" line.
 
@@ -797,7 +801,7 @@ templates produce the confirmation text, the options, the guided form and the "S
   or any other placeholder receives nothing later. Named test: a list entry named `{sentence}` shown as a pick and as a
   confirmed value appears literally, fenced, and the sentence is not copied into it.
 - **A grammar defines "parses back".** The parser cuts a rendered sentence at the delimiters, replaces each
-  fenced value by its slot marker, and looks the remaining skeleton up among the 142 skeletons. A test proves
+  fenced value by its slot marker, and looks the remaining skeleton up among the 143 skeletons. A test proves
   the skeletons are pairwise different and that every template names every argument. The property test renders
   random actions with random valid values, including values that contain template words, delimiters and other
   actions' sentences ("vim and Remove the Alpine package bash"), and requires the parser to return exactly the
@@ -939,7 +943,7 @@ Defences, each one a property of the code, each with a test:
    cue or after it, and on several lines.
 
    **What may be kept is a closed vocabulary, computed by code from the templates data file**: every word of
-   the 142 sentence templates (all their words, not only the first), every word of every cue list and synonym
+   the 143 sentence templates (all their words, not only the first), every word of every cue list and synonym
    list in that file (the cue list of each secret argument holds the usual spellings of its name, such as
    password, passwd, pw, pwd, passphrase, passcode, pin, key), the stopword list of that file, the linking
    words `is, are, to, for, my, that, =, :`, and the names code matched in this request against the system
@@ -1066,7 +1070,8 @@ command never lists an action named there, whatever it measures, and a build tha
 file fails the check of scenario 15; the command stops with an error, listing nothing, when that file is missing or
 unreadable. The owner moves an entry to the additions file (destructive) or deletes it from the ineligible file, in
 writing, and adds an entry for any action whose effect cannot be undone from the same session: the file is the only
-definition, and no code reads consequence lines to decide it. Ursine marks 46 actions destructive. Under `destructive_only` the other 46 changing
+definition, and no code reads consequence lines to decide it. Ursine marks 46 actions destructive and 52 read-only, so 45 other changing actions of the 143 (43 once the two additions
+below are destructive). Under `destructive_only` the other changing
 actions are confirmed only when unlisted, so a non-destructive action whose effect can lock the person out, or
 is hard to undo, could run unconfirmed once it is on `runs_unconfirmed`. Proposal for the owner: treat the
 actions below as destructive in this product, through a data file of additions to ursine's marking
@@ -1180,7 +1185,7 @@ keyboard) are left to the list `runs_unconfirmed`; the owner may move any of the
   and the turn totals.
 - **Unseen wording.** The router's accuracy and the certainty thresholds are measured on request wordings
 written without sight of the router's word tables and synonym file: at least two wordings for each of the
-  142 actions **and at least 20 requests that no action serves** (a different product's command, a thing the assistant does not do, a request for an
+  143 actions **and at least 20 requests that no action serves** (a different product's command, a thing the assistant does not do, a request for an
   action the tool list lacks, such as "switch off the monitor"), which are split the same way, 10 in each half, and are counted by the same wording rule; the limit of 0 unconfirmed changes shown as certain for
   requests no action serves is reported only when the held-out half holds at least 10 of them, and otherwise the release check fails as unverified; written by a person or a model never given those files, frozen, and split so that each action
   has one wording in a threshold half and one in a held-out half; an action that is a candidate for the list needs at least 20, 10 in each half ("Settings", data volume). Thresholds are set on the threshold half; the
@@ -1212,8 +1217,8 @@ written without sight of the router's word tables and synonym file: at least two
    limit alone, since no person takes part in them; under `every_change` there are no unconfirmed changes);
    the careless simulation stays under the thresholds above, the separate limit for requests no action serves included; the null-build control scores 0%.
 2. At least 90% of the requests whose intended action exists resolve without the guided form within two turns;
-   all of them resolve with it; the guided form selects every one of the 142 actions with no model running.
-3. Every action has a template that names every argument; the 142 skeletons are pairwise different; the
+   all of them resolve with it; the guided form selects every one of the 143 actions with no model running.
+3. Every action has a template that names every argument; the 143 skeletons are pairwise different; the
    property test of "Rendering is code" passes on adversarial values, including the delimiter value `a‹b` and a
    value that literally reads `\u{43E}`; no secret slot ever renders its value; every destructive action has a
    shown, unshared confirmation word or a named argument. Named tests (a), (b) and (c) of "The 'choose' list" each
@@ -1294,8 +1299,8 @@ written without sight of the router's word tables and synonym file: at least two
    every such request; the evidence rule keeps its figures (60, 10 on the threshold half, 10 held-out, zero wrong
    certain candidate) and a test fails when `data/runs-unconfirmed-rule.json` holds lower ones.
 20. Reads (owner decisions, 2026-11-24): a certain read in one line runs with zero confirmation messages, shows its
-   rendered sentence and then the result, and the result enters no model prompt (a test counts the model calls after
-   it); `scan_bluetooth` runs directly; `validate_niri_config`, on the list of reads confirmed anyway, gives zero
+   rendered sentence and then the result, and the result enters no model prompt (a test puts a canary string in the result of `list_services` and fails when
+   the canary is found in any model prompt of a later message, in the embedding input or in the log); `scan_bluetooth` runs directly; `validate_niri_config`, on the list of reads confirmed anyway, gives zero
    calls until "do it"; every entry of `data/reads-confirmed.json` is read-only in `data/tools.json`, the 52 read-only
    actions are all either run directly or on that list, and the missing file gives every read confirmed.
 21. File system of `format_disk` (FeralOS decision, 2026-11-23): on a fixture machine without `mkfs.ext4` and the xfs
@@ -1316,7 +1321,7 @@ and the identity of the lists become per call, not per action ("Settings", the k
 step 2 measures as not reached by this engine (scenario 2's 90 percent in two turns, the careless limits of scenario 1) is
 recorded in `docs/designs/dialogue-result.md` with its measured figure and **carried**; it is closed by the training of "What 100% means here" (out of scope here),
 and its carrying does not stop step 3 or step 4 for a limit whose breach costs convenience (the sanitizer, the injection suite, the secret path and the socket
-run are judged by their own scenarios). **Two limits are never carried on the author's word:** the limit of 0 wrong certain destructive candidates and the limit on wrong reads shown as certain; while the engine in force does not meet either, the order stops at step 2 until the owner decides in writing to accept the figure or to change the engine, and nobody else lowers a limit or a target. Under `destructive_only` a carried careless limit means every change not on the list stays confirmed, as the table of that document shows. The owner may also refuse any other carry
+run are judged by their own scenarios). **Two limits are never carried on the author's word:** the limit of 0 wrong certain destructive candidates and the limit on wrong reads shown as certain; while the engine in force does not meet either, the order stops at step 2 until the owner decides in writing to accept the figure or to change the engine (**no such decision is recorded today: destructive wrong certain candidates are 1 of 189 against a limit of 0, so step 3 is built but not accepted and step 4 does not start**), and nobody else lowers a limit or a target. Under `destructive_only` a carried careless limit means every change not on the list stays confirmed, as the table of that document shows. The owner may also refuse any other carry
 in writing, which stops the order at that step.
 
 ### Known gaps of the build
@@ -1359,7 +1364,7 @@ none is a lowered requirement. Each is carried until it is built or the owner de
    **Closed** by `31b8f0b` and `7ada37d`. Invisible characters are word breaks and also read removed (reading 5), the redaction reads the lines before control characters are removed, cue words are joined across lines with lines of nothing between, `SECRET_OPENERS` holds the eleven words, per-action cues are compared whole. Tests in `crates/assistant/tests/secret_redaction.rs` and `secret_path.rs`.
 8. ~~**The confirmation of a long name** (a cap of 1,000 characters, and a refusal above it) is not built; see gap 2.~~
    **Closed** by `564418f`. See gap 2: `MAX_CONFIRM_NAME_CHARS` 1,000, a longer name is refused (`a_cut_name_above_the_cap_is_refused_with_a_bounded_screen_and_no_call`).
-9. **Not run:** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
+9. **Not run, and not to start before the owner decides in writing on the 1 of 189 wrong certain destructive candidate (see "Order of work"):** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
    echo `Dialogue::shown_request`, which returns `[hidden]` while a hidden prompt is open).
 
 ## Out of scope here
