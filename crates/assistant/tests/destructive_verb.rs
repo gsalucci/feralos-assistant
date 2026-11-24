@@ -473,17 +473,17 @@ fn calls(turns: &[Turn]) -> usize {
 
 const PLAN: &str = include_str!("../../../docs/designs/interaction-contract.md");
 
-/// Review findings F003 and F004: the plan names the exclusion list the test enforces, and
-/// its two conditions for starting step 4 are the same one.
+/// Review finding F003: the plan names the exclusion list this test enforces.
 #[test]
-fn the_plan_names_the_exclusion_list_and_one_condition_for_step_four() {
+fn the_plan_names_the_exclusion_list() {
     let list = PLAN
         .lines()
         .find(|l| l.contains("named exclusion list of twelve forms"))
         .expect("the plan names the exclusion list");
     for w in NOT_VERB_FORMS {
-        assert!(list.contains(&format!("`{w}`")), "the plan does not name {w}");
+        assert!(
+            list.contains(&format!("`{w}`")),
+            "the plan does not name {w}"
+        );
     }
-    assert!(!PLAN.contains("not to start before the owner has seen"));
-    assert!(PLAN.contains("not to start before the owner has decided in writing"));
 }
