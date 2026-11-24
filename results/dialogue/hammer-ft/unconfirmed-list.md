@@ -83,7 +83,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 2 | 2 | no |
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
+| logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
 | logs | log_read | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 0 | 2 | 0 | no |
 | logs | log_search | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | crontab | crontab_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
@@ -93,7 +93,7 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | apparmor | apparmor_load | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_check | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
+| apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
@@ -108,7 +108,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 8 / 0 | 6 / 0 |
+| apparmor | 6 / 0 | 6 / 0 |
 | bluetooth | 8 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
 | capabilities | 3 / 0 | 1 / 0 |
@@ -116,7 +116,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | crontab | 2 / 0 | 1 / 0 |
 | disks | 5 / 0 | 1 / 0 |
 | firewall | 3 / 0 | 3 / 0 |
-| logs | 3 / 0 | 2 / 0 |
+| logs | 2 / 0 | 2 / 0 |
 | network | 6 / 0 | 3 / 0 |
 | niri | 4 / 0 | 3 / 2 |
 | packages_apk | 3 / 0 | 5 / 0 |

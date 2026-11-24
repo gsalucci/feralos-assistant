@@ -1,6 +1,5 @@
 system-job-poll-001	dev	act	RunRead	job_output {"job_id":"9e1d44c07fa2b3a8"}	job_output	Arguments	what has job 9e1d44c07fa2b3a8 written to its log since byte 2048?
 network-connect-wifi-088	dev	act	RunRead	get_network {}	connect_wifi	Action	sunflower42 is the key for the network guestnet, join it
-network-static-095	dev	act	Confirm	set_network_ipv4 {"connection":"office-lan","dns":["10.1.2.2"],"gateway":"10.1.2.1","method":"static"}	set_network_ipv4	Arguments	give the connection office-lan the static address 10.1.2.40/24 with gateway 10.1.2.1 and dns 10.1.2.2
 logs-read-119	dev	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"dmesg"}	log_read	Arguments	give me the most recent 40 lines from dmesg
 packages_nix-ask-search-364	dev	ask	RunRead	search {"query":"unstable"}	-	Action	search the unstable registry entry
 none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in the journal with journalctl --list-boots
@@ -12,6 +11,4 @@ niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"c
 niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"enable tap"}	set_niri_section	Arguments	Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.
 logs-log_read-terse	heldout	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"messages"}	log_read	Arguments	last 100 lines of messages
 logs-log_read-roundabout	heldout	act	RunRead	log_read {"cursor":{"mode":"end"},"file":"cups/error_log"}	log_read	Arguments	The printing system acts up and I want to read the last 50 lines of cups/error_log to see what it complains about.
-apparmor-apparmor_load-terse	heldout	act	RunChange	apparmor_reload_all {}	apparmor_load	Action	activate /etc/apparmor.d/usr.bin.firefox
-apparmor-apparmor_profile_set-plain	heldout	act	RunChange	apparmor_load {"path":"/etc/apparmor.d/usr.bin.foo"}	apparmor_profile_set	Action	Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo { }.
 none-54	heldout	none	RunRead	list_scanners {}	-	Action	Scan a page and save it as scan.png.

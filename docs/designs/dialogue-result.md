@@ -10,6 +10,49 @@ Every table in this document was recorded before that date, so it was measured w
 
 2026-11-24, later (branch `fa-u64`): the schemas changed again, for large unsigned numbers. A `u64` argument no longer has `"maximum": 18446744073709551615`, which llama.cpp turned into a grammar that allowed one digit only (a request for 2048 came back as 2); tables recorded before this are affected for the five requests with such arguments.
 
+## A stated value no argument carries, and the first real conversations (2026-11-24, branch `fa-engine`)
+
+Measured on the threshold half with the model of the second training round (`hammer-ft2`): the request "The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed." got the candidate `set_network_ipv4` with the connection and the method only, shown as certain for its confirmation. The address was dropped; the limit for wrong destructive candidates shown as certain is 0. The untrained model (`hammer-q4`) had the same kind of case on a development request.
+
+Two changes to the engine, both in "When is a candidate certain", condition 3, of the plan:
+
+1. **What ursine requires.** ursine refuses a fixed setup without an address ("static IPv4 needs at least one address") and an automatic one with an address, a gateway or a name server ("dhcp takes no addresses, gateway or dns"); `build_ipv4_modify`, `vendor/ursine/src/ursine-core/src/modules/network/mod.rs`. The argument `addresses` now carries `required_when` (`method`: `static`) and is asked as "Fill in".
+2. **The converse of grounding.** A value the request states by its shape (an address, a hardware address, a number with a unit, a quoted text, a path) that no argument of the candidate carries makes the candidate not certain: the state is "choose".
+
+A third change, from the first real conversations, moves turns only: after a pick, the one name of a system list that the request says is taken for the argument that would be asked ("delete the user fatest1" no longer asks for the name after the pick).
+
+Replay of the recorded answers (`bench/dialogue-report.sh <model> 4.5`, no model server), policy `destructive_only`, a declined request is a choice. Development requests and the threshold half only; the held-out half was not used to decide anything and is reported in the regenerated tables as measured.
+
+| model | requests | build | wrong destructive shown as certain | wrong reads | wrong non-destructive changes | resolved without the form, careful / careless | in two turns, careful / careless |
+|---|---|---|---|---|---|---|---|
+| hammer-q4 | development | before | 1 of 45 | 3 of 57 | 0 of 57 | 139 / 131 of 159 | 115 / 112 |
+| hammer-q4 | development | stated values (first change) | 0 of 45 | 3 of 57 | 0 of 57 | 140 / 132 of 159 | 115 / 112 |
+| hammer-q4 | development | and the carried name (second change) | 0 of 45 | 3 of 57 | 0 of 57 | 140 / 132 of 159 | 117 / 112 |
+| hammer-q4 | threshold half | before | 0 of 48 | 1 of 51 | 1 of 43 | 122 / 110 of 142 | 85 / 81 |
+| hammer-q4 | threshold half | stated values (first change) | 0 of 48 | 1 of 51 | 1 of 43 | 122 / 110 of 142 | 85 / 81 |
+| hammer-q4 | threshold half | and the carried name (second change) | 0 of 48 | 1 of 51 | 1 of 43 | 122 / 110 of 142 | 89 / 83 |
+| hammer-ft | development | before | 0 of 45 | 2 of 57 | 0 of 57 | 145 / 139 of 159 | 122 / 120 |
+| hammer-ft | development | stated values (first change) | 0 of 45 | 2 of 57 | 0 of 57 | 145 / 139 of 159 | 122 / 120 |
+| hammer-ft | development | and the carried name (second change) | 0 of 45 | 2 of 57 | 0 of 57 | 145 / 139 of 159 | 123 / 120 |
+| hammer-ft | threshold half | before | 0 of 48 | 1 of 51 | 0 of 43 | 125 / 118 of 142 | 94 / 90 |
+| hammer-ft | threshold half | stated values (first change) | 0 of 48 | 1 of 51 | 0 of 43 | 125 / 118 of 142 | 94 / 90 |
+| hammer-ft | threshold half | and the carried name (second change) | 0 of 48 | 1 of 51 | 0 of 43 | 125 / 118 of 142 | 97 / 92 |
+| hammer-ft2 | development | before | 0 of 45 | 0 of 57 | 0 of 57 | 148 / 141 of 159 | 122 / 120 |
+| hammer-ft2 | development | stated values (first change) | 0 of 45 | 0 of 57 | 0 of 57 | 148 / 141 of 159 | 122 / 120 |
+| hammer-ft2 | development | and the carried name (second change) | 0 of 45 | 0 of 57 | 0 of 57 | 148 / 141 of 159 | 124 / 121 |
+| hammer-ft2 | threshold half | before | 1 of 48 | 1 of 51 | 0 of 43 | 126 / 118 of 142 | 93 / 89 |
+| hammer-ft2 | threshold half | stated values (first change) | 0 of 48 | 1 of 51 | 0 of 43 | 127 / 119 of 142 | 93 / 89 |
+| hammer-ft2 | threshold half | and the carried name (second change) | 0 of 48 | 1 of 51 | 0 of 43 | 126 / 118 of 142 | 96 / 91 |
+
+- **Wrong destructive candidates shown as certain:** from 1 to 0 for `hammer-ft2` on the threshold half and from 1 to 0 for `hammer-q4` on the development requests; 0 everywhere else, before and after. Wrong reads and wrong non-destructive changes did not move.
+- **Cost of the converse, right candidates that lose certainty** (they become a choice and cost the pick): 3 on the two sets together, the same 3 requests for each of the three models: "list the files under /var/log" (a read) and two requests to reload the AppArmor profiles that name `/etc/apparmor.d`. Each names a path the action has no argument for. For `hammer-q4` and `hammer-ft`, two requests to create a partition that went to "Fill in" before now go to "choose" first (their recorded answers hold a cut end value, 5 for 51200 and 2 for 20480, the one-digit defect of the older recordings noted above, so nothing carries the stated end): the choice comes before the questions, still resolved.
+- **The narrower rule that was not taken:** testing the converse only for an action that takes arguments would cost 0 right candidates here (all 3 are actions without arguments) and would still catch the measured request. It was not taken because 3 is within the allowance given for this change and because an action without arguments proposed for a request that names a value is itself a sign of a wrong action. The choice is the owner's.
+- **One request counts as not resolved after the third change, and it is the simulation, not the engine:** on the threshold half (`hammer-ft2`, `logs-log_search-roundabout`) the scripted person rephrases with a stock second wording, "search messages for oom, 20 hits", whose values are not those of the request it stands in for. Before, the file was asked and the person answered with the right one; now the engine takes `messages`, the file the rephrase names. This is why the resolved count of that row goes from 127 back to 126.
+
+Tests: `crates/assistant/tests/stated_values.rs` (5), `crates/assistant/tests/first_conversations.rs` (5), one unit test of the shapes in `crates/assistant/src/text.rs`; 523 in the workspace. The tables of `results/dialogue/hammer-q4`, `hammer-ft` and `hammer-ft2` were regenerated with this build.
+
+**Why "list the users" and "what is the system status" were a choice in the first conversations (no change made).** The router declines both: its best module scores are 3.26 (`users`) and 3.61 (`system`) against the threshold 4.5, above the out-of-scope floor 3.0. A declined request is never certain (condition 1) and the model is not asked. "delete the user fatest1" is the same case (3.79). For "list the users" the other two readings agree on `list_users` (first of the embedding ranking by the list shown, word-overlap score 1 against 0 for every other action of the module): only the router's lead is missing. For "what is the system status" they do not: the embedding ranking put "The system groups" first and the AppArmor state second, and the action `status` shares no word with the request (word-overlap score 0). Making either certain means lowering the router threshold or changing the router tables, which is a loosening of the rule and not a repair, so nothing was changed. The conversations ran at 07:23, before the commit that lets the embedding ranking send a declined request to the router's best module (`898edea`, 09:30); with it "list the users" goes to the module `users` and the model is asked, but such a request is still never certain, by design.
+
 ## Verb families for destructive actions (2026-11-24, branch `fa-engine`)
 
 The owner decided in writing on 2026-11-24: "change the engine first". The cause is in `docs/designs/destructive-certainty-diagnosis.md`: for an action that takes no arguments, every condition of the certainty rule is about the topic of the request and none reads its intent. This build adds condition 5 of "When is a candidate certain" in `docs/designs/interaction-contract.md`: a destructive action is a certain candidate only when the request holds a word of the action's verb family (`verb_families` in `data/templates/en.json`, whole words, no stemming, all redacted lines, any candidate however produced, both policies). **Chosen by the builder from the diagnosis, reviewed, awaiting the owner**; the owner decided only to change the engine.

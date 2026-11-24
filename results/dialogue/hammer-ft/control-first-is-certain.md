@@ -17,7 +17,7 @@
 | resolved without the guided form in at most two turns | 135/159 (84.9%) |
 | ended in the guided form | 4/159 (2.5%) |
 | fill in the scripted person could not answer | 8 |
-| mean turns of resolved requests | 1.27 |
+| mean turns of resolved requests | 1.26 |
 | right action in the first offer: 1 / 3 / 5 | 148/159 (93.1%) / 150/159 (94.3%) / 152/159 (95.6%) |
 | no action serves: out of scope | 36/100 (36.0%) |
 | first state | Choose 39, Confirm 79, FillIn 153, OutOfScope 42, RunRead 75 |

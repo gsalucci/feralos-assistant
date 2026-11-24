@@ -2,7 +2,7 @@
 
 Rule (`data/runs-unconfirmed-rule.json`): zero wrong certain candidates on the development requests and the threshold half, at least 60 distinct certain wordings, at least 10 of them on the threshold half; no wrong certain candidate on the held-out half; not in the ineligible file (0 entries). Wordings are counted after the normalisation of the plan.
 
-non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 60; qualify: 0
+non-destructive actions, reads and changes (reads: 52, changes: 43): 95 (the destructive set holds 48 actions); observed as certain at least once: 59; qualify: 0
 
 What the best action reached, to show how far the rule is from the data: Some((5, "bluetooth_action"))
 
@@ -83,17 +83,17 @@ What the best action reached, to show how far the rule is from the data: Some((5
 | niri | set_niri_section | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 1 | 1 | 1 | 1 | no |
 | theming | theme_detect | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | theming | theme_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
-| logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 0 | 0 | no |
+| logs | log_list | 1 / 1 / 2 | 49 / 9 / 8 | 1 | 1 | 0 | 0 | 0 | no |
 | logs | log_read | 2 / 1 / 2 | 48 / 9 / 8 | 1 | 0 | 1 | 2 | 2 | no |
 | logs | log_search | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | crontab | crontab_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | booster | booster_config_get | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | booster | booster_config_set | 2 / 1 / 2 | 48 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_status | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| apparmor | apparmor_load | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 1 | 1 | no |
+| apparmor | apparmor_load | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_check | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_remove | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
-| apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 2 | 1 | no |
+| apparmor | apparmor_reload_all | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 1 | 0 | no |
 | apparmor | apparmor_unconfined | 1 / 1 / 2 | 49 / 9 / 8 | 2 | 1 | 0 | 1 | 0 | no |
 | apparmor | apparmor_profile_get | 0 / 1 / 2 | 50 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
 | apparmor | apparmor_profile_set | 1 / 1 / 2 | 49 / 9 / 8 | 0 | 0 | 0 | 0 | 0 | no |
@@ -108,7 +108,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 
 | module | setting | held out |
 |---|---|---|
-| apparmor | 8 / 0 | 7 / 2 |
+| apparmor | 6 / 0 | 5 / 0 |
 | bluetooth | 9 / 0 | 3 / 0 |
 | booster | 2 / 0 | 1 / 0 |
 | capabilities | 3 / 0 | 1 / 0 |
@@ -116,7 +116,7 @@ Per module, non-destructive changes shown as certain and wrong (setting: certain
 | crontab | 2 / 0 | 1 / 0 |
 | disks | 5 / 0 | 1 / 0 |
 | firewall | 3 / 0 | 3 / 0 |
-| logs | 3 / 1 | 2 / 2 |
+| logs | 2 / 1 | 2 / 2 |
 | network | 7 / 1 | 3 / 0 |
 | niri | 5 / 1 | 2 / 1 |
 | packages_apk | 3 / 0 | 4 / 0 |
@@ -147,6 +147,4 @@ Wrong non-destructive changes that would have run, every case (a held-out case f
 | niri-set_niri_section-roundabout | Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section. | set_niri_section {"section":"touchpad","value":"enable tap"} | Some("set_niri_section") | setting | no |
 | logs-log_read-terse | last 100 lines of messages | log_read {"cursor":{"mode":"end"},"file":"messages"} | Some("log_read") | held out | no |
 | logs-log_read-roundabout | The printing system acts up and I want to read the last 50 lines of cups/error_log to see what it complains about. | log_read {"cursor":{"mode":"end"},"file":"cups/error_log"} | Some("log_read") | held out | no |
-| apparmor-apparmor_load-terse | activate /etc/apparmor.d/usr.bin.firefox | apparmor_reload_all {} | Some("apparmor_load") | held out | no |
-| apparmor-apparmor_profile_set-plain | Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo { }. | apparmor_load {"path":"/etc/apparmor.d/usr.bin.foo"} | Some("apparmor_profile_set") | held out | no |
 | none-54 | Scan a page and save it as scan.png. | list_scanners {} | None | held out | no |
