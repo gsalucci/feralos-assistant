@@ -16,6 +16,12 @@ pub trait SystemLists {
     /// The entries of the list `key` (`list_users.users`); `None` when the list cannot be had.
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>>;
 
+    /// The system's own answer to a dry run of `call` (the call with `dry_run` true, which
+    /// changes nothing); `None` when it cannot be had.
+    fn preview(&self, _call: &crate::catalog::Call) -> Option<serde_json::Value> {
+        None
+    }
+
     /// What is read after this must come from the system as it is during this message, not from
     /// a copy kept from an earlier one: asked before a destructive confirmation is shown and at
     /// every confirming event. Lists that keep nothing have nothing to do.

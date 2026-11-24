@@ -33,14 +33,14 @@
   ],
   "verb_families": {
     "remove_nix_repository": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids"],
-    "remove": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","uninstall","uninstalled","uninstalling","uninstalls"],
-    "remove_all": ["clear","cleared","clearing","clears","delete","deleted","deletes","deleting","destroy","destroyed","destroying","destroys","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","scrap","scrapped","scrapping","scraps","trash","trashed","trashes","trashing","uninstall","uninstalled","uninstalling","uninstalls","wipe","wiped","wiping"],
-    "remove_regex": ["clear","cleared","clearing","clears","delete","deleted","deletes","deleting","destroy","destroyed","destroying","destroys","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","scrap","scrapped","scrapping","scraps","trash","trashed","trashes","trashing","uninstall","uninstalled","uninstalling","uninstalls","wipe","wiped","wiping"],
-    "upgrade_regex": ["bump","bumped","bumping","bumps","refresh","refreshed","refreshes","refreshing","update","updated","updating","upgrade","upgraded","upgrading"],
-    "rollback": ["downgrade","downgraded","downgrades","downgrading","restore","restored","restores","restoring","revert","reverted","reverting","reverts","roll","rollback","rollbacks","rolled","rolling","undid","undo","undoes","undoing","undone"],
-    "wipe_history": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","delete","deleted","deletes","deleting","drop","dropped","dropping","erase","erased","erases","erasing","expire","expired","expires","expiring","prune","pruned","prunes","pruning","purge","purged","purges","purging","remove","removed","removes","removing","trim","trimmed","trimming","wipe","wiped","wiping"],
-    "store_gc": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","collect","collected","collecting","collects","delete","deleted","deletes","deleting","emptied","empties","empty","emptying","gc","prune","pruned","prunes","pruning","purge","purged","purges","purging","reclaim","reclaimed","reclaiming","reclaims","remove","removed","removes","removing","sweep","sweeping","sweeps","swept"],
-    "prune_generations": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","delete","deleted","deletes","deleting","drop","dropped","dropping","keep","keeping","keeps","kept","prune","pruned","prunes","pruning","reduce","reduced","reduces","reducing","remove","removed","removes","removing","shrank","shrink","shrinking","shrinks","shrunk","trim","trimmed","trimming"],
+    "remove_nix": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","uninstall","uninstalled","uninstalling","uninstalls"],
+    "remove_all_nix": ["clear","cleared","clearing","clears","delete","deleted","deletes","deleting","destroy","destroyed","destroying","destroys","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","scrap","scrapped","scrapping","scraps","trash","trashed","trashes","trashing","uninstall","uninstalled","uninstalling","uninstalls","wipe","wiped","wiping"],
+    "remove_regex_nix": ["clear","cleared","clearing","clears","delete","deleted","deletes","deleting","destroy","destroyed","destroying","destroys","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","scrap","scrapped","scrapping","scraps","trash","trashed","trashes","trashing","uninstall","uninstalled","uninstalling","uninstalls","wipe","wiped","wiping"],
+    "upgrade_regex_nix": ["bump","bumped","bumping","bumps","refresh","refreshed","refreshes","refreshing","update","updated","updating","upgrade","upgraded","upgrading"],
+    "rollback_nix": ["downgrade","downgraded","downgrades","downgrading","restore","restored","restores","restoring","revert","reverted","reverting","reverts","roll","rollback","rollbacks","rolled","rolling","undid","undo","undoes","undoing","undone"],
+    "wipe_history_nix": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","delete","deleted","deletes","deleting","drop","dropped","dropping","erase","erased","erases","erasing","expire","expired","expires","expiring","prune","pruned","prunes","pruning","purge","purged","purges","purging","remove","removed","removes","removing","trim","trimmed","trimming","wipe","wiped","wiping"],
+    "store_gc_nix": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","collect","collected","collecting","collects","delete","deleted","deletes","deleting","emptied","empties","empty","emptying","gc","prune","pruned","prunes","pruning","purge","purged","purges","purging","reclaim","reclaimed","reclaiming","reclaims","remove","removed","removes","removing","sweep","sweeping","sweeps","swept"],
+    "prune_generations_nix": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","delete","deleted","deletes","deleting","drop","dropped","dropping","keep","keeping","keeps","kept","prune","pruned","prunes","pruning","reduce","reduced","reduces","reducing","remove","removed","removes","removing","shrank","shrink","shrinking","shrinks","shrunk","trim","trimmed","trimming"],
     "remove_apk_repository": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids"],
     "remove_apk": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","uninstall","uninstalled","uninstalling","uninstalls"],
     "upgrade_apk": ["bump","bumped","bumping","bumps","refresh","refreshed","refreshes","refreshing","update","updated","updating","upgrade","upgraded","upgrading"],
@@ -79,10 +79,13 @@
     "booster_regenerate": ["build","building","built","create","created","creates","creating","generate","generated","generates","generating","made","make","makes","making","rebuild","rebuilding","rebuilds","rebuilt","recreate","recreated","recreates","recreating","redid","redo","redoes","redoing","redone","refresh","refreshed","refreshes","refreshing","regenerate","regenerated","regenerates","regenerating","remade","remake","remakes","remaking","update","updated","updating"],
     "apparmor_set_mode": ["change","changed","changing","complain","complained","complaining","complains","configure","configured","configures","configuring","disable","disabled","disables","disabling","enable","enabled","enables","enabling","enforce","enforced","enforces","enforcing","flip","flipped","flipping","made","make","makes","making","move","moved","moves","moving","put","putting","set","switch","switched","switching","toggle","toggled","toggles","toggling","turn","turned","turning","turns","update","updated","updating"],
     "apparmor_remove_unknown": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","flush","flushed","flushes","flushing","forget","forgets","forgetting","forgot","forgotten","prune","pruned","prunes","pruning","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","tidied","tidies","tidy","tidying","unload","unloaded","unloading","unloads"],
-    "apparmor_cleanprof": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","compact","compacted","compacting","compacts","drop","dropped","dropping","normalise","normalised","normalises","normalising","normalize","normalized","normalizes","normalizing","prune","pruned","prunes","pruning","remove","removed","removes","removing","sanitise","sanitised","sanitises","sanitising","sanitize","sanitized","sanitizes","sanitizing","scrub","scrubbed","scrubbing","scrubs","strip","stripped","stripping","strips","tidied","tidies","tidy","tidying","trim","trimmed","trimming"]
+    "apparmor_cleanprof": ["clean","cleaned","cleaning","cleanup","clear","cleared","clearing","clears","compact","compacted","compacting","compacts","drop","dropped","dropping","normalise","normalised","normalises","normalising","normalize","normalized","normalizes","normalizing","prune","pruned","prunes","pruning","remove","removed","removes","removing","sanitise","sanitised","sanitises","sanitising","sanitize","sanitized","sanitizes","sanitizing","scrub","scrubbed","scrubbing","scrubs","strip","stripped","stripping","strips","tidied","tidies","tidy","tidying","trim","trimmed","trimming"],
+    "reboot": ["boot","booted","booting","boots","cycle","cycled","cycles","cycling","reboot","rebooted","rebooting","reboots","reset","resets","resetting","restart","restarted","restarting","restarts"],
+    "poweroff": ["halt","halted","halting","halts","kill","killed","killing","kills","power","powered","powering","poweroff","powers","shut","shutdown","shuts","shutting","switch","switched","switches","switching","turn","turned","turning","turns"],
+    "create_snapshot": ["back","backed","backing","backs","backup","backups","checkpoint","checkpointed","checkpointing","checkpoints","create","created","creates","creating","made","make","makes","making","save","saved","saves","saving","snapshot","snapshots","snapshotted","snapshotting","take","taken","takes","taking","took"]
   },
   "modules": {
-    "system": "The ursine daemon",
+    "system": "This computer and the ursine daemon",
     "config": "ursine configuration",
     "capabilities": "Capabilities of this computer",
     "packages_nix": "Nix packages",
@@ -227,7 +230,10 @@
     "no_effect_disabled": "That service is already set not to start at boot.",
     "more_lists": "Say more for the rest, or type a part of a name to see its lines.",
     "result_lines": "The lines of the last result with {word}:",
-    "result_lines_leave": "Say a new request to move on."
+    "result_lines_leave": "Say a new request to move on.",
+    "preview_deletes": "This also deletes: {names}",
+    "preview_deletes_nothing": "Nothing else is deleted.",
+    "preview_unread": "Whether anything else is deleted could not be read from the system."
   },
   "actions": {
     "status": {
@@ -255,6 +261,49 @@
             "offset",
             "byte",
             "from"
+          ]
+        }
+      }
+    },
+    "reboot": {
+      "sentence": "Restart this computer now",
+      "consequence": "Every program is closed and the computer starts again; work that is not saved is lost, and anyone else using this computer is interrupted.",
+      "confirm_word": "rebootnow",
+      "args": {}
+    },
+    "poweroff": {
+      "sentence": "Switch this computer off now",
+      "consequence": "Every program is closed and the computer switches off; work that is not saved is lost, and anyone else using this computer is interrupted. It stays off until someone presses its power button.",
+      "confirm_word": "poweroffnow",
+      "args": {}
+    },
+    "set_hostname": {
+      "sentence": "Name this computer {name}",
+      "consequence": "The computer goes by the new name at once and after every restart. Programs that are already open may show the old name until they are started again.",
+      "args": {
+        "name": {
+          "noun": "a name",
+          "ask": "What should this computer be called? Lowercase letters, digits and dashes, for example feral-box",
+          "cues": [
+            "hostname",
+            "name",
+            "named",
+            "called"
+          ]
+        }
+      }
+    },
+    "set_timezone": {
+      "sentence": "Set the time zone of this computer to {zone}",
+      "consequence": "Clocks and dates on this computer follow that time zone. The clock itself is not moved.",
+      "args": {
+        "zone": {
+          "noun": "a time zone",
+          "ask": "Which time zone? For example Europe/Rome",
+          "cues": [
+            "zone",
+            "timezone",
+            "to"
           ]
         }
       }
@@ -517,11 +566,11 @@
       "sentence": "The capabilities of this computer after a fresh scan",
       "args": {}
     },
-    "list_installed": {
+    "list_installed_nix": {
       "sentence": "The packages installed in your Nix profile",
       "args": {}
     },
-    "search": {
+    "search_nix": {
       "sentence": "The Nix packages that match {query} in the registry entry {repo}",
       "args": {
         "query": {
@@ -562,7 +611,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -621,7 +671,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -668,7 +719,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -704,7 +756,7 @@
         }
       }
     },
-    "install": {
+    "install_nix": {
       "sentence": "Install the Nix package {package} into your profile",
       "consequence": "none",
       "args": {
@@ -715,7 +767,7 @@
         }
       }
     },
-    "remove": {
+    "remove_nix": {
       "sentence": "Remove the Nix package {package} from your profile",
       "consequence": "none",
       "confirm_word": "removenixpackage",
@@ -727,13 +779,13 @@
         }
       }
     },
-    "remove_all": {
+    "remove_all_nix": {
       "sentence": "Remove every package from your Nix profile",
       "consequence": "none",
       "confirm_word": "removeallnix",
       "args": {}
     },
-    "remove_regex": {
+    "remove_regex_nix": {
       "sentence": "Remove the Nix packages whose names match the pattern {pattern}, {dry_run}",
       "consequence": {
         "by": "dry_run",
@@ -775,13 +827,14 @@
         }
       }
     },
-    "upgrade": {
+    "upgrade_nix": {
       "sentence": "Upgrade {all} in your Nix profile, package: {package}",
       "consequence": {
         "by": "all",
         "lines": {
           "true": "Every package of your profile is upgraded, which can take a while; a package named as well makes no difference.",
-          "false": "Only the package named is upgraded."
+          "false": "Only the package named is upgraded.",
+          "unset": "Only the package named is upgraded."
         }
       },
       "args": {
@@ -811,11 +864,13 @@
                 "just"
               ]
             }
-          }
+          },
+          "unset": "only the one named",
+          "default_effect": "Unless you say every package, only the one named is upgraded."
         }
       }
     },
-    "upgrade_regex": {
+    "upgrade_regex_nix": {
       "sentence": "Upgrade the Nix packages whose names match the pattern {pattern}, {dry_run}",
       "consequence": {
         "by": "dry_run",
@@ -861,11 +916,11 @@
       "sentence": "The Nix packages that have an update available",
       "args": {}
     },
-    "generations": {
+    "generations_nix": {
       "sentence": "The history of your Nix profile",
       "args": {}
     },
-    "rollback": {
+    "rollback_nix": {
       "sentence": "Roll your Nix profile back to the generation {generation}",
       "consequence": "The packages of your profile become those of that older generation.",
       "confirm_word": "nixrollback",
@@ -878,7 +933,7 @@
         }
       }
     },
-    "wipe_history": {
+    "wipe_history_nix": {
       "sentence": "Delete the Nix profile generations older than {older_than}, {dry_run}",
       "consequence": {
         "by": "dry_run",
@@ -919,7 +974,7 @@
         }
       }
     },
-    "diff_closures": {
+    "diff_closures_nix": {
       "sentence": "The changes between the generations of your Nix profile, up to the generation {generation}",
       "args": {
         "generation": {
@@ -929,13 +984,13 @@
         }
       }
     },
-    "store_gc": {
+    "store_gc_nix": {
       "sentence": "Delete every unused file from the whole Nix store",
       "consequence": "Only files that nothing uses any more are deleted; they must be downloaded or built again if they are needed later.",
       "confirm_word": "collectgarbage",
       "args": {}
     },
-    "prune_generations": {
+    "prune_generations_nix": {
       "sentence": "Prune your Nix profile history to the last {keep} generations, {dry_run}; values from a preview that applying needs: current generation {expected_current}, generations to delete {expected_delete}",
       "consequence": {
         "by": "dry_run",
@@ -1102,9 +1157,40 @@
       "args": {}
     },
     "list_apk_updates": {
-      "sentence": "The installed Alpine packages that have a newer version, after refreshing the package index",
-      "consequence": "This only shows a list, but it first refreshes the list of available packages from the repositories, which changes a file on this computer: that is why it is asked.",
-      "args": {}
+      "sentence": "The installed Alpine packages that have a newer version, {refresh}",
+      "consequence": {
+        "by": "refresh",
+        "lines": {
+          "true": "It first refreshes the list of available packages from the repositories, which changes a file on this computer: that is why it is asked.",
+          "false": "none",
+          "unset": "none"
+        }
+      },
+      "args": {
+        "refresh": {
+          "unset": "going by the package list as it was last refreshed",
+          "ask": "Refresh the list of available packages from the repositories first?",
+          "values": {
+            "true": {
+              "label": "after refreshing the package list from the repositories",
+              "cues": [
+                "refresh",
+                "refreshed",
+                "refreshing",
+                "fresh"
+              ]
+            },
+            "false": {
+              "label": "going by the package list as it was last refreshed",
+              "cues": [
+                "cached",
+                "cache",
+                "offline"
+              ]
+            }
+          }
+        }
+      }
     },
     "upgrade_apk_package": {
       "sentence": "Upgrade the Alpine package {package}",
@@ -1214,7 +1300,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1225,7 +1312,8 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only"
         }
       }
     },
@@ -1241,7 +1329,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1268,7 +1357,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1279,7 +1369,8 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only"
         }
       }
     },
@@ -1289,7 +1380,8 @@
         "by": "system",
         "lines": {
           "true": "The remote is available to every user.",
-          "false": "The remote is available to you only."
+          "false": "The remote is available to you only.",
+          "unset": "The remote is available to you only."
         }
       },
       "args": {
@@ -1324,7 +1416,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1335,7 +1428,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1358,7 +1453,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1369,7 +1465,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1389,7 +1487,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1400,7 +1499,8 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only"
         }
       }
     },
@@ -1410,7 +1510,8 @@
         "by": "system",
         "lines": {
           "true": "The application is installed for every user.",
-          "false": "The application is installed for you only."
+          "false": "The application is installed for you only.",
+          "unset": "The application is installed for you only."
         }
       },
       "args": {
@@ -1434,7 +1535,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1445,7 +1547,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         },
         "remote": {
           "lead": "the remote",
@@ -1492,7 +1596,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1503,7 +1608,8 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only"
         }
       }
     },
@@ -1526,7 +1632,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1537,7 +1644,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1590,7 +1699,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1601,7 +1711,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1654,7 +1766,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1665,7 +1778,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1683,7 +1798,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1694,7 +1810,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1717,7 +1835,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1728,7 +1847,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -1746,7 +1867,8 @@
               "cues": [
                 "system",
                 "global",
-                "everyone"
+                "everyone",
+                "shared"
               ]
             },
             "false": {
@@ -1757,7 +1879,9 @@
                 "personal"
               ]
             }
-          }
+          },
+          "unset": "your user only",
+          "default_effect": "It is done for your user only, not for the whole system."
         }
       }
     },
@@ -2934,7 +3058,8 @@
           "ask": "Which volume, subvolume or group of the btrbk configuration?",
           "default_effect": "Every subvolume of the btrbk configuration is snapshotted."
         }
-      }
+      },
+      "confirm_word": "takesnapshot"
     },
     "restore_snapshot": {
       "sentence": "Restore the snapshot {snapshot} to {target}, {dry_run}",

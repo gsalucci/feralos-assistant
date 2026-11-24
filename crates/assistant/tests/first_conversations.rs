@@ -71,7 +71,7 @@ fn the_delete_confirmation_names_the_default_and_the_recap_asks_for_nothing() {
     assert!(!t[2].text.contains('['), "{}", t[2].text);
 }
 
-/// Every one of the 143 actions and every one of its arguments, given or not (no argument, the
+/// Every one of the 147 actions and every one of its arguments, given or not (no argument, the
 /// required ones, all of them, all but one), with the system lists readable and not: no line of a
 /// choice, no confirmation, no text of a change that ran and no title holds a bracketed argument
 /// name, an argument name before a full stop or "not set"; and no text of a change that ran
@@ -145,7 +145,7 @@ fn no_screen_of_any_action_shows_the_name_of_an_argument() {
             assert!(!ran.contains(&line), "{}: {ran}", a.name);
         }
     }
-    assert_eq!(actions, 143);
+    assert_eq!(actions, 147);
 }
 
 /// The confirmation of the transcript says each fact once, in plain words: no "Not set:" line for
@@ -213,7 +213,7 @@ fn a_title_without_its_optional_argument_reads_naturally() {
     );
     assert_eq!(
         cat.showing_line(
-            &Call::new("search").with("query", serde_json::json!("firefox")),
+            &Call::new("search_nix").with("query", serde_json::json!("firefox")),
             &opts
         ),
         "Showing: The Nix packages that match ‹firefox› in the default registry"
@@ -241,7 +241,7 @@ fn the_lines_of_a_choice_read_in_plain_words() {
         ("pause_printer", "Pause or resume a printer"),
         (
             "list_flatpak_updates",
-            "The Flatpak updates available for your user only or the whole system",
+            "The Flatpak updates available for your user only",
         ),
         (
             "set_password",
@@ -415,23 +415,65 @@ fn a_port_number_the_request_states_is_offered_with_its_protocols() {
     );
 }
 
-/// The Alpine update list is asked before it runs although it shows a list: ursine marks it as a
-/// change, because it refreshes the package index first. The confirmation says why in one line.
+/// The Alpine update list is a read: it answers from the package index as it is, and a call of
+/// it writes only when it is told to refresh the index first (ursine after v0.49.0). Read-only is
+/// decided per call: the plain list has no consequence line, the refreshing one says in one line
+/// why it is asked.
 #[test]
-fn the_update_list_that_refreshes_the_index_says_why_it_is_asked() {
+fn the_update_list_is_a_read_and_says_why_it_is_asked_only_when_it_refreshes_the_index() {
     let cat = cat();
     let a = cat.action("list_apk_updates").unwrap();
-    assert!(
-        !a.read_only,
-        "ursine marks it as a change (it runs apk update)"
-    );
-    let line = cat
-        .consequence_line(&Call::new("list_apk_updates"))
-        .unwrap();
+    let plain = Call::new("list_apk_updates");
+    let stale = plain.clone().with("refresh", serde_json::json!(false));
+    let fresh = plain.clone().with("refresh", serde_json::json!(true));
+    assert!(a.read_only && !a.destructive);
+    assert!(a.reads(&plain.args) && a.reads(&stale.args) && !a.reads(&fresh.args));
+    assert_eq!(cat.consequence_line(&plain), None);
+    assert_eq!(cat.consequence_line(&stale), None);
+    let line = cat.consequence_line(&fresh).unwrap();
     assert_eq!(line.lines().count(), 1);
     assert!(
-        line.contains("only shows a list") && line.contains("that is why it is asked"),
+        line.contains("refreshes the list of available packages")
+            && line.contains("that is why it is asked"),
         "{line}"
+    );
+    let opts = RenderOptions::default();
+    assert_eq!(
+        cat.render_shown(&plain, &opts),
+        "The installed Alpine packages that have a newer version, going by the package list as it was last refreshed"
+    );
+    assert_eq!(
+        cat.render_shown(&fresh, &opts),
+        "The installed Alpine packages that have a newer version, ‹after refreshing the package list from the repositories›"
+    );
+}
+
+const UPDATES: &str = r#"{"module":"packages_apk","request":"which alpine packages can be updated","answer":{"action":"list_apk_updates"}}
+{"module":"packages_apk","request":"refresh the alpine package index and show which packages can be updated","answer":{"action":"list_apk_updates","refresh":true}}"#;
+
+/// "which packages can be updated" runs at once, without a refresh; the same list with a refresh
+/// of the index is a change of this call and is asked with "do it".
+#[test]
+fn the_plain_update_list_runs_directly_and_the_refreshing_one_is_confirmed() {
+    let t = ask(BIN, UPDATES, "{}", "which alpine packages can be updated\n");
+    assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
+    assert_eq!(t[0].calls, vec![r#"{"action":"list_apk_updates"}"#]);
+    let t = ask(
+        BIN,
+        UPDATES,
+        "{}",
+        "refresh the alpine package index and show which packages can be updated\ndo it\n",
+    );
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert!(t[0].calls.is_empty());
+    assert!(
+        t[0].text.contains("that is why it is asked"),
+        "{}",
+        t[0].text
+    );
+    assert_eq!(
+        t[1].calls,
+        vec![r#"{"action":"list_apk_updates","refresh":true}"#]
     );
 }
 
@@ -619,7 +661,13 @@ fn more_shows_the_next_page_of_a_result_that_was_cut() {
 fn a_flake_reference_typed_for_the_package_to_install_is_taken() {
     let cat = cat();
     let mut form = support::new_form(&cat, Default::default());
-    let s = form.begin(Call::new("install"), vec!["package".into()], None, false, 1);
+    let s = form.begin(
+        Call::new("install_nix"),
+        vec!["package".into()],
+        None,
+        false,
+        1,
+    );
     assert!(
         matches!(s.prompt, assistant::form::Prompt::Field { .. }),
         "{}",

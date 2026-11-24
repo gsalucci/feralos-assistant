@@ -353,3 +353,17 @@ scanner list where the scanner settings were asked, a confusion every earlier mo
 wordings. The two wrong reads are in `results/dialogue/hammer-ft3/wrong-certain.tsv`.
 
 Later the same day (branch `fa-reach`): the second live file, `data/cases/live-2026-11-24-b.jsonl` (the 15 requests of round three), is inside both guards too (`trainset::LIVE`). The router changed with it (`docs/designs/routed-strategy.md`, "Everyday wordings"), so the training data has to be generated again before a next round.
+
+## The move to ursine's main branch (2026-11-24, branch `fa-ursine-main`): what it means for round four
+
+The catalogue the next round trains on is ursine's main branch (`docs/designs/ursine-main-migration.md`): 147 actions, the 14 nix actions named with `_nix`, four new actions in the module `system` (`reboot`, `poweroff`, `set_hostname`, `set_timezone`), and `list_apk_updates` with the optional argument `refresh`. No training run was made here and no model was started.
+
+What changed in the training data:
+
+- **Names.** The action keys of `phrases.json`, `round2-packages.json` and the three round three files, and the pool keys of `recipe.json` (`search_nix.repo`, `rollback_nix.generation`), carry the current names. `bench/rename-training-actions.sh <file>...` does this for any frame file through the alias table `data/action-aliases.json`; it changes only the keys of the `actions` object and can be run twice.
+- **Negatives that are served now.** "reboot the machine", "shut the computer down now", "set the timezone to ...", "change the hostname to ..." (`phrases.json`) and "restart the computer", "power off now", "change the time zone to ...", "rename this computer to ..." (`round2-negatives.json`) taught a decline. They were taken out of the requests nothing serves; a power off with a delay stays there, because `poweroff` has no delay.
+- **Base wordings of the four new actions** (`phrases.json`, four or five each, with the pools `set_hostname.name` and `set_timezone.zone` in `recipe.json`). They exist so that the generator has every action; the frames that teach these actions are round four's.
+- **`list_apk_updates`.** The wording that asks for a refresh carries `"plus": {"refresh": true}`; every other wording of the action answers without the argument. As a read it has its three kinds in the round three files (four wordings each).
+- **Flags with a default.** `system` of the Flatpak actions and `all` of `upgrade_nix` are optional now. A wording that does not state the flag is answered without it and is no longer a question for it.
+
+What round four must do: rename its frame files with the script once they land (they were written with the older names), move out of its negatives any request the four new actions serve, write the frames of the four new actions, and generate the set again (the answers of the set name the actions by the current names, and the prompts hold the new descriptions). A model trained before the renaming keeps working in the product: its answers are read through the alias table.

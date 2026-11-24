@@ -308,7 +308,7 @@ fn rendered_sentences_parse_back_to_the_same_action_and_values() {
             }
         }
     }
-    assert_eq!(cases, 143 * 150 * 2);
+    assert_eq!(cases, 147 * 150 * 2);
 }
 
 #[test]
@@ -642,14 +642,19 @@ fn the_destructive_screen_says_it_cannot_be_undone_and_shows_what_to_type() {
         lists: &lists,
         repeat: false,
     };
-    let word = c.action("rollback").unwrap().confirm_word.clone().unwrap();
-    let body = c.confirmation_body(&Call::new("rollback"), &inputs);
+    let word = c
+        .action("rollback_nix")
+        .unwrap()
+        .confirm_word
+        .clone()
+        .unwrap();
+    let body = c.confirmation_body(&Call::new("rollback_nix"), &inputs);
     assert!(body.contains("cannot be undone"), "{body}");
     assert!(
         body.contains(&format!("Type \u{2039}{word}\u{203A} to confirm")),
         "{body}"
     );
-    assert_eq!(c.expected_typed(&Call::new("rollback")), Some(word));
+    assert_eq!(c.expected_typed(&Call::new("rollback_nix")), Some(word));
     // an argument names what is destroyed: its value is what must be typed
     let call = Call::new("remove_apk").with("package", json!("vim"));
     assert_eq!(c.expected_typed(&call), Some("vim".to_string()));

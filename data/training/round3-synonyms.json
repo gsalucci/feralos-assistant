@@ -33,13 +33,13 @@
    "=probe the features again",
    "=update the feature list, i installed something"
   ],
-  "list_installed": [
+  "list_installed_nix": [
    "=nix programs on this machine",
    "=which software came from nixpkgs[?|]",
    "=nix apps i have",
    "=nix inventory"
   ],
-  "search": [
+  "search_nix": [
    "=look for {query} software in nix",
    "=find me a {query} program on nixpkgs",
    "=any nix application for {query}[?|]",
@@ -57,13 +57,13 @@
    "=nix stuff that got a new release",
    "=stale nix packages"
   ],
-  "generations": [
+  "generations_nix": [
    "=earlier states of my nix profile",
    "=past versions of the nix profile",
    "=nix profile timeline",
    "=how often did my nix profile change, show the list"
   ],
-  "diff_closures": [
+  "diff_closures_nix": [
    "=what's different in my nix profile since last time[?|]",
    "=nix before and after of generation {generation}",
    "=what did the newest nix profile state bring in[?|]",
@@ -91,6 +91,12 @@
    "=what comes along if i put {package} on via alpine[?|] don't install",
    "=test-run an alpine install of {package}",
    "=size and deps of {package} from alpine before i install"
+  ],
+  "list_apk_updates": [
+   "=newer versions of my alpine programs[?|]",
+   "=is any alpine software out of date[?|]",
+   "=alpine stuff that got a new release",
+   "=stale apk packages"
   ],
   "list_flatpak": [
    "=flathub apps installed",

@@ -1,5 +1,5 @@
 Pick the module that handles the system administration request. Modules:
-system: daemon version, background job progress
+system: daemon version, background job progress, reboot or power off the computer, host name, time zone
 config: daemon settings, switch modules on or off, automatic updates
 capabilities: what this machine supports
 packages_nix: Nix packages, repositories, generations

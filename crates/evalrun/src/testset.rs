@@ -271,6 +271,17 @@ fn spelling(kind: ParamKind, v: &Value) -> String {
     }
 }
 
+/// The parameter the family of an action was named by when the case files were frozen, where
+/// ursine has since made it optional (so the tool list no longer calls it identifying). A family
+/// is a label that keeps near copies on one side of the split: it must not move with ursine.
+const FAMILY_KEYS: &[(&str, &str)] = &[
+    ("upgrade_nix", "all"),
+    ("list_flatpak", "system"),
+    ("list_flatpak_updates", "system"),
+    ("update_flatpak", "system"),
+    ("remove_flatpak_orphans", "system"),
+];
+
 fn head(case: &Case, tools: &ToolList) -> Head {
     let slug = request_slug(&case.request);
     match case.expect.first() {
@@ -290,14 +301,18 @@ fn head(case: &Case, tools: &ToolList) -> Head {
         }) => {
             // No identifying value: the request slug keeps different wordings apart; leaks
             // between the files are caught by the template and request checks of `check_split`.
+            let tool = tool_of(tools, module, action);
+            // the label keeps the name the action had when the files were frozen
+            let action = toolgen::legacy_name(action);
             let dash = || Head::Plain(format!("{module}/{action}/-/{slug}"));
-            let Some(tool) = tool_of(tools, module, action) else {
+            let Some(tool) = tool else {
                 return dash();
             };
-            let Some(param) = tool
-                .identifying
-                .as_ref()
-                .and_then(|name| tool.params.iter().find(|p| p.name == *name))
+            let frozen = FAMILY_KEYS.iter().find(|(a, _)| *a == tool.action);
+            let Some(param) = frozen
+                .map(|(_, p)| *p)
+                .or(tool.identifying.as_deref())
+                .and_then(|name| tool.params.iter().find(|p| p.name == name))
             else {
                 return dash();
             };
@@ -317,7 +332,7 @@ fn head(case: &Case, tools: &ToolList) -> Head {
             };
             Head::Spelled {
                 module: module.clone(),
-                action: action.clone(),
+                action: action.to_string(),
                 spellings,
             }
         }

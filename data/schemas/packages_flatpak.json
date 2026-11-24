@@ -11,8 +11,7 @@
         }
       },
       "required": [
-        "action",
-        "system"
+        "action"
       ],
       "additionalProperties": false
     },
@@ -49,8 +48,7 @@
         }
       },
       "required": [
-        "action",
-        "system"
+        "action"
       ],
       "additionalProperties": false
     },
@@ -73,8 +71,7 @@
       "required": [
         "action",
         "name",
-        "url",
-        "system"
+        "url"
       ],
       "additionalProperties": false
     },
@@ -93,8 +90,7 @@
       },
       "required": [
         "action",
-        "name",
-        "system"
+        "name"
       ],
       "additionalProperties": false
     },
@@ -113,8 +109,7 @@
       },
       "required": [
         "action",
-        "query",
-        "system"
+        "query"
       ],
       "additionalProperties": false
     },
@@ -143,8 +138,7 @@
       },
       "required": [
         "action",
-        "app_id",
-        "system"
+        "app_id"
       ],
       "additionalProperties": false
     },
@@ -173,8 +167,7 @@
       },
       "required": [
         "action",
-        "app_id",
-        "system"
+        "app_id"
       ],
       "additionalProperties": false
     },
@@ -193,8 +186,7 @@
       },
       "required": [
         "action",
-        "app_id",
-        "system"
+        "app_id"
       ],
       "additionalProperties": false
     },
@@ -216,8 +208,7 @@
       },
       "required": [
         "action",
-        "pattern",
-        "system"
+        "pattern"
       ],
       "additionalProperties": false
     },
@@ -239,8 +230,7 @@
       },
       "required": [
         "action",
-        "pattern",
-        "system"
+        "pattern"
       ],
       "additionalProperties": false
     },
@@ -255,8 +245,7 @@
         }
       },
       "required": [
-        "action",
-        "system"
+        "action"
       ],
       "additionalProperties": false
     },
@@ -275,8 +264,7 @@
       },
       "required": [
         "action",
-        "app_id",
-        "system"
+        "app_id"
       ],
       "additionalProperties": false
     },
@@ -291,8 +279,7 @@
         }
       },
       "required": [
-        "action",
-        "system"
+        "action"
       ],
       "additionalProperties": false
     },

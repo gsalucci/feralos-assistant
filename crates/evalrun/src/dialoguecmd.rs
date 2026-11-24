@@ -346,6 +346,8 @@ fn sim(f: &Flags) -> Result<String, String> {
         st.missing.len()
     ));
     json_out["missing_answers"] = json!(st.missing.len());
+    // which they are: the module the router now sends the request to, and the request
+    json_out["missing"] = json!(st.missing.iter().collect::<Vec<_>>());
     if f.get("json").is_some() {
         return Ok(format!("{json_out}\n"));
     }

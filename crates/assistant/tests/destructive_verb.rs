@@ -253,7 +253,7 @@ fn every_destructive_action_has_a_verb_family() {
         n += 1;
         assert!(!a.verb_family.is_empty(), "{} has no verb family", a.name);
     }
-    assert_eq!(n, 48);
+    assert_eq!(n, 51);
     assert!(
         rules::check_all(&cat).is_empty(),
         "{:?}",
@@ -436,7 +436,7 @@ fn a_read_only_request_with_a_loose_word_does_not_certify_a_rollback() {
     let r = "what went wrong with the nix profile";
     let p = format!(
         "{}\n",
-        serde_json::json!({"module": "packages_nix", "request": r, "answer": {"action": "rollback"}})
+        serde_json::json!({"module": "packages_nix", "request": r, "answer": {"action": "rollback_nix"}})
     );
     for flags in POLICIES {
         let t = ask_with(flags, &p, &format!("{r}\n"));
@@ -452,7 +452,7 @@ fn a_question_with_a_word_that_is_also_a_verb_of_the_action_reaches_the_confirma
     let r = "is my nix store clean";
     let p = format!(
         "{}\n",
-        serde_json::json!({"module": "packages_nix", "request": r, "answer": {"action": "store_gc"}})
+        serde_json::json!({"module": "packages_nix", "request": r, "answer": {"action": "store_gc_nix"}})
     );
     for flags in POLICIES {
         let t = ask_with(flags, &p, &format!("{r}\nnot this\n"));

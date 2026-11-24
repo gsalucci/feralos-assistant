@@ -218,8 +218,13 @@ fn a_look_alike_cannot_satisfy_the_string_of_the_other_name() {
 fn a_destructive_action_without_a_target_argument_takes_its_word() {
     let c = cat();
     let l = StaticLists::default();
-    let call = Call::new("rollback");
-    let word = c.action("rollback").unwrap().confirm_word.clone().unwrap();
+    let call = Call::new("rollback_nix");
+    let word = c
+        .action("rollback_nix")
+        .unwrap()
+        .confirm_word
+        .clone()
+        .unwrap();
     assert!(!matches!(
         Confirmation::open(&c, &call, &inputs(&l), 0).answer(&c, "do it", &inputs(&l), 1),
         Verdict::Run(_)

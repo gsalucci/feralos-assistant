@@ -158,7 +158,10 @@ fn committed_data_is_what_toolgen_generates() {
     let tools = toolgen::generate(&workspace().join("vendor/ursine")).expect("generate");
     toolgen::write_outputs(&tools, &out).expect("write");
     let committed = workspace().join("data");
-    let mut files = vec![PathBuf::from("tools.json")];
+    let mut files = vec![
+        PathBuf::from("tools.json"),
+        PathBuf::from("action-aliases.json"),
+    ];
     for e in std::fs::read_dir(out.join("schemas")).expect("schemas") {
         files.push(Path::new("schemas").join(e.expect("entry").file_name()));
     }
@@ -249,32 +252,67 @@ fn llama_cpp_accepts_every_schema() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// `list_apk_updates` runs `apk update` before it lists (it rewrites the package index cache), so
-/// it must not be marked read only.
+/// `list_apk_updates` reads the cached index unless `refresh` is true; only then it runs
+/// `apk update`, which rewrites the package index cache. So the action is a read, and the tool
+/// list names the one argument that makes a call of it a change. No other read has such an argument.
 #[test]
-fn an_action_whose_handler_refreshes_the_package_index_is_not_read_only() {
+fn the_read_that_can_refresh_the_package_index_writes_only_when_asked() {
     let handler = std::fs::read_to_string(
         workspace().join("vendor/ursine/src/ursine-core/src/modules/packages_apk/mod.rs"),
     )
     .unwrap();
-    let arm = handler
-        .split("Action::ListApkUpdates =>")
-        .nth(1)
-        .expect("handler arm");
-    let arm = &arm[..arm.find("_ =>").unwrap_or(arm.len())];
     assert!(
-        arm.contains(r#"run(&["update"])"#),
-        "handler no longer runs apk update, drop this test"
+        handler.contains("Action::ListApkUpdates { refresh } =>")
+            && handler.contains("updates(*refresh)"),
+        "the handler no longer takes the refresh argument, look at this test again"
     );
     let tools = toolgen::load_tools(&workspace().join("data/tools.json")).unwrap();
+    for t in &tools {
+        let want: &[&str] = if t.action == "list_apk_updates" {
+            &["refresh"]
+        } else {
+            &[]
+        };
+        assert_eq!(t.writes_when, want, "{}", t.action);
+    }
     let t = tools
         .iter()
         .find(|t| t.action == "list_apk_updates")
         .unwrap();
-    assert!(
-        !t.read_only,
-        "list_apk_updates runs apk update, which writes the index cache"
-    );
+    assert!(t.read_only && !t.destructive);
+    // the mark is ursine's own, asked per call
+    use ursine_api::Action;
+    assert!(Action::ListApkUpdates { refresh: false }.is_read_only());
+    assert!(Action::ListApkUpdates { refresh: true }.is_mutating());
+}
+
+/// The alias table is ursine's own: every older name deserializes to the action the table names,
+/// and every renamed action of the tool list is in it.
+#[test]
+fn every_older_action_name_is_an_alias_ursine_itself_accepts() {
+    let tools = toolgen::load_tools(&workspace().join("data/tools.json")).unwrap();
+    let table: std::collections::BTreeMap<String, String> = serde_json::from_str(
+        &std::fs::read_to_string(workspace().join("data/action-aliases.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(table.len(), 14, "the fourteen nix actions ursine renamed");
+    for (old, new) in &table {
+        assert!(
+            new.ends_with("_nix") && *new == format!("{old}_nix"),
+            "{old}"
+        );
+        let tool = tools.iter().find(|t| t.action == *new).expect("a tool");
+        assert_eq!(tool.aliases, std::slice::from_ref(old));
+        let mut call = toolgen::example_call(tool);
+        let current: ursine_api::Action = serde_json::from_value(call.clone()).unwrap();
+        call["action"] = serde_json::json!(old);
+        let older: ursine_api::Action = serde_json::from_value(call).unwrap();
+        assert_eq!(older, current);
+        assert_eq!(toolgen::canonical(old), new);
+        assert_eq!(toolgen::legacy_name(new), old);
+    }
+    assert_eq!(toolgen::canonical("list_users"), "list_users");
+    assert_eq!(toolgen::legacy_name("reboot"), "reboot");
 }
 
 /// No generated schema holds a numeric bound above 2^53, the largest integer a double holds

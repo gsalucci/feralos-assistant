@@ -260,8 +260,8 @@ fn flags_match_the_hand_written_lists() {
         "format_disk",
         "delete_user",
         "set_password",
-        "remove_all",
-        "store_gc",
+        "remove_all_nix",
+        "store_gc_nix",
         "delete_snapshot",
         "partition_delete",
         "unmount_disk",
@@ -282,7 +282,7 @@ fn flags_match_the_hand_written_lists() {
         "get_network",
         "list_disks",
         "get_firewall",
-        "list_installed",
+        "list_installed_nix",
         "crontab_get",
         "list_printers",
         "log_read",
@@ -295,7 +295,7 @@ fn flags_match_the_hand_written_lists() {
     }
     // Changes the system, yet `is_destructive` does not list it: neither flag.
     for a in [
-        "install",
+        "install_nix",
         "service_action",
         "connect_wifi",
         "add_firewall_port",
@@ -309,8 +309,8 @@ fn flags_match_the_hand_written_lists() {
     // Destructive only for some arguments (`dry_run: false`, `enabled: false`, `mode: "disable"`):
     // the flag is true when any argument combination gates (choice made by the plan's silence).
     for a in [
-        "wipe_history",
-        "remove_regex",
+        "wipe_history_nix",
+        "remove_regex_nix",
         "set_firewall_enabled",
         "apparmor_set_mode",
     ] {
@@ -368,11 +368,15 @@ fn identifying_is_the_first_required_parameter() {
     let want: [(&str, Option<&str>, &[&str]); 8] = [
         ("add_firewall_service", Some("zone"), &["zone", "service"]),
         ("set_printer_options", Some("name"), &["name", "options"]),
-        // `package` is optional, so `all` is the first required parameter.
-        ("upgrade", Some("all"), &["package", "all"]),
-        ("wipe_history", Some("dry_run"), &["older_than", "dry_run"]),
+        // `package` and `all` are both optional: no parameter is required.
+        ("upgrade_nix", None, &["package", "all"]),
+        (
+            "wipe_history_nix",
+            Some("dry_run"),
+            &["older_than", "dry_run"],
+        ),
         ("log_read", Some("file"), &["file", "lines", "cursor"]),
-        ("rollback", None, &["generation"]),
+        ("rollback_nix", None, &["generation"]),
         ("list_services", None, &[]),
         ("theme_apply", None, &["show_minimize"]),
     ];
@@ -391,10 +395,10 @@ fn types_and_docs_come_from_the_source() {
     let op = find(tools, "service_action");
     assert_eq!(
         op.description,
-        "Start/stop/restart/enable/disable one service."
+        "Start/stop/restart/enable/disable one service. Under dinit, `enable` on a stopped unit that is not enabled yet also starts it, and `disable` leaves a running service running."
     );
     assert_eq!(op.params[1].ty, "ServiceOp", "`crate::` prefix removed");
-    assert_eq!(find(tools, "upgrade").params[0].ty, "Option<String>");
+    assert_eq!(find(tools, "upgrade_nix").params[0].ty, "Option<String>");
     assert_eq!(find(tools, "set_groups").params[1].ty, "Vec<String>");
     // `status` has no doc comment: its description is written from the handler.
     assert_eq!(

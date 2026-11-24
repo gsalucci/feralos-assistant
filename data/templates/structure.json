@@ -15,6 +15,32 @@
         }
       }
     },
+    "reboot": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": "none"
+    },
+    "poweroff": {
+      "args": {},
+      "confirm_target": "confirm_word",
+      "readback": "none"
+    },
+    "set_hostname": {
+      "args": {
+        "name": {
+          "valid": "shape:hostname"
+        }
+      },
+      "readback": "none"
+    },
+    "set_timezone": {
+      "args": {
+        "zone": {
+          "valid": "shape:timezone"
+        }
+      },
+      "readback": "none"
+    },
     "init": {
       "args": {},
       "readback": {
@@ -83,10 +109,10 @@
     "refresh": {
       "args": {}
     },
-    "list_installed": {
+    "list_installed_nix": {
       "args": {}
     },
-    "search": {
+    "search_nix": {
       "args": {
         "query": {
           "valid": "free"
@@ -147,39 +173,39 @@
         }
       }
     },
-    "install": {
+    "install_nix": {
       "args": {
         "package": {
           "valid": "shape:nix_installable"
         }
       },
       "readback": {
-        "action": "list_installed",
+        "action": "list_installed_nix",
         "args": {}
       }
     },
-    "remove": {
+    "remove_nix": {
       "args": {
         "package": {
-          "list": "list_installed.packages",
+          "list": "list_installed_nix.packages",
           "valid": "list"
         }
       },
       "confirm_target": "package",
       "readback": {
-        "action": "list_installed",
+        "action": "list_installed_nix",
         "args": {}
       }
     },
-    "remove_all": {
+    "remove_all_nix": {
       "args": {},
       "confirm_target": "confirm_word",
       "readback": {
-        "action": "list_installed",
+        "action": "list_installed_nix",
         "args": {}
       }
     },
-    "remove_regex": {
+    "remove_regex_nix": {
       "args": {
         "pattern": {
           "valid": "free"
@@ -190,14 +216,14 @@
       },
       "confirm_target": "pattern",
       "readback": {
-        "action": "list_installed",
+        "action": "list_installed_nix",
         "args": {}
       }
     },
-    "upgrade": {
+    "upgrade_nix": {
       "args": {
         "package": {
-          "list": "list_installed.packages",
+          "list": "list_installed_nix.packages",
           "valid": "list"
         },
         "all": {
@@ -205,11 +231,11 @@
         }
       },
       "readback": {
-        "action": "list_installed",
+        "action": "list_installed_nix",
         "args": {}
       }
     },
-    "upgrade_regex": {
+    "upgrade_regex_nix": {
       "args": {
         "pattern": {
           "valid": "free"
@@ -220,17 +246,17 @@
       },
       "confirm_target": "pattern",
       "readback": {
-        "action": "list_installed",
+        "action": "list_installed_nix",
         "args": {}
       }
     },
     "list_nix_updates": {
       "args": {}
     },
-    "generations": {
+    "generations_nix": {
       "args": {}
     },
-    "rollback": {
+    "rollback_nix": {
       "args": {
         "generation": {
           "min": 1,
@@ -239,11 +265,11 @@
       },
       "confirm_target": "confirm_word",
       "readback": {
-        "action": "generations",
+        "action": "generations_nix",
         "args": {}
       }
     },
-    "wipe_history": {
+    "wipe_history_nix": {
       "args": {
         "older_than": {
           "valid": "free"
@@ -254,11 +280,11 @@
       },
       "confirm_target": "confirm_word",
       "readback": {
-        "action": "generations",
+        "action": "generations_nix",
         "args": {}
       }
     },
-    "diff_closures": {
+    "diff_closures_nix": {
       "args": {
         "generation": {
           "min": 1,
@@ -266,12 +292,12 @@
         }
       }
     },
-    "store_gc": {
+    "store_gc_nix": {
       "args": {},
       "confirm_target": "confirm_word",
       "readback": "none"
     },
-    "prune_generations": {
+    "prune_generations_nix": {
       "args": {
         "keep": {
           "min": 1,
@@ -292,7 +318,7 @@
       },
       "confirm_target": "confirm_word",
       "readback": {
-        "action": "generations",
+        "action": "generations_nix",
         "args": {}
       }
     },
@@ -376,8 +402,11 @@
       }
     },
     "list_apk_updates": {
-      "args": {},
-      "readback": "none"
+      "args": {
+        "refresh": {
+          "valid": "typed"
+        }
+      }
     },
     "upgrade_apk_package": {
       "args": {
@@ -1220,7 +1249,8 @@
       "readback": {
         "action": "list_snapshots",
         "args": {}
-      }
+      },
+      "confirm_target": "confirm_word"
     },
     "restore_snapshot": {
       "args": {
@@ -1236,7 +1266,8 @@
         }
       },
       "confirm_target": "target",
-      "readback": "none"
+      "readback": "none",
+      "preview": "would_delete"
     },
     "get_btrbk_config": {
       "args": {}

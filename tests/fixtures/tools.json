@@ -82,7 +82,7 @@
   },
   {
     "module": "packages_nix",
-    "action": "search",
+    "action": "search_nix",
     "description": "Search a registry flake (default `nixpkgs`; slow: UI shows progress).",
     "params": [
       {
@@ -106,7 +106,7 @@
   },
   {
     "module": "packages_nix",
-    "action": "remove_regex",
+    "action": "remove_regex_nix",
     "description": "Remove all packages whose name matches a regex. `dry_run` lists matches.",
     "params": [
       {
@@ -130,7 +130,7 @@
   },
   {
     "module": "packages_nix",
-    "action": "rollback",
+    "action": "rollback_nix",
     "description": "Roll the profile back to a previous generation (default: previous).",
     "params": [
       {

@@ -185,6 +185,12 @@ pub struct ActionInfo {
     pub description: String,
     pub destructive: bool,
     pub read_only: bool,
+    /// Yes or no arguments of a read that make one call a change when true (`refresh` of
+    /// `list_apk_updates`), from ursine's own marking per call. See [`ActionInfo::reads`].
+    pub writes_when: Vec<String>,
+    /// The field of the answer to a dry run of this action that names what a real run deletes
+    /// besides its target (`would_delete` of `restore_snapshot`): shown before the confirmation.
+    pub preview: Option<String>,
     pub sentence: String,
     pub segments: Vec<Segment>,
     /// Other sentences of the action, each used when its argument is in the call (`sentence_by`
@@ -233,6 +239,7 @@ struct StructAction {
     args: BTreeMap<String, StructArg>,
     confirm_target: Option<String>,
     readback: Option<Value>,
+    preview: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -626,6 +633,8 @@ impl Catalog {
                 description: t.description.clone(),
                 destructive: t.destructive || destructive_additions().contains(&t.action),
                 read_only: t.read_only,
+                writes_when: t.writes_when.clone(),
+                preview: s.and_then(|s| s.preview.clone()),
                 segments: segments(&sentence),
                 alt: l
                     .map(|l| {
@@ -799,6 +808,16 @@ impl ActionInfo {
                 Segment::Text(_) => None,
             })
             .collect()
+    }
+
+    /// Whether this call only reads: the action is a read and no argument of `writes_when` is
+    /// true. Read-only is a property of the call, as ursine's `Action::is_read_only` has it.
+    pub fn reads(&self, args: &Args) -> bool {
+        self.read_only
+            && !self
+                .writes_when
+                .iter()
+                .any(|p| args.get(p) == Some(&Value::Bool(true)))
     }
 
     pub fn arg(&self, name: &str) -> Option<&ArgInfo> {
@@ -1058,6 +1077,9 @@ pub const UI_KEYS: &[&str] = &[
     "no_effect_disabled",
     "result_lines",
     "result_lines_leave",
+    "preview_deletes",
+    "preview_deletes_nothing",
+    "preview_unread",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.
@@ -1068,7 +1090,7 @@ pub fn builtin_tools() -> toolgen::ToolList {
 const ADDITIONS: &str = include_str!("../../../data/destructive-additions.json");
 
 /// The actions the owner treats as destructive although ursine does not mark them
-/// (`data/destructive-additions.json`, each with its reason). With the 46 that ursine marks they
+/// (`data/destructive-additions.json`, each with its reason). With the ones that ursine marks they
 /// are the destructive set.
 pub fn destructive_additions() -> Vec<String> {
     serde_json::from_str::<Vec<Value>>(ADDITIONS)

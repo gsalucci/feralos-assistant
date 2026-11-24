@@ -51,7 +51,12 @@ impl Proposal {
         let Some(o) = v.as_object() else {
             return Proposal::Nothing;
         };
-        if let Some(a) = o.get("action").and_then(Value::as_str) {
+        // a model trained before ursine renamed an action answers with the older name
+        if let Some(a) = o
+            .get("action")
+            .and_then(Value::as_str)
+            .map(toolgen::canonical)
+        {
             let Some(info) = cat.action(a).filter(|i| i.module == module) else {
                 return Proposal::Nothing;
             };
@@ -1043,7 +1048,7 @@ impl<'a> Dialogue<'a> {
                 // a change that would run unconfirmed goes to the confirmation instead when it
                 // repeats the last change that ran, or when the rate limit of unconfirmed changes
                 // is reached; whatever way the call became complete (a fill-in answer included)
-                if !confirmed && !info.read_only {
+                if !confirmed && !info.reads(&call.args) {
                     let mut note = None;
                     let mut force =
                         self.last_change.as_ref() == Some(&cat.masked_call(&cat.complete(&call)));
@@ -1146,8 +1151,11 @@ impl<'a> Dialogue<'a> {
     fn execute(&mut self, call: Call, confirmed: bool) -> Reply {
         let cat = self.cat;
         let info = cat.action(&call.action).expect("a known action");
+        // the answer of a read action is shown as a read; whether this call counts as a change
+        // (the limit, the audit line, the lists read again) is decided by the call
         let read = info.read_only;
-        if !read
+        let changes = !info.reads(&call.args);
+        if changes
             && self
                 .changes
                 .iter()
@@ -1260,7 +1268,7 @@ impl<'a> Dialogue<'a> {
             readback_ran,
             request: String::new(),
         });
-        if !read {
+        if changes {
             self.changes.push((self.now, !confirmed));
             self.last_change = Some(cat.masked_call(&cat.complete(&call)));
             self.form.note_executed(&call);
@@ -1933,8 +1941,9 @@ impl RecordedRanker {
             if let (Some(r), Some(a)) = (v["request"].as_str(), v["ranking"].as_array()) {
                 map.insert(
                     r.to_string(),
+                    // a ranking recorded before ursine renamed an action holds the older name
                     a.iter()
-                        .filter_map(|x| x.as_str().map(String::from))
+                        .filter_map(|x| x.as_str().map(|n| toolgen::canonical(n).to_string()))
                         .collect(),
                 );
             }

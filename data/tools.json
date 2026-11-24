@@ -39,6 +39,62 @@
     "read_only": true
   },
   {
+    "module": "system",
+    "action": "reboot",
+    "description": "Reboot the machine now. The connection drops while the machine stops; everyone else on the machine is interrupted.",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "system",
+    "action": "poweroff",
+    "description": "Shut the machine down now. Everyone else on the machine is interrupted.",
+    "params": [],
+    "destructive": true,
+    "read_only": false
+  },
+  {
+    "module": "system",
+    "action": "set_hostname",
+    "description": "Set the host name of the machine (kept across reboots).",
+    "params": [
+      {
+        "name": "name",
+        "type": "String",
+        "required": true,
+        "doc": "RFC 1123 label: 1 to 63 characters of `[a-z0-9-]`, no leading or trailing dash.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "name",
+    "destructive": false,
+    "read_only": false
+  },
+  {
+    "module": "system",
+    "action": "set_timezone",
+    "description": "Set the system time zone.",
+    "params": [
+      {
+        "name": "zone",
+        "type": "String",
+        "required": true,
+        "doc": "Zone name under `/usr/share/zoneinfo`, e.g. `Europe/Rome`.",
+        "example": "example",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "identifying": "zone",
+    "destructive": false,
+    "read_only": false
+  },
+  {
     "module": "config",
     "action": "init",
     "description": "Write a commented `/etc/ursine/config.toml` from a capability scan.",
@@ -158,15 +214,18 @@
   },
   {
     "module": "packages_nix",
-    "action": "list_installed",
+    "action": "list_installed_nix",
     "description": "List installed packages in the target user's profile.",
     "params": [],
     "destructive": false,
-    "read_only": true
+    "read_only": true,
+    "aliases": [
+      "list_installed"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "search",
+    "action": "search_nix",
     "description": "Search a registry flake for packages (default `nixpkgs`; slow).",
     "params": [
       {
@@ -199,7 +258,10 @@
     ],
     "identifying": "query",
     "destructive": false,
-    "read_only": true
+    "read_only": true,
+    "aliases": [
+      "search"
+    ]
   },
   {
     "module": "packages_nix",
@@ -305,7 +367,7 @@
   },
   {
     "module": "packages_nix",
-    "action": "install",
+    "action": "install_nix",
     "description": "Install a package into the target user's profile.",
     "params": [
       {
@@ -321,11 +383,14 @@
     ],
     "identifying": "package",
     "destructive": false,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "install"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "remove",
+    "action": "remove_nix",
     "description": "Remove a package from the target user's profile.",
     "params": [
       {
@@ -341,19 +406,25 @@
     ],
     "identifying": "package",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "remove"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "remove_all",
+    "action": "remove_all_nix",
     "description": "Remove every package from the profile.",
     "params": [],
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "remove_all"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "remove_regex",
+    "action": "remove_regex_nix",
     "description": "Remove all packages whose name matches a regex. `dry_run` lists matches.",
     "params": [
       {
@@ -379,12 +450,15 @@
     ],
     "identifying": "pattern",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "remove_regex"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "upgrade",
-    "description": "Upgrade one package (or all when `all`).",
+    "action": "upgrade_nix",
+    "description": "Upgrade one package (or all when `all`). `all` is optional on the wire and defaults to `false` (upgrade the one named package), so a client that only names a package does not have to send the flag. A request that names neither is refused with `invalid` rather than silently upgrading nothing.",
     "params": [
       {
         "name": "package",
@@ -406,7 +480,7 @@
       {
         "name": "all",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -414,13 +488,15 @@
         }
       }
     ],
-    "identifying": "all",
     "destructive": false,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "upgrade"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "upgrade_regex",
+    "action": "upgrade_regex_nix",
     "description": "Upgrade all packages whose name matches a regex. `dry_run` lists matches.",
     "params": [
       {
@@ -446,7 +522,10 @@
     ],
     "identifying": "pattern",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "upgrade_regex"
+    ]
   },
   {
     "module": "packages_nix",
@@ -458,15 +537,18 @@
   },
   {
     "module": "packages_nix",
-    "action": "generations",
+    "action": "generations_nix",
     "description": "Profile history (generations).",
     "params": [],
     "destructive": false,
-    "read_only": true
+    "read_only": true,
+    "aliases": [
+      "generations"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "rollback",
+    "action": "rollback_nix",
     "description": "Roll the profile back to a previous generation (default: previous).",
     "params": [
       {
@@ -490,11 +572,14 @@
       }
     ],
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "rollback"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "wipe_history",
+    "action": "wipe_history_nix",
     "description": "Delete old profile generations (destructive). Dry-run supported.",
     "params": [
       {
@@ -527,11 +612,14 @@
     ],
     "identifying": "dry_run",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "wipe_history"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "diff_closures",
+    "action": "diff_closures_nix",
     "description": "Show what changed between generations (human-readable closure diff).",
     "params": [
       {
@@ -555,19 +643,25 @@
       }
     ],
     "destructive": false,
-    "read_only": true
+    "read_only": true,
+    "aliases": [
+      "diff_closures"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "store_gc",
+    "action": "store_gc_nix",
     "description": "Garbage-collect the whole nix store (unreachable paths only).",
     "params": [],
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "store_gc"
+    ]
   },
   {
     "module": "packages_nix",
-    "action": "prune_generations",
+    "action": "prune_generations_nix",
     "description": "Prune profile generations, keeping the last `keep` (`dry_run` = no changes).",
     "params": [
       {
@@ -636,7 +730,10 @@
     ],
     "identifying": "keep",
     "destructive": true,
-    "read_only": false
+    "read_only": false,
+    "aliases": [
+      "prune_generations"
+    ]
   },
   {
     "module": "packages_apk",
@@ -802,15 +899,29 @@
   {
     "module": "packages_apk",
     "action": "list_apk_updates",
-    "description": "Installed APK packages with a newer version in the repositories. Not read-only: the handler runs `apk update` first, which rewrites the package index. That is required for an accurate answer.",
-    "params": [],
+    "description": "Installed APK packages with a newer version in the repositories. Read-only by default: answered from the cached index. `refresh = true` runs `apk update` first, which rewrites the index cache.",
+    "params": [
+      {
+        "name": "refresh",
+        "type": "bool",
+        "required": false,
+        "doc": "",
+        "example": true,
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
     "destructive": false,
-    "read_only": false
+    "read_only": true,
+    "writes_when": [
+      "refresh"
+    ]
   },
   {
     "module": "packages_apk",
     "action": "upgrade_apk_package",
-    "description": "Upgrade one installed APK package.",
+    "description": "Upgrade one installed APK package (`apk upgrade <package>`; a package that is not installed answers `not_found`).",
     "params": [
       {
         "name": "package",
@@ -895,7 +1006,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -903,7 +1014,6 @@
         }
       }
     ],
-    "identifying": "system",
     "destructive": false,
     "read_only": true
   },
@@ -941,7 +1051,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -949,7 +1059,6 @@
         }
       }
     ],
-    "identifying": "system",
     "destructive": false,
     "read_only": true
   },
@@ -981,7 +1090,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1011,7 +1120,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1041,7 +1150,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1071,7 +1180,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1135,7 +1244,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1165,7 +1274,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1180,7 +1289,7 @@
   {
     "module": "packages_flatpak",
     "action": "flatpak_remove_regex",
-    "description": "Preview/apply removing installed Flatpaks matching a regex.",
+    "description": "Preview/apply removing the installed Flatpak refs that match a regex. Applications and runtimes both match; the preview names each ref's `kind` and `branch`.",
     "params": [
       {
         "name": "pattern",
@@ -1205,7 +1314,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1220,7 +1329,7 @@
   {
     "module": "packages_flatpak",
     "action": "flatpak_upgrade_regex",
-    "description": "Preview/apply updating installed Flatpaks matching a regex.",
+    "description": "Preview/apply updating the installed Flatpak refs that match a regex. Applications and runtimes both match; the preview names each ref's `kind` and `branch`.",
     "params": [
       {
         "name": "pattern",
@@ -1245,7 +1354,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1265,7 +1374,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1273,7 +1382,6 @@
         }
       }
     ],
-    "identifying": "system",
     "destructive": true,
     "read_only": false
   },
@@ -1295,7 +1403,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1315,7 +1423,7 @@
       {
         "name": "system",
         "type": "bool",
-        "required": true,
+        "required": false,
         "doc": "",
         "example": true,
         "schema": {
@@ -1323,7 +1431,6 @@
         }
       }
     ],
-    "identifying": "system",
     "destructive": true,
     "read_only": false
   },
@@ -1959,7 +2066,7 @@
   {
     "module": "services",
     "action": "service_action",
-    "description": "Start/stop/restart/enable/disable one service.",
+    "description": "Start/stop/restart/enable/disable one service. Under dinit, `enable` on a stopped unit that is not enabled yet also starts it, and `disable` leaves a running service running.",
     "params": [
       {
         "name": "name",
@@ -2487,7 +2594,7 @@
   {
     "module": "snapshots",
     "action": "create_snapshot",
-    "description": "Run a snapshot-only btrbk pass for a config section.",
+    "description": "Run a snapshot-only btrbk pass for a config section. btrbk then applies the retention rules of the configuration and deletes the snapshots they no longer keep.",
     "params": [
       {
         "name": "section",
@@ -2507,13 +2614,13 @@
         }
       }
     ],
-    "destructive": false,
+    "destructive": true,
     "read_only": false
   },
   {
     "module": "snapshots",
     "action": "restore_snapshot",
-    "description": "Restore a snapshot to a target. `dry_run` returns the preview.",
+    "description": "Restore a snapshot to a target. `dry_run` returns the preview. The live target is moved aside as a backup; when the limit of backups is reached the oldest one is deleted, and the preview names it as `would_delete`.",
     "params": [
       {
         "name": "snapshot",
@@ -2773,7 +2880,7 @@
   {
     "module": "users",
     "action": "create_user",
-    "description": "Create a user; `admin` adds wheel membership.",
+    "description": "Create a user; `admin` adds wheel membership. No password is set: the account is created locked and cannot log in until `SetPassword` gives it one.",
     "params": [
       {
         "name": "name",
@@ -2873,7 +2980,7 @@
   {
     "module": "users",
     "action": "set_password",
-    "description": "Set a user's password (value never logged or audited).",
+    "description": "Set a user's password (value never logged or audited). The password is hashed in-process and the hash is stored as-is, so the account accepts exactly the password supplied here; an account created by `CreateUser` stays locked until this runs (or while it fails).",
     "params": [
       {
         "name": "uid",
@@ -3012,7 +3119,7 @@
   {
     "module": "niri",
     "action": "validate_niri_config",
-    "description": "Run `niri validate` against a proposed config (no write).",
+    "description": "Run `niri validate` against a proposed config (nothing written). A temporary file beside the config is used and removed afterwards.",
     "params": [
       {
         "name": "proposed",

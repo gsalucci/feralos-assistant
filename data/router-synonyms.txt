@@ -7,7 +7,7 @@
 # 2026-11-24, later (docs/designs/routed-strategy.md, "Everyday wordings"): words a tester typed on a real machine and their
 # siblings. A word written twice counts more: only for the few words that are the everyday name of what a
 # module with a long text does (`ip`, `internet`, `online` and `wireless` for the network).
-system: version status task tasks progress finished ursine
+system: version status task tasks progress finished ursine hostname reboot poweroff shutdown shutdown timezone timezone rename restart power power shut shut shut computer computer computer machine machine machine
 config: settings preferences option configuration setup
 packages_nix: program software application install uninstall remove upgrade package nixpkgs update updates outdated newer installed inventory delete erase purge add get rid
 packages_apk: program software application install uninstall remove upgrade package alpine update updates outdated newer installed inventory delete erase purge add get rid
@@ -32,6 +32,15 @@ capabilities: feature features
 # counted for the module when the request holds one of the phrases. `module +word: word word`: the word is
 # counted for the module only when the request holds one of these words too.
 firewall -zone: time zone
+system +zone: time timezone
+system +time: zone timezone
+system +name: computer machine host hostname
+system -name: bluetooth name, user name, login name, full name, printer name, display name
+system -computer: bluetooth name
+system +restart: computer machine pc laptop
+system +machine: reboot restart poweroff shutdown shut power name hostname rename turn switch
+system +computer: reboot restart poweroff shutdown shut power name hostname rename turn switch
+services -restart: restart the computer, restart the machine, restart the pc, restart the laptop, restart the system
 firewall +service: firewall firewalld zone zones port ports allow block deny open close permit http https ssh ftp smtp dns
 firewall +open: firewall firewalld zone port ports service tcp udp http https ssh ftp smtp dns
 firewall +close: firewall firewalld zone port ports service tcp udp http https ssh ftp smtp dns

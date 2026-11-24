@@ -185,6 +185,8 @@ pub fn shaped_value(a: &ArgInfo) -> Option<Value> {
         "job_id" => "9e1d44c07fa2b3a8",
         "hex" => "6162",
         "crontab" => "0 3 * * * /usr/bin/backup",
+        "hostname" => "feral-box",
+        "timezone" => "Europe/Rome",
         other => panic!("no example of the shape {other}"),
     };
     assert!(assistant::shape::ok(s, one), "{s}: {one}");

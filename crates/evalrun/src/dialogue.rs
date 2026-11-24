@@ -108,6 +108,7 @@ pub fn split_unseen(rows: &[Value], tools: &ToolList) -> BTreeMap<String, String
         let reg = r["register"].as_str().unwrap_or("");
         let h = match r["action"].as_str() {
             Some(a) => {
+                let a = toolgen::canonical(a);
                 let at = tools.iter().position(|t| t.action == a).unwrap_or(0);
                 if REGISTERS[at % 3] == reg {
                     "threshold"
@@ -145,6 +146,7 @@ pub fn load_unseen(dir: &Path) -> Result<Vec<Req>, String> {
         let id = r["id"].as_str().ok_or("a wording without an id")?;
         let gold = match (r["module"].as_str(), r["action"].as_str()) {
             (Some(m), Some(a)) => {
+                let a = toolgen::canonical(a);
                 let args: BTreeMap<String, Matcher> = r["arguments"]
                     .as_object()
                     .map(|o| {
@@ -386,7 +388,7 @@ impl assistant::dialogue::Ranker for AnswerFirstRanker {
             .iter()
             .find(|((_, r), _)| r == request)
             .and_then(|(_, v)| v["action"].as_str())
-            .map(|a| vec![a.to_string()])
+            .map(|a| vec![toolgen::canonical(a).to_string()])
     }
 }
 

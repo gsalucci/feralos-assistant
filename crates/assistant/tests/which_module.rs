@@ -10,7 +10,7 @@ const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 
 const REMOVE: &str = r#"{"module":"packages_apk","request":"remove firefox","answer":{"action":"remove_apk","package":"firefox"}}
 {"module":"packages_flatpak","request":"remove firefox","answer":{"action":"remove_flatpak","app_id":"firefox"}}
-{"module":"packages_nix","request":"remove firefox","answer":{"action":"remove","package":"firefox"}}
+{"module":"packages_nix","request":"remove firefox","answer":{"action":"remove_nix","package":"firefox"}}
 "#;
 
 fn lines(text: &str) -> Vec<&str> {
@@ -59,7 +59,7 @@ fn the_module_where_the_system_lists_the_name_comes_first() {
 fn a_module_without_an_answer_keeps_its_line_after_the_answers() {
     let p = r#"{"module":"packages_apk","request":"update firefox","answer":{"action":"upgrade_apk_package","package":"firefox"}}
 {"module":"packages_flatpak","request":"update firefox","answer":{"action":"none"}}
-{"module":"packages_nix","request":"update firefox","answer":{"action":"upgrade","package":"firefox"}}
+{"module":"packages_nix","request":"update firefox","answer":{"action":"upgrade_nix","package":"firefox"}}
 "#;
     let t = ask(BIN, p, "{}", "update firefox\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);

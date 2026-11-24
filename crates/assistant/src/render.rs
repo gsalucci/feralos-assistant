@@ -529,6 +529,22 @@ impl Catalog {
                 }
             });
         }
+        // what a real run deletes besides its target, as the system's own dry run names it now
+        let dry = call.clone().with("dry_run", json!(true));
+        if let Some(field) = a.preview.as_ref().filter(|_| dry != *call) {
+            let named = inputs.lists.preview(&dry).and_then(|v| {
+                let items = v.get(field)?.as_array()?;
+                items
+                    .iter()
+                    .map(|i| i.as_str().map(|s| fence(s, NonAscii::Always)))
+                    .collect::<Option<Vec<String>>>()
+            });
+            lines.push(match named {
+                None => self.say("preview_unread", &[]),
+                Some(n) if n.is_empty() => self.say("preview_deletes_nothing", &[]),
+                Some(n) => self.say("preview_deletes", &[("names", &n.join(LIST_SEP))]),
+            });
+        }
         if inputs.repeat {
             lines.push(self.say("repeat_line", &[]));
         }

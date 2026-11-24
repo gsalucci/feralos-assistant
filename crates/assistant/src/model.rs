@@ -181,7 +181,9 @@ fn inside_json_object(text: &str, at: usize) -> bool {
 /// cut at its closing tag. An opening brace that never closes is skipped, the next one is tried;
 /// a balanced pair that is not JSON (`{module}` in prose, a trailing comma) is skipped as a
 /// whole, so what sits inside it is not taken for the answer. Repeated keys: the last one wins
-/// (`serde_json`).
+/// (`serde_json`). An action named by a name ursine has since replaced (`search`) comes back under
+/// the current name (`search_nix`, `toolgen::canonical`): an answer of a model trained before the
+/// renaming, live or recorded, reads as the same action.
 pub fn extract_object(text: &str) -> Option<Value> {
     let mut rest = text.trim_start();
     'blocks: loop {
@@ -212,7 +214,10 @@ pub fn extract_object(text: &str) -> Option<Value> {
         let start = from + offset;
         match balanced_length(&rest[start..]) {
             Some(len) => {
-                if let Ok(v) = serde_json::from_str(&rest[start..start + len]) {
+                if let Ok(mut v) = serde_json::from_str::<Value>(&rest[start..start + len]) {
+                    if let Some(a) = v.get("action").and_then(Value::as_str) {
+                        v["action"] = Value::from(toolgen::canonical(a));
+                    }
                     return Some(v);
                 }
                 from = start + len;

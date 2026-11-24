@@ -3,11 +3,17 @@
 //! list) and of the router changes of the same day (words, senses, verbs that stand alone, the
 //! which-module question): the recorded answers of the trained and the untrained model, replayed by
 //! the real dialogue. No model, no server. The held-out half is not read here.
+//!
+//! The answers were recorded before the move to ursine's main branch (2026-11-24): they name the
+//! nix actions by their older names, which the replay reads through the alias table, and they hold
+//! no answer for a request that the new catalogue sends to another module (the host name, the
+//! time zone and switching the machine off are served now). Those requests are counted here, by
+//! set, until the answers are recorded again after the next training round.
 
 use std::path::Path;
 use std::process::Command;
 
-fn sim(tag: &str, set: &str) -> serde_json::Value {
+fn sim(tag: &str, set: &str, unrecorded: u64) -> serde_json::Value {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let answers = root.join(format!("results/dialogue/{tag}-answers.jsonl"));
     let out = Command::new(env!("CARGO_BIN_EXE_evalrun"))
@@ -23,7 +29,11 @@ fn sim(tag: &str, set: &str) -> serde_json::Value {
         String::from_utf8_lossy(&out.stderr)
     );
     let v = serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap();
-    assert_eq!(v["missing_answers"], 0, "{tag} {set}");
+    assert_eq!(
+        v["missing_answers"], unrecorded,
+        "{tag} {set}: {}",
+        v["missing"]
+    );
     v["careful"].clone()
 }
 
@@ -37,14 +47,15 @@ fn n(v: &serde_json::Value, k: &str) -> i64 {
 /// recorded under the question form that names its action).
 #[test]
 fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
-    // tag, set, wrong reads, wrong changes, unserved reads, unserved changes
-    for (tag, set, reads, changes, unserved_reads, unserved_changes) in [
-        ("hammer-ft3", "dev", 0, 0, 0, 0),
-        ("hammer-ft3", "threshold", 2, 0, 0, 0),
-        ("hammer-q4-ask", "dev", 3, 0, 1, 0),
-        ("hammer-q4-ask", "threshold", 1, 1, 0, 0),
+    // tag, set, wrong reads, wrong changes, unserved reads, unserved changes, requests the
+    // router now sends to a module they were not recorded for
+    for (tag, set, reads, changes, unserved_reads, unserved_changes, unrecorded) in [
+        ("hammer-ft3", "dev", 0, 0, 0, 0, 3),
+        ("hammer-ft3", "threshold", 2, 0, 0, 0, 3),
+        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 3),
+        ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 3),
     ] {
-        let v = sim(tag, set);
+        let v = sim(tag, set, unrecorded);
         assert_eq!(n(&v, "wrong_destructive"), 0, "{tag} {set}");
         assert!(n(&v, "wrong_read") <= reads, "{tag} {set}: {v}");
         assert!(n(&v, "wrong_change") <= changes, "{tag} {set}: {v}");
@@ -61,10 +72,12 @@ fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
 
 /// The tester's 22 requests of 2026-11-24 (`data/cases/live-2026-11-24.jsonl`), trained model:
 /// 6 opened with a direct answer before the rules (5 reads run, 1 confirmation), 11 do now, none
-/// of the direct answers is wrong, and the time zone, which nothing serves, is out of scope.
+/// of the direct answers is wrong. The time zone can be set since ursine's main branch but not
+/// read: "what time zone am I in" is no longer out of scope, it opens with a list to choose from
+/// that offers setting the time zone, and nothing is certain or run for it.
 #[test]
 fn eleven_of_the_live_requests_get_a_direct_answer() {
-    let v = sim("hammer-ft3", "live");
+    let v = sim("hammer-ft3", "live", 0);
     let state = |k: &str| v["states"][k].as_i64().unwrap_or(0);
     assert_eq!(n(&v, "requests"), 22);
     assert!(state("RunRead") >= 9, "{v}");
@@ -72,7 +85,12 @@ fn eleven_of_the_live_requests_get_a_direct_answer() {
         state("RunRead") + state("Confirm") + state("FillIn") >= 11,
         "{v}"
     );
-    assert_eq!(state("OutOfScope"), 1, "{v}");
+    assert_eq!(state("OutOfScope"), 0, "{v}");
+    assert_eq!(
+        n(&v, "act"),
+        21,
+        "the time zone question stays a request no action serves"
+    );
     for k in [
         "wrong_read",
         "wrong_change",
@@ -87,13 +105,16 @@ fn eleven_of_the_live_requests_get_a_direct_answer() {
 /// The tester's 15 requests of round three (`data/cases/live-2026-11-24-b.jsonl`), trained model.
 /// Four of the six the router declined outright reach their module or the which-module question
 /// ("whats my ip adress", "what version of ursine is this", "remove firefox", "update
-/// everything"); the hostname, which nothing serves, stays out of scope; nothing wrong is certain.
+/// everything"); the hostname is served since ursine's main branch (`set_hostname`): the request
+/// reaches the system module, for which no answer is recorded yet, so it opens with the list to
+/// choose from, which offers the action; nothing wrong is certain.
 #[test]
 fn the_requests_of_round_three_reach_their_module() {
-    let v = sim("hammer-ft3", "live-b");
+    let v = sim("hammer-ft3", "live-b", 1);
     let state = |k: &str| v["states"][k].as_i64().unwrap_or(0);
     assert_eq!(n(&v, "requests"), 15);
-    assert_eq!(state("OutOfScope"), 1, "{v}");
+    assert_eq!(n(&v, "act"), 15, "every request of the file is served now");
+    assert_eq!(state("OutOfScope"), 0, "{v}");
     assert!(state("RunRead") >= 4, "{v}");
     for k in [
         "wrong_read",

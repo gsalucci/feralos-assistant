@@ -40,17 +40,28 @@ fn the_tool_list_is_built_from_ursine_0_49_0_and_loses_no_action() {
     )
     .unwrap()
     .lines()
-    .map(String::from)
+    // ursine's main branch renamed the nix actions; the older names are aliases of the new ones
+    .map(|name| toolgen::canonical(name).to_string())
     .collect();
     assert_eq!(before.len(), 142);
     let lost: Vec<_> = before.difference(&now).collect();
     assert!(lost.is_empty(), "actions lost by the move: {lost:?}");
-    // 0.49.0 serves `list_scanners` (0.48.0 did not), so the list is its catalogue: 143 actions.
+    // 0.49.0 serves `list_scanners` (0.48.0 did not), and the main branch after it adds the two
+    // power actions, the host name and the time zone: the list is its catalogue, 147 actions.
     let catalogue: BTreeSet<String> = ACTIONS.iter().map(|a| a.name.to_string()).collect();
     assert_eq!(now, catalogue);
-    assert_eq!(now.len(), 143);
+    assert_eq!(now.len(), 147);
     let added: Vec<_> = now.difference(&before).collect();
-    assert_eq!(added, ["list_scanners"]);
+    assert_eq!(
+        added,
+        [
+            "list_scanners",
+            "poweroff",
+            "reboot",
+            "set_hostname",
+            "set_timezone"
+        ]
+    );
 }
 
 #[test]

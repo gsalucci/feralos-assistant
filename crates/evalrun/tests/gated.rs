@@ -501,9 +501,16 @@ fn the_fallback_gate_tries_the_second_module_once() {
             .unwrap()
             .len()
     };
+    // the branches of each module's own schema, and one more where the escape is offered
+    let own = |module: &str| {
+        toolgen::module_schema(&real_tools(), module)["oneOf"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
     assert_eq!(
-        one_of(1),
-        one_of(3) + 1,
+        (one_of(1), one_of(3)),
+        (own("system") + 1, own("services")),
         "only the first step two offers the escape"
     );
     assert!(bodies[1].body["messages"][0]["content"]
@@ -1082,7 +1089,7 @@ fn optional_arguments_the_request_does_not_speak_of_are_dropped() {
         r#"{"ask":"file"}"#,
         "nonsense",
     ] {
-        assert_eq!(drop(unchanged, "search"), (unchanged.to_string(), None));
+        assert_eq!(drop(unchanged, "search_nix"), (unchanged.to_string(), None));
     }
     // Through the strategy: the gate shows up as an event and the raw answer is kept.
     let step1 = Reply::Body(reply_with("logs", &[("logs", -0.1)], false));

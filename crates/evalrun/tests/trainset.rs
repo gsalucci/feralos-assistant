@@ -112,7 +112,7 @@ fn every_action_reaches_its_floor() {
     for e in set().iter().filter(|e| own(e)) {
         *count.entry(e.action.clone().unwrap()).or_default() += 1;
     }
-    assert_eq!(cat.actions().len(), 143);
+    assert_eq!(cat.actions().len(), 147);
     for a in cat.actions() {
         let floor = match (a.name.as_str(), a.destructive) {
             ("set_niri_section", _) => NIRI_SECTION,
@@ -340,8 +340,8 @@ fn destructive_wordings_use_the_verb_families() {
         }
     }
     // a new password is always hidden from the model, so that action is only ever asked about
-    assert_eq!(cat.actions().iter().filter(|a| a.destructive).count(), 48);
-    assert_eq!(per.len(), 47);
+    assert_eq!(cat.actions().iter().filter(|a| a.destructive).count(), 51);
+    assert_eq!(per.len(), 50);
     assert!(!per.contains_key("set_password"));
     for (action, (with, all)) in per {
         assert!(

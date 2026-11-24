@@ -349,8 +349,21 @@ fn consequences(cat: &Catalog) -> Vec<String> {
         }
     }
     for a in cat.actions().iter().filter(|a| a.read_only) {
-        if a.consequence.is_some() {
-            out.push(format!("{} is a read and has a consequence", a.name));
+        match (&a.consequence, a.writes_when.as_slice()) {
+            (None, []) => {}
+            (Some(_), []) => out.push(format!("{} is a read and has a consequence", a.name)),
+            // a read whose call writes when a flag is true says so for that value, and only there
+            (Some(Consequence::ByValue { arg, lines }), [flag])
+                if arg == flag
+                    && lines
+                        .iter()
+                        .all(|(v, l)| (*v == Value::Bool(true)) == l.is_some())
+                    && lines.len() == 3 => {}
+            _ => out.push(format!(
+                "{}: a read that writes when {} is true needs a consequence line for exactly that value",
+                a.name,
+                a.writes_when.join(", ")
+            )),
         }
     }
     out

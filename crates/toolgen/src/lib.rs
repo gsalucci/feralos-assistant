@@ -62,6 +62,41 @@ pub struct Tool {
     /// neither. Empty for most actions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exactly_one: Vec<String>,
+    /// Older wire names of the action that ursine still accepts (`search` for `search_nix`),
+    /// read from the `serde` aliases of the variant. The one source of [`canonical`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
+    /// Yes or no parameters of a `read_only` action that make one call a change when true
+    /// (`refresh` of `list_apk_updates`), asked of `ursine_api::Action::is_read_only`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub writes_when: Vec<String>,
+}
+
+/// `data/action-aliases.json`: older wire name to current name, written by [`write_outputs`] from
+/// the `aliases` of the tool list, so ursine's own `serde` aliases are its only source.
+const ALIASES: &str = include_str!("../../../data/action-aliases.json");
+
+fn alias_table() -> &'static std::collections::BTreeMap<String, String> {
+    static TABLE: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+        std::sync::OnceLock::new();
+    TABLE.get_or_init(|| serde_json::from_str(ALIASES).expect("data/action-aliases.json"))
+}
+
+/// The current wire name of `action`: an older name ursine still accepts (`search`) becomes the
+/// name the tool list uses (`search_nix`); any other text comes back unchanged. Every place that
+/// receives a name written before the rename (a model's answer, a recorded answer, a case file)
+/// passes it through here.
+pub fn canonical(action: &str) -> &str {
+    alias_table().get(action).map_or(action, String::as_str)
+}
+
+/// The name a daemon older than the rename knows `action` by, and the name the frozen case
+/// files wrote: the alias of a renamed action, any other text unchanged.
+pub fn legacy_name(action: &str) -> &str {
+    alias_table()
+        .iter()
+        .find(|(_, new)| *new == action)
+        .map_or(action, |(old, _)| old.as_str())
 }
 
 /// The whole tool list, in the order `data/tools.json` stores it.
@@ -89,7 +124,7 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     // No doc comment; written from the handler, which answers `version`, `protocol_version`, `auth`.
     ("status", "Report the daemon version, the protocol version and the authentication method."),
     // Doc comment mentions the interface ("UI shows progress").
-    ("search", "Search a registry flake for packages (default `nixpkgs`; slow)."),
+    ("search_nix", "Search a registry flake for packages (default `nixpkgs`; slow)."),
     // The comment starts with the one of `reload_firewall`, which has none of its own.
     (
         "set_firewall_enabled",
@@ -98,6 +133,64 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
          so the toggle is the default zone's target.",
     ),
     ("reload_firewall", "Reload firewalld."),
+    // The comments speak about init tools, the wire name and another variant.
+    (
+        "reboot",
+        "Reboot the machine now. The connection drops while the machine stops; everyone else on \
+         the machine is interrupted.",
+    ),
+    (
+        "poweroff",
+        "Shut the machine down now. Everyone else on the machine is interrupted.",
+    ),
+    ("set_hostname", "Set the host name of the machine (kept across reboots)."),
+    ("set_timezone", "Set the system time zone."),
+    // The added sentences speak about another variant, the catalogue's own names or the interface.
+    (
+        "wipe_history_nix",
+        "Delete old profile generations (destructive). Dry-run supported.",
+    ),
+    (
+        "prune_generations_nix",
+        "Prune profile generations, keeping the last `keep` (`dry_run` = no changes).",
+    ),
+    (
+        "list_apk_updates",
+        "Installed APK packages with a newer version in the repositories. Read-only by default: \
+         answered from the cached index. `refresh = true` runs `apk update` first, which rewrites \
+         the index cache.",
+    ),
+    (
+        "flatpak_upgrade_regex",
+        "Preview/apply updating the installed Flatpak refs that match a regex. Applications and \
+         runtimes both match; the preview names each ref's `kind` and `branch`.",
+    ),
+    (
+        "flatpak_remove_regex",
+        "Preview/apply removing the installed Flatpak refs that match a regex. Applications and \
+         runtimes both match; the preview names each ref's `kind` and `branch`.",
+    ),
+    (
+        "restore_snapshot",
+        "Restore a snapshot to a target. `dry_run` returns the preview. The live target is moved \
+         aside as a backup; when the limit of backups is reached the oldest one is deleted, and \
+         the preview names it as `would_delete`.",
+    ),
+    (
+        "validate_niri_config",
+        "Run `niri validate` against a proposed config (nothing written). A temporary file \
+         beside the config is used and removed afterwards.",
+    ),
+    (
+        "create_snapshot",
+        "Run a snapshot-only btrbk pass for a config section. btrbk then applies the retention \
+         rules of the configuration and deletes the snapshots they no longer keep.",
+    ),
+    (
+        "service_action",
+        "Start/stop/restart/enable/disable one service. Under dinit, `enable` on a stopped unit \
+         that is not enabled yet also starts it, and `disable` leaves a running service running.",
+    ),
     // Comment speaks about the command line tool.
     (
         "format_disk",
@@ -210,6 +303,8 @@ pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
             destructive: spec.gate != Gate::Never,
             read_only: spec.effect == Effect::ReadOnly,
             exactly_one: Vec::new(),
+            aliases: read::aliases(&v.attrs),
+            writes_when: Vec::new(),
         };
         by_module.push((rank(&modules, module)?, tool));
     }
@@ -293,6 +388,38 @@ fn measure(t: &mut Tool) -> Result<(), String> {
         t.params[i].required = serde_json::from_value::<Action>(cut).is_err();
     }
     t.identifying = t.params.iter().find(|p| p.required).map(|p| p.name.clone());
+    for alias in &t.aliases {
+        let mut old = full.clone();
+        old["action"] = json!(alias);
+        if serde_json::from_value::<Action>(old).ok().as_ref() != Some(&parsed) {
+            return Err(format!(
+                "{}: the alias {alias} is not the same call",
+                t.action
+            ));
+        }
+    }
+    if t.read_only {
+        for p in t.params.iter().filter(|p| p.ty == "bool") {
+            let mut call = full.clone();
+            let mut reads = [false, true].map(|v| {
+                call[p.name.as_str()] = json!(v);
+                serde_json::from_value::<Action>(call.clone()).is_ok_and(|a| a.is_read_only())
+            });
+            if p.required {
+                reads[0] = true; // only an optional parameter has a default to read by
+            }
+            match reads {
+                [true, false] => t.writes_when.push(p.name.clone()),
+                [true, true] => {}
+                _ => {
+                    return Err(format!(
+                        "{}.{}: read only is not the default",
+                        t.action, p.name
+                    ))
+                }
+            }
+        }
+    }
     Ok(())
 }
 
@@ -323,6 +450,17 @@ pub fn write_outputs(tools: &ToolList, out: &Path) -> Result<(), String> {
         out.join("tools.json"),
         &serde_json::to_value(tools).map_err(|e| e.to_string())?,
     )?;
+    let aliases: std::collections::BTreeMap<&str, &str> = tools
+        .iter()
+        .flat_map(|t| t.aliases.iter().map(|a| (a.as_str(), t.action.as_str())))
+        .collect();
+    if let Some((old, _)) = aliases
+        .iter()
+        .find(|(old, _)| tools.iter().any(|t| t.action == **old))
+    {
+        return Err(format!("the alias {old} is also the name of an action"));
+    }
+    write(out.join("action-aliases.json"), &json!(aliases))?;
     write(schemas.join("modules.json"), &modules_schema(tools))?;
     for m in module_names(tools) {
         write(schemas.join(format!("{m}.json")), &module_schema(tools, &m))?;

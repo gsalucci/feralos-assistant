@@ -917,7 +917,7 @@
       "value": "zz"
     }
   ],
-  "list_installed.packages": [
+  "list_installed_nix.packages": [
     {
       "name": "bat",
       "value": "bat"

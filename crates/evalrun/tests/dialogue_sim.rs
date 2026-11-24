@@ -135,7 +135,16 @@ fn the_blind_wordings_split_one_per_action_to_the_threshold_half() {
             }
         }
     }
-    assert_eq!(per_action.len(), 142); // the wordings do not cover list_scanners (new in 0.49.0)
+    // Three wordings were written as requests no action serves and are served since ursine's
+    // main branch (restart the machine, the host name, the time zone): each kept its place in the
+    // split, so these three actions have one wording and not three.
+    let served_later: Vec<(u32, u32)> = ["reboot", "set_hostname", "set_timezone"]
+        .iter()
+        .map(|a| per_action.remove(*a).expect("a wording"))
+        .collect();
+    assert_eq!(served_later, [(0, 1), (0, 1), (1, 0)]);
+    // the wordings do not cover list_scanners (new in 0.49.0) and poweroff (new on the main branch)
+    assert_eq!(per_action.len(), 142);
     assert!(
         per_action.values().all(|&(t, h)| t == 1 && h == 2),
         "{per_action:?}"
@@ -144,7 +153,7 @@ fn the_blind_wordings_split_one_per_action_to_the_threshold_half() {
         rows.iter()
             .filter(|r| matches!(r.gold, Gold::NoAction))
             .count(),
-        60
+        57
     );
 }
 

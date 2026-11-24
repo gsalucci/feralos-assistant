@@ -1,0 +1,22 @@
+{
+  "param": "refresh",
+  "question": "Does the request say whether the list of available packages is to be refreshed from the repositories before the updates are listed?",
+  "values": [
+    { "value": "true", "label": "stated_refresh_first", "statements": [
+      "refresh the package index first",
+      "after fetching the newest package lists from the repositories",
+      "check the repositories again before listing",
+      "with a fresh index, run apk update first",
+      "sync the repositories and then show the updates" ] },
+    { "value": "false", "label": "stated_no_refresh", "statements": [
+      "without refreshing the package index",
+      "from the package lists as they are now, no download",
+      "use the cached index, do not contact the repositories",
+      "offline, going by what was fetched last time",
+      "do not run apk update first" ] }
+  ],
+  "not_stated": { "label": "not_stated", "statements": [
+      "The request does not say whether the package index is to be refreshed first.",
+      "Nothing is said about refreshing or not refreshing the list of available packages.",
+      "no mention of the package index, fresh or cached" ] }
+}

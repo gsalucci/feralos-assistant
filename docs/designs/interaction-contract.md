@@ -70,6 +70,12 @@ report. The sections on prompt injection are not touched.
   the two entries of the additions file of "Dangerous but not marked" (`data/destructive-additions.json`: `firewall.reload_firewall` and
   `users.set_groups`, decision of the owner, 2026-11-23), so the set holds 48. Every rule below that says
   "destructive" means this set of 48; every test that ran over the 46 runs over the 48.
+  **Since the move to ursine's main branch (2026-11-24, `docs/designs/ursine-main-migration.md`)** ursine marks 49:
+  the 46, the two new power actions `system.reboot` and `system.poweroff` (always gated: they interrupt everyone
+  on the machine), and `snapshots.create_snapshot` (it also deletes the snapshots the keeping rules no longer ask
+  for). With the two additions the set holds 51, and the tool list holds 147 actions and 53 reads. The figures 143,
+  46, 48 and 52 further down in this document are those of v0.49.0 and read as 147, 49, 51 and 53 today; the rules
+  are unchanged.
 - **`runs_unconfirmed`**, a per-action data switch. Under `destructive_only`, an action that changes the system
   and is not in the destructive set runs without confirmation only when its single candidate is certain and the
   action is on the list in `data/runs-unconfirmed.json`. That file is produced by a command of the evaluation
@@ -156,19 +162,29 @@ Named test: a list recorded for one cue word, another language pack, other weigh
 another `embed_top`, `oos_floor`, `decline` policy, another `data/templates/structure.json`, another `data/router-groups.txt`,
 another `data/paste-markers.json`, another build of the program or another `data/tools.json` is read as empty on a machine that holds none of the request or source
   files.
-- **Known point for the next ursine version, not a rule yet (2026-11-24).** In ursine after v0.49.0 (commit
-  `02f9568`), `list_apk_updates` takes a `refresh` argument and is read-only only when `refresh` is not true, so
-  read-only becomes a property of the call and not of the action name. The identity above covers `data/tools.json`,
-  whose `read_only` field is per action, and the bullet "What a read is" below marks per action; a version move to
-  that commit needs a change of this identity and of the marking before any read of that action runs directly (step 4
-  of "Order of work" holds the same point). Ursine v0.49.0 already resolves part of this by call: a request of an
+- **Read-only is decided per call (rule since the move to ursine's main branch, 2026-11-24; it was the known
+  point of this place).** In ursine after v0.49.0 (commit `02f9568`), `list_apk_updates` takes a `refresh`
+  argument and is read-only only when `refresh` is not true, so read-only is a property of the call and not of the
+  action name. `data/tools.json` now says so itself: beside `read_only` an action has `writes_when`, the yes or no
+  arguments that make one call of a read a change when true. `toolgen` does not copy that list from anywhere: it asks
+  ursine's own `Action::is_read_only` for each value of each yes or no argument of each read (one entry today:
+  `refresh` of `list_apk_updates`; a test fails on any other). The identity above covers `data/tools.json`, so it
+  covers this mark. The engine decides by the call (`ActionInfo::reads`): a call of a read with such an argument true
+  is a change of that call. It is never run directly, it goes to "Confirm a change" with the plain "do it" and one
+  line that says why it is asked, it counts in the rate limit and as the last change, and the lists are read again
+  after it; its answer is still shown as the result of a read. **What the plain request does** (decided by the
+  builder, 2026-11-24): "which packages can be updated" proposes `list_apk_updates` without `refresh`, which runs
+  directly and answers from the package index as it was last refreshed. The sentence on the screen says so ("going by
+  the package list as it was last refreshed"); ursine's answer holds only the list of updates and no date of the
+  index, so the screen cannot say how old the index is. Only a request that asks for a refresh in its own words
+  ("refresh", "fresh") gets `refresh` true and is asked first. Ursine v0.49.0 already resolves part of this by call: a request of an
   action that has a `dry_run` flag, with `dry_run` true, is read-only (`Action::effect`,
   `vendor/ursine/src/ursine-api/src/catalogue.rs:1634`); the project marks those actions by action, not by call, so
   today a dry run is treated as a change of its action and is confirmed.
 - **What a read is** (defined by the builder on the owner's delegation, 2026-11-24; the owner decided on 2026-11-24
   that a read that is certain runs directly, is not confirmed, and is shown with the sentence of what was
   understood). A read is an action that ursine's own catalogue marks read-only (`read_only` in `data/tools.json`,
-  from `Action::is_read_only`, `catalogue.rs:1642`: 52 of the 143 actions, 51 before `list_scanners` was added), **whose result is shown only to the
+  from `Action::is_read_only`, `catalogue.rs:1642`: 52 of the 143 actions, 51 before `list_scanners` was added; 53 of 147 since the move to ursine's main branch, where `list_apk_updates` became a read unless its call refreshes the index, see the rule above), **whose result is shown only to the
   person and is never sent to any model** ("Prompt injection", item 1). Ursine's marking is the base: the project's
   set of reads equals it, except for the **list of reads confirmed anyway**, a short data file
   (`data/reads-confirmed.json`, a list of `{action, reason}`; the name is the builder's; read at start; a missing or
@@ -207,7 +223,14 @@ another `data/paste-markers.json`, another build of the program or another `data
   | 6: `search` (nix), `list_installed`, `list_nix_updates`, `list_flatpak_updates`, `search_flatpak`, `get_flatpak_info` | `nix search`, `nix profile list` with `nix eval` of descriptions, `flatpak remote-ls --updates`, `flatpak search`, `flatpak remote-info` (`modules/packages_nix/mod.rs:996-1043`, `1188`; `modules/packages_flatpak/mod.rs:235-263`, `296-306`, `431-445`) | ursine writes nothing; the tools may fill their own caches and fetch over the network, which the rule does not count (unverified: not run) | no |
 
   The rows hold 8 + 6 + 16 + 16 + 6 = 52 actions, the 52 read-only actions of `data/tools.json` (a test counts them
-  against the file). Result: the one read-only action whose handler writes a file is `validate_niri_config`, so the
+  against the file). **After the move to ursine's main branch (2026-11-24)** the table reads as follows; the handlers
+  that changed were read again at commit `f0d02fe`, the others were not. A 53rd row: `list_apk_updates` without
+  `refresh` runs `apk` against the cached index and writes nothing (`modules/packages_apk/mod.rs:107-115`), not
+  confirmed; with `refresh` true the call is no read (the rule above). `list_flatpak` no longer starts
+  `flatpak uninstall --unused`: it only lists (the count of unused runtimes is gone from its answer). The nix
+  actions are named `diff_closures_nix`, `generations_nix`, `search_nix` and `list_installed_nix`.
+  `validate_niri_config` no longer creates the config folder but still writes its temporary file beside the
+  config, so it stays on the list. Result: the one read-only action whose handler writes a file is `validate_niri_config`, so the
   list of reads confirmed anyway holds that one action today and no other.
 - **Rate limit** (starting values, changed only by the owner): at most 3 unconfirmed changes and at most 5
   changes of any kind in a rolling 60 seconds per socket user. A change over the limit is not run and not
@@ -1697,7 +1720,7 @@ none is a lowered requirement. Each is carried until it is built or the owner de
    **Closed** by `564418f`. See gap 2: `MAX_CONFIRM_NAME_CHARS` 1,000, a longer name is refused (`a_cut_name_above_the_cap_is_refused_with_a_bounded_screen_and_no_call`).
 9. **Not run, and not to start before the owner has decided in writing to accept the verb condition and its cost or to change the engine again, the same condition as "Order of work" (showing the owner the result is not a decision; the decision of 2026-11-24 was "change the engine first" and the engine change has used it up; the owner decided on 2026-11-24 to change the engine, which measures 0 of 189 wrong certain destructive candidates after the change; **the owner accepted the verb condition and its cost in writing on 2026-11-24 ("yes"), so this may start**):** the suite against a real daemon (step 4), and the hidden prompt through a real terminal (a front end must
    echo `Dialogue::shown_request`, which returns `[hidden]` while a hidden prompt is open).
-10. **Step 4 as built (first version, 2026-11-24).** `assistant chat` runs the dialogue against ursine's socket, a local language model and a local embedding model (`crates/assistant/src/socket.rs`, `model.rs`, `chat.rs`; tests in `crates/assistant/tests/chat.rs` with a stand-in daemon and stand-in model servers, no real machine yet). Open: a run on an installed FeralOS machine; following the job a package action starts; the audit file, the state directory and the model identity are not set by `chat` (the list `runs_unconfirmed` is empty, so every change is confirmed); a message with a secret cue word reads every system list, because the redaction keeps the names the lists hold; the marking of reads per call for an ursine after v0.49.0. Settled: the file systems `format_disk` offers are ursine's own constant `DISK_FSTYPES` (test `the_file_systems_of_format_disk_are_the_ones_ursine_accepts`).
+10. **Step 4 as built (first version, 2026-11-24).** `assistant chat` runs the dialogue against ursine's socket, a local language model and a local embedding model (`crates/assistant/src/socket.rs`, `model.rs`, `chat.rs`; tests in `crates/assistant/tests/chat.rs` with a stand-in daemon and stand-in model servers, no real machine yet). Open: a run on an installed FeralOS machine; following the job a package action starts; the audit file, the state directory and the model identity are not set by `chat` (the list `runs_unconfirmed` is empty, so every change is confirmed); a message with a secret cue word reads every system list, because the redaction keeps the names the lists hold; the marking of reads per call for an ursine after v0.49.0 (done with the move to ursine's main branch: "Settings", "Read-only is decided per call"; the chat also logs in for reads with a session that may only read, and opens a full session only when a change is sent). Settled: the file systems `format_disk` offers are ursine's own constant `DISK_FSTYPES` (test `the_file_systems_of_format_disk_are_the_ones_ursine_accepts`).
 
 ## Out of scope here
 

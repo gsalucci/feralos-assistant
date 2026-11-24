@@ -122,7 +122,9 @@ fn parse_expect(kind: CaseKind, entry: &Value) -> Result<Expect, String> {
                 .get("action")
                 .and_then(Value::as_object)
                 .ok_or("an `act` entry needs an `action` object")?;
-            let name = string_field(action, "action")?.to_string();
+            // a case written before ursine renamed an action names it by the older name: the file
+            // stays as it is and the name is read as the current one
+            let name = toolgen::canonical(string_field(action, "action")?).to_string();
             let mut args = BTreeMap::new();
             for (k, v) in action.iter().filter(|(k, _)| *k != "action") {
                 args.insert(

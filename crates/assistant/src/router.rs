@@ -341,17 +341,22 @@ pub fn rank(
     let docs = docs(tools, descs, text);
     let n = docs.len() as f64;
     let avg = docs.iter().map(|d| d.1.len()).sum::<usize>() as f64 / n;
+    let query = query(request);
+    let senses = senses();
+    // In how many modules a word of the request is a word of the module. A module that holds the
+    // word in another sense than this request uses it in is not counted, as it is not scored:
+    // `zone` of the time zone does not make the `zone` of a firewall request a commoner word.
     let mut df: HashMap<&str, f64> = HashMap::new();
-    for (_, d) in &docs {
+    for (m, d) in &docs {
         let mut seen: Vec<&str> = d.iter().map(String::as_str).collect();
         seen.sort_unstable();
         seen.dedup();
         for t in seen {
-            *df.entry(t).or_default() += 1.0;
+            if !other_sense(&senses, m, t, &query) {
+                *df.entry(t).or_default() += 1.0;
+            }
         }
     }
-    let query = query(request);
-    let senses = senses();
     // the modules a verb that stands alone counts for: the request has such a verb, and none of
     // its other words is a word of any module (in the sense that module has it)
     let only: Option<Vec<&str>> = alone_verbs().into_iter().find_map(|(members, verbs)| {
@@ -823,7 +828,8 @@ mod tests {
     #[test]
     fn a_word_inside_a_phrase_of_another_sense_scores_nothing() {
         assert_eq!(score("what time zone am I in", "firewall"), 0.0);
-        assert!(matches!(route("what time zone am I in"), Route::Decline(s) if s == 0.0));
+        // since ursine can set the time zone it is a matter of the system module, never of the firewall
+        assert!(matches!(route("what time zone am I in"), Route::Module(m, _) if m == "system"));
         assert!(score("which zone is the default one", "firewall") > 3.0);
         assert!(
             matches!(route("make public the default firewall zone"), Route::Module(m, _) if m == "firewall")

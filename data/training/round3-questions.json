@@ -32,13 +32,13 @@
    "=did the capabilities change[?|] detect again",
    "=is the new capability there now[?|] re-run detection"
   ],
-  "list_installed": [
+  "list_installed_nix": [
    "=what do i have installed with nix[?|]",
    "=which nix packages are [installed|in my profile][?|]",
    "=is anything installed via nix[?|]",
    "=what's in my nix profile[?|]"
   ],
-  "search": [
+  "search_nix": [
    "=is there a {query} in nixpkgs[?|]",
    "=does nix have [a|any] {query}[?|]",
    "=what {query} packages does nix offer[?|]",
@@ -56,13 +56,13 @@
    "=anything to upgrade in nix[?|]",
    "=which nix packages are outdated[?|]"
   ],
-  "generations": [
+  "generations_nix": [
    "=which nix generations exist[?|]",
    "=what generation am i on in nix[?|]",
    "=how many nix generations are there[?|]",
    "=what's my nix profile history[?|]"
   ],
-  "diff_closures": [
+  "diff_closures_nix": [
    "=what changed in the last nix generation[?|]",
    "=what changed in nix generation {generation}[?|]",
    "=what did the last nix upgrade change[?|]",
@@ -91,6 +91,12 @@
    "=how big is {package} on apk[?|]",
    "=what does apk need for {package}[?|]",
    "=which dependencies would apk add for {package}[?|]"
+  ],
+  "list_apk_updates": [
+   "=are there apk updates[?|]",
+   "=is alpine up to date[?|]",
+   "=anything to upgrade in alpine[?|]",
+   "=which apk packages are outdated[?|]"
   ],
   "list_flatpak": [
    "=which flatpaks do i have[?|]",

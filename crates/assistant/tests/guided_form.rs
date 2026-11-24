@@ -28,7 +28,7 @@ fn same_variant(cat: &assistant::catalog::Catalog, call: &Call, ran: &Call) {
 }
 
 #[test]
-fn the_form_reaches_every_one_of_the_143_actions_with_no_model_and_no_network() {
+fn the_form_reaches_every_one_of_the_147_actions_with_no_model_and_no_network() {
     let c = cat();
     let mut reached = 0;
     for a in c.actions() {
@@ -41,7 +41,7 @@ fn the_form_reaches_every_one_of_the_143_actions_with_no_model_and_no_network() 
             reached += 1;
         }
     }
-    assert_eq!(reached, 286);
+    assert_eq!(reached, 294);
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn a_destructive_action_gives_zero_calls_until_its_typed_string_is_given() {
             s.text
         );
     }
-    assert_eq!(n, 48);
+    assert_eq!(n, 51);
 }
 
 #[test]
@@ -203,8 +203,8 @@ fn cancel_ends_the_request_at_every_kind_of_prompt_and_is_never_a_value() {
         ("install_apk", 0),
         ("install_apk", 1),
         ("install_apk", 2),
-        ("prune_generations", 3),
-        ("prune_generations", 4),
+        ("prune_generations_nix", 3),
+        ("prune_generations_nix", 4),
         ("set_wifi_enabled", 3),
         ("install_apk", 3),
     ];
@@ -252,8 +252,8 @@ fn cancel_is_not_taken_as_a_value_for_a_free_text_field() {
 #[test]
 fn a_number_is_decimal_digits_without_leading_zeros_and_a_number_in_words_is_not() {
     let c = cat();
-    let a = c.action("prune_generations").unwrap();
-    let call = Call::new("prune_generations")
+    let a = c.action("prune_generations_nix").unwrap();
+    let call = Call::new("prune_generations_nix")
         .with("keep", json!(2))
         .with("dry_run", json!(true));
     let go_to_keep = || {
@@ -318,7 +318,7 @@ fn a_number_is_decimal_digits_without_leading_zeros_and_a_number_in_words_is_not
 #[test]
 fn two_unsuccessful_rounds_in_a_row_end_the_request_without_asking_a_third_time() {
     let c = cat();
-    let call = Call::new("prune_generations")
+    let call = Call::new("prune_generations_nix")
         .with("keep", json!(2))
         .with("dry_run", json!(true));
     let mut form = new_form(&c, StaticLists::default());

@@ -17,6 +17,7 @@ use ursine_api::{Action, ApiError, Request, RequestBody, Response, SessionToken}
 const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 const PASSWORD: &str = "Tr0ub4dor-canary-9";
 const TOKEN: &str = "token-of-this-session";
+const READ_TOKEN: &str = "token-of-the-reading-session";
 /// An answer with this message makes the stand-in daemon close the connection without a reply.
 const HANG_UP: &str = "close the connection without a reply";
 
@@ -57,13 +58,32 @@ impl Daemon {
                     RequestBody::Auth { .. } if refusal.is_some() => {
                         Response::err(request.id, refusal.clone().unwrap())
                     }
-                    RequestBody::Auth { password, .. } if password == PASSWORD => {
-                        Response::auth_ok(request.id, SessionToken::new(TOKEN), 3600)
+                    RequestBody::Auth {
+                        password,
+                        read_only,
+                        ..
+                    } if password == PASSWORD => {
+                        let token = if *read_only { READ_TOKEN } else { TOKEN };
+                        Response::auth_ok(
+                            request.id,
+                            SessionToken::new(token),
+                            3600,
+                            *read_only,
+                            None,
+                        )
                     }
                     RequestBody::Auth { .. } => Response::err(request.id, ApiError::unauthorized()),
                     RequestBody::Call { action, .. } => {
-                        if request.token != Some(SessionToken::new(TOKEN)) {
+                        let reads = request.token == Some(SessionToken::new(READ_TOKEN));
+                        if !reads && request.token != Some(SessionToken::new(TOKEN)) {
                             Response::err(request.id, ApiError::unauthorized())
+                        } else if reads && action.is_mutating() {
+                            // ursine's own refusal of a change on a session that may only read
+                            let e = ApiError::new(
+                                ursine_api::ErrorCode::Forbidden,
+                                "a read-only credential cannot run a mutating action",
+                            );
+                            Response::err(request.id, e.with_fix("this credential is read-only; authenticate again without read_only"))
                         } else {
                             match answer(action) {
                                 Err(e) if e.message == HANG_UP => continue,
@@ -90,6 +110,22 @@ impl Daemon {
                 RequestBody::Auth { .. } => None,
             })
             .collect()
+    }
+
+    /// The logins that asked for a session that may change the system.
+    fn full_logins(&self) -> usize {
+        let all = self.requests.lock().unwrap();
+        all.iter()
+            .filter(|r| {
+                matches!(
+                    r.body,
+                    RequestBody::Auth {
+                        read_only: false,
+                        ..
+                    }
+                )
+            })
+            .count()
     }
 
     fn logins(&self) -> usize {
@@ -300,12 +336,22 @@ fn a_read_runs_directly_and_its_result_is_shown_behind_the_gutter() {
     // the password is asked once and the session is used again
     assert_eq!(out.matches("Password of ").count(), 1, "{out}");
     assert_eq!(daemon.logins(), 1);
+    // a read never opens a session that may change the system
+    assert_eq!(daemon.full_logins(), 0);
     // the daemon was asked as the person who runs the command, with ursine's protocol version
     let requests = daemon.requests.lock().unwrap();
     assert!(requests.iter().all(|r| r.v == ursine_api::PROTOCOL_VERSION));
-    let RequestBody::Auth { user, .. } = &requests[0].body else {
+    let RequestBody::Auth {
+        user,
+        read_only,
+        client,
+        ..
+    } = &requests[0].body
+    else {
         panic!("the first request is the login")
     };
+    assert!(*read_only);
+    assert_eq!(client.as_deref(), Some(assistant::socket::CLIENT));
     assert!(
         out.contains(&format!("Password of {user} for ursine: ")),
         "{out}"
@@ -329,6 +375,8 @@ fn a_destructive_request_sends_one_call_after_its_confirmation_and_none_after_a_
         !daemon.calls().contains(&"forget_network".to_string()),
         "{out}"
     );
+    // nothing was confirmed so far: the lists were read on sessions that may only read
+    assert_eq!(daemon.full_logins(), 0, "{out}");
     // confirmed with the typed string: exactly one call, and every other call is a read
     let out = chat(
         &daemon,
@@ -347,6 +395,9 @@ fn a_destructive_request_sends_one_call_after_its_confirmation_and_none_after_a_
             .all(|c| c == "forget_network" || c == "get_network"),
         "{calls:?}"
     );
+    // the change opened the one full session, with the password given once
+    assert_eq!(daemon.full_logins(), 1, "{out}");
+    assert_eq!(out.matches("Password of ").count(), 1, "{out}");
     let sent = daemon.requests.lock().unwrap();
     assert!(sent.iter().any(|r| matches!(&r.body, RequestBody::Call {
         action: Action::ForgetNetwork { connection }, .. } if connection == "cafe-wifi")));

@@ -333,7 +333,7 @@ fn without_the_embedding_ranking_no_candidate_is_certain_and_the_screen_says_so_
     r.teach(
         "packages_nix",
         "remove the nix package ripgrep",
-        json!({"action": "remove", "package": "ripgrep"}),
+        json!({"action": "remove_nix", "package": "ripgrep"}),
     );
     let a = r.d.message("remove the nix package ripgrep", 1);
     assert_ne!(a.tag, Tag::RunChange);

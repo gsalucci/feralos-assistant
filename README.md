@@ -9,7 +9,7 @@ Regenerate `data/` (a test fails when it is stale): `cargo run -p toolgen -- --u
 ## Build
 
 ```
-git submodule update --init      # ursine v0.49.0 into vendor/ursine
+git submodule update --init      # ursine's main branch (commit f0d02fe, after v0.49.0) into vendor/ursine
 cargo build --workspace --all-targets
 cargo fmt --check
 cargo clippy --workspace --all-targets
@@ -102,7 +102,7 @@ They are documented in the code where they apply; the ones that change behaviour
 - A trailing comma inside an object makes it invalid; a comma after the object is ignored.
 - The grader removes null-valued keys and turns numeric strings into numbers before asking `ursine_api::Action`, so that "null equals absent" and "numbers parsed from strings" can be true at all.
 - An action of another module than the one step one named is `invalid`.
-- `destructive` and `read_only` are ursine's own marks, read from `ursine_api::catalogue` (`Gate` is not `Never`, `Effect::ReadOnly`); `data/destructive-additions.json` holds the two actions the owner added to the destructive set. `exactly_one` names the parameters of which a call gives one (`uid` or `name` of the three user actions): ursine takes both as optional and refuses both and neither, so the grader (`evalrun::grade::understand`) and the guided form do too. The move from v0.48.0 is in `docs/designs/ursine-0.49-migration.md`.
+- `destructive` and `read_only` are ursine's own marks, read from `ursine_api::catalogue` (`Gate` is not `Never`, `Effect::ReadOnly`); `data/destructive-additions.json` holds the two actions the owner added to the destructive set. `exactly_one` names the parameters of which a call gives one (`uid` or `name` of the three user actions): ursine takes both as optional and refuses both and neither, so the grader (`evalrun::grade::understand`) and the guided form do too. The move from v0.48.0 is in `docs/designs/ursine-0.49-migration.md`. Since the move to ursine's main branch (`docs/designs/ursine-main-migration.md`) an entry also has `aliases` (older names of the action, read as the current one everywhere through `data/action-aliases.json`) and `writes_when` (the yes or no arguments that make one call of a read a change: read-only is decided per call).
 - The Wilson interval uses 1.96.
 - `evalrun report` takes one file (that run) or three files (the table figure); other counts are an error.
 - Exit status of `evalrun`: 0 success, 2 for a refusal or a bad input, nothing on standard output after an error.

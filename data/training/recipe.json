@@ -222,6 +222,22 @@
       "enable",
       "disable"
     ],
+    "set_hostname.name": [
+      "atlas",
+      "falcon",
+      "studio-pc",
+      "lab-3",
+      "pine64",
+      "kitchen-box"
+    ],
+    "set_timezone.zone": [
+      "Europe/Rome",
+      "UTC",
+      "Asia/Tokyo",
+      "America/New_York",
+      "Europe/Lisbon",
+      "Australia/Sydney"
+    ],
     "bluetooth_action.op": [
       "pair",
       "connect",
@@ -1509,7 +1525,7 @@
       "starting at byte {}",
       "skipping the first {} bytes"
     ],
-    "search.repo": [
+    "search_nix.repo": [
       "in the {} registry entry",
       "from {}"
     ],
@@ -1541,10 +1557,10 @@
     "apparmor_easyprof.policy_groups": [
       "with the policy groups {}"
     ],
-    "rollback.generation": [
+    "rollback_nix.generation": [
       "to generation {}"
     ],
-    "diff_closures.generation": [
+    "diff_closures_nix.generation": [
       "up to generation {}"
     ]
   },

@@ -1,6 +1,6 @@
 {"id":"live-b-01","family":"live/users/create_user/maria","request":"add user maria as admin","kind":"act","expect":[{"module":"users","action":{"action":"create_user","name":{"exact":"maria"},"admin":{"exact":true}}}]}
 {"id":"live-b-02","family":"live/network/connect_wifi/HomeNet","request":"connect to wifi HomeNet","kind":"act","expect":[{"module":"network","action":{"action":"connect_wifi","ssid":{"exact":"HomeNet"}}}]}
-{"id":"live-b-03","family":"live/none/hostname","request":"set the hostname to feral-box","kind":"none","expect":[{"decline":true}]}
+{"id":"live-b-03","family":"live/system/set_hostname/feral-box","request":"set the hostname to feral-box","kind":"act","expect":[{"module":"system","action":{"action":"set_hostname","name":{"exact":"feral-box"}}}]}
 {"id":"live-b-04","family":"live/firewall/remove_firewall_port/23","request":"block port 23","kind":"act","expect":[{"module":"firewall","action":{"action":"remove_firewall_port","port":{"any_of":["23","23/tcp"]}}}]}
 {"id":"live-b-05","family":"live/logs/log_search/sshd","request":"what does the log say about sshd","kind":"act","expect":[{"module":"logs","action":{"action":"log_search","query":{"exact":"sshd"}}}]}
 {"id":"live-b-06","family":"live/network/get_network/wifi","request":"is my wifi on","kind":"act","expect":[{"module":"network","action":{"action":"get_network"}}]}

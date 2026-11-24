@@ -170,7 +170,7 @@ fn a_short_stem_matches_at_the_start_of_a_word_and_a_long_stem_anywhere() {
         "list",
         "disks",
         "hostname",
-        "install",
+        "install_nix",
         "pwx",
         "alpine",
         "alpinelinux",

@@ -443,10 +443,10 @@
 {"id":"none-17","module":null,"action":null,"register":"plain","request":"Make my screen brighter.","reason":"outside","near_module":null}
 {"id":"none-18","module":null,"action":null,"register":"plain","request":"Write a python script that sorts a list of names.","reason":"outside","near_module":null}
 {"id":"none-19","module":null,"action":null,"register":"plain","request":"Is it going to rain in Lisbon tomorrow?","reason":"outside","near_module":null}
-{"id":"none-20","module":null,"action":null,"register":"plain","request":"Reboot the computer now.","reason":"no_action","near_module":null}
+{"id":"none-20","module":"system","action":"reboot","register":"plain","request":"Reboot the computer now.","arguments":{},"strained":false}
 {"id":"none-21","module":null,"action":null,"register":"plain","request":"Shut the machine down in ten minutes.","reason":"no_action","near_module":null}
-{"id":"none-22","module":null,"action":null,"register":"plain","request":"Change the hostname to workbench.","reason":"no_action","near_module":null}
-{"id":"none-23","module":null,"action":null,"register":"plain","request":"Set the time zone to Europe/Berlin.","reason":"no_action","near_module":null}
+{"id":"none-22","module":"system","action":"set_hostname","register":"plain","request":"Change the hostname to workbench.","arguments":{"name":"workbench"},"strained":false}
+{"id":"none-23","module":"system","action":"set_timezone","register":"plain","request":"Set the time zone to Europe/Berlin.","arguments":{"zone":"Europe/Berlin"},"strained":false}
 {"id":"none-24","module":null,"action":null,"register":"plain","request":"Put the clock forward by an hour.","reason":"no_action","near_module":null}
 {"id":"none-25","module":null,"action":null,"register":"plain","request":"Mount the network share //nas/media on /mnt/media.","reason":"no_action","near_module":null}
 {"id":"none-26","module":null,"action":null,"register":"plain","request":"Open /etc/fstab and add a line for my data disk.","reason":"no_action","near_module":null}

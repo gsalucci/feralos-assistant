@@ -158,7 +158,7 @@ pub fn phase(action: &str) -> u8 {
     let has = |words: &[&str]| words.iter().any(|w| action.contains(w));
     if has(&REMOVE) {
         3
-    } else if has(&CREATE) || action == "install" {
+    } else if has(&CREATE) {
         0
     } else if action.starts_with("list") || action.starts_with("get") || action.contains("status") {
         1

@@ -1328,10 +1328,12 @@ impl<'a> Form<'a> {
             s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
             return s;
         }
-        let direct = self.direct.as_ref().map_or(a.read_only, |f| f(a));
+        // read-only is a property of the call: a read action whose call writes (`refresh`) is asked
+        let reads = a.reads(&call.args);
+        let direct = reads == a.read_only && self.direct.as_ref().map_or(a.read_only, |f| f(a));
         // a destructive target, and a change that runs without a confirmation, are checked
         // against the lists as the system has them now, never against a copy of an earlier message
-        if a.destructive || (direct && !a.read_only) {
+        if a.destructive || (direct && !reads) {
             self.lists.fresh();
         }
         // an entry the person picked that the system no longer lists is a question, not a run
@@ -1349,7 +1351,7 @@ impl<'a> Form<'a> {
             );
             return s;
         }
-        let unseen = self.cut_pick || (self.guessed && !a.read_only);
+        let unseen = self.cut_pick || (self.guessed && !reads);
         if direct && !self.confirm_reads && !unseen && !self.list_unreadable(&call) {
             return self.would_run(call, false);
         }
@@ -1555,7 +1557,11 @@ impl<'a> Form<'a> {
         match verdict {
             Verdict::Run(call) => {
                 // a read in between is not "another change": only a change counts as the last one
-                if !self.cat.action(&call.action).is_some_and(|a| a.read_only) {
+                if !self
+                    .cat
+                    .action(&call.action)
+                    .is_some_and(|a| a.reads(&call.args))
+                {
                     self.last_executed = Some(self.cat.masked_call(&call));
                 }
                 self.would_run(call, true)

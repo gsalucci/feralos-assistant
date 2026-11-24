@@ -111,7 +111,8 @@ fn round_trip(call: &Value) -> Option<Map<String, Value>> {
 /// Ask the crate about one action object of module `module`. `None` is `invalid`: the tag is
 /// unknown or belongs to another module, or the crate refuses the object.
 pub fn understand(module: &str, call: &Map<String, Value>, tools: &ToolList) -> Option<Understood> {
-    let tag = call.get("action")?.as_str()?;
+    // an answer recorded before ursine renamed an action names it by the older name
+    let tag = toolgen::canonical(call.get("action")?.as_str()?);
     let tool = tools
         .iter()
         .find(|t| t.module == module && t.action == tag)?;

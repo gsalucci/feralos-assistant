@@ -61,7 +61,7 @@ fn an_empty_group_list_of_set_groups_is_said_to_remove_every_other_group() {
 fn applying_a_prune_says_it_needs_the_values_of_a_preview() {
     // packages_nix/mod.rs: an apply without `expected_current` and `expected_delete` is refused.
     let c = cat();
-    let a = c.action("prune_generations").unwrap();
+    let a = c.action("prune_generations_nix").unwrap();
     for arg in ["expected_current", "expected_delete"] {
         let x = a.arg(arg).unwrap();
         assert!(!x.required);
@@ -72,7 +72,7 @@ fn applying_a_prune_says_it_needs_the_values_of_a_preview() {
             .contains("preview first"));
     }
     let text = screen(
-        &Call::new("prune_generations")
+        &Call::new("prune_generations_nix")
             .with("keep", json!(3))
             .with("dry_run", json!(false)),
     );
@@ -162,9 +162,9 @@ fn the_hard_wordings_of_the_third_round_read_plainly() {
         body.contains("The connection gets no name servers of its own"),
         "{body}"
     );
-    let all = Call::new("upgrade").with("all", json!(true));
+    let all = Call::new("upgrade_nix").with("all", json!(true));
     assert_eq!(line(&all), "Upgrade ‹every package› in your Nix profile");
-    let one = Call::new("upgrade")
+    let one = Call::new("upgrade_nix")
         .with("all", json!(false))
         .with("package", json!("htop"));
     assert_eq!(
@@ -172,7 +172,7 @@ fn the_hard_wordings_of_the_third_round_read_plainly() {
         "Upgrade ‹only the one named› in your Nix profile, package: ‹htop›"
     );
     assert_eq!(
-        line(&Call::new("prune_generations")),
+        line(&Call::new("prune_generations_nix")),
         "Prune your Nix profile history to a number of the last generations, as a preview only or for real"
     );
     let mut lists = StaticLists::default();

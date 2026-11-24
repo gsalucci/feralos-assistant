@@ -1,8 +1,10 @@
 //! ursine's daemon on its unix socket (`/run/ursine.sock`): one JSON line per request and per
 //! reply, with ursine's own types (`ursine-api`), so a protocol change is a compile error. One
-//! connection per request, as ursine's own client does. The person logs in once with their
-//! password, asked at the first request that needs the daemon and kept in memory only (never in a
-//! file, a log, a command line or a prompt of a model). What the daemon answers is untrusted text:
+//! connection per request, as ursine's own client does. The person gives their password once,
+//! at the first request that needs the daemon; it is kept in memory only (never in a file, a log,
+//! a command line or a prompt of a model). A read goes out on a session that may only read
+//! (`read_only` of ursine's login); a session that may change the system is opened, with the
+//! password in memory, only when a change is about to be sent. What the daemon answers is untrusted text:
 //! it goes to the person through the output sanitizer of the dialogue and never to a model.
 
 use std::cell::RefCell;
@@ -24,6 +26,11 @@ use crate::dialogue::Ursine;
 use crate::lists::{ListEntry, SystemLists};
 
 pub const DEFAULT_SOCKET: &str = "/run/ursine.sock";
+/// The name this program gives the daemon at login, for the daemon's own record of its clients.
+pub const CLIENT: &str = "feralos-assistant";
+/// How a daemon that does not know an action's name begins its answer (`socket.rs` of ursine:
+/// the request line did not decode, so nothing of it was carried out).
+const UNKNOWN_ACTION: &str = "bad request line: unknown variant";
 /// Hard upper bound for one reply line, as in ursine's own client.
 const MAX_REPLY_BYTES: u64 = 8 * 1024 * 1024;
 /// What is said when the answer to a change was lost after the request went out.
@@ -48,7 +55,7 @@ fn time_limit(action: Option<&Action>) -> Duration {
         Some(Action::Search { .. }) => SEARCH_SECS,
         Some(Action::ListNixUpdates) => UPDATE_CHECK_SECS,
         Some(Action::StoreGc) => GC_SECS,
-        Some(a) if a.effect() == ursine_api::Effect::ReadOnly => PROFILE_SECS,
+        Some(a) if a.is_read_only() => PROFILE_SECS,
         Some(_) => MUTATE_SECS,
     };
     Duration::from_secs(work + WRITE_SECS)
@@ -84,7 +91,13 @@ pub struct Session {
     user: String,
     ask_password: AskPassword,
     password: Option<String>,
-    token: Option<SessionToken>,
+    /// The session that may only read, and the one that may change the system. A daemon older
+    /// than the read-only login answers every login with a full session: it is then kept as both.
+    read_token: Option<SessionToken>,
+    full_token: Option<SessionToken>,
+    /// The daemon did not know an action by its current name: it is older than ursine's renaming,
+    /// so from then on every action goes out under the name that daemon knows.
+    legacy_names: bool,
     /// Why the login failed during this message: nothing more is sent until the next one.
     login_error: Option<String>,
     /// The entries of each row of `SOURCES` as last read. A read serves the message it was made
@@ -119,7 +132,9 @@ impl Session {
             user: user.to_string(),
             ask_password,
             password: None,
-            token: None,
+            read_token: None,
+            full_token: None,
+            legacy_names: false,
             login_error: None,
             reads: BTreeMap::new(),
             turn: 0,
@@ -205,7 +220,13 @@ impl Session {
             token,
             body,
         };
-        let line = serde_json::to_string(&request).map_err(|e| lost(false, e.to_string()))?;
+        let mut line = serde_json::to_value(&request).map_err(|e| lost(false, e.to_string()))?;
+        if self.legacy_names {
+            if let Some(name) = line["action"]["action"].as_str() {
+                line["action"]["action"] = json!(toolgen::legacy_name(name));
+            }
+        }
+        let line = line.to_string();
         let unreachable =
             |e: std::io::Error| format!("ursine does not answer at {}: {e}", self.path.display());
         // the time left before every wait: the limit is for the whole request, not for each read
@@ -269,9 +290,15 @@ impl Session {
         Ok(response.body)
     }
 
-    /// Log in when there is no session: the password is asked once and kept while it is accepted.
-    fn login(&mut self) -> Result<SessionToken, String> {
-        if let Some(t) = &self.token {
+    /// The session for a read (`full` false) or for a change, logging in when there is none: the
+    /// password is asked once and kept while it is accepted, so the second login asks nothing.
+    fn login(&mut self, full: bool) -> Result<SessionToken, String> {
+        let held = if full {
+            &self.full_token
+        } else {
+            &self.read_token
+        };
+        if let Some(t) = held {
             return Ok(t.clone());
         }
         if let Some(e) = &self.login_error {
@@ -285,14 +312,21 @@ impl Session {
             let body = RequestBody::Auth {
                 user: self.user.clone(),
                 password: password.clone(),
+                read_only: !full,
+                client: Some(CLIENT.into()),
             };
             match self
                 .roundtrip(None, body, time_limit(None))
                 .map_err(|l| l.why)?
             {
-                ResponseBody::AuthOk { token, .. } => {
+                ResponseBody::AuthOk { read_only, .. } if full && read_only => {
+                    Err("ursine gave a session that may only read".to_string())
+                }
+                ResponseBody::AuthOk {
+                    token, read_only, ..
+                } => {
                     self.password = Some(password);
-                    Ok(token)
+                    Ok((token, read_only))
                 }
                 ResponseBody::Err { error } if error.code == ErrorCode::Unauthorized => {
                     Err("wrong password".to_string())
@@ -302,8 +336,13 @@ impl Session {
             }
         })();
         match result {
-            Ok(token) => {
-                self.token = Some(token.clone());
+            Ok((token, read_only)) => {
+                if !read_only {
+                    self.full_token = Some(token.clone());
+                }
+                if !full {
+                    self.read_token = Some(token.clone());
+                }
                 Ok(token)
             }
             Err(e) => {
@@ -318,20 +357,25 @@ impl Session {
     /// One action as the logged-in person; `Err` is what the person is told.
     pub fn call(&mut self, action: &Action) -> Result<Value, String> {
         self.unknown = false;
+        let changes = action.is_mutating();
         // the lists read before a change say nothing about the system after it
-        self.changed |= action.effect() != ursine_api::Effect::ReadOnly;
-        // a session that ran out is renewed once with the password in memory
-        for renewed in [false, true] {
-            let token = self.login()?;
+        self.changed |= changes;
+        // Each of these happens at most once per call: a session that ran out is renewed with
+        // the password in memory; a call the daemon refuses to a read-only session is sent again
+        // on a full one; an action the daemon does not know by its current name is sent again
+        // under its older name (the daemon had decoded nothing, so nothing ran).
+        let (mut full, mut renewed) = (changes, false);
+        loop {
+            let token = self.login(full)?;
             let body = RequestBody::Call {
                 module: action.spec().module,
                 action: action.clone(),
                 as_user: None,
             };
             let answer = self
-                .roundtrip(Some(token), body, time_limit(Some(action)))
+                .roundtrip(Some(token.clone()), body, time_limit(Some(action)))
                 .map_err(|l| {
-                    if l.sent && action.effect() != ursine_api::Effect::ReadOnly {
+                    if l.sent && changes {
                         self.unknown = true;
                         format!("{OUTCOME_UNKNOWN} ({})", l.why)
                     } else {
@@ -343,7 +387,27 @@ impl Session {
                 ResponseBody::Err { error }
                     if error.code == ErrorCode::Unauthorized && !renewed =>
                 {
-                    self.token = None;
+                    renewed = true;
+                    for held in [&mut self.read_token, &mut self.full_token] {
+                        held.take_if(|t| *t == token);
+                    }
+                }
+                ResponseBody::Err { error }
+                    if error.code == ErrorCode::Forbidden
+                        && !full
+                        && error
+                            .fix
+                            .as_deref()
+                            .is_some_and(|f| f.contains("read_only")) =>
+                {
+                    full = true;
+                }
+                ResponseBody::Err { error }
+                    if error.code == ErrorCode::Invalid
+                        && !self.legacy_names
+                        && error.message.starts_with(UNKNOWN_ACTION) =>
+                {
+                    self.legacy_names = true;
                 }
                 ResponseBody::Err { error } => return Err(say(&error)),
                 ResponseBody::AuthOk { .. } => {
@@ -351,7 +415,6 @@ impl Session {
                 }
             }
         }
-        unreachable!("the second pass returns")
     }
 
     /// The entries of one row of `SOURCES`. Its read is made once per message and serves every
@@ -548,8 +611,8 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
     ),
     ("list_groups.groups", "list_groups", "{}", "groups", "", ""),
     (
-        "list_installed.packages",
-        "list_installed",
+        "list_installed_nix.packages",
+        "list_installed_nix",
         "{}",
         "",
         "name",
@@ -636,7 +699,7 @@ pub fn list_action(action: &str, args: &str) -> Result<Action, String> {
     v["action"] = json!(action);
     let a: Action = serde_json::from_value(v).map_err(|e| e.to_string())?;
     // a list is never read with an action that changes the system
-    if a.effect() != ursine_api::Effect::ReadOnly {
+    if a.is_mutating() {
         return Err(format!("{action} is not a read"));
     }
     Ok(a)
@@ -728,6 +791,12 @@ impl SystemLists for LiveLists {
 
     fn fresh(&self) {
         self.0.borrow_mut().fresh();
+    }
+
+    fn preview(&self, call: &Call) -> Option<Value> {
+        // shortcut: read at every rendering of the confirmation; keep it per message if a dry run gets slow
+        let dry = call.to_action().ok().filter(Action::is_read_only)?;
+        self.0.borrow_mut().call(&dry).ok()
     }
 }
 
@@ -824,8 +893,8 @@ mod tests {
                     .unwrap();
                 let request: Request = serde_json::from_str(&line).unwrap();
                 let response = match &request.body {
-                    RequestBody::Auth { .. } => {
-                        Response::auth_ok(request.id, SessionToken::new("t"), 60)
+                    RequestBody::Auth { read_only, .. } => {
+                        Response::auth_ok(request.id, SessionToken::new("t"), 60, *read_only, None)
                     }
                     RequestBody::Call { action, .. } => {
                         counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -971,6 +1040,172 @@ mod tests {
         let change = list_action_any(r#"{"action":"forget_network","connection":"x"}"#);
         assert_eq!(secs(&change), MUTATE_SECS + WRITE_SECS);
         assert!(secs(&Action::ListUsers) < secs(&change) / 5);
+    }
+
+    /// What a stand-in daemon saw: every login (`login read` or `login full`) and every call
+    /// (its session and the action name as it was on the wire), in order.
+    type Seen = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+    /// A daemon that keeps the scope of a session as ursine does: a session that may only read is
+    /// refused every action `writes` names, with ursine's own error. With `old` it is a daemon
+    /// from before the renaming and the read-only login: it knows no name of the alias table's
+    /// right side and gives a full session whatever is asked.
+    fn scoped_daemon(name: &str, writes: fn(&Action) -> bool, old: bool) -> (PathBuf, Seen) {
+        use std::io::BufRead;
+        let path =
+            std::env::temp_dir().join(format!("assistant-{name}-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let seen = Seen::default();
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut line = String::new();
+                std::io::BufReader::new(&stream)
+                    .read_line(&mut line)
+                    .unwrap();
+                let raw: Value = serde_json::from_str(&line).unwrap();
+                let wire = raw["action"]["action"].as_str().unwrap_or("").to_string();
+                let scope = raw["token"].as_str().unwrap_or("none").to_string();
+                let request: Request = serde_json::from_value(raw).unwrap();
+                let note = |s: String| log.lock().unwrap().push(s);
+                let response = match &request.body {
+                    RequestBody::Auth {
+                        read_only, client, ..
+                    } => {
+                        assert_eq!(client.as_deref(), Some(CLIENT));
+                        let scope = if *read_only && !old { "read" } else { "full" };
+                        note(format!("login {scope}"));
+                        let read_only = scope == "read";
+                        Response::auth_ok(request.id, SessionToken::new(scope), 60, read_only, None)
+                    }
+                    RequestBody::Call { action, .. } => {
+                        note(format!("{scope} {wire}"));
+                        if old && (toolgen::legacy_name(&wire) != wire || wire == "reboot") {
+                            let why = format!("{UNKNOWN_ACTION} `{wire}`, expected one of");
+                            Response::err(None, ApiError::invalid(why))
+                        } else if scope == "read" && writes(action) {
+                            Response::err(
+                                request.id,
+                                ApiError::new(ErrorCode::Forbidden, "a read-only credential cannot run a mutating action")
+                                    .with_fix("this credential is read-only; authenticate again without read_only"),
+                            )
+                        } else {
+                            Response::ok(request.id, json!({"ran": wire}))
+                        }
+                    }
+                };
+                writeln!(stream, "{}", serde_json::to_string(&response).unwrap()).unwrap();
+            }
+        });
+        (path, seen)
+    }
+
+    /// The password is asked once: the count of the questions is returned beside the session.
+    fn asked_session(path: &Path) -> (Session, Rc<std::cell::Cell<usize>>) {
+        let asked = Rc::new(std::cell::Cell::new(0));
+        let count = asked.clone();
+        let ask = Box::new(move |_: &str| {
+            count.set(count.get() + 1);
+            Some("password".to_string())
+        });
+        (Session::new(path, "ada", ask), asked)
+    }
+
+    #[test]
+    fn a_read_never_opens_a_full_session_and_a_change_opens_one_without_a_second_question() {
+        let (path, seen) = scoped_daemon("scope", Action::is_mutating, false);
+        let (mut session, asked) = asked_session(&path);
+        session.call(&Action::ListUsers).unwrap();
+        session
+            .call(&Action::ListApkUpdates { refresh: false })
+            .unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            ["login read", "read list_users", "read list_apk_updates"]
+        );
+        // a change, and the read whose call writes: one full login, the password is not asked again
+        let change = list_action_any(r#"{"action":"forget_network","connection":"cafe"}"#);
+        session.call(&change).unwrap();
+        session
+            .call(&Action::ListApkUpdates { refresh: true })
+            .unwrap();
+        // a read after the change is still sent on the session that may only read
+        session.call(&Action::ListGroups).unwrap();
+        assert_eq!(
+            seen.lock().unwrap()[3..],
+            [
+                "login full",
+                "full forget_network",
+                "full list_apk_updates",
+                "read list_groups"
+            ]
+        );
+        assert_eq!(asked.get(), 1);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_change_refused_to_the_read_only_session_is_sent_once_more_on_a_full_one() {
+        // this daemon counts `list_groups` as a change, which this build does not: the refusal
+        // of the read-only session is answered by one full login, and the call is sent again
+        let (path, seen) = scoped_daemon("raise", |a| matches!(a, Action::ListGroups), false);
+        let (mut session, asked) = asked_session(&path);
+        assert_eq!(
+            session.call(&Action::ListGroups).unwrap(),
+            json!({"ran": "list_groups"})
+        );
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                "login read",
+                "read list_groups",
+                "login full",
+                "full list_groups"
+            ]
+        );
+        assert_eq!(asked.get(), 1);
+        // a refusal that is not about the scope is told, and no full session is opened for it
+        let (path2, seen2) = scoped_daemon("raise2", |_| false, false);
+        let (mut plain, _) = asked_session(&path2);
+        plain.call(&Action::ListUsers).unwrap();
+        assert_eq!(*seen2.lock().unwrap(), ["login read", "read list_users"]);
+        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(path2);
+    }
+
+    #[test]
+    fn a_daemon_from_before_the_renaming_is_spoken_to_with_the_older_names() {
+        let (path, seen) = scoped_daemon("old", Action::is_mutating, true);
+        let (mut session, asked) = asked_session(&path);
+        // its one session serves reads and changes; the first renamed action is sent twice
+        session.call(&Action::ListUsers).unwrap();
+        assert_eq!(
+            session.call(&Action::ListInstalled).unwrap(),
+            json!({"ran": "list_installed"})
+        );
+        let install = list_action_any(r#"{"action":"install_nix","package":"hello"}"#);
+        assert_eq!(session.call(&install).unwrap(), json!({"ran": "install"}));
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                "login full",
+                "full list_users",
+                "full list_installed_nix",
+                "full list_installed",
+                "full install"
+            ]
+        );
+        // ursine's types ignore a field they do not know, so the older daemon reads a call that
+        // carries a newer argument (`refresh`) as the call it knows
+        let older = r#"{"action":"list_users","refresh":false}"#;
+        assert_eq!(list_action_any(older), Action::ListUsers);
+        // an action that daemon does not have at all is refused once, with its own words
+        let e = session.call(&Action::Reboot).unwrap_err();
+        assert!(e.contains("unknown variant"), "{e}");
+        assert_eq!(asked.get(), 1);
+        let _ = std::fs::remove_file(path);
     }
 
     fn list_action_any(text: &str) -> Action {

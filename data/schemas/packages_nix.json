@@ -4,7 +4,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "list_installed"
+          "const": "list_installed_nix"
         }
       },
       "required": [
@@ -16,7 +16,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "search"
+          "const": "search_nix"
         },
         "query": {
           "type": "string"
@@ -105,7 +105,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "install"
+          "const": "install_nix"
         },
         "package": {
           "type": "string"
@@ -121,7 +121,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "remove"
+          "const": "remove_nix"
         },
         "package": {
           "type": "string"
@@ -137,7 +137,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "remove_all"
+          "const": "remove_all_nix"
         }
       },
       "required": [
@@ -149,7 +149,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "remove_regex"
+          "const": "remove_regex_nix"
         },
         "pattern": {
           "type": "string"
@@ -168,7 +168,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "upgrade"
+          "const": "upgrade_nix"
         },
         "package": {
           "anyOf": [
@@ -185,8 +185,7 @@
         }
       },
       "required": [
-        "action",
-        "all"
+        "action"
       ],
       "additionalProperties": false
     },
@@ -194,7 +193,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "upgrade_regex"
+          "const": "upgrade_regex_nix"
         },
         "pattern": {
           "type": "string"
@@ -225,7 +224,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "generations"
+          "const": "generations_nix"
         }
       },
       "required": [
@@ -237,7 +236,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "rollback"
+          "const": "rollback_nix"
         },
         "generation": {
           "anyOf": [
@@ -261,7 +260,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "wipe_history"
+          "const": "wipe_history_nix"
         },
         "older_than": {
           "anyOf": [
@@ -287,7 +286,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "diff_closures"
+          "const": "diff_closures_nix"
         },
         "generation": {
           "anyOf": [
@@ -311,7 +310,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "store_gc"
+          "const": "store_gc_nix"
         }
       },
       "required": [
@@ -323,7 +322,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "prune_generations"
+          "const": "prune_generations_nix"
         },
         "keep": {
           "type": "integer",
@@ -372,7 +371,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "search"
+          "const": "search_nix"
         },
         "ask": {
           "enum": [
@@ -486,7 +485,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "install"
+          "const": "install_nix"
         },
         "ask": {
           "enum": [
@@ -507,7 +506,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "remove"
+          "const": "remove_nix"
         },
         "ask": {
           "enum": [
@@ -528,7 +527,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "remove_regex"
+          "const": "remove_regex_nix"
         },
         "ask": {
           "enum": [
@@ -553,7 +552,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "upgrade"
+          "const": "upgrade_nix"
         },
         "ask": {
           "enum": [
@@ -585,7 +584,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "upgrade_regex"
+          "const": "upgrade_regex_nix"
         },
         "ask": {
           "enum": [
@@ -610,7 +609,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "rollback"
+          "const": "rollback_nix"
         },
         "ask": {
           "enum": [
@@ -640,7 +639,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "wipe_history"
+          "const": "wipe_history_nix"
         },
         "ask": {
           "enum": [
@@ -672,7 +671,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "diff_closures"
+          "const": "diff_closures_nix"
         },
         "ask": {
           "enum": [
@@ -702,7 +701,7 @@
       "type": "object",
       "properties": {
         "action": {
-          "const": "prune_generations"
+          "const": "prune_generations_nix"
         },
         "ask": {
           "enum": [

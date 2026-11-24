@@ -235,7 +235,7 @@ fn a_destructive_change_accepts_only_its_typed_string() {
 fn install_ripgrep_is_a_choice_of_one_line_for_each_package_module() {
     let p = r#"{"module":"packages_apk","request":"install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
 {"module":"packages_flatpak","request":"install ripgrep","answer":{"action":"install_flatpak","app_id":"ripgrep","system":true}}
-{"module":"packages_nix","request":"install ripgrep","answer":{"action":"install","package":"ripgrep"}}
+{"module":"packages_nix","request":"install ripgrep","answer":{"action":"install_nix","package":"ripgrep"}}
 "#;
     let t = ask(p, Some(LISTS), "install ripgrep\n");
     assert_eq!(t[0].state, "Choose");

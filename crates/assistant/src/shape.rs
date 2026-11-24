@@ -112,6 +112,22 @@ pub fn ok(name: &str, value: &str) -> bool {
             !v.is_empty() && v.len().is_multiple_of(2) && v.chars().all(|c| c.is_ascii_hexdigit())
         }
         "crontab" => crontab(value),
+        // ursine's `validate_hostname`: one label of lowercase letters, digits and inner dashes
+        "hostname" => {
+            (1..=63).contains(&v.len())
+                && v.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+                && !v.starts_with('-')
+                && !v.ends_with('-')
+        }
+        // ursine's `validate_zone_name`: parts of letters, digits, `_`, `+` and `-` joined by `/`.
+        // Whether the zone exists is the daemon's to say: no action lists the zones.
+        "timezone" => v.split('/').all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "_+-".contains(c))
+        }),
         _ => false,
     }
 }
@@ -134,6 +150,8 @@ pub const SHAPES: &[&str] = &[
     "job_id",
     "hex",
     "crontab",
+    "hostname",
+    "timezone",
 ];
 
 #[cfg(test)]
@@ -156,6 +174,11 @@ mod tests {
             ("crontab", "0 3 * * * /usr/bin/backup", "new crontab"),
             ("job_id", "9e1d44c07fa2b3a8", "the install job"),
             ("url", "https://dl.flathub.org/repo/", "flathub site"),
+            ("hostname", "feral-box", "Feral_Box"),
+            ("hostname", "box7", "-box"),
+            ("timezone", "Europe/Rome", "../etc/passwd"),
+            ("timezone", "UTC", "/Europe/Rome"),
+            ("timezone", "America/Argentina/Buenos_Aires", "rome time"),
         ] {
             assert!(ok(s, good), "{s} {good}");
             assert!(!ok(s, bad), "{s} {bad}");

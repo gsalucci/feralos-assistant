@@ -36,6 +36,62 @@
       "type": "object",
       "properties": {
         "action": {
+          "const": "reboot"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "poweroff"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_hostname"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_timezone"
+        },
+        "zone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "zone"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
           "const": "job_output"
         },
         "ask": {
@@ -50,6 +106,48 @@
         "offset": {
           "type": "integer",
           "minimum": 0
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_hostname"
+        },
+        "ask": {
+          "enum": [
+            "name"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "set_timezone"
+        },
+        "ask": {
+          "enum": [
+            "zone"
+          ]
+        },
+        "zone": {
+          "type": "string"
         }
       },
       "required": [

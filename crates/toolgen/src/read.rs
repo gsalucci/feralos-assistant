@@ -69,6 +69,15 @@ fn serde_value(attrs: &[Attribute], key: &str) -> Option<String> {
         .and_then(|(_, v)| v)
 }
 
+/// Every `#[serde(alias = "...")]` of a variant: older wire names that still deserialize.
+pub(crate) fn aliases(attrs: &[Attribute]) -> Vec<String> {
+    serde_items(attrs)
+        .into_iter()
+        .filter(|(k, _)| k == "alias")
+        .filter_map(|(_, v)| v)
+        .collect()
+}
+
 fn serde_has(attrs: &[Attribute], key: &str) -> bool {
     serde_items(attrs).iter().any(|(k, _)| k == key)
 }
@@ -376,6 +385,10 @@ fn scan(paths: &[PathBuf]) -> Result<Arms, String> {
 }
 
 /// The module that serves each variant (Rust identifier to wire name of the module): the
+/// Modules whose own handler file is not named after them: `modules/mod.rs` sends every other
+/// `system` action to `power::handle` (reboot, power off, host name, time zone).
+const HANDLER_FILES: &[(&str, &str)] = &[("system", "power.rs")];
+
 /// `(ModuleId::M, Action::V)` arms of the daemon's `handle` and of the configuration dispatch,
 /// and the arms of each other module's handler (`modules/<wire name>` directory or `.rs` file).
 /// A variant named by two modules is an error; a variant named by none is absent from the map.
@@ -408,8 +421,10 @@ pub(crate) fn served(
             rust_files(&dir, &mut paths)?;
         } else if file.is_file() {
             paths.push(file);
+        } else if let Some((_, other)) = HANDLER_FILES.iter().find(|(m, _)| m == module) {
+            paths.push(core.join("modules").join(other)); // a missing file fails in `scan`
         } else {
-            continue; // system, config and capabilities have no handler of their own
+            continue; // config and capabilities have no handler of their own
         }
         for variant in scan(&paths)?.named {
             claim(&variant, module)?;

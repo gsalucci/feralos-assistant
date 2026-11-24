@@ -147,6 +147,9 @@
       "properties": {
         "action": {
           "const": "list_apk_updates"
+        },
+        "refresh": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -337,6 +340,27 @@
         },
         "package": {
           "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "list_apk_updates"
+        },
+        "ask": {
+          "enum": [
+            "refresh"
+          ]
+        },
+        "refresh": {
+          "type": "boolean"
         }
       },
       "required": [

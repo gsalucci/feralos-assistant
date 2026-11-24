@@ -36,13 +36,13 @@
    "=detect capabilities again",
    "=capabilities refresh[ pls|]"
   ],
-  "list_installed": [
+  "list_installed_nix": [
    "=nix packages",
    "=nix profile list",
    "=installed nix packages[ pls|]",
    "=my nix stuff"
   ],
-  "search": [
+  "search_nix": [
    "=nix search {query}",
    "=search nix {query}",
    "=nixpkgs {query}",
@@ -60,13 +60,13 @@
    "=nix upgradable[ pls|]",
    "=pending nix upgrades"
   ],
-  "generations": [
+  "generations_nix": [
    "=nix generations",
    "=nix profile history",
    "=generations[ pls|]",
    "=nix history"
   ],
-  "diff_closures": [
+  "diff_closures_nix": [
    "=nix diff-closures",
    "=nix generation diff",
    "=closure diff {generation}",
@@ -95,6 +95,12 @@
    "=apk install preview {package}",
    "=simulate apk add {package}",
    "=apk install preview"
+  ],
+  "list_apk_updates": [
+   "=alpine updates",
+   "=apk outdated",
+   "=apk upgradable[ pls|]",
+   "=pending alpine upgrades"
   ],
   "list_flatpak": [
    "=flatpak list",

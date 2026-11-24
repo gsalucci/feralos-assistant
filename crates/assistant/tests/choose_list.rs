@@ -71,7 +71,7 @@ fn a_two_modules_two_answers_a_partner_and_the_two_top_scores_in_that_order() {
     let sc = Scorer::new(&c);
     let tops = ["packages_apk", "packages_nix"].map(String::from).to_vec();
     let a1 = idx(&c, "remove_apk");
-    let a2 = idx(&c, "install");
+    let a2 = idx(&c, "install_nix");
     let partner = sc.partners(a1)[0];
     let mut found = false;
     for r in [

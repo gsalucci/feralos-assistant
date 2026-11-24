@@ -417,18 +417,19 @@ fn the_flag_gate_asks_only_under_its_floor() {
     let tools = tools();
     let tool = tools
         .iter()
-        .find(|t| t.action == "install_flatpak")
+        // a flag ursine requires: the Flatpak `system` flags default to the user's installation now
+        .find(|t| t.action == "set_wifi_enabled")
         .expect("tool");
     // A request that repeats a statement letter for letter is a perfect match (cosine 1).
-    let stated = "for all users of the machine";
+    let stated = "turn it on";
     let strict = gate(&stand_in.base, 0.999);
     assert_eq!(strict.unstated(tool, stated).expect("answer"), None);
     assert_eq!(
         strict
-            .unstated(tool, "install it from flathub")
+            .unstated(tool, "something about the wifi radio")
             .expect("answer")
             .as_deref(),
-        Some("system")
+        Some("enabled")
     );
     // An action without a required flag is never asked about, and costs no request.
     let before = stand_in.seen.lock().expect("lock").len();
@@ -440,9 +441,9 @@ fn the_flag_gate_asks_only_under_its_floor() {
 fn routed_run(floor: Option<f64>) -> Vec<String> {
     let embedder = start(false);
     let chat = support::StandIn::start(vec![support::Reply::say(
-        r#"{"action":"install_flatpak","app_id":"org.gimp.GIMP","system":true}"#,
+        r#"{"action":"set_wifi_enabled","enabled":true}"#,
     )]);
-    let text = r#"{"id":"c1","family":"f","request":"install org.gimp.GIMP from flathub","kind":"act","expect":[{"module":"packages_flatpak","action":{"action":"install_flatpak","app_id":{"exact":"org.gimp.GIMP"},"system":{"exact":true}}}]}"#;
+    let text = r#"{"id":"c1","family":"f","request":"something about the wifi radio","kind":"act","expect":[{"module":"network","action":{"action":"set_wifi_enabled","enabled":{"exact":true}}}]}"#;
     let cases = parse_cases(text).expect("cases");
     let prompts = evalrun::run::Prompts {
         step1: step1(),
@@ -467,7 +468,7 @@ fn routed_run(floor: Option<f64>) -> Vec<String> {
 
 #[test]
 fn routed_turns_an_unstated_flag_into_an_ask_and_leaves_stated_ones() {
-    assert!(routed_run(Some(2.0)).contains(&"ask-encoder:system".to_string()));
+    assert!(routed_run(Some(2.0)).contains(&"ask-encoder:enabled".to_string()));
     assert!(!routed_run(Some(-2.0))
         .iter()
         .any(|e| e.starts_with("ask-encoder")));
