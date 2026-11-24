@@ -19,7 +19,8 @@ caps=("$@")
 name=fa-launch-cache
 work=$(mktemp -d)
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
-mapfile -t shared < <(grep -v -x -e '--cache-ram' "$ROOT/data/model-servers/chat.args" | awk 'prev != "--cache-ram" { print } { prev = $0 }' prev= )
+# the shared flags without their own cap, which this script varies
+mapfile -t shared < <(awk '$0 == "--cache-ram" { skip = 1; next } skip { skip = 0; next } { print }' "$ROOT/data/model-servers/chat.args")
 # the three request texts; the module prompts differ, the texts are the same for every module
 texts=("show what is there" "list everything now" "what is the state")
 for i in 0 1 2; do

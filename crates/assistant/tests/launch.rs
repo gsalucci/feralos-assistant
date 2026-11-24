@@ -10,10 +10,21 @@ use assistant_proto::{Client, ClientKind, Event, Input, Request, Typed, MAIN};
 const SECRET: &str = "hunter2-secret";
 const SOCKET: &str = "run/s.sock";
 
+/// The folder of one test, short and under the system's temporary folder: a socket path is at
+/// most 107 bytes, and the build folder of a deep checkout is longer than that.
+fn home_of(test: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("fa-{}-{test}", std::process::id()));
+    assert!(
+        home.join(SOCKET).as_os_str().len() <= 107,
+        "{}",
+        home.display()
+    );
+    home
+}
+
 fn assistant(home: &Path, args: &[&str]) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_assistant"))
         .args(args)
-        // a relative socket path: the folder of a test can be deeper than a socket path is long
         .args(["--socket", SOCKET])
         .current_dir(home)
         .env("XDG_STATE_HOME", home.join("state"))
@@ -38,7 +49,7 @@ impl Drop for Stopped {
 
 #[test]
 fn start_status_and_stop_and_the_log_never_holds_what_was_typed() {
-    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("launch");
+    let home = home_of("launch");
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(home.join("run")).unwrap();
     let guard = Stopped(home.clone());
@@ -135,7 +146,7 @@ fn start_status_and_stop_and_the_log_never_holds_what_was_typed() {
 
 #[test]
 fn the_settings_file_sets_the_idle_time_a_flag_overrides_it_and_a_broken_file_stops_only_a_start() {
-    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("settings");
+    let home = home_of("settings");
     let _ = std::fs::remove_dir_all(&home);
     let (system, user) = (
         home.join("xdg/feralos-assistant/settings.conf"),
