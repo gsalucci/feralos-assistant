@@ -10,17 +10,19 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use assistant::catalog::{Call, Catalog};
-use assistant::dialogue::{Params, Proposal};
+use assistant::dialogue::{Params, Proposal, Ranker};
 use assistant::lists::StaticLists;
 use assistant::router::{self, Route};
 use assistant::secret::{redact_message, Vocabulary};
 
-use crate::dialogue::{call_matches, load_dev, load_unseen, AnswerStore, Gold, Req};
+use crate::dialogue::{call_matches, load_dev, load_unseen, AnswerStore, EmbedRanker, Gold, Req};
 use crate::grade::extract_object;
 
 pub const RIGHT: &str = "right";
 pub const ROUTER: &str = "the router sent it to another module or declined (training cannot fix)";
 pub const REDACTED: &str = "the redaction hid a stated value from the model (training cannot fix)";
+pub const VOTED: &str =
+    "right, but only the embedding vote placed it in its module (never certain for a change)";
 pub const WRONG_ACTION: &str = "wrong action inside the right module";
 pub const WRONG_VALUE: &str = "right action, wrong or invented argument value";
 pub const ASKED: &str = "asked although the value was stated";
@@ -58,16 +60,23 @@ pub struct Diagnosis {
     vocab: Vocabulary,
     descs: Vec<(String, String)>,
     store: AnswerStore,
+    ranker: EmbedRanker,
 }
 
 impl Diagnosis {
     pub fn open(answers: &Path) -> Result<Diagnosis, String> {
+        Self::open_with(answers, &root().join("results/dialogue/embed-ranks.jsonl"))
+    }
+
+    /// `ranks`: the recorded embedding rankings the second vote reads, as `dialogue sim` opens them.
+    pub fn open_with(answers: &Path, ranks: &Path) -> Result<Diagnosis, String> {
         let tools = assistant::catalog::builtin_tools();
         let cat = Rc::new(Catalog::builtin().map_err(|p| p.join("; "))?);
         Ok(Diagnosis {
             vocab: Vocabulary::of_catalog(&cat),
             descs: router::descriptions(router::STEP1, &tools),
             store: AnswerStore::open(answers, cat.clone(), None)?,
+            ranker: EmbedRanker::open(ranks)?,
             tools,
             cat,
         })
@@ -94,7 +103,26 @@ impl Diagnosis {
         };
         let params = Params::default();
         let ranked = router::rank(&self.tools, &self.descs, line, params.text);
-        let routed = match router::decide(&ranked, line, params.router_threshold, params.ask) {
+        // the same path as `assistant::dialogue` analyze: scores, the easy case, then the vote
+        let route = router::decide(&ranked, line, params.router_threshold, params.ask);
+        let route = router::easy(route, &ranked, &self.tools, line);
+        let mut by_vote = false;
+        let route = if matches!(route, Route::Decline(_)) && !shown.trim().is_empty() {
+            let modules: Vec<&str> = self
+                .ranker
+                .rank(shown)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|n| self.cat.actions().iter().find(|a| a.name == *n))
+                .map(|a| a.module.as_str())
+                .collect();
+            let voted = router::second_vote(route, &ranked, &modules);
+            by_vote = matches!(voted, Route::Module(..));
+            voted
+        } else {
+            route
+        };
+        let routed = match route {
             Route::Module(m, _) => vec![m],
             Route::AskModule(ms) => ms,
             Route::Decline(_) => Vec::new(),
@@ -153,6 +181,8 @@ impl Diagnosis {
             (Gold::Act(_), c) if c != RIGHT && shown != line => REDACTED,
             (_, c) => c,
         };
+        // the vote carries the placing: right answers it placed are not counted as plain right
+        let class = if by_vote && class == RIGHT { VOTED } else { class };
         Verdict {
             got: format!("{text}\tthe model read: {seen}"),
             ..v(class, &gold_action, "")
@@ -199,6 +229,7 @@ pub fn command(args: &[String]) -> Result<String, String> {
     let mut out = String::from("class\tdevelopment\tthreshold half\n");
     let classes: Vec<&str> = [
         RIGHT,
+        VOTED,
         WRONG_ACTION,
         WRONG_VALUE,
         ASKED,
