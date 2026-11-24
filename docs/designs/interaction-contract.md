@@ -992,10 +992,13 @@ messages, names from scans and lists.
   format characters (the direction-changing and zero-width ones among them), line and paragraph separators, other
   spaces, combining marks, private-use and unassigned characters, the fence delimiters and the backslash are made
   visible as code points (never interpreted by the terminal). The same sanitizer shortens every name offered as a pick (see "Picking is not confirming").
-- **Results are capped.** A result shows at most 200 lines of at most 400 characters each (starting values, awaiting
-  the owner; `MAX_LINES` and `MAX_LINE_CHARS` in `sanitize.rs`). A line that is cut ends with the count of the characters left out, and
+- **Results are capped.** A result shows at most one page of lines of at most 400 characters each (`MAX_LINE_CHARS` in
+  `sanitize.rs`, a starting value, awaiting the owner). A page is the height of the terminal less four lines, at least five, when the
+  output is a terminal whose size is known, and 20 lines otherwise (amended 2026-11-24, third round of real conversations, where a page
+  of 200 lines made the answer scroll away; `set_screen` in `dialogue.rs`, the size is given from outside, so no test reads a real
+  terminal). A framed text outside a conversation, such as an error message, keeps the cap of 200 lines (`MAX_LINES`). A line that is cut ends with the count of the characters left out, and
   the result ends with one line that counts the lines left out, so nothing is dropped without being said. Named test: a
-  result of 10,000 lines of 5,000 characters each gives a screen of at most 200 gutter-prefixed lines of at most 400
+  result of 10,000 lines of 5,000 characters each gives a screen of at most one page of gutter-prefixed lines of at most 400
   characters of the result, the two counts, and nothing else.
 - **Results are readable, and the rest can be seen** (added 2026-11-24 after the second round of real conversations, where results were
   the raw data format cut at 200 lines with no way to see the rest). A result that is an object or a list is shown as text made by code,
@@ -1004,7 +1007,16 @@ messages, names from scans and lists.
   cap and the gutter exactly as the raw result did; named test: an escape sequence, a fake prompt, a fake option and a fake line of the
   assistant inside nested values all stand escaped behind the gutter. When a result is cut, one line of the assistant under it says
   "Say more to see the next lines."; the typed word `more`, with no dialogue open, shows the next page of the last result, which is kept
-  in memory only and is never sent to a model.
+  in memory only and is never sent to a model. **A result is laid out for one screen** (added 2026-11-24, third round of real
+  conversations, where "is apparmor running" printed 250 lines and the answer "enabled: true" scrolled away). In an object the fields of
+  one line come first and the lists after them. A list of more than 10 entries inside an object shows its first 10 under a line with
+  its count ("148 profiles, the first 10:"), and the line under the result says "Each long list shows its first 10 entries. Say more to
+  see all of it, or type a part of a name to see the lines with it."; `more` then shows the whole result from its start, page by page.
+  A message of one word of at least three letters that no template knows, sent with no dialogue open while a line of the last result
+  holds it, shows those lines of the whole result, framed like every result, and is not read as a request; any other message is a
+  request as before. A table wider than the screen gives up its widest column, again and again until it fits or one column is left, and
+  the values of a column that left stand under each row as `field: value` (the simplest rule: nothing is cut, and a long text gets
+  lines of its own). An empty list reads "none". Every one of these lines is text of the result: sanitized and behind the gutter.
 - **Results are framed.** Every line of a result is printed with a fixed gutter prefix the prompts never
   use, and a result never shares a line with a prompt. The confirmation prompt, the numbered options and the
   "do it" words are drawn by code after the result, from a screen state the result cannot write into, and
@@ -1446,8 +1458,8 @@ written without sight of the router's word tables and synonym file: at least two
     screen, into the action; the entry is the one of the list as it was shown, so a list reordered between the screen
     and the answer does not change what "1" picks, and an entry gone when the action is about to run gives the "Fill in"
     question with zero calls; a list of 50,000 entries and a name of 1,000,000 characters give a screen of bounded size
-    (at most 200 entries, 100 characters of a name); a result of 10,000 lines of 5,000 characters gives at most 200
-    lines of 400 characters and the two counts of what was left out; a list entry named `{sentence}` appears literally;
+    (at most one page of entries, 100 characters of a name); a result of 10,000 lines of 5,000 characters gives at most one page
+    of lines of 400 characters and the two counts of what was left out; a list entry named `{sentence}` appears literally;
     every "Choose", "Fill in" and "Confirm" screen opens with the rule line; a typed answer with a control character or a
     line break is one unsuccessful round and no value.
 11. Measurement: the router accuracy and thresholds come from the unseen requests; the signal report exists and

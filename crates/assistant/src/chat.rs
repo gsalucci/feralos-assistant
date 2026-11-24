@@ -213,6 +213,34 @@ fn login_name() -> Result<String, String> {
         .ok_or_else(|| format!("no user with the number {uid} in /etc/passwd"))
 }
 
+/// Lines of the terminal that a page of a result leaves free: its title, the line that says how
+/// to go on, the empty line and the prompt.
+const SCREEN_MARGIN: usize = 4;
+
+/// The lines of a page and the characters of a line for a terminal whose size `stty size` wrote
+/// ("rows columns"); `None` when that is no size.
+fn screen_of(stty: &str) -> Option<(usize, usize)> {
+    let mut numbers = stty.split_whitespace().map(|n| n.parse::<usize>().ok());
+    let (rows, columns) = (numbers.next()??, numbers.next()??);
+    (rows > 0 && columns > 0).then(|| (rows.saturating_sub(SCREEN_MARGIN).max(5), columns))
+}
+
+/// The size of the terminal the replies are written to, asked from `stty` (no library of this
+/// build reads it without unsafe code); `None` when the output is no terminal or nothing says
+/// the size, and the dialogue then keeps its fixed page.
+fn terminal_screen() -> Option<(usize, usize)> {
+    if !std::io::stdout().is_terminal() {
+        return None;
+    }
+    let size = std::process::Command::new("stty")
+        .arg("size")
+        .stdin(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    screen_of(&String::from_utf8_lossy(&size.stdout))
+}
+
 pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
     let mut socket = DEFAULT_SOCKET.to_string();
     let mut model_endpoint = "http://127.0.0.1:8080".to_string();
@@ -311,6 +339,10 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         };
         if line.trim().is_empty() && !hidden {
             continue;
+        }
+        // asked for every message: the window may have been resized
+        if let Some((lines, columns)) = terminal_screen() {
+            d.set_screen(lines, columns);
         }
         let now = started.elapsed().as_secs();
         session.borrow_mut().new_turn(now);
@@ -412,6 +444,16 @@ mod tests {
         };
         assert_eq!(notice.during("Asking ursine…", || "answer"), "answer");
         assert!(fast.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_page_is_the_height_of_the_terminal_less_the_lines_around_it() {
+        assert_eq!(screen_of("50 132\n"), Some((46, 132)));
+        // a very low window still shows a few lines; what is no size is no size
+        assert_eq!(screen_of("6 80"), Some((5, 80)));
+        for none in ["", "0 0", "stty: not a terminal", "24"] {
+            assert_eq!(screen_of(none), None, "{none}");
+        }
     }
 
     #[test]

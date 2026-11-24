@@ -210,7 +210,9 @@
     "waiting_ursine": "Asking ursine…",
     "word_more": "more",
     "more_hint": "Say more to see the next lines.",
-    "more_none": "There is nothing more to show."
+    "more_none": "There is nothing more to show.",
+    "more_lists": "Each long list shows its first {n} entries. Say more to see all of it, or type a part of a name to see the lines with it.",
+    "result_lines": "The lines of the last result with {word}:"
   },
   "actions": {
     "status": {

@@ -373,6 +373,11 @@ pub struct Dialogue<'a> {
     last_result: Option<(String, usize)>,
     /// "Fill in": the action and the argument now asked, to tell a control word from a value.
     fill_arg: Option<(String, String)>,
+    /// The whole text of the last result, for the lines a typed part of a name asks for.
+    last_text: Option<String>,
+    /// Lines of a result or of a list on one screen, and the characters of a line (`set_screen`).
+    page: usize,
+    width: usize,
     /// The login name of the person of this conversation: who "my" and "me" mean.
     login_user: Option<String>,
 }
@@ -410,6 +415,9 @@ const STOP_WORDS: [&str; 6] = [
     "go back",
     "abort",
 ];
+
+/// The characters of a line when the width of the screen is not known.
+pub const SCREEN_COLUMNS: usize = 100;
 
 /// Unsuccessful rounds in a row after which the guided form is offered.
 const ROUNDS: u32 = 2;
@@ -484,6 +492,9 @@ impl<'a> Dialogue<'a> {
             audit_error: None,
             last_result: None,
             fill_arg: None,
+            last_text: None,
+            page: crate::form::PAGE_LINES,
+            width: SCREEN_COLUMNS,
             login_user: None,
         };
         d.install_direct_rule();
@@ -657,6 +668,15 @@ impl<'a> Dialogue<'a> {
         )
     }
 
+    /// The size of the screen the replies are written to: a page of a result or of a list has
+    /// `lines` lines, and a table is laid out for `columns` characters. Without this call a page
+    /// has `crate::form::PAGE_LINES` lines and a line `SCREEN_COLUMNS` characters.
+    pub fn set_screen(&mut self, lines: usize, columns: usize) {
+        self.page = lines.max(1);
+        self.width = columns.max(20);
+        self.form.set_page(self.page);
+    }
+
     /// The login name of the person who talks: the user "my", "me" and "mine" mean.
     pub fn set_login_user(&mut self, name: &str) {
         self.login_user = Some(name.to_string());
@@ -777,6 +797,9 @@ impl<'a> Dialogue<'a> {
                 if is_word(self.cat, raw, "word_more") {
                     return Reply::new(Tag::Info, self.next_page());
                 }
+                if let Some(lines) = self.result_lines(raw) {
+                    return Reply::new(Tag::Info, lines);
+                }
                 self.rounds = 0;
                 self.request(raw, now)
             }
@@ -859,22 +882,62 @@ impl<'a> Dialogue<'a> {
     /// The result of a read as the person sees it: readable text (`crate::result`), every line
     /// behind the gutter and through the sanitizer, the first page of it; when lines are left,
     /// one line of the assistant says how to see them.
+    ///
+    /// A list inside the result is cut to its first entries on that first screen, under a line
+    /// with its count; "more" then shows the whole result from its start, page by page.
     fn result_block(&mut self, text: &str) -> String {
-        self.last_result = Some((crate::result::readable(text), 0));
-        self.next_page()
+        use crate::result::{laid_out, Layout, LIST_FIRST};
+        let width = self.width;
+        let whole = laid_out(text, Layout { width, first: None });
+        let first = Some(LIST_FIRST);
+        let brief = laid_out(text, Layout { width, first });
+        self.last_text = Some(whole.clone());
+        if brief == whole {
+            self.last_result = Some((whole, 0));
+            return self.next_page();
+        }
+        self.last_result = Some((whole, 0));
+        let (page, _) = crate::sanitize::frame_from(&brief, 0, self.page);
+        let n = LIST_FIRST.to_string();
+        format!("{page}\n{}", self.cat.say("more_lists", &[("n", &n)]))
     }
 
     fn next_page(&mut self) -> String {
         let Some((text, shown)) = &mut self.last_result else {
             return self.cat.say("more_none", &[]);
         };
-        let (page, left) = crate::sanitize::frame_from(text, *shown);
-        *shown += crate::sanitize::MAX_LINES;
+        let (page, left) = crate::sanitize::frame_from(text, *shown, self.page);
+        *shown += self.page;
         if left == 0 {
             self.last_result = None;
             return page;
         }
         format!("{page}\n{}", self.cat.say("more_hint", &[]))
+    }
+
+    /// The lines of the last result that hold what was typed, when the message is one word that
+    /// the templates do not know (so it is no request of its own) and a line holds it: the way to
+    /// find an entry of a long list without paging through it.
+    fn result_lines(&self, raw: &str) -> Option<String> {
+        let word = raw.trim().to_lowercase();
+        let known = self.vocab.words.contains(&word) || self.vocab.plain.contains(&word);
+        if word.chars().count() < 3 || word.contains(char::is_whitespace) || known {
+            return None;
+        }
+        let text = self.last_text.as_ref()?;
+        let held: Vec<&str> = text
+            .lines()
+            .filter(|l| l.to_lowercase().contains(&word))
+            .collect();
+        if held.is_empty() {
+            return None;
+        }
+        let (page, _) = crate::sanitize::frame_from(&held.join("\n"), 0, self.page);
+        let shown = fence(raw.trim(), NonAscii::Always);
+        Some(format!(
+            "{}\n{page}",
+            self.cat.say("result_lines", &[("word", &shown)])
+        ))
     }
 
     fn open_guided(&mut self) -> Reply {

@@ -542,8 +542,16 @@ fn a_result_is_readable_and_nothing_inside_nested_values_can_imitate_the_assista
         (hostile): "a key",
     });
     let mut d = network_dialogue(answer.to_string());
-    let r = d.message("which wifi networks are there", 1);
+    let mut r = d.message("which wifi networks are there", 1);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+    // a page is 20 lines: the rest of the result is one more page
+    let more = "\nSay more to see the next lines.";
+    assert!(r.text.ends_with(more), "{}", r.text);
+    r.text = format!(
+        "{}\n{}",
+        r.text.trim_end_matches(more),
+        d.message("more", 2).text
+    );
     let mut lines = r.text.lines();
     assert!(lines.next().unwrap().starts_with("Showing: "), "{}", r.text);
     for line in lines {
@@ -578,22 +586,24 @@ fn more_shows_the_next_page_of_a_result_that_was_cut() {
     let mut d = network_dialogue(serde_json::Value::Array(services).to_string());
     let r = d.message("which wifi networks are there", 1);
     let lines: Vec<&str> = r.text.lines().collect();
-    // the title, 200 lines of the table (its head and 199 rows), the count, the way to see more
-    assert_eq!(lines.len(), 203, "{}", r.text);
+    // the title, 20 lines of the table (its head and 19 rows), the count, the way to see more
+    assert_eq!(lines.len(), 23, "{}", r.text);
     assert_eq!(lines[1], "| name        running");
     assert_eq!(lines[2], "| service0    true");
-    assert_eq!(lines[201], "| ... (251 more lines)");
-    assert_eq!(lines[202], "Say more to see the next lines.");
+    assert_eq!(lines[21], "| ... (431 more lines)");
+    assert_eq!(lines[22], "Say more to see the next lines.");
     let r = d.message("more", 2);
     let lines: Vec<&str> = r.text.lines().collect();
     assert!(r.executed.is_empty());
-    assert_eq!(lines.len(), 202, "{}", r.text);
-    assert_eq!(lines[0], "| service199  false");
-    assert_eq!(lines[200], "| ... (51 more lines)");
+    assert_eq!(lines.len(), 22, "{}", r.text);
+    assert_eq!(lines[0], "| service19   false");
+    assert_eq!(lines[20], "| ... (411 more lines)");
+    // a screen of 500 lines shows the rest at once
+    d.set_screen(500, 100);
     let r = d.message("More", 3);
     let lines: Vec<&str> = r.text.lines().collect();
-    assert_eq!(lines.len(), 51, "{}", r.text);
-    assert_eq!(lines[50], "| service449  false");
+    assert_eq!(lines.len(), 411, "{}", r.text);
+    assert_eq!(lines[410], "| service449  false");
     assert_eq!(d.message("more", 4).text, "There is nothing more to show.");
 }
 

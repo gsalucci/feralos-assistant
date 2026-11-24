@@ -923,6 +923,8 @@ pub const UI_KEYS: &[&str] = &[
     "word_more",
     "more_hint",
     "more_none",
+    "more_lists",
+    "result_lines",
 ];
 
 /// The tool list of `data/tools.json`, compiled in.

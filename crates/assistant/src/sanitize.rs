@@ -9,7 +9,8 @@ use crate::escape::{escape, NonAscii};
 use crate::text::split_breaks;
 
 pub const GUTTER: &str = "| ";
-/// Lines of one result that are shown; the rest is counted in one closing line.
+/// Most lines of one framed text (an error message, a result outside a conversation); the rest
+/// is counted in one closing line. A result in a conversation is paged by the height of the screen.
 pub const MAX_LINES: usize = 200;
 /// Characters of one line that are shown.
 pub const MAX_LINE_CHARS: usize = 400;
@@ -35,19 +36,19 @@ fn one_line(line: &str) -> String {
 
 /// A multi-line result: every line behind the gutter, escaped, capped.
 pub fn frame(text: &str) -> String {
-    frame_from(text, 0).0
+    frame_from(text, 0, MAX_LINES).0
 }
 
-/// One page of a result, after its first `skip` lines, framed as `frame` frames it, and the
-/// number of lines that follow the page (the page says it in its last line).
-pub fn frame_from(text: &str, skip: usize) -> (String, usize) {
+/// One page of a result, at most `page` lines after its first `skip` lines, framed as `frame`
+/// frames it, and the number of lines that follow the page (the page says it in its last line).
+pub fn frame_from(text: &str, skip: usize, page: usize) -> (String, usize) {
     let mut lines = split_breaks(text);
     if lines.len() > 1 && lines.last().is_some_and(String::is_empty) {
         lines.pop();
     }
-    let page = lines.iter().skip(skip).take(MAX_LINES);
-    let mut out: Vec<String> = page.map(|l| one_line(l)).collect();
-    let left = lines.len().saturating_sub(skip + MAX_LINES);
+    let shown = lines.iter().skip(skip).take(page);
+    let mut out: Vec<String> = shown.map(|l| one_line(l)).collect();
+    let left = lines.len().saturating_sub(skip + page);
     if left > 0 {
         out.push(format!("{GUTTER}... ({left} more lines)"));
     }
