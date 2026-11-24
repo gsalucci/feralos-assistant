@@ -463,6 +463,17 @@ Every request ends in exactly one of five states. All of them are decided in cod
   also holds a cue word of `stop` or `disable`, else `enable`, and no other value of the list: "make sshd start at
   boot" is "Enable at boot", and the proposed value `start` for it is not grounded and is asked. The training set has
   examples for these phrasings; whether the trained model answers `enable` for them was not measured here.
+  *A change that the system shows to do nothing is said so, and is neither confirmed nor run* (`NO_EFFECT` in
+  `catalog.rs`, `no_effect` in `form.rs`). When the action is complete, before any confirmation: closing a port or a
+  service that is not open in that firewall zone, allowing one that is open there already, starting a service that
+  runs, stopping one that does not run, enabling or disabling the start at boot of a service that is set so already.
+  The screen shows the sentence of the action and one line, for example "That port is not open in that zone, so
+  there is nothing to close. Nothing was run.", and the request ends. The rule reads only lists that come from the
+  read the screens of the action made for one of its arguments (the zones and the open ports are one answer of
+  `get_firewall`, the services and their state one answer of `list_services`), so it never makes ursine read anything
+  by itself; for a destructive action that read is made during the message, for another change it may be up to 30
+  seconds old. A list that cannot be read shows nothing, and the action is confirmed as before. Adding a user to a
+  group is not covered: ursine has no such action, `set_groups` replaces the whole list.
 - **What runs without the person confirming the rendered action.** Reads run directly: a read that is certain runs
   at once, with the sentence of what was understood shown with the result, and is not confirmed (owner decision,
   2026-11-24), except a read on the list of reads confirmed anyway ("Settings", "What a read is"). Under

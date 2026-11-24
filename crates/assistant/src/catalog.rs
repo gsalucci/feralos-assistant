@@ -729,11 +729,13 @@ impl Catalog {
         s
     }
 
-    /// Every system list key some argument names (`list_users.users`).
+    /// Every system list key some argument names (`list_users.users`), and the lists that
+    /// show a change would do nothing (`NO_EFFECT`).
     pub fn list_keys(&self) -> BTreeSet<String> {
         self.actions
             .iter()
             .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+            .chain(NO_EFFECT.iter().map(|r| r.list.to_string()))
             .collect()
     }
 }
@@ -815,6 +817,110 @@ impl Call {
         serde_json::from_value(Value::Object(o)).map_err(|e| e.to_string())
     }
 }
+
+/// A change that would do nothing, as a list of the system shows it: the action, the values of
+/// its arguments the rule is for, the list, the arguments whose values name the entry (joined by
+/// a space), whether the change does nothing when the entry is listed (else: when it is not),
+/// and the sentence of the language file that says so. Each list comes from the read that also
+/// lists an argument of the action, so the rule never makes ursine read anything by itself.
+pub struct NoEffect {
+    pub action: &'static str,
+    pub when: &'static [(&'static str, &'static str)],
+    pub list: &'static str,
+    pub names: &'static [&'static str],
+    pub listed: bool,
+    pub say: &'static str,
+}
+
+const fn no_effect(
+    action: &'static str,
+    when: &'static [(&'static str, &'static str)],
+    list: &'static str,
+    names: &'static [&'static str],
+    listed: bool,
+    say: &'static str,
+) -> NoEffect {
+    NoEffect {
+        action,
+        when,
+        list,
+        names,
+        listed,
+        say,
+    }
+}
+
+const PORTS: &str = "get_firewall.open_ports";
+const OPEN_SERVICES: &str = "get_firewall.open_services";
+const STARTED: &str = "list_services.started";
+const ENABLED: &str = "list_services.enabled";
+
+pub const NO_EFFECT: &[NoEffect] = &[
+    no_effect(
+        "remove_firewall_port",
+        &[],
+        PORTS,
+        &["zone", "port"],
+        false,
+        "no_effect_port_closed",
+    ),
+    no_effect(
+        "add_firewall_port",
+        &[],
+        PORTS,
+        &["zone", "port"],
+        true,
+        "no_effect_port_open",
+    ),
+    no_effect(
+        "remove_firewall_service",
+        &[],
+        OPEN_SERVICES,
+        &["zone", "service"],
+        false,
+        "no_effect_service_closed",
+    ),
+    no_effect(
+        "add_firewall_service",
+        &[],
+        OPEN_SERVICES,
+        &["zone", "service"],
+        true,
+        "no_effect_service_open",
+    ),
+    no_effect(
+        "service_action",
+        &[("op", "start")],
+        STARTED,
+        &["name"],
+        true,
+        "no_effect_started",
+    ),
+    no_effect(
+        "service_action",
+        &[("op", "stop")],
+        STARTED,
+        &["name"],
+        false,
+        "no_effect_stopped",
+    ),
+    no_effect(
+        "service_action",
+        &[("op", "enable")],
+        ENABLED,
+        &["name"],
+        true,
+        "no_effect_enabled",
+    ),
+    no_effect(
+        "service_action",
+        &[("op", "disable")],
+        ENABLED,
+        &["name"],
+        false,
+        "no_effect_disabled",
+    ),
+];
 
 /// Every key of the `ui` object of a language file that the code reads.
 pub const UI_KEYS: &[&str] = &[
@@ -924,6 +1030,15 @@ pub const UI_KEYS: &[&str] = &[
     "more_hint",
     "more_none",
     "more_lists",
+    "nothing_run",
+    "no_effect_port_closed",
+    "no_effect_port_open",
+    "no_effect_service_closed",
+    "no_effect_service_open",
+    "no_effect_started",
+    "no_effect_stopped",
+    "no_effect_enabled",
+    "no_effect_disabled",
     "result_lines",
 ];
 

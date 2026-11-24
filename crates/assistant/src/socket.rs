@@ -405,7 +405,10 @@ impl Ursine for SocketUrsine<'_> {
 /// Where each list comes from: the list key, the read action and its arguments (JSON), the path
 /// to the entries in the result (fields joined by `.`, arrays walked; empty for the result itself),
 /// the field of an entry that is its name (empty: the entry is the name) and the field that is the
-/// value sent in an action (empty: the name).
+/// value sent in an action (empty: the name). Two forms of the name field serve the lists that
+/// show a change would do nothing (`crate::catalog::NO_EFFECT`): `name+ports` gives one entry per
+/// item of the list field `ports`, named by the name, a space and the item; `name?state=started`
+/// gives only the entries whose field `state` reads `started`.
 pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
     (
         "apparmor_status.profiles",
@@ -421,6 +424,22 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "{}",
         "devices",
         "address",
+        "",
+    ),
+    (
+        "get_firewall.open_ports",
+        "get_firewall",
+        "{}",
+        "zones",
+        "name+ports",
+        "",
+    ),
+    (
+        "get_firewall.open_services",
+        "get_firewall",
+        "{}",
+        "zones",
+        "name+services",
         "",
     ),
     (
@@ -553,11 +572,27 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "",
     ),
     (
+        "list_services.enabled",
+        "list_services",
+        "{}",
+        "services",
+        "name?enabled=true",
+        "",
+    ),
+    (
         "list_services.services",
         "list_services",
         "{}",
         "services",
         "name",
+        "",
+    ),
+    (
+        "list_services.started",
+        "list_services",
+        "{}",
+        "services",
+        "name?state=started",
         "",
     ),
     (
@@ -619,6 +654,29 @@ pub fn entries_of(result: &Value, path: &str, name: &str, value: &str) -> Vec<Li
             e[f].clone()
         }
     };
+    let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), String::from);
+    let plain = |name: String| ListEntry {
+        value: json!(name),
+        name,
+    };
+    if let Some((name, items)) = name.split_once('+') {
+        let pairs = found.into_iter().flat_map(|e| {
+            let of = text(&e[name]);
+            let items = e[items].as_array().cloned().unwrap_or_default();
+            items.into_iter().map(move |i| format!("{of} {}", text(&i)))
+        });
+        return pairs.map(plain).collect();
+    }
+    if let Some((name, (key, want))) = name
+        .split_once('?')
+        .and_then(|(n, c)| Some((n, c.split_once('=')?)))
+    {
+        let kept = found.into_iter().filter(|e| text(&e[key]) == want);
+        return kept
+            .filter_map(|e| e[name].as_str().map(String::from))
+            .map(plain)
+            .collect();
+    }
     found
         .into_iter()
         .filter_map(|e| {
@@ -698,6 +756,23 @@ mod tests {
         );
         let firewall = json!({"zones": [{"name": "public", "services": ["ssh", "dhcp"]}, {"name": "home", "services": []}]});
         let names = |es: Vec<ListEntry>| es.into_iter().map(|e| e.name).collect::<Vec<_>>();
+        // the lists that show a change would do nothing: a zone with each open port, the
+        // services of one state
+        let zones = json!({"zones": [{"name": "public", "ports": ["22/tcp", "80/tcp"]}, {"name": "home", "ports": []}]});
+        assert_eq!(
+            names(entries_of(&zones, "zones", "name+ports", "")),
+            ["public 22/tcp", "public 80/tcp"]
+        );
+        let services = json!({"services": [{"name": "sshd", "state": "started", "enabled": true},
+            {"name": "cupsd", "state": "stopped", "enabled": true}]});
+        assert_eq!(
+            names(entries_of(&services, "services", "name?state=started", "")),
+            ["sshd"]
+        );
+        assert_eq!(
+            names(entries_of(&services, "services", "name?enabled=true", "")),
+            ["sshd", "cupsd"]
+        );
         assert_eq!(
             names(entries_of(&firewall, "zones.services", "", "")),
             ["ssh", "dhcp"]

@@ -52,6 +52,8 @@ pub enum Outcome {
     Rephrase,
     /// ursine's own type refuses what was built.
     Refused,
+    /// A list of the system shows that the change would do nothing: it is said, nothing runs.
+    NoEffect,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1224,11 +1226,43 @@ impl<'a> Form<'a> {
         if let Some(screen) = self.ask_again_if_gone(&call, now) {
             return screen;
         }
+        // a change that would do nothing is said so, and is neither confirmed nor run
+        if let Some(why) = self.no_effect(&call) {
+            let mut s = self.ended(Outcome::NoEffect, "nothing_run");
+            s.text = format!(
+                "{}\n{} {}",
+                cat.render_shown(&call, &self.opts),
+                cat.say(why, &[]),
+                cat.say("nothing_run", &[])
+            );
+            return s;
+        }
         let unseen = self.cut_pick || (self.guessed && !a.read_only);
         if direct && !self.confirm_reads && !unseen && !self.list_unreadable(&call) {
             return self.would_run(call, false);
         }
         self.open_confirmation(call, now)
+    }
+
+    /// The sentence that says this change would do nothing, when a list of the system shows it
+    /// (`crate::catalog::NO_EFFECT`). The list comes from a read the screens of this action made
+    /// for an argument; a list that cannot be read shows nothing, and the change goes on.
+    fn no_effect(&self, call: &Call) -> Option<&'static str> {
+        let said = |name: &&str| call.args.get(*name).and_then(Value::as_str);
+        crate::catalog::NO_EFFECT
+            .iter()
+            .filter(|r| r.action == call.action)
+            .filter(|r| {
+                r.when
+                    .iter()
+                    .all(|(k, v)| call.args.get(*k) == Some(&json!(v)))
+            })
+            .find_map(|r| {
+                let name = r.names.iter().map(said).collect::<Option<Vec<_>>>()?;
+                let name = name.join(" ");
+                let listed = self.lists.entries(r.list)?.iter().any(|e| e.name == name);
+                (listed == r.listed).then_some(r.say)
+            })
     }
 
     /// The list key of an argument: its own, or that of a member of its group.

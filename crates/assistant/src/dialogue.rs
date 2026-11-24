@@ -1019,6 +1019,11 @@ impl<'a> Dialogue<'a> {
                 self.mode = Mode::Idle;
                 Reply::new(Tag::Refused, screen.text)
             }
+            (Some(Outcome::NoEffect), _) => {
+                self.rounds = 0;
+                self.mode = Mode::Idle;
+                Reply::new(Tag::Info, screen.text)
+            }
             (Some(Outcome::NotUnderstood), _) if !guided => self.offer_guided(),
             (Some(Outcome::NotUnderstood), _) => {
                 self.mode = Mode::Guided;

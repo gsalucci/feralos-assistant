@@ -129,6 +129,17 @@ impl Rig {
         self.d.message(m, self.t)
     }
 
+    /// As `ask`; a question for a value is then answered with its first option, up to three times.
+    fn ask_first(&mut self, request: &str, action: &str) -> Reply {
+        let mut a = self.ask(request, action);
+        for _ in 0..3 {
+            if a.tag == Tag::FillIn {
+                a = self.say("1");
+            }
+        }
+        a
+    }
+
     /// The request, and the pick of the action when the request is a choice.
     fn ask(&mut self, request: &str, action: &str) -> Reply {
         let mut a = self.say(request);
@@ -643,4 +654,92 @@ fn a_page_and_a_table_follow_the_size_of_the_screen_that_was_given() {
     assert_eq!(lines[1..3], ["| time   unit", "| 10:01  sshd"]);
     assert_eq!(lines[3], format!("|   line: {}", "x".repeat(200)));
     assert_eq!(lines[10], "| ... (52 more lines)");
+}
+
+// ---- item 7: a change that would do nothing is said so and not confirmed
+
+#[test]
+fn a_change_the_system_shows_to_do_nothing_is_said_and_neither_confirmed_nor_run() {
+    let firewall = |open: Option<&[&str]>| {
+        let mut all = vec![("get_firewall.zones", entries(&["public", "home"]))];
+        all.extend(open.map(|o| ("get_firewall.open_ports", entries(o))));
+        lists(&all)
+    };
+    let close =
+        |port: &str| json!({"action": "remove_firewall_port", "zone": "public", "port": port});
+    let request = |port: &str| format!("close the port {port} in the zone public");
+    // the port is not open in that zone (it is in another one): nothing to confirm
+    let mut r = rig(
+        close("23/tcp"),
+        firewall(Some(&["public 80/tcp", "home 23/tcp"])),
+    );
+    let a = r.ask_first(&request("23/tcp"), "remove_firewall_port");
+    assert_eq!(a.tag, Tag::Info, "{}", a.text);
+    assert!(
+        a.text.ends_with(
+            "Close the port ‹23/tcp› in the firewall zone ‹public›\nThat port is not open in that zone, so there is nothing to close. Nothing was run."
+        ),
+        "{}",
+        a.text
+    );
+    assert_eq!(a.typed, None);
+    // the next message is a request of its own, and nothing ran
+    assert_ne!(r.say("23/tcp").tag, Tag::Executed);
+    assert!(r.calls.borrow().is_empty());
+    // an open port is confirmed by its typed string as before
+    let mut r = rig(close("80/tcp"), firewall(Some(&["public 80/tcp"])));
+    let c = r.ask_first(&request("80/tcp"), "remove_firewall_port");
+    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
+    assert_eq!(c.typed.as_deref(), Some("80/tcp"));
+    // what the system cannot show is not assumed: the confirmation as before
+    let mut r = rig(close("23/tcp"), firewall(None));
+    let c = r.ask_first(&request("23/tcp"), "remove_firewall_port");
+    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
+
+    let services = || {
+        lists(&[
+            ("list_services.services", services()),
+            ("list_services.started", entries(&["sshd"])),
+            ("list_services.enabled", entries(&["sshd", "cupsd"])),
+        ])
+    };
+    let act = |name: &str, op: &str| json!({"action": "service_action", "name": name, "op": op});
+    for (request, name, op, said) in [
+        (
+            "start the sshd service",
+            "sshd",
+            "start",
+            Some("That service is already running."),
+        ),
+        (
+            "stop the cupsd service",
+            "cupsd",
+            "stop",
+            Some("That service is not running, so there is nothing to stop."),
+        ),
+        (
+            "enable the cupsd service",
+            "cupsd",
+            "enable",
+            Some("That service already starts at boot."),
+        ),
+        ("start the cupsd service", "cupsd", "start", None),
+        ("stop the sshd service", "sshd", "stop", None),
+        ("restart the sshd service", "sshd", "restart", None),
+    ] {
+        let mut r = rig(act(name, op), services());
+        let a = r.ask(request, "service_action");
+        match said {
+            Some(line) => {
+                assert_eq!(a.tag, Tag::Info, "{request}: {}", a.text);
+                assert!(
+                    a.text.ends_with(&format!("{line} Nothing was run.")),
+                    "{}",
+                    a.text
+                );
+            }
+            None => assert_eq!(a.tag, Tag::Confirm, "{request}: {}", a.text),
+        }
+        assert!(r.calls.borrow().is_empty());
+    }
 }
