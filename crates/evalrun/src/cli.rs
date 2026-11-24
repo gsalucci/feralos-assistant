@@ -14,6 +14,7 @@
 //! evalrun check <dev-file> <test-file> [--data-dir <dir>]
 //! evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...
 //! evalrun trainset --out <dir> [--seed <n>]   (the training set: docs/designs/training.md)
+//! evalrun traindiag --answers <file> [--list]   (why recorded step-two answers are wrong)
 //! ```
 //!
 //! `--data-dir` (default `data`) holds `tools.json`, `prompts/step1.txt`, `prompts/step2.txt`,
@@ -50,6 +51,7 @@ evalrun prompt <step1|step2 <module>> [--data-dir <dir>]\n  \
 evalrun check <dev-file> <test-file> [--data-dir <dir>]\n  \
 evalrun table [--reference <file>] [--data-dir <dir>] <row-file>...\n  \
 evalrun trainset --out <dir> [--seed <n>]\n  \
+evalrun traindiag --answers <file> [--list]\n  \
 evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <reversed> | replay <run> <cases> <gates> <out>\n  \
 (run: --strategy two_step_gated [--gates margin=<n>,none=<n>,span,fallback,null] [--oracle on] [--reverse on] [--step-one plain|labels|router] [--only-step-one on] [--router-text names|full])";
 
@@ -107,6 +109,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
         Some("encoder") => write(out, &crate::encoder::command(&args[1..])?),
         Some("dialogue") => write(out, &crate::dialoguecmd::command(&args[1..])?),
         Some("injection") => write(out, &crate::injection::command(&args[1..])?),
+        Some("traindiag") => write(out, &crate::traindiag::command(&args[1..])?),
         Some("trainset") => write(out, &crate::trainset::command(&args[1..])?),
         _ => Err(USAGE.into()),
     }

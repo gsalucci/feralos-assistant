@@ -24,6 +24,13 @@ use crate::run::{step2_prompt, Prompts};
 
 const RECIPE: &str = include_str!("../../../data/training/recipe.json");
 const PHRASES: &str = include_str!("../../../data/training/phrases.json");
+/// The frames of round two (docs/designs/training.md, "Round two"), in the shape of `PHRASES`.
+const ROUND_TWO: [&str; 4] = [
+    include_str!("../../../data/training/round2-packages.json"),
+    include_str!("../../../data/training/round2-devices.json"),
+    include_str!("../../../data/training/round2-system.json"),
+    include_str!("../../../data/training/round2-negatives.json"),
+];
 const STEP2: &str = include_str!("../../../data/prompts/step2.txt");
 
 /// Examples in the action's own module, per action: the floor, the destructive set and the one
@@ -31,9 +38,15 @@ const STEP2: &str = include_str!("../../../data/prompts/step2.txt");
 pub const FLOOR: usize = 30;
 pub const DESTRUCTIVE: usize = 60;
 pub const NIRI_SECTION: usize = 200;
-/// Requests no action serves, per module, and requests about something else altogether.
-const UNSERVED_PER_MODULE: usize = 25;
-const OUT_OF_SCOPE: usize = 350;
+/// Examples per frame (one wording of the phrase files), when that gives more than the floor.
+const PER_FRAME: usize = 5;
+/// No frame may give more than this share of the examples.
+pub const FRAME_SHARE_PER_MILLE: usize = 5;
+/// The validation file: the examples of this share of the frames, never seen in training (the
+/// trainer generates an answer for each of its lines after every pass, so it stays small).
+const VALID_FRAMES_PERCENT: u64 = 4;
+/// A generated line may not share a run of this many words with a request of a case file.
+pub const RUN: usize = 6;
 /// The answer of a request no action of the module serves.
 pub const NONE: &str = "{\"action\": \"none\"}";
 
@@ -60,6 +73,18 @@ pub struct Example {
     /// The action the wording was written for; `None` for the last two kinds.
     pub action: Option<String>,
     pub kind: Kind,
+    /// The wording of the phrase files this line was made from: the unit of the validation split.
+    pub frame: String,
+}
+
+/// One wording of the phrase files.
+#[derive(Clone)]
+struct Frame {
+    id: String,
+    wording: Value,
+    /// Round two marks the wordings a verb opener ("can you ") fits with a leading `+`; the
+    /// wordings of round one are judged by their first word.
+    marked: bool,
 }
 
 /// SplitMix64: the whole set is a function of the seed.
@@ -204,10 +229,37 @@ pub fn overlap(examples: &[Example], forbidden: &BTreeSet<String>) -> usize {
         .count()
 }
 
+/// The hash of every run of `RUN` consecutive words of a text (letters and digits, lower case).
+pub fn run_hashes(text: &str) -> Vec<String> {
+    let folded = folded(text);
+    let words: Vec<&str> = folded.split(' ').collect();
+    words
+        .windows(RUN)
+        .map(|w| sha256_hex(w.join(" ").as_bytes()))
+        .collect()
+}
+
+/// The runs of `RUN` words of every request of `dev` and of both halves of the blind wordings,
+/// as hashes only.
+pub fn forbidden_runs() -> Result<BTreeSet<String>, String> {
+    let data = root().join("data");
+    let mut reqs = crate::dialogue::load_dev(&data.join("cases/dev.jsonl"))?;
+    reqs.extend(crate::dialogue::load_unseen(&data.join("unseen"))?);
+    Ok(reqs.iter().flat_map(|r| run_hashes(&r.request)).collect())
+}
+
+/// How many examples, typed or redacted, share a run of `RUN` words with a case file.
+pub fn shared_runs(examples: &[Example], runs: &BTreeSet<String>) -> usize {
+    let shares = |text: &str| run_hashes(text).iter().any(|h| runs.contains(h));
+    examples
+        .iter()
+        .filter(|e| shares(&e.raw) || shares(&e.request))
+        .count()
+}
+
 struct Generator {
     rng: Rng,
     recipe: Value,
-    phrases: Value,
     tools: ToolList,
     cat: Catalog,
     vocab: Vocabulary,
@@ -215,13 +267,17 @@ struct Generator {
     groups: Vec<Vec<String>>,
     seen: BTreeSet<(String, String)>,
     forbidden: BTreeSet<String>,
-    /// Wordings left out because they equal a request of a case file.
+    runs: BTreeSet<String>,
+    /// Wordings left out because they equal a request of a case file or share a run of words
+    /// with one.
     dropped: usize,
     out: Vec<Example>,
 }
 
 /// A wording with its values filled in.
 struct Filled {
+    /// Whether a verb opener fits, when the wording says so itself.
+    verb: Option<bool>,
     /// `(text, is a value)`: a typo never lands in a value.
     parts: Vec<(String, bool)>,
     args: Map<String, Value>,
@@ -239,6 +295,7 @@ impl Generator {
 
     /// A value of the pool `action.slot`, else `slot`, with the text a person writes for it.
     fn draw(&mut self, action: &str, slot: &str) -> Result<(Value, String), String> {
+        let quoted = self.words("quote_spaced").iter().any(|q| q == slot);
         let pools = &self.recipe["pools"];
         let pool = match &pools[format!("{action}.{slot}")] {
             Value::Null => &pools[slot],
@@ -247,7 +304,12 @@ impl Generator {
         match pool {
             Value::Array(items) if !items.is_empty() => {
                 let v = self.rng.pick(items).clone();
-                let s = surface(&v);
+                let mut s = surface(&v);
+                // a name with a space in it is written in quotes
+                if s.contains(' ') && quoted {
+                    let q = *self.rng.pick(&['"', '\'']);
+                    s = format!("{q}{s}{q}");
+                }
                 Ok((v, s))
             }
             Value::Object(o) if !o.is_empty() => {
@@ -304,17 +366,32 @@ impl Generator {
         }
     }
 
-    fn fill(&mut self, tool: Option<&Tool>, wording: &Value) -> Result<Filled, String> {
+    fn fill(&mut self, tool: Option<&Tool>, frame: &Frame) -> Result<Filled, String> {
         let action = tool.map_or("", |t| t.action.as_str());
+        let wording = &frame.wording;
         let text = wording
             .as_str()
             .or_else(|| wording["t"].as_str())
-            .ok_or(format!("{action}: a wording without text"))?;
+            .ok_or(format!("{}: a wording without text", frame.id))?;
+        let verb = frame.marked.then(|| text.starts_with('+'));
+        let text = text
+            .strip_prefix('+')
+            .filter(|_| frame.marked)
+            .unwrap_or(text);
         let cut = pieces(&alternate(text, &mut self.rng));
         let mut slots: BTreeMap<String, (Value, String)> = BTreeMap::new();
         for (name, is_slot) in &cut {
             if *is_slot && !slots.contains_key(name) {
-                let drawn = self.draw(action, name)?;
+                // {other_x} is a second value of the pool x that the request mentions and does
+                // not ask about; no two slots of a wording get the same text
+                let pool = name.strip_prefix("other_").unwrap_or(name);
+                let mut drawn = self.draw(action, pool)?;
+                for _ in 0..20 {
+                    if slots.values().all(|(_, said)| *said != drawn.1) {
+                        break;
+                    }
+                    drawn = self.draw(action, pool)?;
+                }
                 slots.insert(name.clone(), drawn);
             }
         }
@@ -329,6 +406,7 @@ impl Generator {
         let mut evidence = BTreeMap::new();
         let Some(tool) = tool else {
             return Ok(Filled {
+                verb,
                 parts,
                 args,
                 evidence,
@@ -344,8 +422,16 @@ impl Generator {
             }
             None => {
                 for (name, (value, text)) in &slots {
-                    args.insert(name.clone(), value.clone());
-                    evidence.insert(name.clone(), vec![text.clone()]);
+                    if !name.starts_with("other_") {
+                        args.insert(name.clone(), value.clone());
+                        evidence.insert(name.clone(), vec![text.clone()]);
+                    }
+                }
+                // what the wording says without a slot ("of mine": system false)
+                for (name, v) in wording["plus"].as_object().into_iter().flatten() {
+                    let mut used = Vec::new();
+                    args.insert(name.clone(), Self::substitute(v, &slots, &mut used));
+                    evidence.insert(name.clone(), used);
                 }
             }
         }
@@ -384,24 +470,36 @@ impl Generator {
             evidence.insert(p.name.clone(), vec![said]);
         }
         Ok(Filled {
+            verb,
             parts,
             args,
             evidence,
         })
     }
 
-    /// Opener, closer, capital letter and full stop, and now and then a typo outside the values.
-    fn dress(&mut self, mut parts: Vec<(String, bool)>) -> String {
-        if self.rng.chance(3) {
+    /// Opener, closer, now and then a sentence of context before the request, a capital letter
+    /// and a full stop, a question mark, a typo outside the values, a lost apostrophe.
+    fn dress(
+        &mut self,
+        mut parts: Vec<(String, bool)>,
+        verb: Option<bool>,
+        module: &str,
+    ) -> String {
+        if self.rng.chance(8) {
             let at: Vec<usize> = (0..parts.len()).filter(|&i| !parts[i].1).collect();
             let i = *self.rng.pick(&at);
             parts[i].0 = self.typo(&parts[i].0);
+        }
+        if self.rng.chance(20) {
+            for p in parts.iter_mut().filter(|p| !p.1) {
+                p.0 = p.0.replace('\'', "");
+            }
         }
         let body: String = parts.into_iter().map(|p| p.0).collect();
         let first = body.split_whitespace().next().unwrap_or("").to_lowercase();
         let no_verb = self.words("no_verb_opener_first_words");
         let bare = first.trim_end_matches([':', ',']);
-        let takes_verb = bare == first && !no_verb.contains(&first);
+        let takes_verb = verb.unwrap_or(bare == first && !no_verb.contains(&first));
         let mut openers = self.words("soft_openers");
         if takes_verb {
             openers.extend(self.words("verb_openers"));
@@ -412,19 +510,30 @@ impl Generator {
             self.rng.pick(&openers),
             self.rng.pick(&closers)
         );
+        let context = self.recipe["context"][module].as_array().cloned();
+        if let Some(lines) = context.filter(|l| !l.is_empty() && self.rng.chance(12)) {
+            let joint = *self.rng.pick(&[", ", ". ", " so ", ", "]);
+            text = format!("{}{joint}{text}", plain(self.rng.pick(&lines)));
+        }
+        let asks = self.words("question_first_words").contains(&first);
+        if text.ends_with(|c: char| c.is_alphanumeric()) {
+            if asks && self.rng.chance(35) {
+                text.push('?');
+            } else if self.rng.chance(15) {
+                text.push('.');
+            }
+        }
         if self.rng.chance(15) {
             let mut chars = text.chars();
             if let Some(c) = chars.next() {
                 text = c.to_uppercase().chain(chars).collect();
             }
-            if text.ends_with(|c: char| c.is_alphanumeric()) {
-                text.push('.');
-            }
         }
         text
     }
 
-    /// Two neighbouring letters of one longer word change places.
+    /// One longer word gets a typo: two neighbouring letters change places, a letter is lost, or
+    /// a letter is doubled.
     fn typo(&mut self, text: &str) -> String {
         let mut words: Vec<String> = text.split(' ').map(str::to_string).collect();
         let long: Vec<usize> = (0..words.len())
@@ -436,7 +545,13 @@ impl Generator {
         let w = *self.rng.pick(&long);
         let mut letters: Vec<char> = words[w].chars().collect();
         let at = 1 + self.rng.below(letters.len() - 2);
-        letters.swap(at, at + 1);
+        match self.rng.below(3) {
+            0 => letters.swap(at, at + 1),
+            1 => {
+                letters.remove(at);
+            }
+            _ => letters.insert(at, letters[at]),
+        }
         words[w] = letters.into_iter().collect();
         words.join(" ")
     }
@@ -459,7 +574,8 @@ impl Generator {
     }
 
     fn push(&mut self, e: Example) -> bool {
-        if overlap(std::slice::from_ref(&e), &self.forbidden) > 0 {
+        let one = std::slice::from_ref(&e);
+        if overlap(one, &self.forbidden) > 0 || shared_runs(one, &self.runs) > 0 {
             self.dropped += 1;
             return false;
         }
@@ -471,19 +587,14 @@ impl Generator {
     }
 
     /// One wording of `tool`; true when it gave a new example in the action's own module.
-    fn act(&mut self, tool: &Tool) -> Result<bool, String> {
-        let wordings = self.phrases["actions"][&tool.action].clone();
-        let wordings = wordings
-            .as_array()
-            .filter(|w| !w.is_empty())
-            .ok_or(format!("{}: no wordings", tool.action))?;
-        let wording = self.rng.pick(wordings).clone();
+    fn act(&mut self, tool: &Tool, frame: &Frame) -> Result<bool, String> {
         let Filled {
+            verb,
             parts,
             mut args,
             evidence,
-        } = self.fill(Some(tool), &wording)?;
-        let raw = self.dress(parts);
+        } = self.fill(Some(tool), frame)?;
+        let raw = self.dress(parts, verb, &tool.module);
         let Some((line, shown, modules)) = self.route(&raw, None) else {
             return Ok(false);
         };
@@ -522,6 +633,7 @@ impl Generator {
                 answer: answer.clone(),
                 action: Some(tool.action.clone()),
                 kind: kind.clone(),
+                frame: frame.id.clone(),
             };
             if module == tool.module {
                 own |= self.push(example);
@@ -542,9 +654,9 @@ impl Generator {
     }
 
     /// One request no action serves, asked in the module the router sends it to.
-    fn none(&mut self, wording: &Value, home: Option<&str>, kind: Kind) -> Result<bool, String> {
-        let parts = self.fill(None, wording)?.parts;
-        let raw = self.dress(parts);
+    fn none(&mut self, frame: &Frame, home: Option<&str>, kind: Kind) -> Result<bool, String> {
+        let filled = self.fill(None, frame)?;
+        let raw = self.dress(filled.parts, filled.verb, "");
         let fallback = self
             .tools
             .first()
@@ -564,21 +676,73 @@ impl Generator {
                 answer: NONE.into(),
                 action: None,
                 kind: kind.clone(),
+                frame: frame.id.clone(),
             });
         }
         Ok(fresh)
     }
 }
 
-/// The whole set for one seed, in generation order, and how many wordings were left out because
-/// they equal a request of `dev` or of the blind wordings.
-pub fn generate(seed: u64) -> Result<(Vec<Example>, usize), String> {
+/// The wordings of one list of round one, then of the round-two files, shuffled by the seed.
+fn frames(rng: &mut Rng, books: &[(Value, bool)], id: &str, at: &[&str]) -> Vec<Frame> {
+    let mut out = Vec::new();
+    for (book, marked) in books {
+        let list = at.iter().fold(book, |v, key| &v[*key]);
+        for wording in list.as_array().into_iter().flatten() {
+            out.push(Frame {
+                id: format!("{id}#{}", out.len()),
+                wording: wording.clone(),
+                marked: *marked,
+            });
+        }
+    }
+    for i in (1..out.len()).rev() {
+        out.swap(i, rng.below(i + 1));
+    }
+    out
+}
+
+/// Examples until `target` are new, the frames taken in turn so that each one is used.
+fn fill_up(
+    g: &mut Generator,
+    frames: &[Frame],
+    target: usize,
+    what: &str,
+    mut one: impl FnMut(&mut Generator, &Frame) -> Result<bool, String>,
+) -> Result<(), String> {
+    if frames.is_empty() {
+        return Err(format!("{what}: no wordings"));
+    }
+    let (mut made, mut tries) = (0, 0);
+    while made < target {
+        if tries > target * 60 {
+            return Err(format!(
+                "{what}: {made} of {target} examples after {tries} wordings; add wordings or values"
+            ));
+        }
+        made += usize::from(one(g, &frames[tries % frames.len()])?);
+        tries += 1;
+    }
+    Ok(())
+}
+
+/// The whole set for one seed, in generation order; how many wordings were left out because they
+/// equal a request of `dev` or of the blind wordings or share a run of words with one; and the
+/// frames that gave no example (the router never sent them to a module that is asked).
+pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String> {
     let tools = assistant::catalog::builtin_tools();
     let cat = Catalog::builtin().map_err(|p| p.join("; "))?;
+    let mut books = vec![(
+        serde_json::from_str::<Value>(PHRASES).map_err(|e| format!("phrases.json: {e}"))?,
+        false,
+    )];
+    for (n, text) in ROUND_TWO.iter().enumerate() {
+        let book = serde_json::from_str(text).map_err(|e| format!("round two, file {n}: {e}"))?;
+        books.push((book, true));
+    }
     let mut g = Generator {
         rng: Rng(seed),
         recipe: serde_json::from_str(RECIPE).map_err(|e| format!("recipe.json: {e}"))?,
-        phrases: serde_json::from_str(PHRASES).map_err(|e| format!("phrases.json: {e}"))?,
         vocab: Vocabulary::of_catalog(&cat),
         descs: router::descriptions(router::STEP1, &tools),
         groups: router::groups()
@@ -589,51 +753,58 @@ pub fn generate(seed: u64) -> Result<(Vec<Example>, usize), String> {
         cat,
         seen: BTreeSet::new(),
         forbidden: forbidden_hashes()?,
+        runs: forbidden_runs()?,
         dropped: 0,
         out: Vec::new(),
     };
+    for (book, _) in &books {
+        if let Some(stray) = book["actions"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .find(|(a, _)| !tools.iter().any(|t| t.action == **a))
+        {
+            return Err(format!(
+                "{}: wordings of an action that does not exist",
+                stray.0
+            ));
+        }
+    }
+    let mut all: Vec<Frame> = Vec::new();
     for tool in &tools {
         let destructive = g.cat.action(&tool.action).is_some_and(|a| a.destructive);
-        let target = match (tool.action.as_str(), destructive) {
+        let floor = match (tool.action.as_str(), destructive) {
             ("set_niri_section", _) => NIRI_SECTION,
             (_, true) => DESTRUCTIVE,
             _ => FLOOR,
         };
-        let (mut made, mut tries) = (0, 0);
-        while made < target {
-            tries += 1;
-            if tries > target * 60 {
-                return Err(format!(
-                    "{}: {made} of {target} examples after {tries} wordings; add wordings or values",
-                    tool.action
-                ));
-            }
-            made += usize::from(g.act(tool)?);
-        }
+        let id = format!("action {}", tool.action);
+        let list = frames(&mut g.rng, &books, &id, &["actions", &tool.action]);
+        all.extend(list.iter().cloned());
+        let target = floor.max(list.len() * PER_FRAME);
+        fill_up(&mut g, &list, target, &tool.action, |g, f| g.act(tool, f))?;
     }
-    let phrases = g.phrases.clone();
-    let unserved = phrases["unserved"]
-        .as_object()
-        .ok_or("phrases.json: unserved")?;
-    for (module, wordings) in unserved {
-        let wordings = wordings.as_array().ok_or("unserved: a list per module")?;
-        let (mut made, mut tries) = (0, 0);
-        while made < UNSERVED_PER_MODULE && tries < UNSERVED_PER_MODULE * 60 {
-            tries += 1;
-            let w = g.rng.pick(wordings).clone();
-            made += usize::from(g.none(&w, Some(module), Kind::Unserved)?);
-        }
+    let modules: BTreeSet<String> = tools.iter().map(|t| t.module.clone()).collect();
+    for module in &modules {
+        let id = format!("unserved {module}");
+        let list = frames(&mut g.rng, &books, &id, &["unserved", module]);
+        all.extend(list.iter().cloned());
+        fill_up(&mut g, &list, list.len() * PER_FRAME, &id, |g, f| {
+            g.none(f, Some(module), Kind::Unserved)
+        })?;
     }
-    let other = phrases["out_of_scope"]
-        .as_array()
-        .ok_or("phrases.json: out_of_scope")?;
-    let (mut made, mut tries) = (0, 0);
-    while made < OUT_OF_SCOPE && tries < OUT_OF_SCOPE * 60 {
-        tries += 1;
-        let w = g.rng.pick(other).clone();
-        made += usize::from(g.none(&w, None, Kind::OutOfScope)?);
-    }
-    Ok((g.out, g.dropped))
+    let list = frames(&mut g.rng, &books, "other", &["out_of_scope"]);
+    all.extend(list.iter().cloned());
+    fill_up(&mut g, &list, list.len() * 4, "out_of_scope", |g, f| {
+        g.none(f, None, Kind::OutOfScope)
+    })?;
+    let used: BTreeSet<&str> = g.out.iter().map(|e| e.frame.as_str()).collect();
+    let unused = all
+        .iter()
+        .filter(|f| !used.contains(f.id.as_str()))
+        .map(|f| format!("{}: {}", f.id, f.wording))
+        .collect();
+    Ok((g.out, g.dropped, unused))
 }
 
 /// One chat-format line: the system text the product sends for the module, the request, the answer.
@@ -646,10 +817,15 @@ pub fn chat_line(prompts: &Prompts, tools: &ToolList, e: &Example) -> String {
     .to_string()
 }
 
-/// Every twentieth example, by the seed, is the validation file.
+/// The validation file is made of frames the training file never holds: one frame in twenty-five,
+/// by the seed, gives all its examples to it. Its score therefore measures new wordings.
 pub fn split(examples: Vec<Example>, seed: u64) -> (Vec<Example>, Vec<Example>) {
-    let mut rng = Rng(seed ^ 0x5EED);
-    examples.into_iter().partition(|_| !rng.chance(5))
+    let held = |e: &Example| {
+        let h = sha256_hex(format!("{seed} {}", e.frame).as_bytes());
+        u64::from_str_radix(&h[..8], 16).unwrap_or(0) % 100 < VALID_FRAMES_PERCENT
+    };
+    let (valid, train) = examples.into_iter().partition(held);
+    (train, valid)
 }
 
 fn write(path: &Path, prompts: &Prompts, tools: &ToolList, set: &[Example]) -> Result<(), String> {
@@ -672,7 +848,7 @@ pub fn command(args: &[String]) -> Result<String, String> {
         }
     }
     let out = out.ok_or("usage: evalrun trainset --out <dir> [--seed <n>]")?;
-    let (examples, dropped) = generate(seed)?;
+    let (examples, dropped, unused) = generate(seed)?;
     let tools = assistant::catalog::builtin_tools();
     let prompts = Prompts {
         step1: router::STEP1.into(),
@@ -692,16 +868,35 @@ pub fn command(args: &[String]) -> Result<String, String> {
         report.push_str(&format!("{}\t{}\t{act}\t{ask}\n", t.module, t.action));
     }
     let total = examples.len();
+    let mut per_frame: BTreeMap<&str, usize> = BTreeMap::new();
+    for e in &examples {
+        *per_frame.entry(&e.frame).or_default() += 1;
+    }
+    let (frames, most) = (
+        per_frame.len(),
+        per_frame.values().max().copied().unwrap_or(0),
+    );
+    for f in &unused {
+        report.push_str(&format!("no example from the frame {f}\n"));
+    }
     let (train, valid) = split(examples, seed);
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     write(&out.join("train.jsonl"), &prompts, &tools, &train)?;
     write(&out.join("valid.jsonl"), &prompts, &tools, &valid)?;
     report.push_str(&format!(
-        "seed {seed}: {total} examples, {} in train.jsonl, {} in valid.jsonl; by kind: {per_kind:?}; \
-         {dropped} wordings left out because they equal a request of a case file\n\
+        "seed {seed}: {total} examples, {} in train.jsonl, {} in valid.jsonl ({} frames that are \
+         not in train.jsonl); by kind: {per_kind:?}; {frames} frames, the most used one gave {most} \
+         examples ({:.2}% of all); {dropped} wordings left out because they equal a request of a \
+         case file or share a run of {RUN} words with one\n\
          columns above: module, action, answers with the action, answers that ask for a value\n",
         train.len(),
-        valid.len()
+        valid.len(),
+        valid
+            .iter()
+            .map(|e| e.frame.as_str())
+            .collect::<BTreeSet<_>>()
+            .len(),
+        most as f64 * 100.0 / total as f64
     ));
     Ok(report)
 }

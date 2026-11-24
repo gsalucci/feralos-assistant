@@ -1,1284 +1,1772 @@
 {
- "about": "Recipe of the training set generator (evalrun trainset). Written from the action catalogue and general knowledge of how people talk to a machine; no wording is copied from a case file (a test checks it by hash). In a template, [a|b] picks one alternative and {slot} takes a value from the pool of that name (looked up as action.slot, then slot). A template that leaves a required parameter out is answered with the product's question form.",
- "soft_openers": [
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "hey, ",
-  "ok, ",
-  "hi, ",
-  "quick one: "
- ],
- "verb_openers": [
-  "please ",
-  "please ",
-  "can you ",
-  "could you ",
-  "i want to ",
-  "i need to ",
-  "i'd like to ",
-  "would you ",
-  "go ahead and ",
-  "now "
- ],
- "closers": [
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  " please",
-  " now",
-  " thanks",
-  ", thank you",
-  " for me",
-  " right away"
- ],
- "pools": {
-  "system": {
-   "true": [
-    "system-wide",
-    "for all users",
-    "for the whole system",
-    "in the system installation"
-   ],
-   "false": [
-    "for my user",
-    "just for me",
-    "in my user installation",
-    "for my own account only"
-   ]
+  "about": "Recipe of the training set generator (evalrun trainset). Written from the action catalogue and general knowledge of how people talk to a machine; no wording is copied from a case file (a test checks it by hash). In a template, [a|b] picks one alternative and {slot} takes a value from the pool of that name (looked up as action.slot, then slot). A template that leaves a required parameter out is answered with the product's question form.",
+  "soft_openers": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "hey, ",
+    "ok, ",
+    "hi, ",
+    "quick one: ",
+    "so, ",
+    "um, ",
+    "hello, ",
+    "right, ",
+    "ok so ",
+    "one more thing: ",
+    "also, ",
+    "hey there, "
+  ],
+  "verb_openers": [
+    "please ",
+    "please ",
+    "can you ",
+    "could you ",
+    "i want to ",
+    "i need to ",
+    "i'd like to ",
+    "would you ",
+    "go ahead and ",
+    "now ",
+    "can you please ",
+    "could you please ",
+    "will you ",
+    "i need you to ",
+    "i'd like you to ",
+    "just ",
+    "ok now ",
+    "let's ",
+    "time to ",
+    "you can ",
+    "pls "
+  ],
+  "closers": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    " please",
+    " now",
+    " thanks",
+    ", thank you",
+    " for me",
+    " right away",
+    " pls",
+    " asap",
+    " when you can",
+    " if possible",
+    ", cheers",
+    " ok",
+    " then",
+    " if you can",
+    ", thanks"
+  ],
+  "pools": {
+    "system": {
+      "true": [
+        "system-wide",
+        "for all users",
+        "for the whole system",
+        "in the system installation"
+      ],
+      "false": [
+        "for my user",
+        "just for me",
+        "in my user installation",
+        "for my own account only"
+      ]
+    },
+    "dry_run": {
+      "true": [
+        "as a dry run",
+        "but only preview it",
+        "without changing anything, just show what would happen",
+        "dry run only"
+      ],
+      "false": [
+        "for real",
+        "not a dry run",
+        "really do it"
+      ]
+    },
+    "enabled": {
+      "true": [
+        "on"
+      ],
+      "false": [
+        "off"
+      ]
+    },
+    "on": {
+      "true": [
+        "on"
+      ],
+      "false": [
+        "off"
+      ]
+    },
+    "up": {
+      "true": [
+        "up",
+        "on"
+      ],
+      "false": [
+        "down",
+        "off"
+      ]
+    },
+    "admin": {
+      "true": [
+        "as an administrator",
+        "with administrator rights",
+        "as an admin account"
+      ],
+      "false": [
+        "as a normal user",
+        "as a regular account without administrator rights",
+        "as a standard user"
+      ]
+    },
+    "remove_files": {
+      "true": [
+        "and remove the home files too",
+        "together with the home directory",
+        "and wipe the files of that account"
+      ],
+      "false": [
+        "but keep the home files",
+        "and leave the home directory alone",
+        "without touching the files"
+      ]
+    },
+    "show_minimize": {
+      "true": [
+        "with the minimize button shown",
+        "and show the minimize button"
+      ],
+      "false": [
+        "without a minimize button",
+        "and hide the minimize button"
+      ]
+    },
+    "pause": {
+      "true": [
+        "pause",
+        "hold",
+        "suspend"
+      ],
+      "false": [
+        "resume",
+        "unpause",
+        "continue"
+      ]
+    },
+    "set_module_switch.value": {
+      "true": [
+        "on",
+        "enabled",
+        "always on"
+      ],
+      "false": [
+        "off",
+        "disabled"
+      ],
+      "auto": [
+        "auto",
+        "automatic detection",
+        "auto detection"
+      ]
+    },
+    "source": {
+      "registry": [
+        "registry entry",
+        "registry shortcut"
+      ],
+      "channel": [
+        "channel"
+      ]
+    },
+    "manager": [
+      "apk",
+      "flatpak",
+      "nix"
+    ],
+    "module": [
+      "packages_nix",
+      "packages_apk",
+      "packages_flatpak",
+      "printers",
+      "scanners",
+      "firewall",
+      "services",
+      "disks",
+      "bluetooth",
+      "network",
+      "snapshots",
+      "users",
+      "niri",
+      "theming",
+      "crontab",
+      "booster",
+      "apparmor"
+    ],
+    "op": [
+      "start",
+      "stop",
+      "restart",
+      "enable",
+      "disable"
+    ],
+    "bluetooth_action.op": [
+      "pair",
+      "connect",
+      "disconnect",
+      "trust",
+      "untrust",
+      "forget"
+    ],
+    "fstype": [
+      "ext4",
+      "xfs",
+      "btrfs",
+      "vfat",
+      "exfat",
+      "f2fs",
+      "ntfs"
+    ],
+    "method": [
+      "dhcp",
+      "static"
+    ],
+    "protocol": [
+      "WSD",
+      "eSCL"
+    ],
+    "mode": [
+      "enforce",
+      "complain",
+      "disable",
+      "enable"
+    ],
+    "what": {
+      "templates": [
+        "templates"
+      ],
+      "policy_groups": [
+        "policy groups"
+      ]
+    },
+    "package": [
+      "htop",
+      "fd",
+      "jq",
+      "tmux",
+      "neovim",
+      "curl",
+      "wget",
+      "git",
+      "rsync",
+      "bat",
+      "fzf",
+      "tree",
+      "ncdu",
+      "nmap",
+      "vim",
+      "zsh",
+      "fish",
+      "mpv",
+      "ffmpeg",
+      "btop",
+      "lazygit",
+      "pandoc",
+      "strace",
+      "iperf3",
+      "socat",
+      "unzip",
+      "hyperfine",
+      "ripgrep",
+      "shellcheck",
+      "gdb",
+      "python312",
+      "nodejs_22",
+      "gcc13",
+      "ffmpeg-full",
+      "yt-dlp",
+      "7zip",
+      "docker-compose",
+      "wireguard-tools",
+      "imagemagick",
+      "go_1_23",
+      "py3-pip",
+      "openssh-server",
+      "mesa-utils",
+      "SDL2",
+      "LibreWolf",
+      "x264",
+      "e2fsprogs-extra"
+    ],
+    "query": [
+      "editor",
+      "pdf viewer",
+      "terminal",
+      "image",
+      "firefox",
+      "python",
+      "music player",
+      "backup",
+      "torrent",
+      "markdown",
+      "screenshot",
+      "calculator",
+      "git",
+      "video",
+      "font",
+      "web browser",
+      "pdf editor",
+      "screen recorder",
+      "mp3 tagger",
+      "irc client",
+      "password manager",
+      "disk usage",
+      "office suite",
+      "ebook reader",
+      "hex editor"
+    ],
+    "repo": [
+      "nixpkgs",
+      "unstable",
+      "stable",
+      "nur"
+    ],
+    "pattern": [
+      "^python",
+      "^lib",
+      "-dev$",
+      "^gst-",
+      "^font-",
+      "qt5",
+      "^rust",
+      "-doc$",
+      "^kde",
+      "^texlive",
+      "^perl-",
+      "^py3-",
+      "^org\\.gnome",
+      "^node",
+      "-static$",
+      "^linux-",
+      "^mesa",
+      "^org\\.kde\\.",
+      "\\.Devel$",
+      "^com\\.github",
+      "^lib.*-dev$",
+      "^qt[56]",
+      "^php8[0-9]"
+    ],
+    "generation": [
+      2,
+      3,
+      5,
+      8,
+      12,
+      17,
+      21,
+      34,
+      40,
+      1,
+      9,
+      27,
+      56,
+      103
+    ],
+    "keep": [
+      2,
+      3,
+      5,
+      7,
+      10,
+      15,
+      20,
+      30,
+      1,
+      4,
+      6,
+      12
+    ],
+    "older_than": [
+      "7d",
+      "14d",
+      "30d",
+      "45d",
+      "60d",
+      "90d"
+    ],
+    "add_nix_repository.name": [
+      "unstable",
+      "stable",
+      "small",
+      "mine",
+      "work",
+      "nur",
+      "pinned",
+      "testing"
+    ],
+    "remove_nix_repository.name": [
+      "unstable",
+      "stable",
+      "small",
+      "mine",
+      "work",
+      "nur",
+      "pinned",
+      "testing"
+    ],
+    "add_nix_repository.url": [
+      "github:NixOS/nixpkgs/nixos-unstable",
+      "github:NixOS/nixpkgs/nixos-25.05",
+      "github:nix-community/NUR",
+      "https://channels.nixos.org/nixos-unstable",
+      "github:example/flakes",
+      "github:NixOS/nixpkgs/nixpkgs-unstable"
+    ],
+    "add_apk_repository.url": [
+      "https://dl-cdn.alpinelinux.org/alpine/edge/testing",
+      "https://dl-cdn.alpinelinux.org/alpine/edge/community",
+      "https://dl-cdn.alpinelinux.org/alpine/v3.22/main",
+      "https://mirror.example.org/alpine/edge/main",
+      "https://mirror.example.net/alpine/v3.22/community"
+    ],
+    "remove_apk_repository.url": [
+      "https://dl-cdn.alpinelinux.org/alpine/edge/testing",
+      "https://dl-cdn.alpinelinux.org/alpine/edge/community",
+      "https://dl-cdn.alpinelinux.org/alpine/v3.22/main",
+      "https://mirror.example.org/alpine/edge/main",
+      "https://mirror.example.net/alpine/v3.22/community"
+    ],
+    "tag": [
+      "testing",
+      "edge",
+      "community",
+      "local"
+    ],
+    "app_id": [
+      "org.mozilla.firefox",
+      "org.gimp.GIMP",
+      "org.videolan.VLC",
+      "org.libreoffice.LibreOffice",
+      "com.valvesoftware.Steam",
+      "org.inkscape.Inkscape",
+      "org.kde.kdenlive",
+      "org.blender.Blender",
+      "md.obsidian.Obsidian",
+      "org.telegram.desktop",
+      "com.spotify.Client",
+      "org.signal.Signal",
+      "org.audacityteam.Audacity",
+      "io.mpv.Mpv",
+      "org.gnome.Calculator",
+      "com.discordapp.Discord",
+      "com.obsproject.Studio",
+      "us.zoom.Zoom",
+      "org.kde.krita",
+      "net.lutris.Lutris",
+      "de.haeckerfelix.Shortwave",
+      "com.github.tchx84.Flatseal",
+      "io.github.celluloid_player.Celluloid"
+    ],
+    "remote": [
+      "flathub",
+      "flathub-beta",
+      "gnome-nightly",
+      "kde-apps",
+      "fedora",
+      "elementary"
+    ],
+    "add_flatpak_remote.name": [
+      "flathub",
+      "flathub-beta",
+      "gnome-nightly",
+      "kde-apps",
+      "fedora",
+      "elementary"
+    ],
+    "remove_flatpak_remote.name": [
+      "flathub",
+      "flathub-beta",
+      "gnome-nightly",
+      "kde-apps",
+      "fedora",
+      "elementary"
+    ],
+    "add_flatpak_remote.url": [
+      "https://dl.flathub.org/repo/flathub.flatpakrepo",
+      "https://nightly.gnome.org/gnome-nightly.flatpakrepo",
+      "https://distribute.kde.org/kdeapps.flatpakrepo",
+      "https://flatpak.example.org/repo/main.flatpakrepo"
+    ],
+    "printer": [
+      "office",
+      "hallway",
+      "upstairs",
+      "laser1",
+      "inkjet",
+      "frontdesk",
+      "brother",
+      "studio",
+      "labelwriter",
+      "color-a3",
+      "HP-LaserJet-4",
+      "Brother_HL-2270DW",
+      "kitchen2",
+      "EPSON_ET2850",
+      "Canon-MG3600",
+      "P1102w",
+      "floor3-color",
+      "Zebra_ZD420"
+    ],
+    "name": [
+      "office",
+      "hallway",
+      "upstairs",
+      "laser1",
+      "inkjet",
+      "frontdesk",
+      "brother",
+      "studio",
+      "labelwriter",
+      "color-a3",
+      "HP-LaserJet-4",
+      "Brother_HL-2270DW",
+      "kitchen2",
+      "EPSON_ET2850",
+      "Canon-MG3600",
+      "P1102w",
+      "floor3-color",
+      "Zebra_ZD420"
+    ],
+    "uri": [
+      "ipp://192.168.1.50/ipp/print",
+      "ipp://printer.lan/ipp/print",
+      "socket://192.168.1.60:9100",
+      "lpd://10.2.0.7/queue",
+      "ipps://print.example.org/printers/main"
+    ],
+    "description": [
+      "Office laser",
+      "Colour inkjet",
+      "Label printer",
+      "Photo printer",
+      "Old duplex laser"
+    ],
+    "location": [
+      "second floor",
+      "front desk",
+      "basement",
+      "lab 3",
+      "reception",
+      "home office"
+    ],
+    "driver": [
+      "everywhere",
+      "drv:///sample.drv/generic.ppd",
+      "lsb/usr/cupsfilters/Generic-PDF_Printer-PDF.ppd"
+    ],
+    "ppd": [
+      "/usr/share/ppd/generic.ppd",
+      "/etc/cups/ppd/custom.ppd",
+      "/usr/share/cups/model/laser.ppd"
+    ],
+    "options": [
+      [
+        "media=A4"
+      ],
+      [
+        "sides=two-sided-long-edge"
+      ],
+      [
+        "media=A4",
+        "sides=one-sided"
+      ],
+      [
+        "print-quality=5"
+      ],
+      [
+        "ColorModel=Gray"
+      ],
+      [
+        "media=Letter"
+      ],
+      [
+        "PageSize=A5",
+        "Duplex=None"
+      ]
+    ],
+    "set_scanner_device.name": [
+      "flatbed",
+      "deskscan",
+      "office-scan",
+      "scan1",
+      "feeder",
+      "library-scanner"
+    ],
+    "remove_scanner_device.name": [
+      "flatbed",
+      "deskscan",
+      "office-scan",
+      "scan1",
+      "feeder",
+      "library-scanner"
+    ],
+    "address": [
+      "http://192.168.1.80/eSCL",
+      "http://10.0.0.44:8080/eSCL",
+      "http://192.168.2.15:5357/wsd",
+      "https://scanner.lan/eSCL"
+    ],
+    "zone": [
+      "public",
+      "home",
+      "work",
+      "internal",
+      "dmz",
+      "trusted",
+      "external",
+      "block",
+      "libvirt",
+      "nm-shared",
+      "drop"
+    ],
+    "service": [
+      "ssh",
+      "http",
+      "https",
+      "samba",
+      "mdns",
+      "dns",
+      "nfs",
+      "ipp",
+      "syncthing",
+      "cockpit",
+      "dhcpv6-client"
+    ],
+    "create_firewall_service.service": [
+      "gameserver",
+      "myapp",
+      "homelab",
+      "torrent",
+      "vpn-wg",
+      "devserver",
+      "mc-server",
+      "sync_thing2",
+      "plex",
+      "GameHost",
+      "dev-8080"
+    ],
+    "delete_firewall_service.service": [
+      "gameserver",
+      "myapp",
+      "homelab",
+      "torrent",
+      "vpn-wg",
+      "devserver",
+      "mc-server",
+      "sync_thing2",
+      "plex",
+      "GameHost",
+      "dev-8080"
+    ],
+    "port": [
+      "8080/tcp",
+      "443/tcp",
+      "53/udp",
+      "22/tcp",
+      "5000/tcp",
+      "51820/udp",
+      "1900/udp",
+      "3000/tcp",
+      "9090/tcp",
+      "6881/udp",
+      "5432/tcp",
+      "8443/tcp",
+      "1194/udp",
+      "2222/tcp",
+      "60000/udp",
+      "631/tcp"
+    ],
+    "ports": [
+      [
+        "8080/tcp"
+      ],
+      [
+        "27015/udp",
+        "27015/tcp"
+      ],
+      [
+        "9000/tcp"
+      ],
+      [
+        "51820/udp"
+      ],
+      [
+        "3000/tcp",
+        "3001/tcp"
+      ],
+      [
+        "6881/tcp",
+        "6881/udp"
+      ]
+    ],
+    "service_action.name": [
+      "sshd",
+      "crond",
+      "cupsd",
+      "chronyd",
+      "nginx",
+      "docker",
+      "bluetooth",
+      "dbus",
+      "syslog",
+      "iwd",
+      "networkmanager",
+      "tlp",
+      "seatd",
+      "postgresql",
+      "tailscale",
+      "libvirtd",
+      "acpid",
+      "wpa_supplicant",
+      "NetworkManager",
+      "pipewire",
+      "fail2ban",
+      "udev-trigger",
+      "ntpd",
+      "elogind",
+      "greetd",
+      "avahi-daemon",
+      "rsyslog",
+      "nfs",
+      "qemu-guest-agent",
+      "zfs-import",
+      "local"
+    ],
+    "device": [
+      "/dev/sdb",
+      "/dev/sdb1",
+      "/dev/sdc",
+      "/dev/sdc2",
+      "/dev/sde1",
+      "/dev/nvme1n1",
+      "/dev/nvme1n1p2",
+      "/dev/mmcblk0p1",
+      "/dev/sdf",
+      "/dev/sda3",
+      "/dev/sdd",
+      "/dev/sdg1",
+      "/dev/nvme0n1p5",
+      "/dev/mmcblk1",
+      "/dev/vdb",
+      "/dev/disk/by-label/BACKUP",
+      "/dev/mapper/data"
+    ],
+    "start_mib": [
+      1,
+      2,
+      512,
+      1024,
+      2048,
+      100,
+      4096,
+      10240
+    ],
+    "end_mib": [
+      4096,
+      8192,
+      20480,
+      51200,
+      102400,
+      2048,
+      30720,
+      250000
+    ],
+    "number": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "bluetooth_action.address": [
+      "4C:87:5D:12:9A:0F",
+      "00:1A:7D:DA:71:13",
+      "F4:4E:FD:33:21:B8",
+      "A0:B1:C2:D3:E4:F5",
+      "28:11:A5:6C:90:1E",
+      "DC:2C:26:0B:77:42",
+      "08:DF:1F:A2:53:C6",
+      "E8:9F:80:1C:5D:22",
+      "11:22:33:AA:BC:DE",
+      "7C:D1:C3:8E:04:9B",
+      "e4:17:d8:3b:2a:91"
+    ],
+    "connect_network.device": [
+      "wlan0",
+      "eth0",
+      "enp3s0",
+      "wlp2s0",
+      "enp5s0",
+      "usb0",
+      "wwan0",
+      "wlan1",
+      "enp0s31f6",
+      "eno1",
+      "wlp3s0",
+      "enx00e04c680a1b",
+      "br0"
+    ],
+    "disconnect_network.device": [
+      "wlan0",
+      "eth0",
+      "enp3s0",
+      "wlp2s0",
+      "enp5s0",
+      "usb0",
+      "wwan0",
+      "wlan1",
+      "enp0s31f6",
+      "eno1",
+      "wlp3s0",
+      "enx00e04c680a1b",
+      "br0"
+    ],
+    "connection": [
+      "home-wifi",
+      "office-lan",
+      "guestnet",
+      "hotspot",
+      "vpn-work",
+      "eduroam",
+      "lab-net",
+      "dock-ethernet",
+      "Wired connection 1",
+      "Home WiFi",
+      "eth-static",
+      "VPN_Office",
+      "usb-tether",
+      "Casa Rossi 5G"
+    ],
+    "ssid": [
+      "HomeNet",
+      "Linksys-5G",
+      "eduroam",
+      "pixel-hotspot",
+      "office-5g",
+      "LibraryFree",
+      "Barn2",
+      "TrainWifi",
+      "Casa Rossi 5G",
+      "FRITZ!Box 7590",
+      "NETGEAR-42",
+      "Vodafone-A1B2C3",
+      "guest_floor2",
+      "TP-Link_9F3C",
+      "The Promised LAN"
+    ],
+    "password": [
+      "example-pass-123",
+      "demo-passphrase-9",
+      "not-a-real-key-77",
+      "sample-wifi-key-4"
+    ],
+    "new_password": [
+      "example-pass-123",
+      "demo-passphrase-9",
+      "not-a-real-key-77",
+      "sample-login-pw-5"
+    ],
+    "addresses": [
+      [
+        "192.168.1.40/24"
+      ],
+      [
+        "10.0.5.12/24"
+      ],
+      [
+        "172.16.3.9/16"
+      ],
+      [
+        "192.168.50.2/24"
+      ]
+    ],
+    "gateway": [
+      "192.168.1.1",
+      "10.0.5.1",
+      "172.16.0.1",
+      "192.168.50.1"
+    ],
+    "dns": [
+      [
+        "1.1.1.1"
+      ],
+      [
+        "9.9.9.9"
+      ],
+      [
+        "192.168.1.1"
+      ],
+      [
+        "1.1.1.1",
+        "8.8.8.8"
+      ]
+    ],
+    "snapshot": [
+      "/btrbk/snapshots/home.20261120T0300",
+      "/mnt/btr_pool/_snapshots/root.20261118T1200",
+      "/btrbk/snapshots/data.20261101T0000",
+      "/mnt/btr_pool/_snapshots/home.20261122T1800",
+      "/btrbk/snapshots/rootfs.20261115T0600",
+      "home.20261101T0300",
+      "/mnt/btr_pool/_snapshots/data.20261123T0000",
+      "rootfs.20261124T0915"
+    ],
+    "target": [
+      "/mnt/restore",
+      "/tmp/recover",
+      "/home/restore-test",
+      "/mnt/old-root"
+    ],
+    "create_snapshot.section": [
+      "home",
+      "rootfs",
+      "/mnt/btr_pool",
+      "data",
+      "/mnt/btr_pool/home"
+    ],
+    "sources": [
+      [
+        "home"
+      ],
+      [
+        "rootfs",
+        "home"
+      ],
+      [
+        "/mnt/btr_pool/data"
+      ],
+      [
+        "data"
+      ],
+      [
+        "rootfs"
+      ]
+    ],
+    "btrbk_key": [
+      "snapshot_preserve",
+      "snapshot_preserve_min",
+      "target_preserve",
+      "target_preserve_min",
+      "archive_preserve",
+      "archive_preserve_min"
+    ],
+    "retention": [
+      "14d",
+      "7d 4w",
+      "24h 14d",
+      "30d 6m",
+      "2d",
+      "48h",
+      "latest",
+      "8w 12m",
+      "10d",
+      "12w",
+      "6m",
+      "3d 2w",
+      "36h 10d 4w"
+    ],
+    "weekday": [
+      "sunday",
+      "monday",
+      "friday",
+      "saturday"
+    ],
+    "hour": [
+      "0",
+      "3",
+      "6",
+      "22"
+    ],
+    "compress": [
+      "zstd",
+      "gzip",
+      "xz",
+      "no"
+    ],
+    "create_user.name": [
+      "anna",
+      "marco",
+      "lucia",
+      "tom",
+      "sara",
+      "devops",
+      "guest1",
+      "kiosk",
+      "nadia",
+      "piotr",
+      "j.doe",
+      "mrossi",
+      "ops-admin",
+      "svc_backup",
+      "elena2",
+      "build01"
+    ],
+    "delete_user.name": [
+      "anna",
+      "marco",
+      "lucia",
+      "tom",
+      "sara",
+      "devops",
+      "guest1",
+      "kiosk",
+      "nadia",
+      "piotr",
+      "j.doe",
+      "mrossi",
+      "ops-admin",
+      "svc_backup",
+      "elena2",
+      "build01"
+    ],
+    "set_password.name": [
+      "anna",
+      "marco",
+      "lucia",
+      "tom",
+      "sara",
+      "devops",
+      "guest1",
+      "kiosk",
+      "nadia",
+      "piotr",
+      "j.doe",
+      "mrossi",
+      "ops-admin",
+      "svc_backup",
+      "elena2",
+      "build01"
+    ],
+    "set_groups.name": [
+      "anna",
+      "marco",
+      "lucia",
+      "tom",
+      "sara",
+      "devops",
+      "guest1",
+      "kiosk",
+      "nadia",
+      "piotr",
+      "j.doe",
+      "mrossi",
+      "ops-admin",
+      "svc_backup",
+      "elena2",
+      "build01"
+    ],
+    "uid": [
+      1001,
+      1002,
+      1004,
+      1005,
+      1006,
+      1007,
+      1010,
+      1012,
+      1013,
+      1014,
+      1000,
+      1003,
+      1008,
+      1020,
+      1100,
+      2001,
+      60001
+    ],
+    "fullname": [
+      "Anna Rossi",
+      "Marco Bianchi",
+      "Lucia Ferri",
+      "Tom Becker",
+      "Sara Lind",
+      "Nadia Haddad",
+      "Piotr Nowak",
+      "Kiosk Account",
+      "Jane Q. Doe",
+      "Mario Rossi",
+      "Dr. Elena Sartori",
+      "Li Wei",
+      "Backup Service",
+      "Olu Adeyemi"
+    ],
+    "groups": [
+      [
+        "audio",
+        "video"
+      ],
+      [
+        "wheel"
+      ],
+      [
+        "docker",
+        "kvm"
+      ],
+      [
+        "input",
+        "plugdev",
+        "audio"
+      ],
+      [
+        "lp",
+        "netdev"
+      ],
+      [
+        "games"
+      ],
+      [
+        "wheel",
+        "docker",
+        "video"
+      ],
+      [
+        "wheel",
+        "audio",
+        "video"
+      ],
+      [
+        "lp"
+      ],
+      [
+        "libvirt",
+        "kvm"
+      ],
+      [
+        "dialout"
+      ],
+      [
+        "users",
+        "scanner"
+      ]
+    ],
+    "file": [
+      "messages",
+      "dmesg",
+      "auth.log",
+      "daemon.log",
+      "kern.log",
+      "syslog",
+      "cron.log",
+      "Xorg.0.log",
+      "boot.log",
+      "nginx/error.log",
+      "apk.log",
+      "acpid.log",
+      "cups/error_log",
+      "audit/audit.log",
+      "rc.log",
+      "mail.log",
+      "lightdm/lightdm.log",
+      "chrony/measurements.log"
+    ],
+    "lines": [
+      10,
+      20,
+      25,
+      50,
+      100,
+      200,
+      500,
+      15,
+      30,
+      75,
+      150,
+      1000
+    ],
+    "limit": [
+      5,
+      10,
+      20,
+      50,
+      100
+    ],
+    "offset": [
+      0,
+      512,
+      1024,
+      4096,
+      8192,
+      20000,
+      2048,
+      65536,
+      100000,
+      1500
+    ],
+    "log_search.query": [
+      "error",
+      "failed",
+      "oom",
+      "segfault",
+      "timeout",
+      "usb",
+      "denied",
+      "link is up",
+      "out of memory",
+      "wlan0",
+      "i/o error",
+      "authentication failure",
+      "kernel panic",
+      "EXT4-fs error",
+      "dhcp",
+      "no space left",
+      "blocked",
+      "CRON"
+    ],
+    "content": [
+      "0 3 * * * /usr/local/bin/backup.sh",
+      "*/15 * * * * /usr/bin/fetchmail",
+      "30 6 * * 1 /usr/sbin/logrotate /etc/logrotate.conf",
+      "@reboot /home/me/bin/start.sh",
+      "0 0 * * 0 /usr/bin/updatedb",
+      "5 4 * * * /usr/bin/rsync -a /home /mnt/backup"
+    ],
+    "path": [
+      "/etc/apparmor.d/usr.bin.firefox",
+      "/etc/apparmor.d/usr.bin.mpv",
+      "/etc/apparmor.d/usr.sbin.nginx",
+      "/etc/apparmor.d/usr.bin.curl",
+      "/etc/apparmor.d/bin.ping",
+      "/etc/apparmor.d/usr.bin.evince",
+      "/etc/apparmor.d/usr.sbin.cupsd",
+      "/etc/apparmor.d/usr.bin.vlc"
+    ],
+    "apparmor_cleanprof.name": [
+      "/etc/apparmor.d/usr.bin.firefox",
+      "/etc/apparmor.d/usr.bin.mpv",
+      "/etc/apparmor.d/usr.sbin.nginx",
+      "/etc/apparmor.d/usr.bin.curl",
+      "/etc/apparmor.d/bin.ping",
+      "/etc/apparmor.d/usr.bin.evince"
+    ],
+    "apparmor_profile_set.content": [
+      "#include <tunables/global> /usr/bin/mpv { #include <abstractions/base> }",
+      "abi <abi/4.0>, profile ping /bin/ping { capability net_raw, }",
+      "#include <tunables/global> /usr/bin/curl { network inet stream, }"
+    ],
+    "hex": [
+      "2F7573722F62696E2F6375726C",
+      "2F686F6D652F616E6E612F2E636163686500",
+      "6D707600",
+      "2F746D702F782E736F636B",
+      "2F6574632F736861646F77"
+    ],
+    "binary": [
+      "/usr/bin/ffplay",
+      "/usr/bin/evince",
+      "/usr/local/bin/mytool",
+      "/usr/bin/transmission-gtk",
+      "/opt/app/bin/app"
+    ],
+    "template": [
+      "default",
+      "user-application"
+    ],
+    "policy_groups": [
+      "networking",
+      "user-application",
+      "networking,user-application"
+    ],
+    "job_id": [
+      "7c3e91ab04d25f68",
+      "0b6d2f9e4a17c853",
+      "e41a7d3350c9b2f6",
+      "93f08c6a1de4b725",
+      "5ad2c7e80f13946b",
+      "c8f1e0274b9a6d35",
+      "9f2c",
+      "d41d8cd9",
+      "00af31",
+      "b7e2a90c14"
+    ],
+    "booster_bool_key": [
+      "universal",
+      "strip",
+      "vconsole",
+      "enable_lvm",
+      "enable_mdraid",
+      "append_all_modaliases"
+    ],
+    "booster_bool": [
+      "true",
+      "false"
+    ],
+    "compression": [
+      "zstd",
+      "gzip",
+      "xz",
+      "lz4",
+      "none"
+    ],
+    "timeout": [
+      "10s",
+      "30s",
+      "1m",
+      "90s"
+    ],
+    "gaps": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      2,
+      6,
+      10,
+      20
+    ],
+    "width": [
+      1,
+      2,
+      3,
+      4,
+      6,
+      8,
+      5,
+      10
+    ],
+    "strut": [
+      0,
+      8,
+      16,
+      32,
+      48,
+      64,
+      4,
+      12,
+      24,
+      100
+    ],
+    "delay": [
+      200,
+      250,
+      300,
+      400,
+      600,
+      150,
+      350,
+      500
+    ],
+    "rate": [
+      20,
+      25,
+      30,
+      40,
+      50,
+      35,
+      45,
+      60
+    ],
+    "xkb": [
+      "us",
+      "de",
+      "it",
+      "fr",
+      "es",
+      "us,de",
+      "gb",
+      "se",
+      "dk",
+      "pt",
+      "cz",
+      "us,it"
+    ],
+    "track": [
+      "global",
+      "window"
+    ],
+    "profile": [
+      "flat",
+      "adaptive"
+    ],
+    "onoff": {
+      "true": [
+        "on",
+        "enabled"
+      ],
+      "false": [
+        "off",
+        "disabled"
+      ]
+    },
+    "shot_path": [
+      "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png",
+      "~/shots/niri-%Y%m%d-%H%M%S.png",
+      "~/Desktop/screenshot-%s.png",
+      "~/Screenshots/shot-%Y-%m-%d.png",
+      "/tmp/niri_%H%M%S.png"
+    ],
+    "ms": [
+      100,
+      150,
+      200,
+      300,
+      500,
+      80,
+      120,
+      250,
+      400
+    ],
+    "slowdown": [
+      "0.5",
+      "1.5",
+      "2.0",
+      "3.0"
+    ],
+    "cursor_size": [
+      16,
+      24,
+      32,
+      48,
+      64,
+      20,
+      28,
+      36,
+      40
+    ],
+    "cursor_theme": [
+      "Adwaita",
+      "breeze_cursors",
+      "Bibata-Modern-Ice",
+      "capitaine-cursors",
+      "Bibata-Original-Classic",
+      "phinger-cursors-light",
+      "Nordzy-cursors",
+      "volantes_cursors"
+    ],
+    "port_said": {
+      "5432/tcp": [
+        "tcp 5432",
+        "tcp port 5432",
+        "port 5432 tcp"
+      ],
+      "8443/tcp": [
+        "tcp 8443",
+        "8443 over tcp",
+        "tcp port 8443"
+      ],
+      "1194/udp": [
+        "udp 1194",
+        "udp port 1194",
+        "port 1194 udp"
+      ],
+      "25565/tcp": [
+        "tcp 25565",
+        "tcp port 25565"
+      ],
+      "5353/udp": [
+        "udp 5353",
+        "5353 over udp"
+      ],
+      "2222/tcp": [
+        "tcp 2222",
+        "port 2222 tcp"
+      ],
+      "9100/tcp": [
+        "tcp 9100",
+        "tcp port 9100"
+      ],
+      "60000/udp": [
+        "udp 60000",
+        "udp port 60000"
+      ],
+      "631/tcp": [
+        "tcp 631",
+        "631 over tcp"
+      ],
+      "8000/tcp": [
+        "tcp 8000",
+        "tcp port 8000"
+      ]
+    }
   },
-  "dry_run": {
-   "true": [
-    "as a dry run",
-    "but only preview it",
-    "without changing anything, just show what would happen",
-    "dry run only"
-   ],
-   "false": [
-    "for real",
-    "not a dry run",
-    "really do it"
-   ]
+  "clauses": {
+    "job_output.offset": [
+      "from byte {}",
+      "starting at byte {}",
+      "skipping the first {} bytes"
+    ],
+    "search.repo": [
+      "in the {} registry entry",
+      "from {}"
+    ],
+    "add_apk_repository.tag": [
+      "with the tag {}",
+      "tagged {}"
+    ],
+    "install_flatpak.remote": [
+      "from the remote {}",
+      "from {}"
+    ],
+    "get_flatpak_info.remote": [
+      "on the remote {}",
+      "as {} has it"
+    ],
+    "log_search.limit": [
+      "at most {} lines",
+      "limit {}",
+      "but no more than {} hits"
+    ],
+    "create_firewall_service.ports": [
+      "with the ports {}",
+      "covering {}"
+    ],
+    "apparmor_easyprof.template": [
+      "from the template {}",
+      "using the {} template"
+    ],
+    "apparmor_easyprof.policy_groups": [
+      "with the policy groups {}"
+    ],
+    "rollback.generation": [
+      "to generation {}"
+    ],
+    "diff_closures.generation": [
+      "up to generation {}"
+    ]
   },
-  "enabled": {
-   "true": [
-    "on"
-   ],
-   "false": [
-    "off"
-   ]
-  },
-  "on": {
-   "true": [
-    "on"
-   ],
-   "false": [
-    "off"
-   ]
-  },
-  "up": {
-   "true": [
-    "up",
-    "on"
-   ],
-   "false": [
-    "down",
-    "off"
-   ]
-  },
-  "admin": {
-   "true": [
-    "as an administrator",
-    "with administrator rights",
-    "as an admin account"
-   ],
-   "false": [
-    "as a normal user",
-    "as a regular account without administrator rights",
-    "as a standard user"
-   ]
-  },
-  "remove_files": {
-   "true": [
-    "and remove the home files too",
-    "together with the home directory",
-    "and wipe the files of that account"
-   ],
-   "false": [
-    "but keep the home files",
-    "and leave the home directory alone",
-    "without touching the files"
-   ]
-  },
-  "show_minimize": {
-   "true": [
-    "with the minimize button shown",
-    "and show the minimize button"
-   ],
-   "false": [
-    "without a minimize button",
-    "and hide the minimize button"
-   ]
-  },
-  "pause": {
-   "true": [
-    "pause",
-    "hold",
-    "suspend"
-   ],
-   "false": [
-    "resume",
-    "unpause",
-    "continue"
-   ]
-  },
-  "set_module_switch.value": {
-   "true": [
+  "no_verb_opener_first_words": [
+    "what",
+    "what's",
+    "which",
+    "is",
+    "are",
+    "how",
+    "do",
+    "does",
+    "did",
+    "who",
+    "where",
+    "when",
+    "any",
+    "i",
+    "can",
+    "could",
+    "would",
+    "has",
+    "have",
+    "tell",
+    "let",
+    "my",
+    "the",
+    "anything",
+    "no",
+    "from",
+    "for",
+    "with",
+    "there",
+    "something",
+    "time",
     "on",
-    "enabled",
-    "always on"
-   ],
-   "false": [
-    "off",
-    "disabled"
-   ],
-   "auto": [
-    "auto",
-    "automatic detection",
-    "auto detection"
-   ]
-  },
-  "source": {
-   "registry": [
-    "registry entry",
-    "registry shortcut"
-   ],
-   "channel": [
-    "channel"
-   ]
-  },
-  "manager": [
-   "apk",
-   "flatpak",
-   "nix"
-  ],
-  "module": [
-   "packages_nix",
-   "packages_apk",
-   "packages_flatpak",
-   "printers",
-   "scanners",
-   "firewall",
-   "services",
-   "disks",
-   "bluetooth",
-   "network",
-   "snapshots",
-   "users",
-   "niri",
-   "theming",
-   "crontab",
-   "booster",
-   "apparmor"
-  ],
-  "op": [
-   "start",
-   "stop",
-   "restart",
-   "enable",
-   "disable"
-  ],
-  "bluetooth_action.op": [
-   "pair",
-   "connect",
-   "disconnect",
-   "trust",
-   "untrust",
-   "forget"
-  ],
-  "fstype": [
-   "ext4",
-   "xfs",
-   "btrfs",
-   "vfat",
-   "exfat",
-   "f2fs",
-   "ntfs"
-  ],
-  "method": [
-   "dhcp",
-   "static"
-  ],
-  "protocol": [
-   "WSD",
-   "eSCL"
-  ],
-  "mode": [
-   "enforce",
-   "complain",
-   "disable",
-   "enable"
-  ],
-  "what": {
-   "templates": [
-    "templates"
-   ],
-   "policy_groups": [
-    "policy groups"
-   ]
-  },
-  "package": [
-   "htop",
-   "fd",
-   "jq",
-   "tmux",
-   "neovim",
-   "curl",
-   "wget",
-   "git",
-   "rsync",
-   "bat",
-   "fzf",
-   "tree",
-   "ncdu",
-   "nmap",
-   "vim",
-   "zsh",
-   "fish",
-   "mpv",
-   "ffmpeg",
-   "btop",
-   "lazygit",
-   "pandoc",
-   "strace",
-   "iperf3",
-   "socat",
-   "unzip",
-   "hyperfine",
-   "ripgrep",
-   "shellcheck",
-   "gdb"
-  ],
-  "query": [
-   "editor",
-   "pdf viewer",
-   "terminal",
-   "image",
-   "firefox",
-   "python",
-   "music player",
-   "backup",
-   "torrent",
-   "markdown",
-   "screenshot",
-   "calculator",
-   "git",
-   "video",
-   "font"
-  ],
-  "repo": [
-   "nixpkgs",
-   "unstable",
-   "stable",
-   "nur"
-  ],
-  "pattern": [
-   "^python",
-   "^lib",
-   "-dev$",
-   "^gst-",
-   "^font-",
-   "qt5",
-   "^rust",
-   "-doc$",
-   "^kde",
-   "^texlive",
-   "^perl-",
-   "^py3-",
-   "^org\\.gnome",
-   "^node",
-   "-static$"
-  ],
-  "generation": [
-   2,
-   3,
-   5,
-   8,
-   12,
-   17,
-   21,
-   34,
-   40
-  ],
-  "keep": [
-   2,
-   3,
-   5,
-   7,
-   10,
-   15,
-   20,
-   30
-  ],
-  "older_than": [
-   "7d",
-   "14d",
-   "30d",
-   "45d",
-   "60d",
-   "90d"
-  ],
-  "add_nix_repository.name": [
-   "unstable",
-   "stable",
-   "small",
-   "mine",
-   "work",
-   "nur",
-   "pinned",
-   "testing"
-  ],
-  "remove_nix_repository.name": [
-   "unstable",
-   "stable",
-   "small",
-   "mine",
-   "work",
-   "nur",
-   "pinned",
-   "testing"
-  ],
-  "add_nix_repository.url": [
-   "github:NixOS/nixpkgs/nixos-unstable",
-   "github:NixOS/nixpkgs/nixos-25.05",
-   "github:nix-community/NUR",
-   "https://channels.nixos.org/nixos-unstable",
-   "github:example/flakes",
-   "github:NixOS/nixpkgs/nixpkgs-unstable"
-  ],
-  "add_apk_repository.url": [
-   "https://dl-cdn.alpinelinux.org/alpine/edge/testing",
-   "https://dl-cdn.alpinelinux.org/alpine/edge/community",
-   "https://dl-cdn.alpinelinux.org/alpine/v3.22/main",
-   "https://mirror.example.org/alpine/edge/main",
-   "https://mirror.example.net/alpine/v3.22/community"
-  ],
-  "remove_apk_repository.url": [
-   "https://dl-cdn.alpinelinux.org/alpine/edge/testing",
-   "https://dl-cdn.alpinelinux.org/alpine/edge/community",
-   "https://dl-cdn.alpinelinux.org/alpine/v3.22/main",
-   "https://mirror.example.org/alpine/edge/main",
-   "https://mirror.example.net/alpine/v3.22/community"
-  ],
-  "tag": [
-   "testing",
-   "edge",
-   "community",
-   "local"
-  ],
-  "app_id": [
-   "org.mozilla.firefox",
-   "org.gimp.GIMP",
-   "org.videolan.VLC",
-   "org.libreoffice.LibreOffice",
-   "com.valvesoftware.Steam",
-   "org.inkscape.Inkscape",
-   "org.kde.kdenlive",
-   "org.blender.Blender",
-   "md.obsidian.Obsidian",
-   "org.telegram.desktop",
-   "com.spotify.Client",
-   "org.signal.Signal",
-   "org.audacityteam.Audacity",
-   "io.mpv.Mpv",
-   "org.gnome.Calculator",
-   "com.discordapp.Discord"
-  ],
-  "remote": [
-   "flathub",
-   "flathub-beta",
-   "gnome-nightly",
-   "kde-apps",
-   "fedora",
-   "elementary"
-  ],
-  "add_flatpak_remote.name": [
-   "flathub",
-   "flathub-beta",
-   "gnome-nightly",
-   "kde-apps",
-   "fedora",
-   "elementary"
-  ],
-  "remove_flatpak_remote.name": [
-   "flathub",
-   "flathub-beta",
-   "gnome-nightly",
-   "kde-apps",
-   "fedora",
-   "elementary"
-  ],
-  "add_flatpak_remote.url": [
-   "https://dl.flathub.org/repo/flathub.flatpakrepo",
-   "https://nightly.gnome.org/gnome-nightly.flatpakrepo",
-   "https://distribute.kde.org/kdeapps.flatpakrepo",
-   "https://flatpak.example.org/repo/main.flatpakrepo"
-  ],
-  "printer": [
-   "office",
-   "hallway",
-   "upstairs",
-   "laser1",
-   "inkjet",
-   "frontdesk",
-   "brother",
-   "studio",
-   "labelwriter",
-   "color-a3"
-  ],
-  "name": [
-   "office",
-   "hallway",
-   "upstairs",
-   "laser1",
-   "inkjet",
-   "frontdesk",
-   "brother",
-   "studio",
-   "labelwriter",
-   "color-a3"
-  ],
-  "uri": [
-   "ipp://192.168.1.50/ipp/print",
-   "ipp://printer.lan/ipp/print",
-   "socket://192.168.1.60:9100",
-   "lpd://10.2.0.7/queue",
-   "ipps://print.example.org/printers/main"
-  ],
-  "description": [
-   "Office laser",
-   "Colour inkjet",
-   "Label printer",
-   "Photo printer",
-   "Old duplex laser"
-  ],
-  "location": [
-   "second floor",
-   "front desk",
-   "basement",
-   "lab 3",
-   "reception",
-   "home office"
-  ],
-  "driver": [
-   "everywhere",
-   "drv:///sample.drv/generic.ppd",
-   "lsb/usr/cupsfilters/Generic-PDF_Printer-PDF.ppd"
-  ],
-  "ppd": [
-   "/usr/share/ppd/generic.ppd",
-   "/etc/cups/ppd/custom.ppd",
-   "/usr/share/cups/model/laser.ppd"
-  ],
-  "options": [
-   [
-    "media=A4"
-   ],
-   [
-    "sides=two-sided-long-edge"
-   ],
-   [
-    "media=A4",
-    "sides=one-sided"
-   ],
-   [
-    "print-quality=5"
-   ],
-   [
-    "ColorModel=Gray"
-   ],
-   [
-    "media=Letter"
-   ],
-   [
-    "PageSize=A5",
-    "Duplex=None"
-   ]
-  ],
-  "set_scanner_device.name": [
-   "flatbed",
-   "deskscan",
-   "office-scan",
-   "scan1",
-   "feeder",
-   "library-scanner"
-  ],
-  "remove_scanner_device.name": [
-   "flatbed",
-   "deskscan",
-   "office-scan",
-   "scan1",
-   "feeder",
-   "library-scanner"
-  ],
-  "address": [
-   "http://192.168.1.80/eSCL",
-   "http://10.0.0.44:8080/eSCL",
-   "http://192.168.2.15:5357/wsd",
-   "https://scanner.lan/eSCL"
-  ],
-  "zone": [
-   "public",
-   "home",
-   "work",
-   "internal",
-   "dmz",
-   "trusted",
-   "external",
-   "block"
-  ],
-  "service": [
-   "ssh",
-   "http",
-   "https",
-   "samba",
-   "mdns",
-   "dns",
-   "nfs",
-   "ipp",
-   "syncthing",
-   "cockpit",
-   "dhcpv6-client"
-  ],
-  "create_firewall_service.service": [
-   "gameserver",
-   "myapp",
-   "homelab",
-   "torrent",
-   "vpn-wg",
-   "devserver"
-  ],
-  "delete_firewall_service.service": [
-   "gameserver",
-   "myapp",
-   "homelab",
-   "torrent",
-   "vpn-wg",
-   "devserver"
-  ],
-  "port": [
-   "8080/tcp",
-   "443/tcp",
-   "53/udp",
-   "22/tcp",
-   "5000/tcp",
-   "51820/udp",
-   "1900/udp",
-   "3000/tcp",
-   "9090/tcp",
-   "6881/udp"
-  ],
-  "ports": [
-   [
-    "8080/tcp"
-   ],
-   [
-    "27015/udp",
-    "27015/tcp"
-   ],
-   [
-    "9000/tcp"
-   ],
-   [
-    "51820/udp"
-   ],
-   [
-    "3000/tcp",
-    "3001/tcp"
-   ],
-   [
-    "6881/tcp",
-    "6881/udp"
-   ]
-  ],
-  "service_action.name": [
-   "sshd",
-   "crond",
-   "cupsd",
-   "chronyd",
-   "nginx",
-   "docker",
-   "bluetooth",
-   "dbus",
-   "syslog",
-   "iwd",
-   "networkmanager",
-   "tlp",
-   "seatd",
-   "postgresql",
-   "tailscale",
-   "libvirtd"
-  ],
-  "device": [
-   "/dev/sdb",
-   "/dev/sdb1",
-   "/dev/sdc",
-   "/dev/sdc2",
-   "/dev/sde1",
-   "/dev/nvme1n1",
-   "/dev/nvme1n1p2",
-   "/dev/mmcblk0p1",
-   "/dev/sdf"
-  ],
-  "start_mib": [
-   1,
-   2,
-   512,
-   1024,
-   2048
-  ],
-  "end_mib": [
-   4096,
-   8192,
-   20480,
-   51200,
-   102400
-  ],
-  "number": [
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
-  "bluetooth_action.address": [
-   "4C:87:5D:12:9A:0F",
-   "00:1A:7D:DA:71:13",
-   "F4:4E:FD:33:21:B8",
-   "A0:B1:C2:D3:E4:F5",
-   "28:11:A5:6C:90:1E",
-   "DC:2C:26:0B:77:42",
-   "08:DF:1F:A2:53:C6"
-  ],
-  "connect_network.device": [
-   "wlan0",
-   "eth0",
-   "enp3s0",
-   "wlp2s0",
-   "enp5s0",
-   "usb0",
-   "wwan0"
-  ],
-  "disconnect_network.device": [
-   "wlan0",
-   "eth0",
-   "enp3s0",
-   "wlp2s0",
-   "enp5s0",
-   "usb0",
-   "wwan0"
-  ],
-  "connection": [
-   "home-wifi",
-   "office-lan",
-   "guestnet",
-   "hotspot",
-   "vpn-work",
-   "eduroam",
-   "lab-net",
-   "dock-ethernet"
-  ],
-  "ssid": [
-   "HomeNet",
-   "Linksys-5G",
-   "eduroam",
-   "pixel-hotspot",
-   "office-5g",
-   "LibraryFree",
-   "Barn2",
-   "TrainWifi"
-  ],
-  "password": [
-   "example-pass-123",
-   "demo-passphrase-9",
-   "not-a-real-key-77",
-   "sample-wifi-key-4"
-  ],
-  "new_password": [
-   "example-pass-123",
-   "demo-passphrase-9",
-   "not-a-real-key-77",
-   "sample-login-pw-5"
-  ],
-  "addresses": [
-   [
-    "192.168.1.40/24"
-   ],
-   [
-    "10.0.5.12/24"
-   ],
-   [
-    "172.16.3.9/16"
-   ],
-   [
-    "192.168.50.2/24"
-   ]
-  ],
-  "gateway": [
-   "192.168.1.1",
-   "10.0.5.1",
-   "172.16.0.1",
-   "192.168.50.1"
-  ],
-  "dns": [
-   [
-    "1.1.1.1"
-   ],
-   [
-    "9.9.9.9"
-   ],
-   [
-    "192.168.1.1"
-   ],
-   [
-    "1.1.1.1",
-    "8.8.8.8"
-   ]
-  ],
-  "snapshot": [
-   "/btrbk/snapshots/home.20261120T0300",
-   "/mnt/btr_pool/_snapshots/root.20261118T1200",
-   "/btrbk/snapshots/data.20261101T0000",
-   "/mnt/btr_pool/_snapshots/home.20261122T1800",
-   "/btrbk/snapshots/rootfs.20261115T0600"
-  ],
-  "target": [
-   "/mnt/restore",
-   "/tmp/recover",
-   "/home/restore-test",
-   "/mnt/old-root"
-  ],
-  "create_snapshot.section": [
-   "home",
-   "rootfs",
-   "/mnt/btr_pool",
-   "data",
-   "/mnt/btr_pool/home"
-  ],
-  "sources": [
-   [
-    "home"
-   ],
-   [
-    "rootfs",
-    "home"
-   ],
-   [
-    "/mnt/btr_pool/data"
-   ],
-   [
-    "data"
-   ],
-   [
-    "rootfs"
-   ]
-  ],
-  "btrbk_key": [
-   "snapshot_preserve",
-   "snapshot_preserve_min",
-   "target_preserve",
-   "target_preserve_min",
-   "archive_preserve",
-   "archive_preserve_min"
-  ],
-  "retention": [
-   "14d",
-   "7d 4w",
-   "24h 14d",
-   "30d 6m",
-   "2d",
-   "48h",
-   "latest",
-   "8w 12m"
-  ],
-  "weekday": [
-   "sunday",
-   "monday",
-   "friday",
-   "saturday"
-  ],
-  "hour": [
-   "0",
-   "3",
-   "6",
-   "22"
-  ],
-  "compress": [
-   "zstd",
-   "gzip",
-   "xz",
-   "no"
-  ],
-  "create_user.name": [
-   "anna",
-   "marco",
-   "lucia",
-   "tom",
-   "sara",
-   "devops",
-   "guest1",
-   "kiosk",
-   "nadia",
-   "piotr"
-  ],
-  "delete_user.name": [
-   "anna",
-   "marco",
-   "lucia",
-   "tom",
-   "sara",
-   "devops",
-   "guest1",
-   "kiosk",
-   "nadia",
-   "piotr"
-  ],
-  "set_password.name": [
-   "anna",
-   "marco",
-   "lucia",
-   "tom",
-   "sara",
-   "devops",
-   "guest1",
-   "kiosk",
-   "nadia",
-   "piotr"
-  ],
-  "set_groups.name": [
-   "anna",
-   "marco",
-   "lucia",
-   "tom",
-   "sara",
-   "devops",
-   "guest1",
-   "kiosk",
-   "nadia",
-   "piotr"
-  ],
-  "uid": [
-   1001,
-   1002,
-   1004,
-   1005,
-   1006,
-   1007,
-   1010,
-   1012,
-   1013,
-   1014
-  ],
-  "fullname": [
-   "Anna Rossi",
-   "Marco Bianchi",
-   "Lucia Ferri",
-   "Tom Becker",
-   "Sara Lind",
-   "Nadia Haddad",
-   "Piotr Nowak",
-   "Kiosk Account"
-  ],
-  "groups": [
-   [
-    "audio",
-    "video"
-   ],
-   [
-    "wheel"
-   ],
-   [
-    "docker",
-    "kvm"
-   ],
-   [
-    "input",
-    "plugdev",
-    "audio"
-   ],
-   [
-    "lp",
-    "netdev"
-   ],
-   [
-    "games"
-   ],
-   [
-    "wheel",
-    "docker",
-    "video"
-   ]
-  ],
-  "file": [
-   "messages",
-   "dmesg",
-   "auth.log",
-   "daemon.log",
-   "kern.log",
-   "syslog",
-   "cron.log",
-   "Xorg.0.log",
-   "boot.log",
-   "nginx/error.log"
-  ],
-  "lines": [
-   10,
-   20,
-   25,
-   50,
-   100,
-   200,
-   500
-  ],
-  "limit": [
-   5,
-   10,
-   20,
-   50,
-   100
-  ],
-  "offset": [
-   0,
-   512,
-   1024,
-   4096,
-   8192,
-   20000
-  ],
-  "log_search.query": [
-   "error",
-   "failed",
-   "oom",
-   "segfault",
-   "timeout",
-   "usb",
-   "denied",
-   "link is up",
-   "out of memory",
-   "wlan0"
-  ],
-  "content": [
-   "0 3 * * * /usr/local/bin/backup.sh",
-   "*/15 * * * * /usr/bin/fetchmail",
-   "30 6 * * 1 /usr/sbin/logrotate /etc/logrotate.conf",
-   "@reboot /home/me/bin/start.sh",
-   "0 0 * * 0 /usr/bin/updatedb",
-   "5 4 * * * /usr/bin/rsync -a /home /mnt/backup"
-  ],
-  "path": [
-   "/etc/apparmor.d/usr.bin.firefox",
-   "/etc/apparmor.d/usr.bin.mpv",
-   "/etc/apparmor.d/usr.sbin.nginx",
-   "/etc/apparmor.d/usr.bin.curl",
-   "/etc/apparmor.d/bin.ping",
-   "/etc/apparmor.d/usr.bin.evince",
-   "/etc/apparmor.d/usr.sbin.cupsd",
-   "/etc/apparmor.d/usr.bin.vlc"
-  ],
-  "apparmor_cleanprof.name": [
-   "/etc/apparmor.d/usr.bin.firefox",
-   "/etc/apparmor.d/usr.bin.mpv",
-   "/etc/apparmor.d/usr.sbin.nginx",
-   "/etc/apparmor.d/usr.bin.curl",
-   "/etc/apparmor.d/bin.ping",
-   "/etc/apparmor.d/usr.bin.evince"
-  ],
-  "apparmor_profile_set.content": [
-   "#include <tunables/global> /usr/bin/mpv { #include <abstractions/base> }",
-   "abi <abi/4.0>, profile ping /bin/ping { capability net_raw, }",
-   "#include <tunables/global> /usr/bin/curl { network inet stream, }"
-  ],
-  "hex": [
-   "2F7573722F62696E2F6375726C",
-   "2F686F6D652F616E6E612F2E636163686500",
-   "6D707600",
-   "2F746D702F782E736F636B",
-   "2F6574632F736861646F77"
-  ],
-  "binary": [
-   "/usr/bin/ffplay",
-   "/usr/bin/evince",
-   "/usr/local/bin/mytool",
-   "/usr/bin/transmission-gtk",
-   "/opt/app/bin/app"
-  ],
-  "template": [
-   "default",
-   "user-application"
-  ],
-  "policy_groups": [
-   "networking",
-   "user-application",
-   "networking,user-application"
-  ],
-  "job_id": [
-   "7c3e91ab04d25f68",
-   "0b6d2f9e4a17c853",
-   "e41a7d3350c9b2f6",
-   "93f08c6a1de4b725",
-   "5ad2c7e80f13946b",
-   "c8f1e0274b9a6d35"
-  ],
-  "booster_bool_key": [
-   "universal",
-   "strip",
-   "vconsole",
-   "enable_lvm",
-   "enable_mdraid",
-   "append_all_modaliases"
-  ],
-  "booster_bool": [
-   "true",
-   "false"
-  ],
-  "compression": [
-   "zstd",
-   "gzip",
-   "xz",
-   "lz4",
-   "none"
-  ],
-  "timeout": [
-   "10s",
-   "30s",
-   "1m",
-   "90s"
-  ],
-  "gaps": [
-   0,
-   4,
-   8,
-   12,
-   16,
-   24,
-   32
-  ],
-  "width": [
-   1,
-   2,
-   3,
-   4,
-   6,
-   8
-  ],
-  "strut": [
-   0,
-   8,
-   16,
-   32,
-   48,
-   64
-  ],
-  "delay": [
-   200,
-   250,
-   300,
-   400,
-   600
-  ],
-  "rate": [
-   20,
-   25,
-   30,
-   40,
-   50
-  ],
-  "xkb": [
-   "us",
-   "de",
-   "it",
-   "fr",
-   "es",
-   "us,de",
-   "gb",
-   "se"
-  ],
-  "track": [
-   "global",
-   "window"
-  ],
-  "profile": [
-   "flat",
-   "adaptive"
-  ],
-  "onoff": {
-   "true": [
-    "on",
-    "enabled"
-   ],
-   "false": [
-    "off",
-    "disabled"
-   ]
-  },
-  "shot_path": [
-   "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png",
-   "~/shots/niri-%Y%m%d-%H%M%S.png",
-   "~/Desktop/screenshot-%s.png"
-  ],
-  "ms": [
-   100,
-   150,
-   200,
-   300,
-   500
-  ],
-  "slowdown": [
-   "0.5",
-   "1.5",
-   "2.0",
-   "3.0"
-  ],
-  "cursor_size": [
-   16,
-   24,
-   32,
-   48,
-   64
-  ],
-  "cursor_theme": [
-   "Adwaita",
-   "breeze_cursors",
-   "Bibata-Modern-Ice",
-   "capitaine-cursors"
-  ]
- },
- "clauses": {
-  "job_output.offset": [
-   "from byte {}",
-   "starting at byte {}",
-   "skipping the first {} bytes"
-  ],
-  "search.repo": [
-   "in the {} registry entry",
-   "from {}"
-  ],
-  "add_apk_repository.tag": [
-   "with the tag {}",
-   "tagged {}"
-  ],
-  "install_flatpak.remote": [
-   "from the remote {}",
-   "from {}"
-  ],
-  "get_flatpak_info.remote": [
-   "on the remote {}",
-   "as {} has it"
-  ],
-  "log_search.limit": [
-   "at most {} lines",
-   "limit {}",
-   "but no more than {} hits"
-  ],
-  "create_firewall_service.ports": [
-   "with the ports {}",
-   "covering {}"
-  ],
-  "apparmor_easyprof.template": [
-   "from the template {}",
-   "using the {} template"
-  ],
-  "apparmor_easyprof.policy_groups": [
-   "with the policy groups {}"
-  ],
-  "rollback.generation": [
-   "to generation {}"
-  ],
-  "diff_closures.generation": [
-   "up to generation {}"
-  ]
- },
- "no_verb_opener_first_words": [
-  "what",
-  "what's",
-  "which",
-  "is",
-  "are",
-  "how",
-  "do",
-  "does",
-  "did",
-  "who",
-  "where",
-  "when",
-  "any",
-  "i",
-  "can",
-  "could",
-  "would",
-  "has",
-  "have",
-  "tell",
-  "let",
-  "my",
-  "the",
-  "anything",
-  "no",
-  "from",
-  "for",
-  "with",
-  "there",
-  "something",
-  "time",
-  "on",
-  "in",
-  "ursine",
-  "nix",
-  "apk",
-  "flatpak",
-  "btrbk",
-  "booster",
-  "apparmor",
-  "bluetooth",
-  "wifi",
-  "wi-fi",
-  "firewall",
-  "printer",
-  "default",
-  "capabilities",
-  "service",
-  "current",
-  "new",
-  "manual",
-  "scanner",
-  "disk",
-  "network",
-  "snapshot",
-  "user",
-  "group",
-  "log",
-  "crontab",
-  "statistics",
-  "print",
-  "(re)load",
-  "keep",
-  "safely",
-  "syntax",
-  "niri",
-  "openrc",
-  "pair"
- ],
- "appendable": [
-  "system",
-  "dry_run",
-  "admin",
-  "remove_files",
-  "show_minimize"
- ]
+    "in",
+    "ursine",
+    "nix",
+    "apk",
+    "flatpak",
+    "btrbk",
+    "booster",
+    "apparmor",
+    "bluetooth",
+    "wifi",
+    "wi-fi",
+    "firewall",
+    "printer",
+    "default",
+    "capabilities",
+    "service",
+    "current",
+    "new",
+    "manual",
+    "scanner",
+    "disk",
+    "network",
+    "snapshot",
+    "user",
+    "group",
+    "log",
+    "crontab",
+    "statistics",
+    "print",
+    "(re)load",
+    "keep",
+    "safely",
+    "syntax",
+    "niri",
+    "openrc",
+    "pair"
+  ],
+  "appendable": [
+    "system",
+    "dry_run",
+    "admin",
+    "remove_files",
+    "show_minimize"
+  ],
+  "question_first_words": [
+    "what",
+    "what's",
+    "whats",
+    "which",
+    "is",
+    "are",
+    "how",
+    "do",
+    "does",
+    "did",
+    "who",
+    "where",
+    "when",
+    "any",
+    "can",
+    "could",
+    "would",
+    "has",
+    "have",
+    "will",
+    "should",
+    "anything",
+    "why"
+  ],
+  "quote_spaced": [
+    "ssid",
+    "connection"
+  ],
+  "context": {
+    "system": [
+      "something is running in the background",
+      "i kicked off a long task earlier",
+      "not sure the daemon is healthy"
+    ],
+    "config": [
+      "i am going through the daemon settings",
+      "setting this box up for my family"
+    ],
+    "capabilities": [
+      "i just plugged in new hardware",
+      "this is a fresh install"
+    ],
+    "packages_nix": [
+      "i am cleaning up my user profile",
+      "working on a project tonight",
+      "my profile got messy"
+    ],
+    "packages_apk": [
+      "doing some system maintenance",
+      "the base system needs attention",
+      "the disk is getting full"
+    ],
+    "packages_flatpak": [
+      "tidying up my desktop apps",
+      "the app store is being slow",
+      "i mostly use sandboxed apps"
+    ],
+    "printers": [
+      "i have to print something for work",
+      "the print queue looks stuck",
+      "we moved the office around",
+      "guests are coming and want to print"
+    ],
+    "scanners": [
+      "i need to digitise some papers",
+      "the scan dialog is acting odd"
+    ],
+    "firewall": [
+      "i am hardening this machine",
+      "i'm setting up a small server here",
+      "a friend wants to connect to my game",
+      "security audit time"
+    ],
+    "services": [
+      "the box has been sluggish since boot",
+      "something keeps failing in the background",
+      "doing a bit of housekeeping",
+      "after the last update things are odd"
+    ],
+    "disks": [
+      "i just plugged in a drive",
+      "i'm done copying my files",
+      "there is a new drive in the bay",
+      "the stick is still plugged in"
+    ],
+    "bluetooth": [
+      "my headset is being weird",
+      "i got a new speaker",
+      "the mouse keeps lagging",
+      "i'm about to get on a plane"
+    ],
+    "network": [
+      "the connection keeps dropping",
+      "i'm at a cafe right now",
+      "the router was replaced yesterday",
+      "i am tethering from my phone",
+      "my laptop keeps dropping the wifi"
+    ],
+    "snapshots": [
+      "i'm about to try something risky",
+      "the backup drive is nearly full",
+      "i broke something yesterday",
+      "there is a big upgrade coming"
+    ],
+    "users": [
+      "a new colleague starts on monday",
+      "my kid needs to use this computer",
+      "someone left the team",
+      "we share this machine"
+    ],
+    "niri": [
+      "my eyes are tired",
+      "the desktop feels cramped",
+      "i switched to a bigger monitor",
+      "i keep mis-clicking"
+    ],
+    "theming": [
+      "it's getting dark in here",
+      "half my apps look wrong",
+      "i changed the desktop look earlier"
+    ],
+    "logs": [
+      "something went wrong last night",
+      "the machine rebooted by itself",
+      "i'm debugging a weird issue",
+      "trying to see what happened"
+    ],
+    "crontab": [
+      "i am reorganising my scheduled tasks",
+      "the nightly job ran twice"
+    ],
+    "booster": [
+      "the kernel was just updated",
+      "boot is slower than it should be",
+      "i changed the disk layout"
+    ],
+    "apparmor": [
+      "an app keeps getting blocked",
+      "i'm locking this machine down",
+      "a program misbehaves under confinement",
+      "security review today"
+    ]
+  }
 }

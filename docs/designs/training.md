@@ -24,7 +24,7 @@ Each example is made the way the product makes a model call:
 
 Negative examples: wordings whose required value is missing (about one wording in five of each action that has a required parameter); requests near a module that none of its actions serves (`unserved` in `phrases.json`, 4 to 8 per module: "print the file report.pdf on the printer office"); requests about something else (`out_of_scope`, 75 wordings with alternatives); and a wording of one module's action that the router sent to another module, unless the two modules are alternatives of one router group (`data/router-groups.txt`), where the other module may well serve it.
 
-Counts, seed 1: **6,936 examples, 6,576 in the training file and 360 in the validation file** (every twentieth, by the seed). By answer: 4,730 actions with their arguments, 1,170 questions for a missing value, 538 requests near a module that nothing serves, 379 requests about something else, 119 wordings the router sent to a module that does not serve them. 8 wordings were left out because they equal a request of a case file. `evalrun trainset` prints the two counts of every action (answers with the action, answers that ask); `training/run.sh` keeps them in `set/counts.txt` of the work folder.
+Counts of round one, seed 1 (round two: see "Round two"): **6,936 examples, 6,576 in the training file and 360 in the validation file** (every twentieth, by the seed). By answer: 4,730 actions with their arguments, 1,170 questions for a missing value, 538 requests near a module that nothing serves, 379 requests about something else, 119 wordings the router sent to a module that does not serve them. 8 wordings were left out because they equal a request of a case file. `evalrun trainset` prints the two counts of every action (answers with the action, answers that ask); `training/run.sh` keeps them in `set/counts.txt` of the work folder.
 
 Balance: no action has fewer than 30 examples in its own module (the floor), each of the 48 destructive actions has at least 60, `set_niri_section` has 200. The niri section and key names are only those `apply_section` accepts with plain values (`vendor/ursine/src/ursine-core/src/modules/niri/kdl.rs`, lines 50 to 365: `layout`, `input.keyboard`, `input.touchpad`, `input.mouse`, `screenshot`, `hotkey-overlay`, `animations`, `cursor`); the booster keys are `SCALAR_KEYS` of `vendor/ursine/src/ursine-core/src/modules/booster.rs`, the btrbk keys `MANAGED_KEYS` of `vendor/ursine/src/ursine-core/src/modules/snapshots/conf.rs`.
 
@@ -46,7 +46,7 @@ The training set answers such requests with `{"action": "none"}`. The parser alr
 |---|---|---|
 | adapter | rank 16, alpha 32, dropout 0.05, on the attention and feed-forward projections of all 28 layers | 18.5 million trainable weights, 1.2 percent of 1.54 billion: enough for a narrow task, small enough not to wash out what the base knows |
 | loss | the answer tokens and the end mark only | the prompt is fixed text; learning to predict it wastes the adapter |
-| epochs | 3 | about 6,600 lines; the validation line after each epoch shows when to stop earlier |
+| epochs | 3 in round one, 1 in round two ("Round two") | about 6,600 lines in round one; the validation line after each epoch shows when to stop earlier |
 | batch | 2 sequences per step, 8 steps per update | memory (below); 16 sequences per update |
 | learning rate | 1e-4, 3 percent warm-up, cosine decay, gradient norm clipped at 1.0 | the usual range for an adapter of this rank |
 | precision | 16-bit floats (bfloat16) on the card; the merge in 32-bit floats on the processor | merged in 16 bits, the adapter's small changes would be rounded away |
@@ -126,3 +126,99 @@ the tables of the IQ4_XS file under the old grammar did not; the trained file sh
 which of the two differences (compression, grammar) causes that case, and the remaining wrong certain cases
 of the trained file (`results/dialogue/hammer-ft/wrong-certain.tsv`). The held-out half is never used to
 change the training set or a rule.
+
+## Round two
+
+Date: 2026-11-24, branch `fa-train2`. Nothing here read, ran or hashed `data/cases/test.jsonl`, and no wording of the held-out half was shown: the diagnosis drops that half right after loading (`traindiag::allowed_requests`, tested), and the overlap guards compare hashes only.
+
+### Why the first run moved the tables so little
+
+`evalrun traindiag --answers <file> [--list]` (`crates/evalrun/src/traindiag.rs`) replays what the product does before step two (redaction, router at the shipped threshold) on the development requests and the threshold half, looks up the recorded answer of the module the router picked, and sorts every request into one class. This looks at step two alone, not at the whole dialogue.
+
+| Class | Trained, development (388) | Trained, threshold half (172) | Untrained, development | Untrained, threshold half |
+|---|---|---|---|---|
+| right | 308 | 112 | 181 | 93 |
+| wrong action inside the right module | 1 | 3 | 7 | 9 |
+| right action, wrong or invented argument value | 10 | 7 | 23 | 14 |
+| asked although the value was stated | 2 | 4 | 0 | 0 |
+| declined although an action serves | 3 | 0 | 0 | 1 |
+| proposed although nothing serves | 7 | 0 | 35 | 9 |
+| proposed an action although a required value is missing | 8 | 0 | 93 | 0 |
+| the redaction hid a stated value from the model (training cannot fix) | 2 | 2 | 2 | 2 |
+| the router declined or sent it to another module (training cannot fix) | 20 | 42 | 20 | 42 |
+| not diagnosed (which module is the question: 27; no recorded answer: 2) | 27 | 2 | 27 | 2 |
+
+Reading: step two itself got much better in round one (right answers 274 to 420 of 560). The dialogue tables moved little because the largest remaining loss is in front of the model: **62 of 560 requests never reach the right module** (development: 19 declined, 1 sent elsewhere; threshold half: 29 declined, 13 sent elsewhere). The terse and the roundabout wordings of the blind set are the ones the router loses ("my restore points", "apk del nano", "what drives are attached").
+
+The 45 failures of the trained model that step two owns, per expected action:
+
+| Class | Count | Actions |
+|---|---|---|
+| wrong action | 4 | `get_scanner_config` answered `list_scanners`; `apk_remove_regex` answered `apk_upgrade_regex` (a preview of a removal); `apparmor_remove` answered `apparmor_set_mode` ("deactivate"); `get_bluetooth` answered `scan_bluetooth` |
+| wrong or invented value | 17 | a number cut to its first digit: `job_output` 2, `log_read` 1, `partition_create` 2 (see below, not a training matter); a port said as "tcp 5432" not written `5432/tcp`: `add_firewall_port`, `remove_firewall_port`, `create_firewall_service`; the wrong btrbk key: `set_btrbk_config` 2; an invented niri key: `set_niri_section` 1 (and 1 where the case file expects names ursine does not accept); "all" or "none" not written as an empty value: `crontab_set`, `delete_snapshots`; a user number put into `name`: `set_groups`; "from my own account" answered `system: true`: `remove_flatpak_remote`; a driver invented next to a description file: `add_printer_manual` |
+| asked although stated | 6 | the flatpak `system` flag said as "of mine", "my", "the shared ...": `flatpak_remove_regex` 2, `get_flatpak_info`, `list_flatpak`, `list_flatpak_updates`; "the administrator ines": `create_user` |
+| declined although an action serves | 3 | `service_action` 2 ("at boot" for enable and disable), `add_nix_repository` ("registry shortcut") |
+| proposed although nothing serves | 7 | the opposite of a one-way action (notifications off), one job where only all can be cancelled, a remote drive, an address family the action lacks, a theme change where only a sync exists, two questions for a missing value |
+| invented a value for a vague thing | 8 | "the printer", "my old mouse", "the tv remote", "the thing I installed last week", an invented service name, an invented repository name, a list chosen where none was named; one of them is `delete_user` without `remove_files`, which `data/tools.json` marks optional and the development set expects to be asked |
+
+### What training cannot fix (for the owner of each part)
+
+- **Router: 62 requests** (20 development, 42 threshold half), as above. Step two is never asked about the right module.
+- **Redaction: 4 requests.** A password in the request takes neighbouring words with it ("uid [hidden] gets the new password [hidden]", "[hidden] wifi [hidden] password [hidden]"), so the name or the number is hidden too and the model can only ask.
+- **Numbers of type `u64`: 5 requests.** `offset`, `start_mib` and `end_mib` come back as their first digit (2048 as 2, 51200 as 5) from the trained and the untrained file alike, while numbers of type `u32` (`uid`, `lines`, `generation`) come back whole. The training set of round one holds such numbers, and its validation, which generates without the grammar, was 98.6 percent right. The answer schema gives these parameters `"maximum": 18446744073709551615`; the likely cause is the grammar llama.cpp builds from that bound. Not verified in the engine's source; a recording with the bound left out of the schema would settle it.
+- **A case file expectation: 1 request.** One blind wording expects `section: "touchpad"` and the key `touchpad_tap`; ursine accepts `input.touchpad` and `tap`, which is what the model answers.
+- **Found on the way:** round one taught `add_printer_manual` with a driver and a description file together, which ursine refuses (`vendor/ursine/src/ursine-core/src/modules/printers/mod.rs`, line 69). Corrected: one of the two is the empty text.
+
+### What changed in the generator
+
+Frames: a frame is one wording of the phrase files, before its alternatives and values are chosen. Round one had 962 (763 for actions, 124 near a module, 75 about something else). Round two adds 2,236, written by hand by kinds of variation, in `data/training/round2-packages.json`, `round2-devices.json`, `round2-system.json` (1,795 for the 143 actions) and `round2-negatives.json` (311 near a module, 130 about something else). No wording was copied from a case file.
+
+Kinds of variation, each present for nearly every action:
+
+- roundabout requests with the reason first ("the nix store is huge, clean it", "i'm on the cable now, kill the wifi");
+- terse fragments ("bt off", "niri gaps 8", "apk repos") and the commands people know ("rc-update add sshd", "flatpak list --user");
+- questions that are commands ("can you eject /dev/sdc2", "is my nix profile up to date");
+- the value before the verb ("/dev/sdb1 mount", "htop via nix");
+- words beyond the verb families for the actions that are not destructive, and the family words in new sentences for the destructive ones (their test still asks for a family word in 90 percent of the wordings);
+- two things mentioned, one asked for (`{other_package}`: "keep tmux, but remove htop with apk");
+- a vague thing in place of the value, answered with the question ("unpair the old bluetooth speaker", "remove that nix package i tried yesterday");
+- a sentence of context before the request, per module, in 12 percent of the lines (`context` in `recipe.json`);
+- values of unusual shape in the pools: digits and dashes (`python312`, `HP-LaserJet-4`), capitals, paths by label, names with spaces written in quotes (`"Casa Rossi 5G"`), ports said in words (`tcp 5432` for `5432/tcp`);
+- typos in 8 percent of the lines (letters swapped, one lost, one doubled; never inside a value), a lost apostrophe in 20 percent, a question mark on about a third of the questions, more openers and closers.
+
+Hard negatives for what the diagnosis shows confused: both sides of `get_scanner_config` and `list_scanners`, `get_bluetooth` and `scan_bluetooth`, `apparmor_remove` and `apparmor_set_mode`, the removal and the upgrade by pattern with a preview, `list_apk_updates` and `upgrade_apk`, the listing and the searching of flatpaks; the flatpak `system` flag in running text for every flatpak action; `enable` and `disable` said as "at boot"; the btrbk keys by their meaning; the niri hotkey overlay and the other switches in both directions; an empty crontab and "every source" as empty values; a user by number. For `set_niri_section`, `set_btrbk_config` and `booster_config_set` only the names ursine accepts, as before (same test).
+
+Other changes: the frames of an action are used in turn, so each one gives examples (about five); the set is cut where a line shares six consecutive words with a request of a case file.
+
+### The set, seed 1
+
+**16,301 examples from 3,097 frames; the most used frame gave 25 examples, 0.15 percent** (limit 0.5 percent). By answer: 10,501 actions with their arguments, 2,289 questions for a missing value, 2,190 requests near a module that nothing serves, 856 about something else, 465 wordings the router sent to a module that does not serve them. Each action has 60 to 600 examples in its own module (`set_niri_section` 600). 101 of the 3,198 frames give no example, because the router never sends them to a module that is asked (the terse ones above all: the product would not ask the model either); `evalrun trainset` lists them. 1,212 generated lines were left out because they equal a request of a case file or share six consecutive words with one.
+
+Guards (`crates/evalrun/tests/trainset.rs`, 12 tests): the earlier ones, and new: no line, typed or redacted, shares a run of six consecutive words with a request of `dev` or of either half of the blind wordings (word runs compared by SHA-256, the held-out half inside the hash set, never shown); at least 3,000 frames and none above 0.5 percent; the validation frames are absent from the training file.
+
+### Validation that measures new wordings
+
+`valid.jsonl` is no longer every twentieth line. One frame in twenty-five (by a hash of the seed and the frame) gives all its examples to the validation file and none to the training file: **104 frames, 563 lines. The other 15,738 lines train.** A validation line is therefore a wording the model never saw, with values it may have seen: its score says how well new wordings are answered, which the 98.6 percent of round one did not.
+
+The trainer needs no change for this: `training/train.py` reads `/work/set/valid.jsonl` after each pass, generates an answer for every line and prints the share that is exactly right; `training/run.sh` writes the set there. Expect a figure well under round one's; a figure near 100 percent again would mean the frames are still too alike.
+
+### Trainer settings
+
+| setting | round one | round two | why |
+|---|---|---|---|
+| passes | 3 | 1 (`EPOCHS = 1` in `training/train.py`) | round one's loss was near zero after a third of the first pass, about three examples per frame. One pass of round two shows every frame about five times, each time with other values and another dress, and no line twice |
+| learning rate | 1e-4, 3 percent warm-up, cosine decay | the same | the early collapse came from the few frames, not from the rate; with one pass the cosine decay ends the run at a low rate. If the validation score is poor and the loss still falls at the end, the next step is a second pass, not a higher rate |
+| adapter, batch, loss, precision | | the same | |
+
+### Dry run of round two, and the real run
+
+`training/run.sh dry` ran to the end on 2026-11-24 on the processor (no graphics card): the set was generated, every line passed the trainer's checks (the product's chat template, at most 1,024 tokens; the longest line has 591), two updates were made, two validation lines were scored, and the adapter was merged, converted and quantized to a 940 MiB file. The dry result was deleted. The dry run saw the set before the validation share was changed from one frame in twenty to one in twenty-five: 15,541 training lines, 5,126,233 tokens, 330 a line; the final set has 15,738 training lines, so about 5.19 million tokens.
+
+```bash
+cd /home/moze/Sources/feralos-assistant/.claude/worktrees/fa-train2   # or the checkout this branch is merged into
+training/run.sh        # the real run, on the RTX 3060; keep the model fleet idle (gpu-unload first)
+```
+
+**Estimated duration: 45 to 55 minutes.** One pass of 5.19 million tokens at the 2,000 to 2,400 tokens per second measured in round one is 36 to 43 minutes; the one validation (563 lines, each with a generated answer) about 6; merge, conversion and quantization about 2. The log prints the measured rate and the minutes left after the first 160 steps. A second pass would bring the run to about 95 minutes, over the limit of 90, which is one more reason to start with one.
+
+The result overwrites `out/` of the work folder (`~/Backups/claude-jobs/feralos-assistant/training/out/`): copy round one's file and adapter away first if they are still needed. Then evaluate as in "How to evaluate", with a new tag (`hammer-ft2`), and run `evalrun traindiag --answers results/dialogue/hammer-ft2-answers.jsonl` to get this section's table for the new file.

@@ -1,6 +1,6 @@
 //! The training set generator (`evalrun trainset`, docs/designs/training.md).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use assistant::catalog::{Call, Catalog};
@@ -8,8 +8,8 @@ use assistant::dialogue::Proposal;
 use evalrun::grade::extract_object;
 use evalrun::run::{step2_prompt, Prompts};
 use evalrun::trainset::{
-    chat_line, forbidden_hashes, generate, overlap, split, Example, Kind, DESTRUCTIVE, FLOOR,
-    NIRI_SECTION,
+    chat_line, forbidden_hashes, forbidden_runs, generate, overlap, shared_runs, split, Example,
+    Kind, DESTRUCTIVE, FLOOR, FRAME_SHARE_PER_MILLE, NIRI_SECTION,
 };
 use serde_json::Value;
 
@@ -34,6 +34,61 @@ fn the_set_is_a_function_of_the_seed() {
     let (train, valid) = split(set(), 1);
     assert_eq!((train.clone(), valid.clone()), split(set(), 1));
     assert!(!valid.is_empty() && valid.len() * 10 < train.len());
+}
+
+/// The validation file measures new wordings: none of its frames is in the training file, and
+/// every action still has frames to learn from.
+#[test]
+fn the_validation_frames_are_not_in_the_training_file() {
+    let (train, valid) = split(set(), 1);
+    let seen: BTreeSet<&str> = train.iter().map(|e| e.frame.as_str()).collect();
+    assert!(valid.len() >= 300 && valid.len() <= 800, "{}", valid.len());
+    assert!(valid.iter().all(|e| !seen.contains(e.frame.as_str())));
+    let held: BTreeSet<&str> = valid.iter().map(|e| e.frame.as_str()).collect();
+    assert!(held.len() >= 100, "{} frames held out", held.len());
+    let cat = Catalog::builtin().unwrap();
+    for a in cat.actions() {
+        let n = train
+            .iter()
+            .filter(|e| own(e) && e.action.as_deref() == Some(a.name.as_str()))
+            .count();
+        assert!(n >= FLOOR / 2, "{}: {n} training examples", a.name);
+    }
+}
+
+/// Round two: at least 3,000 frames give examples, and no frame gives more than 0.5% of them.
+#[test]
+fn many_frames_and_none_dominates() {
+    for set in sets() {
+        let mut per: BTreeMap<&str, usize> = BTreeMap::new();
+        for e in set {
+            *per.entry(&e.frame).or_default() += 1;
+        }
+        assert!(per.len() >= 3000, "{} frames", per.len());
+        assert!(
+            (15_000..=25_000).contains(&set.len()),
+            "{} examples",
+            set.len()
+        );
+        let (frame, most) = per.iter().max_by_key(|(_, n)| **n).unwrap();
+        assert!(
+            most * 1000 <= set.len() * FRAME_SHARE_PER_MILLE,
+            "{frame}: {most} of {} examples",
+            set.len()
+        );
+    }
+}
+
+/// The second guard against copying: no generated line, typed or redacted, shares a run of six
+/// consecutive words with a request of `dev` or of either half of the blind wordings. The runs
+/// are compared as hashes, so no held-out text is shown.
+#[test]
+fn no_generated_request_shares_six_words_in_a_row_with_a_case_file() {
+    let runs = forbidden_runs().unwrap();
+    assert!(runs.len() > 2000, "{} runs of the case files", runs.len());
+    for set in sets() {
+        assert_eq!(shared_runs(set, &runs), 0);
+    }
 }
 
 /// Compared by hash, typed and redacted form, against `dev` and both halves of the blind wordings.
@@ -236,8 +291,13 @@ fn no_answer_holds_a_value_that_the_model_was_not_given() {
             .for_each(|(_, x)| leaves(x, &mut values));
         for x in values {
             let known = NIRI.iter().any(|(s, _)| *s == x) || x == "end" || x == "from";
+            // a port said as "tcp 5432" is written 5432/tcp: every piece of the value is there
+            let pieces = x
+                .to_lowercase()
+                .split(|c: char| !c.is_alphanumeric())
+                .all(|piece| request.contains(piece));
             assert!(
-                known || request.contains(&x.to_lowercase()) || listed.contains(&x),
+                known || pieces || request.contains(&x.to_lowercase()) || listed.contains(&x),
                 "{} is not in: {}",
                 x,
                 e.request
@@ -270,4 +330,12 @@ fn destructive_wordings_use_the_verb_families() {
             "{action}: {with} of {all} hold a family word"
         );
     }
+}
+
+/// `evalrun traindiag` reads the development requests and the threshold half only.
+#[test]
+fn the_diagnosis_never_takes_the_held_out_half() {
+    let reqs = evalrun::traindiag::allowed_requests().unwrap();
+    assert!(reqs.iter().all(|r| r.set == "dev" || r.set == "threshold"));
+    assert!(reqs.iter().any(|r| r.set == "threshold"));
 }

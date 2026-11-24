@@ -20,5 +20,6 @@ pub mod report;
 pub mod run;
 pub mod table;
 pub mod testset;
+pub mod traindiag;
 pub mod trainset;
 pub mod validate;
