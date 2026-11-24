@@ -380,6 +380,24 @@ Every request ends in exactly one of five states. All of them are decided in cod
   code-scored action with no value, "sshd" taken from nowhere), goes to "Fill in" for that argument, for reads
   too. Nothing destructive, and nothing that needs confirmation, runs on a pick, and nothing runs on a pick with
   an ungrounded or empty argument. Test: each of those three picks ends in "Fill in" and runs nothing.
+- **Four repairs after the first real conversations (added 2026-11-24, awaiting review; tests in
+  `crates/assistant/tests/first_conversations.rs`).** (1) *A listed name the request states is carried into a
+  pick.* When the picked action would ask for an argument (or a group of which a call names one) that has a system
+  list, the model emitted no value for it, no other asked argument reads the same list, and the line says exactly
+  one name of that list as a whole span, code puts that name in as if the model had emitted it and condition 3
+  grounds it with every rule it has; otherwise the question is asked as before. So "delete the user fatest1", a
+  choice, then the pick of the delete action, goes to the confirmation for `fatest1` and does not ask for the
+  name again (`carry_listed` in `crates/assistant/src/ground.rs`). A value with no system list is still asked
+  after a pick. (2) *A complete action shows no bracketed argument name.* On a confirmation screen, in the text
+  of a change that ran and on a "Showing:" line, an optional argument that was not given reads, in its slot, as
+  what its default does, in plain words between parentheses (its `default_effect`, or "not set" for an argument
+  of a read that has none): "Delete the user ‹fatest1› (the files of the user stay on the disk)". The "Not
+  set:" lines stay. Options of a "choose" list keep `[name]`, which the parser reads. A test over all 143
+  actions fails on a bracketed name outside a fenced value. (3) *The text of a change that ran does not tell the
+  person to confirm:* it is the confirmation text without the line "Type ‹…› to confirm". (4) *A failed login is
+  not a refusal of the action.* When the person cannot be logged in, nothing was sent: the reply is one fixed line
+  saying so and the reason, without "Showing:", "ursine ran this change" or "ursine refused", the audit entry says
+  "login failed", and the change counts neither for the rate limit nor as the last change.
 - **What runs without the person confirming the rendered action.** Reads run directly: a read that is certain runs
   at once, with the sentence of what was understood shown with the result, and is not confirmed (owner decision,
   2026-11-24), except a read on the list of reads confirmed anyway ("Settings", "What a read is"). Under

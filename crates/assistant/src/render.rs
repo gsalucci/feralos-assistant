@@ -178,6 +178,17 @@ impl Catalog {
     /// The sentence of the action with its values fenced, secrets as `[hidden]`, slots without a
     /// value as `[name]`.
     pub fn render(&self, call: &Call, opts: &RenderOptions) -> String {
+        self.render_as(call, opts, false)
+    }
+
+    /// The sentence of an action that is complete (a confirmation, a result): an optional
+    /// argument that was not given reads as what its default does, in plain words between
+    /// parentheses, never as a bracketed name. Not read back by `parse`.
+    pub fn render_complete(&self, call: &Call, opts: &RenderOptions) -> String {
+        self.render_as(call, opts, true)
+    }
+
+    fn render_as(&self, call: &Call, opts: &RenderOptions, complete: bool) -> String {
         let Some(a) = self.info(call) else {
             return format!("[unknown action {}]", call.action);
         };
@@ -200,6 +211,18 @@ impl Catalog {
                                 out.push_str(&fence(&format!("invalid: {v}"), NonAscii::Always))
                             }
                         },
+                        (Some(arg), None) if complete && !arg.required => {
+                            let unset = self.say("slot_not_set", &[]);
+                            let effect = arg.default_effect.as_deref().unwrap_or(&unset);
+                            let effect = effect.trim_end_matches('.');
+                            let mut first = effect.chars();
+                            let head: String = first
+                                .next()
+                                .into_iter()
+                                .flat_map(char::to_lowercase)
+                                .collect();
+                            out.push_str(&format!("({head}{})", first.as_str()));
+                        }
                         _ => out.push_str(&format!("[{name}]")),
                     }
                 }
@@ -226,7 +249,11 @@ impl Catalog {
 
     /// `Showing: ` and the sentence.
     pub fn showing_line(&self, call: &Call, opts: &RenderOptions) -> String {
-        format!("{} {}", self.say("showing", &[]), self.render(call, opts))
+        format!(
+            "{} {}",
+            self.say("showing", &[]),
+            self.render_complete(call, opts)
+        )
     }
 
     /// The call with its secret and derived arguments removed: what a sentence can show.
@@ -395,10 +422,19 @@ impl Catalog {
     /// Everything a confirmation is bound to: sentence, consequence, dropped arguments, list
     /// notes, repeat line, and for a destructive action the notice and what to type.
     pub fn confirmation_body(&self, call: &Call, inputs: &ConfirmInputs<'_>) -> String {
+        self.body(call, inputs, true)
+    }
+
+    /// The same text for a change that already ran: without the instruction to confirm it.
+    pub fn ran_body(&self, call: &Call, inputs: &ConfirmInputs<'_>) -> String {
+        self.body(call, inputs, false)
+    }
+
+    fn body(&self, call: &Call, inputs: &ConfirmInputs<'_>, ask: bool) -> String {
         let Some(a) = self.info(call) else {
             return String::new();
         };
-        let mut lines = vec![self.render(call, &inputs.opts)];
+        let mut lines = vec![self.render_complete(call, &inputs.opts)];
         lines.extend(self.consequence_line(call));
         for x in a
             .args
@@ -463,7 +499,7 @@ impl Catalog {
         }
         if a.destructive {
             lines.push(self.say("destructive_notice", &[]));
-            if let Some(t) = self.expected_typed(call) {
+            if let Some(t) = self.expected_typed(call).filter(|_| ask) {
                 lines.push(self.say(
                     "type_to_confirm",
                     &[("value", &fence(&t, NonAscii::Always))],

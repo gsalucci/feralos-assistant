@@ -506,7 +506,7 @@ fn the_confirmation_shows_the_consequence_verbatim_after_the_sentence_and_binds_
     for a in c.actions().iter().filter(|a| !a.read_only) {
         let call = example_call(a, false);
         let body = c.confirmation_body(&call, &inputs);
-        let sentence = c.render(&call, &latin());
+        let sentence = c.render_complete(&call, &latin());
         assert!(
             body.starts_with(&sentence),
             "{}: the body starts with the sentence\n{body}",
@@ -568,7 +568,7 @@ fn dropped_optional_arguments_are_listed_with_what_the_default_does() {
         .default_effect
         .clone()
         .unwrap();
-    assert!(body.contains("[printer]"), "{body}");
+    assert!(!body.contains("[printer]"), "{body}");
     assert!(
         body.contains(&format!("Not set: printer. {effect}")),
         "{body}"

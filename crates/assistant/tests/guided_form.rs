@@ -433,7 +433,7 @@ fn an_optional_argument_is_left_unset_only_by_those_words_and_the_action_shows_i
     }
     let unset = form.answer("Leave it unset", 3);
     assert!(
-        unset.text.contains("[printer]") && unset.text.contains("Not set: printer."),
+        !unset.text.contains("[printer]") && unset.text.contains("Not set: printer."),
         "{}",
         unset.text
     );

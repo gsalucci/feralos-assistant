@@ -320,6 +320,10 @@ impl Ursine for SocketUrsine<'_> {
     fn outcome_unknown(&self) -> bool {
         self.session.borrow().outcome_unknown()
     }
+
+    fn login_failed(&self) -> bool {
+        self.session.borrow().login_error().is_some()
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
 use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
-use crate::ground::{evaluate, unclaimed, Eval};
+use crate::ground::{carry_listed, evaluate, unclaimed, Eval};
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
@@ -91,6 +91,12 @@ pub trait Ursine {
     /// The last `execute` failed after its request had gone out: whether the action ran is not
     /// known, so it is never reported as refused.
     fn outcome_unknown(&self) -> bool {
+        false
+    }
+
+    /// The last `execute` failed because the person could not be logged in: the action was not
+    /// sent, so it is neither shown as run nor reported as refused.
+    fn login_failed(&self) -> bool {
         false
     }
 }
@@ -858,6 +864,23 @@ impl<'a> Dialogue<'a> {
             return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
         }
         let result = self.ursine.execute(&call);
+        // a login that failed is not a refusal of the action: nothing was sent, only that is said
+        if let (Err(e), true) = (&result, self.ursine.login_failed()) {
+            let id = self.audit.len() as u64 + 1;
+            self.log_audit(Audit {
+                id,
+                sentence: cat.render(&call, &self.opts()),
+                how: if read { "read" } else { "change" }.into(),
+                outcome: "login failed".into(),
+                readback_ran: false,
+                request: String::new(),
+            });
+            let reason = crate::sanitize::frame(e);
+            return Reply::new(
+                Tag::Refused,
+                cat.say("login_failed", &[("reason", &reason)]),
+            );
+        }
         let unknown = result.is_err() && self.ursine.outcome_unknown();
         let framed = |r: &Result<String, String>| match r {
             Ok(t) => crate::sanitize::frame(t),
@@ -876,7 +899,7 @@ impl<'a> Dialogue<'a> {
                 lists: &self.lists,
                 repeat: false,
             };
-            let body = cat.confirmation_body(&call, &inputs);
+            let body = cat.ran_body(&call, &inputs);
             let said = match &result {
                 Ok(_) => cat.say("reported_success", &[]),
                 Err(e) => cat.say(
@@ -1351,9 +1374,13 @@ impl<'a> Dialogue<'a> {
         }
         if let Some(i) = pick_number(t, opts.len()) {
             self.rounds = 0;
-            let o = opts[i].clone();
+            let mut o = opts[i].clone();
             let a: &ActionInfo = cat.action(&o.action).expect("a listed action");
-            let ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
+            let mut ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
+            // a listed name the request states is not asked for again
+            if carry_listed(a, &mut o.proposed, &ev.fill, &o.line, &self.lists) {
+                ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
+            }
             return self.proceed(&o, ev, multi, o.line_no, now);
         }
         // "none of these", "rephrase", or an answer that is not an option: an unsuccessful round

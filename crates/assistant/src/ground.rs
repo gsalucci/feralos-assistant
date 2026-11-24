@@ -8,7 +8,7 @@ use serde_json::Value;
 use unicode_security::confusable_detection::skeleton;
 
 use crate::catalog::{ActionInfo, ArgInfo, Args, Catalog, Class, Kind, Valid};
-use crate::lists::SystemLists;
+use crate::lists::{ListEntry, SystemLists};
 use crate::text::{number_tokens, spans, word_range, words_at};
 
 type Span = (usize, usize);
@@ -476,4 +476,58 @@ pub fn unclaimed<'v>(line: &str, values: impl Iterator<Item = &'v Value>) -> Vec
                 .any(|t| !spans(t, s).is_empty() || !spans(s, t).is_empty())
         })
         .collect()
+}
+
+/// A pick of an action the model gave no value for: an argument that would be asked takes the one
+/// name of its system list that the line says, as if the model had emitted it, so that condition
+/// 3 can ground it (`evaluate` decides, with every rule it has). Nothing is taken when the line
+/// says two listed names, when two asked arguments read the same list, or when the list cannot be
+/// read. Returns whether a value was put in.
+pub fn carry_listed(
+    action: &ActionInfo,
+    proposed: &mut Args,
+    fill: &[String],
+    line: &str,
+    lists: &dyn SystemLists,
+) -> bool {
+    let group = |x: &ArgInfo| -> Vec<&ArgInfo> {
+        action
+            .args
+            .iter()
+            .filter(|y| y.name == x.name || x.one_of.contains(&y.name))
+            .collect()
+    };
+    let key_of = |x: &ArgInfo| group(x).iter().find_map(|y| y.list.clone());
+    let mut changed = false;
+    for x in fill.iter().filter_map(|n| action.arg(n)) {
+        let members = group(x);
+        let emitted = |y: &&ArgInfo| proposed.get(&y.name).is_some_and(|v| !v.is_null());
+        let Some(key) = key_of(x).filter(|_| !members.iter().any(|y| y.secret || emitted(y)))
+        else {
+            continue;
+        };
+        let shared = fill
+            .iter()
+            .filter_map(|n| action.arg(n))
+            .filter(|y| key_of(y).as_ref() == Some(&key))
+            .count();
+        let said: Vec<ListEntry> = lists
+            .entries(&key)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| !spans(line, &e.name).is_empty())
+            .collect();
+        let ([e], 1) = (said.as_slice(), shared) else {
+            continue;
+        };
+        // a name is the text member's value; an argument that is a listed number takes its value
+        let (to, v) = match members.iter().find(|y| y.kind == Kind::Text) {
+            Some(t) => (t.name.clone(), Value::String(e.name.clone())),
+            None if matches!(x.kind, Kind::Number { .. }) => (x.name.clone(), e.value.clone()),
+            None => continue,
+        };
+        proposed.insert(to, v);
+        changed = true;
+    }
+    changed
 }

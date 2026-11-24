@@ -1,0 +1,153 @@
+//! Rough edges of the first real conversations with the daemon (2026-11-24): a name the request
+//! states asked for again after a pick, a bracketed argument name on a confirmation, the
+//! instruction to confirm repeated after the change ran, a failed login shown as a refusal of the
+//! action. No test needs a model, a clock or a network.
+
+mod support;
+
+use assistant::catalog::{Call, Catalog};
+use assistant::dialogue::{Dialogue, Params, Proposal, Proposer, Ranker, Tag, Ursine};
+use assistant::render::{ConfirmInputs, RenderOptions};
+use support::{ask, cat, example_call, lists_for};
+
+const BIN: &str = env!("CARGO_BIN_EXE_assistant");
+
+const USERS: &str = r#"{"list_users.users": [
+ {"name": "fatest1", "value": 1001}, {"name": "skea999", "value": 1000}]}"#;
+
+/// "delete the user fatest1" is a choice (the router declines it); the pick of the delete action
+/// takes the one listed user the request names, and the name is not asked for again.
+#[test]
+fn a_listed_name_the_request_states_is_carried_into_the_picked_action() {
+    let t = ask(BIN, "", USERS, "delete the user fatest1\n1\ndeleteuser\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(t[0].text.contains("1. Delete the user"), "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(
+        t[1].text.contains("Delete the user ‹fatest1›"),
+        "{}",
+        t[1].text
+    );
+    assert!(t[0].calls.is_empty() && t[1].calls.is_empty());
+    assert_eq!(
+        t[2].calls,
+        vec![r#"{"action":"delete_user","name":"fatest1"}"#]
+    );
+}
+
+/// Two listed names in the request, or a name the system does not list: the question is asked.
+#[test]
+fn a_name_is_not_carried_when_the_request_does_not_settle_it() {
+    for request in [
+        "delete the user fatest1 not skea999",
+        "delete the user nobody7",
+    ] {
+        let t = ask(BIN, "", USERS, &format!("{request}\n1\n"));
+        assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+        assert_eq!(t[1].state, "FillIn", "{request}: {}", t[1].text);
+    }
+}
+
+/// The confirmation of the transcript: the optional argument that was not given reads as what its
+/// default does; after the change ran, the text no longer tells the person to confirm.
+#[test]
+fn the_delete_confirmation_names_the_default_and_the_recap_asks_for_nothing() {
+    let t = ask(BIN, "", USERS, "delete the user fatest1\n1\ndeleteuser\n");
+    let sentence = "Delete the user ‹fatest1› (the files of the user stay on the disk)";
+    assert!(t[1].text.contains(sentence), "{}", t[1].text);
+    assert!(
+        t[1].text.contains("Type ‹deleteuser› to confirm"),
+        "{}",
+        t[1].text
+    );
+    assert_eq!(t[2].state, "Executed", "{}", t[2].text);
+    assert!(t[2].text.contains(sentence), "{}", t[2].text);
+    assert!(!t[2].text.contains("to confirm"), "{}", t[2].text);
+    assert!(!t[2].text.contains('['), "{}", t[2].text);
+}
+
+/// Every action, with its required arguments only: no confirmation text and no line of a result
+/// holds a bracketed argument name, and no text of a change that ran tells the person to confirm.
+#[test]
+fn no_confirmation_of_any_action_shows_an_unfilled_placeholder() {
+    let cat = cat();
+    let opts = RenderOptions::default();
+    for a in cat.actions() {
+        let call = example_call(a, false);
+        let lists = lists_for(a, &call);
+        let inputs = ConfirmInputs {
+            opts,
+            lists: &lists,
+            repeat: false,
+        };
+        let asked = cat.confirmation_body(&call, &inputs);
+        let ran = cat.ran_body(&call, &inputs);
+        let shown = cat.showing_line(&call, &opts);
+        for text in [&asked, &ran, &shown] {
+            // outside the fenced values, the only bracket is the mark of a hidden secret
+            let outside: String = text
+                .split('‹')
+                .map(|p| p.rsplit('›').next().unwrap())
+                .collect();
+            assert!(
+                !outside.replace("[hidden]", "").contains('['),
+                "{}: {text}",
+                a.name
+            );
+        }
+        if let Some(typed) = cat.expected_typed(&call) {
+            let line = cat.say("type_to_confirm", &[("value", &format!("‹{typed}›"))]);
+            assert!(asked.contains(&line), "{}: {asked}", a.name);
+            assert!(!ran.contains(&line), "{}: {ran}", a.name);
+        }
+    }
+}
+
+struct Network;
+impl Proposer for Network {
+    fn propose(&mut self, module: &str, _request: &str) -> Proposal {
+        let cat = Catalog::builtin().unwrap();
+        Proposal::from_value(&cat, module, &serde_json::json!({"action": "get_network"}))
+    }
+}
+impl Ranker for Network {
+    fn rank(&mut self, _request: &str) -> Option<Vec<String>> {
+        Some(vec!["get_network".into()])
+    }
+}
+
+/// ursine's side when the person cannot be logged in: nothing goes out.
+struct WrongPassword;
+impl Ursine for WrongPassword {
+    fn execute(&mut self, _call: &Call) -> Result<String, String> {
+        Err("the login as skea999 failed: wrong password".into())
+    }
+    fn login_failed(&self) -> bool {
+        true
+    }
+}
+
+/// A failed login on a read is not a refusal of the read: only the login failure is shown.
+#[test]
+fn a_failed_login_is_shown_alone_and_not_as_a_refusal_of_the_action() {
+    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    let mut d = Dialogue::new(
+        cat,
+        assistant::catalog::builtin_tools(),
+        assistant::router::STEP1,
+        Box::new(Network),
+        Box::new(WrongPassword),
+        Box::new(assistant::lists::StaticLists::default()),
+        Params::default(),
+    )
+    .unwrap();
+    d.set_ranker(Box::new(Network));
+    let r = d.message("which wifi networks are there", 1);
+    assert_eq!(r.tag, Tag::Refused, "{}", r.text);
+    assert!(r.executed.is_empty());
+    assert_eq!(
+        r.text,
+        "You are not logged in to ursine, so nothing was run.\n| the login as skea999 failed: wrong password"
+    );
+    assert_eq!(d.audit().last().unwrap().outcome, "login failed");
+}

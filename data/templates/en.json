@@ -169,6 +169,8 @@
     "ran_change": "ursine ran this change:",
     "reported_success": "ursine reported success.",
     "reported_refusal": "ursine refused:\n{reason}",
+    "login_failed": "You are not logged in to ursine, so nothing was run.\n{reason}",
+    "slot_not_set": "not set",
     "sent_change": "This change was sent to ursine:",
     "reported_unknown": "No answer came back, so it is not known whether the change ran. Check before trying again.\n{reason}",
     "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
