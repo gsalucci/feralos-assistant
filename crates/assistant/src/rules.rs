@@ -462,7 +462,12 @@ fn slot_words(cat: &Catalog) -> Vec<String> {
                 out.push(format!("{}.{} has no noun", a.name, x.name));
             }
             let optional = !x.required && x.one_of.is_empty();
-            if optional && x.unset.as_deref().is_none_or(|n| n.trim().is_empty()) {
+            // an empty `unset` takes the slot and its lead out of a line that shows no value; it
+            // needs the lead, and for a change the line that says what leaving it out does
+            let silent = x.unset.as_deref() == Some("")
+                && x.lead.is_some()
+                && (a.read_only || x.default_effect.is_some());
+            if optional && !silent && x.unset.as_deref().is_none_or(|n| n.trim().is_empty()) {
                 out.push(format!(
                     "{}.{} is optional and has no unset",
                     a.name, x.name

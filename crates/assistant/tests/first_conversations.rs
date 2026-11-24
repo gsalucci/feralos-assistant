@@ -197,7 +197,7 @@ fn the_delete_confirmation_says_each_fact_once() {
     };
     let body = cat.confirmation_body(&call, &inputs);
     assert!(
-        body.contains("\nOn the list of the system: ‹bluetooth›."),
+        body.contains("\nFound on this computer: ‹bluetooth›."),
         "{body}"
     );
 }
@@ -245,7 +245,7 @@ fn the_lines_of_a_choice_read_in_plain_words() {
         ),
         (
             "set_password",
-            "Set a new password for a user: typed at a hidden prompt",
+            "Set a new password for a user: you type it hidden",
         ),
     ] {
         assert_eq!(cat.render_shown(&Call::new(action), &opts), line);

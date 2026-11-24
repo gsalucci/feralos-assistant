@@ -113,10 +113,10 @@
     "word_leave_unset": "leave it unset",
     "showing": "Showing:",
     "not_shown": "The read failed, nothing to show for:",
-    "list_unchecked": "The system could not give its list, so {names} is not checked.",
-    "list_found": "On the list of the system: {names}.",
+    "list_unchecked": "This computer could not say what it has, so {names} was not checked.",
+    "list_found": "Found on this computer: {names}.",
     "list_name_note": "(login name on this system: {names})",
-    "list_missing": "Not on the list of the system: {names}.",
+    "list_missing": "Not found on this computer: {names}.",
     "repeat_line": "You ran this same change just before; run it again?",
     "destructive_notice": "This change cannot be undone.",
     "type_to_confirm": "Type {value} to confirm",
@@ -443,7 +443,7 @@
       }
     },
     "set_update_auto": {
-      "sentence": "Turn the check for {manager} updates that the graphical ursine program makes when it opens its package screen {enabled}",
+      "sentence": "Turn {enabled} the check for {manager} updates that the graphical ursine program makes when it opens its package screen",
       "consequence": {
         "by": "enabled",
         "lines": {
@@ -780,7 +780,8 @@
       },
       "args": {
         "package": {
-          "unset": "none named",
+          "lead": ", package:",
+          "unset": "",
           "ask": "Which package do you want to upgrade?",
           "default_effect": "No package is named, so ursine refuses unless every package is upgraded."
         },
@@ -973,7 +974,8 @@
           }
         },
         "expected_current": {
-          "unset": "not given",
+          "lead": "; values from a preview that applying needs: current generation",
+          "unset": "",
           "ask": "Which generation was current at the preview? (needed to apply)",
           "cues": [
             "current",
@@ -983,7 +985,8 @@
           "default_effect": "No preview value is given: a preview does not need it, but ursine refuses to apply the prune without it, so preview first."
         },
         "expected_delete": {
-          "unset": "not given",
+          "lead": ", generations to delete",
+          "unset": "",
           "ask": "Which generation numbers did the preview list for deletion, separated by commas?",
           "cues": [
             "delete",
@@ -2129,7 +2132,7 @@
     },
     "set_default_firewall_zone": {
       "sentence": "Make {zone} the default firewall zone",
-      "consequence": "Connections that have no zone of their own follow the rules of this zone. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "Connections that have no zone of their own follow the rules of this zone. The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "args": {
         "zone": {
           "noun": "a zone",
@@ -2143,7 +2146,7 @@
     },
     "add_firewall_service": {
       "sentence": "Allow the service {service} through the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "args": {
         "zone": {
           "lead": "the firewall zone",
@@ -2169,7 +2172,7 @@
     },
     "remove_firewall_service": {
       "sentence": "Close the service {service} in the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "confirm_word": "closeservice",
       "args": {
         "zone": {
@@ -2196,7 +2199,7 @@
     },
     "add_firewall_port": {
       "sentence": "Allow the port {port} through the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "args": {
         "zone": {
           "lead": "the firewall zone",
@@ -2222,7 +2225,7 @@
     },
     "remove_firewall_port": {
       "sentence": "Close the port {port} in the firewall zone {zone}",
-      "consequence": "The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "confirm_word": "closeport",
       "args": {
         "zone": {
@@ -2252,8 +2255,8 @@
       "consequence": {
         "by": "enabled",
         "lines": {
-          "true": "The default zone rejects traffic that is not allowed again, whatever it did before. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
-          "false": "The default zone lets all traffic through, so the connections in that zone are no longer protected by the firewall; other zones keep their rules. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped."
+          "true": "The default zone rejects traffic that is not allowed again, whatever it did before. The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
+          "false": "The default zone lets all traffic through, so the connections in that zone are no longer protected by the firewall; other zones keep their rules. The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped."
         }
       },
       "confirm_word": "firewallswitch",
@@ -2284,7 +2287,7 @@
     },
     "create_firewall_service": {
       "sentence": "Create the firewall service {service} with the ports {ports}",
-      "consequence": "The service is not open in any zone until you add it to one. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "The service is not open in any zone until you add it to one. The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "args": {
         "service": {
           "lead": "the firewall service",
@@ -2311,7 +2314,7 @@
     },
     "delete_firewall_service": {
       "sentence": "Delete the custom firewall service {service}",
-      "consequence": "The custom service definition is deleted. The change is permanent and the firewall is reloaded; rules that were not saved permanently are dropped.",
+      "consequence": "The custom service definition is deleted. The change stays after a restart. The firewall is reloaded, and rules that were only temporary are dropped.",
       "confirm_word": "deleteservice",
       "args": {
         "service": {
@@ -2323,7 +2326,7 @@
     },
     "reload_firewall": {
       "sentence": "Reload the firewall",
-      "consequence": "Rules that were not saved permanently are dropped.",
+      "consequence": "Rules that were only temporary are dropped.",
       "args": {},
       "confirm_word": "reloadfirewall"
     },
@@ -2339,8 +2342,8 @@
           "start": "The service runs until it is stopped or the computer restarts.",
           "stop": "The service stops, and programs that use it may stop working.",
           "restart": "Open connections of this service are dropped.",
-          "enable": "The service is set to start at every boot; the init system may also start it now.",
-          "disable": "The service is set not to start at boot; the init system may also stop it now."
+          "enable": "The service is set to start at every boot. It may also start now.",
+          "disable": "The service is set not to start at boot. It may also stop now."
         }
       },
       "args": {
@@ -2872,9 +2875,9 @@
           }
         },
         "addresses": {
-          "lead": "addresses",
+          "lead": ", addresses",
           "noun": "addresses you give",
-          "unset": "no fixed addresses",
+          "unset": "",
           "ask": "Fixed addresses with their prefix, separated by commas, for example 192.168.1.20/24",
           "cues": [
             "address",
@@ -2884,8 +2887,8 @@
           "default_effect": "No fixed address is set; ursine refuses a fixed setup without addresses."
         },
         "gateway": {
-          "lead": "gateway",
-          "unset": "no gateway",
+          "lead": ", gateway",
+          "unset": "",
           "ask": "The gateway address, for example 192.168.1.1",
           "cues": [
             "gateway",
@@ -2894,8 +2897,8 @@
           "default_effect": "The connection gets no gateway; one it had is removed."
         },
         "dns": {
-          "lead": "name servers",
-          "unset": "no name servers of its own",
+          "lead": ", name servers",
+          "unset": "",
           "ask": "The name servers, separated by commas, for example 1.1.1.1, 9.9.9.9",
           "cues": [
             "dns",
@@ -2933,7 +2936,7 @@
         "by": "dry_run",
         "lines": {
           "true": "Nothing is changed; the commands that would run are shown.",
-          "false": "The current content of the target is moved aside to a backup named after it with .ursine-backup, and a copy of the snapshot takes its place; the oldest earlier backup is deleted when ursine already keeps its limit of backups."
+          "false": "What is in the folder now is kept beside it as a backup whose name ends in .ursine-backup. A copy of the snapshot takes its place. When ursine already keeps its limit of such backups, the oldest one is deleted."
         }
       },
       "confirm_word": "rollback",
@@ -2994,7 +2997,7 @@
     },
     "set_btrbk_config": {
       "sentence": "Change the btrbk settings {settings}",
-      "consequence": "Every option that ursine manages in the btrbk configuration file is replaced by exactly the settings given: one that is not given is removed, so btrbk uses its own default for it. Nothing runs now; the settings apply from the next btrbk run, and shorter keeping times can make that run delete older snapshots.",
+      "consequence": "These settings replace every option that ursine manages in the btrbk configuration file. An option you do not give is removed, and btrbk then uses its own default. Nothing runs now. The next btrbk run uses the new settings, and shorter keeping times can make it delete older snapshots.",
       "args": {
         "settings": {
           "lead": "the btrbk settings",
@@ -3189,7 +3192,7 @@
           "default_effect": "The user is the one the number says."
         },
         "new_password": {
-          "noun": "typed at a hidden prompt",
+          "noun": "you type it hidden",
           "ask": "The new password (it is not shown)",
           "cues": [
             "password",
@@ -3213,7 +3216,7 @@
       "sentence_by": {
         "uid": "Replace the groups of the user with the number {uid} by {groups}"
       },
-      "consequence": "The user leaves every other supplementary group, the administrators' group (wheel) included, unless it is listed; an empty list removes the user from all of them. You cannot remove your own wheel membership.",
+      "consequence": "The user leaves every group that is not listed, the administrators' group (wheel) included; an empty list removes the user from all of them. You cannot remove your own wheel membership.",
       "args": {
         "uid": {
           "lead": "the user with the number",

@@ -409,10 +409,12 @@ Every request ends in exactly one of five states. All of them are decided in cod
   argument that was not given as its `unset`, what the action then does ("every printer", "and keep their files"), and both stand in
   the place of the `lead`, the words of the sentence just before the slot ("the printer"): "Delete a user and keep their files",
   "Pair, connect, disconnect, trust or forget a Bluetooth device", "Showing: The queued print jobs of every printer". The data rule
-  `slot_words` fails on an argument without these words. A confirmation says each fact once: the line of what an optional argument
+  `slot_words` fails on an argument without these words; an `unset` may be the empty text when the argument has a `lead` and, for a
+  change, a `default_effect`: the slot and its lead are then left out of a line that shows no value for it, and the confirmation still
+  says what leaving it out does (amended 2026-11-24: "Upgrade ‹every package› in your Nix profile", not "…, package: none named"). A confirmation says each fact once: the line of what an optional argument
   does when it is not given is its `default_effect` alone, without "Not set:" and the argument's name, it is not written for the two
-  ways to name a user, nor when the consequence line of that argument already says it; a value the system lists reads "On the list of
-  the system: ‹bluetooth›." The sentence with `[name]` in a slot stays the form the parser reads, and only the audit log and the
+  ways to name a user, nor when the consequence line of that argument already says it; a value the system lists reads "Found on this computer: ‹bluetooth›." (until 2026-11-24: "On the list of
+  the system: ‹bluetooth›.", which a person of the third round of conversations could not read) The sentence with `[name]` in a slot stays the form the parser reads, and only the audit log and the
   examples given to the model hold it. A test over all 143 actions and every argument, given and not, fails on a bracketed name, an
   argument name or "not set" outside a fenced value in any of these texts. (3) *The text of a change that ran does not tell the
   person to confirm:* it is the confirmation text without the line "Type ‹…› to confirm". (4) *A failed login is
@@ -474,6 +476,15 @@ Every request ends in exactly one of five states. All of them are decided in cod
   by itself; for a destructive action that read is made during the message, for another change it may be up to 30
   seconds old. A list that cannot be read shows nothing, and the action is confirmed as before. Adding a user to a
   group is not covered: ursine has no such action, `set_groups` replaces the whole list.
+  *Wordings that were not understood at first reading were rewritten in the language file*, with their meaning
+  kept: a listed value reads "Found on this computer: ‹public›." (not found: "Not found on this computer: …"; list not
+  readable: "This computer could not say what it has, so … was not checked."); a line of a choice no longer says what
+  values nobody gave are missing ("Set how a connection gets its internet addresses: automatic or fixed"; "Upgrade
+  every package or only one in your Nix profile"; "Prune your Nix profile history to a number of the last
+  generations, as a preview only or for real"); the firewall consequence reads "The change stays after a restart. The
+  firewall is reloaded, and rules that were only temporary are dropped."; the question for a user shows the login
+  names with their numbers. `cargo test -p assistant --test wording every_choice -- --nocapture` prints the line of a
+  choice, the confirmation and the questions of all 143 actions for a reading by a person.
 - **What runs without the person confirming the rendered action.** Reads run directly: a read that is certain runs
   at once, with the sentence of what was understood shown with the result, and is not confirmed (owner decision,
   2026-11-24), except a read on the list of reads confirmed anyway ("Settings", "What a read is"). Under
@@ -1302,8 +1313,8 @@ actions of items 8 to 10 were read from names and parameters, not from the daemo
 5. `firewall.set_default_firewall_zone`: changes which rules every connection without its own zone follows, and
    reloads the firewall.
 6. `firewall.reload_firewall`: "rules that were not saved permanently are dropped".
-7. `users.set_groups`: "the user leaves every other supplementary group, the administrators' group (wheel)
-   included, unless it is listed"; can remove the person's own administrator rights.
+7. `users.set_groups`: "the user leaves every group that is not listed, the administrators' group (wheel)
+   included"; can remove the person's own administrator rights.
 8. `network.connect_network`: unsure; connecting one device or a new network may
    replace the active link. Check whether it drops the current connection.
 9. `network.connect_wifi`: unsure; may replace the active link, and it stores a password. Check whether it drops the current connection.
