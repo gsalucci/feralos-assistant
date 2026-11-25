@@ -1883,3 +1883,12 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    Measured against the state before this change: three first screens came back (`run the initramfs
    rebuild for booster`, `do something with the auditd service`, `do something about the clamd
    service, it is acting up`), the same as at `0f53d87`.
+9. **A configuration file's extension no longer routes the request.** `restart nginx with config
+   /etc/nginx/nginx.conf` went to snapshots (6.29): the path was cut at every `/` and `.`, and
+   its piece `conf` scored as a word of the btrbk configuration file of the snapshots module, with
+   `config` and `etc`, above `restart` of the services (4.81). The router now reads the last piece
+   of a path without the extension of a configuration file (`router::path_words`: conf, cfg, ini,
+   yaml, yml, json, toml, txt), which is the kind of a file and not what it is about. Two earlier
+   versions were not kept: dropping every piece of a path, and dropping its directories too, cost
+   three direct answers and three training frames (the apparmor paths: `etc` and `apparmor` route
+   them together). Measured: no first screen changed on any set with either answer file.

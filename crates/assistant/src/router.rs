@@ -414,9 +414,11 @@ fn query_by(request: &str, devices: bool, elsewhere: &dyn Fn(&[String], &[String
             .filter(|w| !is_device_address(w))
             .map(|w| {
                 if devices && is_block_device(w) {
-                    "disk partition"
+                    "disk partition".to_string()
+                } else if w.contains('/') && !is_block_device(w) {
+                    path_words(w)
                 } else {
-                    w
+                    w.to_string()
                 }
             })
             .collect::<Vec<_>>()
@@ -427,6 +429,28 @@ fn query_by(request: &str, devices: bool, elsewhere: &dyn Fn(&[String], &[String
     let extra = shape_terms(request, &words, elsewhere);
     words.extend(extra);
     words
+}
+
+/// The extensions of a configuration file: the kind of a file, not what it is about.
+const FILE_EXTENSIONS: [&str; 8] = ["conf", "cfg", "ini", "yaml", "yml", "json", "toml", "txt"];
+
+/// A path as the words it is about: `/etc/nginx/nginx.conf` is `etc nginx nginx`, not also `conf`
+/// (a word of the btrbk configuration file of the snapshots module, which with `config` and `etc`
+/// outscored `restart` of the services). The path stays one value for the request; only the router
+/// reads its pieces. The directories stay: `/etc/apparmor.d` is apparmor by `etc` and `apparmor`
+/// together (dropping them cost direct answers).
+fn path_words(path: &str) -> String {
+    let pieces: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    let last = pieces.len().saturating_sub(1);
+    pieces
+        .iter()
+        .enumerate()
+        .map(|(i, p)| match p.rsplit_once('.') {
+            Some((stem, ext)) if i == last && FILE_EXTENSIONS.contains(&ext.to_lowercase().as_str()) => stem,
+            _ => p,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The lowercase words of a text as typed: not stemmed, no stop word left out.

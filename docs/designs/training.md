@@ -763,6 +763,14 @@ action apparmor_check: "=test {path}[ pls|]"
 action apparmor_cleanprof: "=tidy up the profile {name}"
 ```
 
+**Three more frames, from the extension of a configuration file (3).** The router no longer counts the extension of a configuration file at the end of a path (`.conf`) as a word of the request (`router::path_words`): `restart nginx with config /etc/nginx/nginx.conf` went to snapshots by that word. A request with a path such as `/etc/logrotate.conf`, `/etc/btrbk/btrbk.conf` or `/etc/sane.d/airscan.conf` is routed differently, the generator draws from one seeded stream, the values drawn after it shift, and 3 frames that gave an example before give none at seed 1: 168 of the 5,091 frames of round four give no example. The causes are those above (the router sends it nowhere, the overlap guards cut every line). None of them is a request of a case file.
+
+```text
+action apparmor_autodep: "+add the dependencies to my profile"
+action apparmor_check: "is the profile i wrote valid"
+action apparmor_profile_set: "the profile {path} needs new rules, here they are: {content}"
+```
+
 **Every line equals an earlier one (1).** The generated wording is the same as a line of another frame of the action, so it adds no example.
 
 ```text
