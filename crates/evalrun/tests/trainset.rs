@@ -8,7 +8,8 @@ use assistant::dialogue::Proposal;
 use evalrun::grade::extract_object;
 use evalrun::run::{step2_prompt, Prompts};
 use evalrun::trainset::{
-    chat_line, forbidden_hashes, forbidden_runs, generate, overlap, sample, shared_runs, split,
+    chat_line, forbidden_hashes, forbidden_runs, generate, modules_asked, overlap, sample, shared_runs,
+    split,
     Example, Kind, DESTRUCTIVE, FLOOR, FRAME_SHARE_PER_MILLE, NIRI_SECTION, ROUND_FOUR,
     ROUND_FOUR_MARK,
 };
@@ -515,4 +516,17 @@ fn a_share_of_the_set_keeps_every_frame() {
     assert_eq!(frames(&half), frames(&sets()[0]));
     assert!(half.len() * 2 >= set().len() && half.len() * 10 <= set().len() * 7);
     assert_eq!(sample(set(), 100), sets()[0]);
+}
+
+/// The training set routes as the product does (`assistant::dialogue::route`): a bare module name is
+/// placed by the easy case, which the scores alone decline. A second copy of the scores and
+/// the threshold, as the generator had, asks no module for it.
+#[test]
+fn the_generator_routes_as_the_dialogue_does() {
+    let tools = assistant::catalog::builtin_tools();
+    let cat = Catalog::builtin().unwrap();
+    let descs = assistant::router::descriptions(assistant::router::STEP1, &tools);
+    let asked = |line: &str| modules_asked(&cat, &tools, &descs, line, line, None, false);
+    assert_eq!(asked("snapshots"), ["snapshots"]);
+    assert!(asked("hmm").is_empty());
 }

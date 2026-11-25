@@ -1867,3 +1867,8 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    mutants take the accounting rule away: `no-accounting` (the condition stays) and
    `no-verb-no-accounting` (neither). `destructive_verb_replay.rs` asserts none with the first and,
    with the second, `none-near-488` for the hammer model (none for `q17`), as before the rule.
+6. **One copy of the routing in the training set.** `trainset.rs` ranked and decided by itself, with
+   no easy case, family vote or list of persons. It now calls `assistant::dialogue::route` through
+   `trainset::modules_asked`; a bare module name such as `snapshots`, which the scores alone
+   decline, is placed by the easy case as it is in the product
+   (`the_generator_routes_as_the_dialogue_does`).

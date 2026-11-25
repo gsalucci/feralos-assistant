@@ -137,6 +137,44 @@ impl Rng {
 }
 
 /// `[a|b|]` picks one alternative; the brackets do not nest.
+/// The modules the product asks the model about for one line: the one copy of the routing
+/// (`assistant::dialogue::route`), with no embedding reading here. A request it declines goes to
+/// `fallback` (the module the example is for; without one, none). With `voted` the fallback counts
+/// only when it is the router's best module with a score: the module the product asks about when
+/// the embedding reading votes for it (`router::second_vote`).
+pub fn modules_asked(
+    cat: &Catalog,
+    tools: &ToolList,
+    descs: &[(String, String)],
+    line: &str,
+    shown: &str,
+    fallback: Option<&str>,
+    voted: bool,
+) -> Vec<String> {
+    let params = assistant::dialogue::Params::default();
+    let routing = assistant::dialogue::route(
+        cat,
+        tools,
+        descs,
+        &StaticLists::default(),
+        &params,
+        line,
+        shown,
+        None,
+    );
+    match routing.route {
+        Route::Module(m, _) => vec![m],
+        Route::AskModule(ms) => ms,
+        Route::Decline(score) => fallback
+            .filter(|f| {
+                !voted || score > 0.0 && routing.ranked.first().is_some_and(|best| best.0 == *f)
+            })
+            .map(str::to_string)
+            .into_iter()
+            .collect(),
+    }
+}
+
 fn alternate(text: &str, rng: &mut Rng) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -649,19 +687,7 @@ impl Generator {
         let ([line], [shown]) = (message.lines.as_slice(), message.redacted.as_slice()) else {
             return None;
         };
-        let params = assistant::dialogue::Params::default();
-        let ranked = router::rank(&self.tools, &self.descs, line, params.text);
-        let modules = match router::decide(&ranked, line, params.router_threshold, params.ask) {
-            Route::Module(m, _) => vec![m],
-            Route::AskModule(ms) => ms,
-            Route::Decline(score) => fallback
-                .filter(|f| {
-                    !voted || score > 0.0 && ranked.first().is_some_and(|best| best.0 == *f)
-                })
-                .map(str::to_string)
-                .into_iter()
-                .collect(),
-        };
+        let modules = modules_asked(&self.cat, &self.tools, &self.descs, line, shown, fallback, voted);
         Some((line.clone(), shown.clone(), modules))
     }
 
