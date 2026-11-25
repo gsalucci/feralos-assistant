@@ -273,3 +273,31 @@ fn a_read_never_passes_behind_a_change_for_an_order() {
     let r = first("which users are there", says, &ranking);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
 }
+
+/// A turn-on request for a flag says "on": the flag is grounded true and the change is one
+/// confirm screen. A request that says both values grounds nothing and asks.
+#[test]
+fn a_turn_on_request_for_a_flag_grounds_true() {
+    let ranking = ["set_bluetooth_power"];
+    let says = json!({"action": "set_bluetooth_power", "on": true});
+    let r = first("turn on bluetooth", says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    assert_eq!(r.call.as_ref().unwrap().args["on"], json!(true));
+    let r = first("turn bluetooth on or off", says, &ranking);
+    assert_ne!(r.tag, Tag::Confirm, "{}", r.text);
+}
+
+/// A read whose model answer asks an optional value runs directly; a change that asks one still asks.
+#[test]
+fn an_optional_value_is_asked_for_a_change_and_not_for_a_read() {
+    let says = json!({"action": "diff_closures_nix", "ask": "generation"});
+    let r = first("show the closure diff", says, &["diff_closures_nix"]);
+    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+}
+
+#[test]
+fn a_change_still_asks_an_optional_value_the_model_asks() {
+    let says = json!({"action": "upgrade_nix", "ask": "package"});
+    let r = first("upgrade nix packages", says, &["upgrade_nix"]);
+    assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
+}

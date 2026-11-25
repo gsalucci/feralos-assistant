@@ -484,13 +484,15 @@ fn kind_of(
                 } else {
                     words(&label)
                 };
-                for w in l
+                // the stopword filter drops words of the label only: a cue the language file lists is kept ("on")
+                let listed = l
                     .map(|l| l.cues.iter().flat_map(|c| words(c)).collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+                for w in listed
                     .into_iter()
-                    .chain(name_words)
+                    .chain(name_words.into_iter().filter(|w| !stop.contains(w)))
                 {
-                    if !stop.contains(&w) && !cues.contains(&w) {
+                    if !cues.contains(&w) {
                         cues.push(w);
                     }
                 }

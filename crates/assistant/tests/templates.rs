@@ -648,3 +648,33 @@ fn an_alternative_sentence_sharing_a_skeleton_is_reported() {
         .unwrap_err();
     assert!(err.contains("more than one sentence"), "{err}");
 }
+
+/// A cue the language file lists for a flag value selects it, even when it is a stopword ("on"):
+/// the stopword filter only thins the words taken from a label.
+#[test]
+fn every_listed_cue_of_a_flag_value_selects_it() {
+    let (_, _, lang) = raw();
+    let c = cat();
+    let mut checked = 0;
+    for (name, la) in lang["actions"].as_object().unwrap() {
+        let Some(a) = c.action(name) else { continue };
+        for (arg, lv) in la["args"].as_object().into_iter().flatten() {
+            let Some(x) = a.args.iter().find(|x| x.name == *arg) else {
+                continue;
+            };
+            let assistant::catalog::Kind::Choice(cs) = &x.kind else {
+                continue;
+            };
+            for ch in cs.iter().filter(|ch| ch.value.is_boolean()) {
+                let key = ch.value.to_string();
+                for cue in lv["values"][&key]["cues"].as_array().into_iter().flatten() {
+                    for w in words(cue.as_str().unwrap()) {
+                        assert!(ch.cues.contains(&w), "{name}.{arg}={key}: cue {w} dropped");
+                        checked += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 20, "only {checked} cues checked");
+}

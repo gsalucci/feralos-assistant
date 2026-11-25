@@ -1707,6 +1707,9 @@ impl<'a> Dialogue<'a> {
                     .as_ref()
                     .and_then(|p| action.args.iter().find(|a| a.name == *p))
                     .filter(|a| a.derived_from.is_none())
+                    // a read the request is the name of runs without an optional value the model asked for
+                    // (any other read, and every change, still asks: an unserved request that got a read stays a question)
+                    .filter(|a| !(action.read_only && !a.required && a.one_of.is_empty() && named))
                     .filter(|a| !a.one_of.iter().any(|m| ev.sent.contains_key(m)))
                     .map(|a| a.one_of.first().unwrap_or(&a.name));
                 if let Some(name) = ask.filter(|n| !ev.fill.contains(n)) {
