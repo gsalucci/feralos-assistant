@@ -530,3 +530,21 @@ fn a_plural_noun_does_not_tell_one_delete_from_delete_all() {
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
 }
+
+/// A password policy is no matter of a system account: the router leaves the request to the
+/// embedding vote and no change of a password stands as the single candidate. The control, a plain
+/// request to change a password, still reaches the form of the password change.
+#[test]
+fn a_password_policy_is_no_request_to_set_a_password() {
+    let says = json!({"action": "set_password"});
+    let ranking = ["set_password", "list_users", "create_user"];
+    let r = first(
+        "change the root password policy to require twelve characters",
+        says.clone(),
+        &ranking,
+    );
+    assert_ne!(r.tag, Tag::FillIn, "{}", r.text);
+    assert_ne!(r.tag, Tag::Confirm, "{}", r.text);
+    let r = first("change my password", says, &ranking);
+    assert_eq!(r.tag, Tag::FillIn, "control: {}", r.text);
+}

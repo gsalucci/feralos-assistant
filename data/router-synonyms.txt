@@ -74,6 +74,7 @@ disks +start: partition partitions mib sector offset
 disks +end: partition partitions mib sector offset
 disks +number: partition partitions
 network +password: wifi wi-fi wireless network ssid hotspot connect
+users -password: password policy, email password, e-mail password, gmail password, bank password, website password, keep my password, store my password, save my password, remember my password
 packages_nix +change: generation generations closure closures profile
 niri +configuration: niri window windows workspace monitor compositor keyboard layout
 users +delete: user users account accounts login

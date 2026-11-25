@@ -2040,6 +2040,15 @@ mod tests {
         assert!(goes_to("change the password of a user named zed", "users"));
         assert!(goes_to("change my password", "users"));
         assert!(goes_to("what is the wifi password", "network"));
+        // a password of something else than a system account is no matter of the users module
+        for other in [
+            "change the root password policy to require twelve characters",
+            "change my gmail password",
+            "forgot my bank password",
+            "where do i keep my passwords",
+        ] {
+            assert!(!goes_to(other, "users"), "{other}");
+        }
         assert!(goes_to("unmount /dev/nvme0n1p3", "disks"));
         assert!(goes_to("edit the niri configuration", "niri"));
         assert!(!goes_to("show the configuration", "niri"));
