@@ -297,7 +297,11 @@ fn other_sense(
                         && raw[i.saturating_sub(2)..(i + 2).min(raw.len())]
                             .iter()
                             .enumerate()
-                            .any(|(j, n)| i.saturating_sub(2) + j != i && !known(n))
+                            // `alice's password`: the owner of a possessive is a person to ask for, not another thing
+                            .any(|(j, n)| {
+                                let at = i.saturating_sub(2) + j;
+                                at != i && raw.get(at + 1).is_none_or(|x| x != "s") && !known(n)
+                            })
                 }),
             }
         })
