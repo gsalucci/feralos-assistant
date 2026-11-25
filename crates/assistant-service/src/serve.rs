@@ -68,6 +68,8 @@ enum FromEngine {
     Notice(Option<String>),
     Turn(Turn),
     Broken(String),
+    /// The engine panicked: the conversation cannot go on.
+    Crashed,
 }
 
 /// What an engine may ask of the front ends in the middle of a message.
@@ -131,7 +133,27 @@ impl Notifier {
 /// Makes the engine of a new conversation, on the conversation's own thread.
 pub type Factory = Arc<dyn Fn(Host) -> Result<Box<dyn Engine>, String> + Send + Sync>;
 
+/// What the service writes to its log about a panic: where, and never what it said. The text of
+/// a panic can hold what a person typed.
+pub fn panic_line(info: &std::panic::PanicHookInfo<'_>) -> String {
+    match info.location() {
+        Some(l) => format!("service: a conversation panicked at {}:{}", l.file(), l.line()),
+        None => "service: a conversation panicked".to_string(),
+    }
+}
+
+/// A panic in an engine ends its conversation with an error to its front ends and takes nothing
+/// else with it: the service would otherwise show the conversation as working for ever, and
+/// never be idle.
 fn engine_thread(factory: Factory, host: Host) {
+    let service = host.clone();
+    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_engine(factory, host)));
+    if ran.is_err() {
+        service.tell(FromEngine::Crashed);
+    }
+}
+
+fn run_engine(factory: Factory, host: Host) {
     let answers = host.answers.clone();
     let service = host.clone();
     let mut engine = match factory(host) {
@@ -681,15 +703,26 @@ impl Service {
             }
             FromEngine::Broken(why) => {
                 eprintln!("service: a conversation could not be started: {why}");
-                let attached = self
-                    .conversations
-                    .remove(&name)
-                    .map(|c| c.attached)
-                    .unwrap_or_default();
-                for client in attached {
-                    self.refuse(client, ErrorCode::Engine, &why, None);
-                }
+                self.end_conversation(&name, &why);
             }
+            FromEngine::Crashed => {
+                // the kind of failure only: the hook of `panic_line` wrote where
+                eprintln!("service: a conversation ended on an internal failure");
+                let why = "The conversation ended on an internal failure. Open it again.";
+                self.end_conversation(&name, why);
+            }
+        }
+    }
+
+    /// Drops a conversation and tells the front ends attached to it why.
+    fn end_conversation(&mut self, name: &str, why: &str) {
+        let attached = self
+            .conversations
+            .remove(name)
+            .map(|c| c.attached)
+            .unwrap_or_default();
+        for client in attached {
+            self.refuse(client, ErrorCode::Engine, why, None);
         }
     }
 

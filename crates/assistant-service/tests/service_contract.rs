@@ -11,7 +11,9 @@ use assistant_proto::{
     write_line, Block, ByeReason, Client, ClientKind, ErrorCode, Event, Input, Request, Screen,
     ServerState, Typed, MAIN,
 };
-use assistant_service::serve::{bind, run, Config, FakeEngine, Handle};
+use assistant_service::serve::{
+    bind, panic_line, run, Config, Engine, FakeEngine, Factory, Handle, Turn,
+};
 use assistant_service::supervise::{Probe, Spec};
 use serde_json::Value;
 
@@ -37,6 +39,10 @@ struct Service {
 /// A service on a socket of its own. The idle time given is ten minutes: no test lasts that long,
 /// and the one that needs the idle stop reports the idle time itself (`Handle::idle_elapsed`).
 fn service(name: &str, servers: Vec<(Spec, Probe)>) -> Service {
+    service_with(name, servers, FakeEngine::factory())
+}
+
+fn service_with(name: &str, servers: Vec<(Spec, Probe)>, factory: Factory) -> Service {
     // A socket path is at most 107 bytes, so not under the build folder, which can be deep: a
     // short folder of this test in the system's temporary folder.
     let folder = std::env::temp_dir().join(format!("fa-{}-{name}", std::process::id()));
@@ -48,7 +54,7 @@ fn service(name: &str, servers: Vec<(Spec, Probe)>) -> Service {
         let config = Config {
             idle: Some(Duration::from_secs(600)),
             servers,
-            factory: FakeEngine::factory(),
+            factory,
         };
         run(bound, config, |handle| started.send(handle).unwrap())
     });
@@ -430,7 +436,7 @@ fn sent_before_status(c: &mut Client) -> Vec<Event> {
 
 #[test]
 fn a_front_end_that_greets_late_gets_the_progress_it_missed() {
-    let (_healthy, gate) = channel();
+    let (healthy, gate) = channel();
     let s = service("late-progress", vec![stand_in_server(gate)]);
     let text = "Starting the language model…".to_string();
     let starting = Event::Progress {
@@ -444,6 +450,9 @@ fn a_front_end_that_greets_late_gets_the_progress_it_missed() {
     assert!(!late.ready);
     let missed = sent_before_status(&mut late);
     assert_eq!(missed, vec![starting]);
+    // the health check answers, so the supervisor is not left inside it when the service stops
+    healthy.send(()).unwrap();
+    until(&mut late, |e| matches!(e, Event::Progress { ready: true, .. }));
     s.handle.stop();
     s.ended.join().unwrap();
 }
@@ -472,4 +481,69 @@ fn a_front_end_that_greets_after_a_server_failed_for_good_is_told_at_once() {
     assert!(missed.iter().any(down), "{missed:?}");
     s.handle.stop();
     s.ended.join().unwrap();
+}
+
+/// An engine that opens fine and panics on the first line, with the line in the panic text.
+struct Panics;
+
+impl Engine for Panics {
+    fn opening(&mut self) -> Turn {
+        Turn {
+            blocks: vec![Block::Assistant {
+                text: "Hello.".into(),
+            }],
+            input: Input::Line,
+        }
+    }
+    fn shown(&self, text: &str) -> String {
+        text.to_string()
+    }
+    fn message(&mut self, text: &str, _now: u64) -> Turn {
+        panic!("could not understand {text}");
+    }
+    fn cancel(&mut self, _now: u64) -> Turn {
+        self.opening()
+    }
+}
+
+#[test]
+fn a_panic_in_an_engine_ends_its_conversation_with_an_error_and_the_log_never_holds_the_text() {
+    // the hook of the service, with its lines sent to the test instead of the error stream
+    let (lines, logged) = channel();
+    let lines = std::sync::Mutex::new(lines);
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = lines.lock().unwrap().send(panic_line(info));
+    }));
+    let factory: Factory = std::sync::Arc::new(|_host| Ok(Box::new(Panics) as Box<dyn Engine>));
+    let s = service_with("panic", Vec::new(), factory);
+    let mut c = connect(&s, ClientKind::Terminal);
+    open(&mut c);
+    let first = settled(&mut c, &mut Vec::new());
+    say(&mut c, first.seq, SECRET);
+    // not left working for ever: the front end is told, and the conversation is gone
+    let failed = until(&mut c, |e| matches!(e, Event::Error { .. }));
+    assert!(
+        matches!(
+            failed,
+            Event::Error {
+                code: ErrorCode::Engine,
+                ..
+            }
+        ),
+        "{failed:?}"
+    );
+    let line = logged.recv().unwrap();
+    assert!(line.contains("panicked at"), "{line}");
+    assert!(!line.contains(SECRET), "{line}");
+    c.send(&Request::Status).unwrap();
+    let Event::Status(status) = until(&mut c, |e| matches!(e, Event::Status(_))) else {
+        unreachable!()
+    };
+    assert_eq!(status.conversations, 0);
+    // the service goes on: the same name opens a new conversation
+    open(&mut c);
+    assert_eq!(settled(&mut c, &mut Vec::new()).seq, 1);
+    s.handle.stop();
+    s.ended.join().unwrap();
+    let _ = std::panic::take_hook();
 }

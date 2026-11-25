@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use assistant_proto::{Client, ClientKind, Event, Request, ServerState};
 
-use crate::serve::{bind, default_socket, run, Config, Factory, FakeEngine};
+use crate::serve::{bind, default_socket, panic_line, run, Config, Factory, FakeEngine};
 use crate::supervise::{
     health_probe, llama_server, shared_args, threads, with_cache_cap, CHAT_ARGS, EMBEDDING_ARGS,
 };
@@ -121,6 +121,8 @@ fn free_port() -> Result<u16, String> {
 }
 
 fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
+    // a panic writes where it happened, never what it said: that can be what a person typed
+    std::panic::set_hook(Box::new(|info| eprintln!("{}", panic_line(info))));
     let o = options(args)?;
     let settings = o.settings.clone()?;
     let idle_seconds = o.idle_seconds.unwrap_or(settings.idle_seconds);
