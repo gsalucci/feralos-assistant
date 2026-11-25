@@ -208,6 +208,10 @@ pub enum Mutant {
     /// value no argument carries), so that the replay differs from the computed counts by the
     /// margin alone; never built by the shipped program.
     MarginOnly,
+    /// The shipped build without the code reading that stands in for the embedding reading when
+    /// the router chose the module (the control for the step, and the way a test makes the
+    /// embedding reading the only one); never built by the shipped program.
+    NoCodeReading,
 }
 
 impl Default for Params {
@@ -1693,10 +1697,27 @@ impl<'a> Dialogue<'a> {
                         .partners(*i)
                         .iter()
                         .all(|&p| self.scorer.settled(cat, *i, p, line, ev_of())));
+            // the router itself chose the module by its score (not the vote, not the easy case):
+            // the code reading that names the action alone stands in for the embedding reading. A
+            // read stands in only for a request that is no command, and the answer holds only the
+            // values the action requires (an optional value is a guess that the embedding reading
+            // used to check by luck)
+            let coded = || {
+                self.params.mutant != Mutant::NoCodeReading
+                    && !emb.is_empty()
+                    && !declined_by_router
+                    && !easy
+                    && (!action.read_only || self.scorer.no_command(cat, line))
+                    && self.scorer.names(cat, m, *i, &req, 1)
+                    && ev_of()
+                        .sent
+                        .keys()
+                        .all(|k| action.args.iter().any(|a| a.name == *k && a.required))
+            };
             let passes = vote_ok
                 && pair_ok
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
-                && embed_ok
+                && (embed_ok || coded())
                 && verb_ok;
             if passes {
                 let mut ev = ev_of().clone();

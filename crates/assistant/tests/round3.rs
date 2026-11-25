@@ -95,6 +95,7 @@ fn rig_with(answer: Value, lists: StaticLists, result: &str) -> Rig {
 
 /// As `rig_with`; the embedding reading puts `first` first, so that another action than the
 /// model's makes the request a choice.
+/// The code reading that names the action alone is off: it would make the request certain.
 fn rig_ranked(answer: Value, lists: StaticLists, result: &str, first: &str) -> Rig {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let calls = Rc::new(RefCell::new(Vec::new()));
@@ -106,7 +107,10 @@ fn rig_ranked(answer: Value, lists: StaticLists, result: &str, first: &str) -> R
         Box::new(Model(answer)),
         Box::new(Socket(calls.clone(), result.to_string())),
         Box::new(Counted(lists, reads.clone())),
-        Params::default(),
+        Params {
+            mutant: Mutant::NoCodeReading,
+            ..Params::default()
+        },
     )
     .unwrap();
     d.set_ranker(Box::new(First(first.to_string())));

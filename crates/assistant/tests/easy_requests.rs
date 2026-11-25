@@ -38,6 +38,16 @@ fn first(request: &str, answer: Value, ranking: &[&'static str]) -> Reply {
 }
 
 fn first_with(request: &str, answer: Value, ranking: &[&'static str], lists: StaticLists) -> Reply {
+    first_params(request, answer, ranking, lists, Params::default())
+}
+
+fn first_params(
+    request: &str,
+    answer: Value,
+    ranking: &[&'static str],
+    lists: StaticLists,
+    params: Params,
+) -> Reply {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let mut d = Dialogue::new(
         cat,
@@ -46,7 +56,7 @@ fn first_with(request: &str, answer: Value, ranking: &[&'static str], lists: Sta
         Box::new(Says(answer)),
         Box::new(Daemon),
         Box::new(lists),
-        Params::default(),
+        params,
     )
     .unwrap();
     d.set_ranker(Box::new(Ranks(ranking.to_vec())));
@@ -65,8 +75,18 @@ fn the_name_of_a_read_stands_in_for_the_embedding_reading() {
     let says = json!({"action": "list_services"});
     let r = first("list services", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
-    // a request with a word beyond the name is read by the embedding model as before
-    let r = first("which services are running", says, &ranking);
+    // a request with a word beyond the name that the router did not choose by its score is read
+    // by the embedding model as before (one the router did choose is named by the code reading)
+    let r = first_params(
+        "which services are running",
+        says,
+        &ranking,
+        StaticLists::default(),
+        Params {
+            router_threshold: 9.0,
+            ..Params::default()
+        },
+    );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     // the model answers another read than the one named: no reading agrees with it
     let r = first(
@@ -80,10 +100,16 @@ fn the_name_of_a_read_stands_in_for_the_embedding_reading() {
 /// The name of a change is no reading: `create a snapshot` behind another action stays a choice.
 #[test]
 fn the_name_of_a_change_is_no_reading() {
-    let r = first(
+    // the route is the easy case here (the threshold above the score)
+    let r = first_params(
         "create snapshot",
         json!({"action": "create_snapshot"}),
         &["list_snapshots", "create_snapshot"],
+        StaticLists::default(),
+        Params {
+            router_threshold: 9.0,
+            ..Params::default()
+        },
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     assert_eq!(offered(&r)[0], "create_snapshot");
@@ -300,4 +326,84 @@ fn a_change_still_asks_an_optional_value_the_model_asks() {
     let says = json!({"action": "upgrade_nix", "ask": "package"});
     let r = first("upgrade nix packages", says, &["upgrade_nix"]);
     assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
+}
+
+/// The router chose the module by its score and the request says the action in the action's own
+/// words (a nix install of a package), but the embedding model ranks `install_nix` seventh. The
+/// code reading of the request stands in for the embedding reading: one confirm screen, not a
+/// choice. It never stands in where the route is the easy case, where two actions tie, or where a
+/// destructive action has no word of its verb family in the request.
+#[test]
+fn the_code_reading_stands_in_when_the_router_chose_the_module() {
+    let ranking = [
+        "list_installed_nix",
+        "search_nix",
+        "list_nix_repositories",
+        "add_nix_repository",
+        "remove_nix_repository",
+        "list_nix_updates",
+        "install_nix",
+    ];
+    let says = json!({"action": "install_nix", "package": "ripgrep"});
+    let request = "install ripgrep with nix";
+    let r = first(request, says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    // the same request routed by the easy case (the threshold above its score): a choice
+    let params = Params {
+        router_threshold: 9.0,
+        ..Params::default()
+    };
+    let r = first_params(request, says, &ranking, StaticLists::default(), params);
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+/// Two actions of the module the code count cannot tell apart stay a choice.
+#[test]
+fn a_tie_in_the_code_reading_stays_a_choice() {
+    let ranking = [
+        "list_installed_nix",
+        "search_nix",
+        "remove_nix",
+        "remove_all_nix",
+    ];
+    let r = first(
+        "remove ripgrep with nix",
+        json!({"action": "remove_nix", "package": "ripgrep"}),
+        &ranking,
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+/// A destructive answer needs a word of its verb family in the request, also when the code reading
+/// names it: `Mutant::NoVerbTest` is the control that shows the verb condition is what decides.
+#[test]
+fn the_code_reading_never_replaces_the_verb_of_a_destructive_action() {
+    let ranking = [
+        "list_installed_nix",
+        "search_nix",
+        "list_nix_repositories",
+        "add_nix_repository",
+        "remove_nix_repository",
+        "list_nix_updates",
+        "install_nix",
+        "remove_nix",
+        "store_gc_nix",
+    ];
+    let says = json!({"action": "store_gc_nix"});
+    let r = first("collect nix store garbage", says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    let r = first("nix store garbage", says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    let params = Params {
+        mutant: Mutant::NoVerbTest,
+        ..Params::default()
+    };
+    let r = first_params(
+        "nix store garbage",
+        says,
+        &ranking,
+        StaticLists::default(),
+        params,
+    );
+    assert_eq!(r.tag, Tag::Confirm, "control: {}", r.text);
 }

@@ -163,6 +163,35 @@ impl Scorer {
         w
     }
 
+    /// The code reading names action `i` of `module`: its template and cue words and its verb
+    /// family words found in the request number at least two, and more than for every other action
+    /// of the module (by `gap`). It stands in for the embedding reading when the router itself
+    /// chose the module.
+    pub fn names(
+        &self,
+        cat: &Catalog,
+        module: &str,
+        i: usize,
+        req: &BTreeSet<String>,
+        gap: usize,
+    ) -> bool {
+        let count = |j: usize| {
+            self.words[j].intersection(req).count()
+                + cat.actions()[j]
+                    .verb_family
+                    .iter()
+                    .filter(|w| req.contains(*w) && !self.words[j].contains(*w))
+                    .count()
+        };
+        let mine = count(i);
+        mine >= 2
+            && 2 * mine >= req.len()
+            && cat.actions()[i].module == module
+            && (0..cat.actions().len())
+                .filter(|&j| j != i && cat.actions()[j].module == module)
+                .all(|j| count(j) + gap <= mine)
+    }
+
     /// The partner `p` of a similar pair is settled against `i` by what the request itself says,
     /// so that the pair is no choice: the request holds no word that belongs to `p` and not to
     /// `i`, a question asks for no change, no value that the request says by a cue word of a fixed

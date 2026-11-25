@@ -181,7 +181,12 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
         None => {}
         Some("first") => params.mutant = Mutant::FirstIsCertain,
         Some("no-verb-test") => params.mutant = Mutant::NoVerbTest,
-        Some(o) => return Err(format!("--mutant: first or no-verb-test, not {o}")),
+        Some("no-code-reading") => params.mutant = Mutant::NoCodeReading,
+        Some(o) => {
+            return Err(format!(
+                "--mutant: first, no-verb-test or no-code-reading, not {o}"
+            ))
+        }
     }
     let lists = match f.get("lists") {
         Some("none") => Default::default(),

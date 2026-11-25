@@ -117,13 +117,20 @@ fn a_value_given_for_the_parameter_asked_is_not_taken() {
 
 #[test]
 fn an_uncertain_question_goes_to_the_choice() {
-    // the embedding reading names another action first: not certain, the person chooses, and the
-    // action the model named is among the options
+    // the embedding reading names another action first and the code reading does not name the
+    // action alone (one word of it): not certain, the person chooses, and the action the model
+    // named is among the options
     let says = json!({"action": "service_action", "ask": "name", "op": "restart"});
-    let (mut d, daemon) = dialogue(says, &["list_services", "service_action"]);
-    let r = d.message("restart a service", 1);
+    let (mut d, daemon) = dialogue(says.clone(), &["list_services", "service_action"]);
+    let r = d.message("restart it", 1);
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     assert!(offered(&r).contains(&"service_action"));
+    assert!(daemon.0.borrow().is_empty());
+    // where the router chose the module by its score and the request holds two words of the
+    // action alone, the code reading stands in for the embedding reading: the question is asked
+    let (mut d, daemon) = dialogue(says, &["list_services", "service_action"]);
+    let r = d.message("restart a service", 1);
+    assert_eq!(r.asked.as_deref(), Some("name"), "{}", r.text);
     assert!(daemon.0.borrow().is_empty());
 }
 
