@@ -19,7 +19,7 @@ use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
     carry_listed, carry_search, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
-    unaccounted, Eval,
+    owned_elsewhere, unaccounted, Eval,
 };
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
@@ -1829,8 +1829,14 @@ impl<'a> Dialogue<'a> {
                             .is_some_and(|v| router::cued_choice(a, v, &words))
                     })
             };
+            let known_word = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
             let passes = vote_ok
                 && pair_ok
+                // a read does not answer a request that orders a change
+                && (self.params.mutant == Mutant::MarginOnly
+                    || !action.read_only
+                    || !(self.scorer.orders_change(cat, *i, line)
+                            || owned_elsewhere(cat, action, line, &known_word)))
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && (embed_ok || coded() || listed())
                 && verb_ok

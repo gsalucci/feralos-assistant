@@ -687,6 +687,36 @@ fn own_words(action: &ActionInfo) -> BTreeSet<String> {
     texts.into_iter().flat_map(plain_words).collect()
 }
 
+/// The request says whose thing it asks for, and names something this system has no word for:
+/// `the users of my github account` asks for an account somewhere else, not for the accounts of
+/// this machine. The marker is `of my` (or `on`, `from`, `at`) followed by a word that is no word of
+/// the action, of any module's label or description line, of any template (`known_word`), of courtesy
+/// or of the stopwords; the
+/// modules know the words that name this system itself (`computer`, `machine`, `system`).
+pub fn owned_elsewhere(
+    cat: &Catalog,
+    action: &ActionInfo,
+    line: &str,
+    known_word: &dyn Fn(&str) -> bool,
+) -> bool {
+    let words = plain_words(line);
+    let mut known = own_words(action);
+    for m in cat.module_labels.keys() {
+        known.extend(plain_words(m));
+        known.extend(cat.module_labels.get(m).map(|l| plain_words(l)).unwrap_or_default());
+        known.extend(plain_words(crate::router::description(m)));
+    }
+    words.windows(3).any(|w| {
+        ["of", "on", "from", "at"].contains(&w[0].as_str())
+            && w[1] == "my"
+            && !known.contains(&w[2])
+            && !known_word(&w[2])
+            && !known_word(crate::choose::singular(&w[2]))
+            && !cat.stopwords.contains(&w[2])
+            && !cat.courtesy_words.contains(&w[2])
+    })
+}
+
 /// The lowercase words of these values: no word of the line that is one of them names
 /// something else.
 fn carried_words(sent: &Args) -> BTreeSet<String> {

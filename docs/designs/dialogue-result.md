@@ -1848,3 +1848,17 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    starting settings file ...` (confirm to choice, word `never`), `Create an account named marta
    for Marta Rossi, without administrator rights.` (fill in to choice, word `without`); the same
    three with both answer files; the easy file did not change.
+5. **A read answers a request that asks for one.** A read is not certain when a clause of the request
+   opens with a verb form of a changing action of the read's module that is no word of the read
+   itself, after courtesy, modals and filler but not after a form of be, have or do
+   (`Scorer::orders_change`, `auxiliary_words`): `delete all users`, `could you delete all users?`.
+   A verb inside a clause stays a state (`list disabled services`). A read is not certain either
+   when the request says whose thing it asks for (`of my`, `on my`, `from my`, `at my`) and the word
+   after is a word nothing in the system knows: no word of the action, of a module line or label or
+   of any template, no stopword (`ground::owned_elsewhere`). The marker is what separates `the
+   users of my github account` (an account somewhere else) from `the disks of my computer`: the
+   modules and templates know the words that name this system itself, and nothing in them names a
+   web service or a program. Measured first screens that changed: `Turn the hex string ... from the
+   audit log into text.` (read to choice, word `turn`, a verb of the module's mode change) with both
+   answer files, and with the untrained model `print three copies of my cv` (fill in to choice,
+   word `print`, then `cv`); no wrong count moved.

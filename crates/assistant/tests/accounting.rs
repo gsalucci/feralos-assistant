@@ -411,3 +411,42 @@ fn the_weak_form_form_keeps_negations_questions_reversals_and_second_objects() {
     check(&wifi, &["do not turn wifi off", "never turn the wifi off"], &["turn the wifi off"]);
 }
 
+
+/// What a request must not be read as, whatever its first screen: a state that acts or asks to
+/// act (`RunRead` for a read).
+fn check_state(case: &Case, requests: &[&str], states: &[&str], wanted: bool) {
+    let lists = lists(case.local);
+    let mut wrong = Vec::new();
+    for r in requests {
+        let s = first(case.module, &case.answer, &case.ranking, &lists, r);
+        if states.contains(&s.as_str()) != wanted {
+            wrong.push(format!("{r}: {s}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+
+/// A read does not answer a request for a change, nor one about an account somewhere else.
+#[test]
+fn a_read_runs_only_for_a_request_that_asks_for_one() {
+    let users = Case {
+        module: "users",
+        answer: json!({"action": "list_users"}),
+        ranking: vec!["list_users"],
+        local: false,
+    };
+    check_state(
+        &users,
+        &[
+            "delete all users",
+            "please delete all users",
+            "could you delete all users?",
+            "list the users of my github account",
+            "list the users of my gmail account",
+        ],
+        &["RunRead"],
+        false,
+    );
+    check_state(&users, &["list the users", "show all users", "which users are there?"], &["RunRead"], true);
+}

@@ -282,6 +282,46 @@ impl Scorer {
         word_of_i || value_of_i || shape_missing() || all_of_it()
     }
 
+    /// The request orders a change of the module of the read `read`: a clause of it opens with a
+    /// verb form of a changing action of that module that is no word of the read itself, after courtesy, modals and filler (`please delete`, `could you delete`, `i want to delete`).
+    /// A read does not answer it (`delete all users` is not `list the users`); a verb inside a
+    /// clause (`list disabled services`) is a state, not an order.
+    pub fn orders_change(&self, cat: &Catalog, read: usize, line: &str) -> bool {
+        let module = &cat.actions()[read].module;
+        let own = self.own(cat, read);
+        let verbs: BTreeSet<&String> = cat
+            .actions()
+            .iter()
+            .filter(|a| &a.module == module && !a.read_only)
+            .flat_map(|a| a.verb_family.iter())
+            .filter(|w| !own.contains(*w))
+            .collect();
+        let mut open = true;
+        for w in line.split(|c: char| !c.is_alphanumeric() && !",;.!?".contains(c) && c != '\'') {
+            let w = w.trim().to_lowercase();
+            let edge = w.trim_end_matches(|c: char| ",;.!?".contains(c));
+            let stops = edge.len() != w.len();
+            let word = edge.trim_start_matches(|c: char| ",;.!?".contains(c));
+            if open && !word.is_empty() {
+                let skip = !cat.auxiliary_words.contains(word)
+                    && (cat.courtesy_words.contains(word)
+                        || cat.filler_words.contains(word)
+                        || cat.modal_words.contains(word)
+                        || word == "to");
+                if !skip {
+                    if verbs.contains(&word.to_string()) {
+                        return true;
+                    }
+                    open = false;
+                }
+            }
+            if stops || ["and", "then", "also", "plus"].contains(&word) {
+                open = true;
+            }
+        }
+        false
+    }
+
     /// A read passes behind a change in the embedding ranking only when the request is no command:
     /// a question, or one that does not open with a verb form of a changing action (one word
     /// before it is allowed: "please add").
