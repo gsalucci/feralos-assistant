@@ -150,7 +150,7 @@ fn the_verb_of_another_action_does_not_certify_a_destructive_action() {
 
 #[test]
 fn a_request_that_orders_the_destructive_action_is_still_confirmed() {
-    let r = "rebuild the initramfs with booster";
+    let r = "run the initramfs rebuild for booster";
     let t = ask(&booster(r), &format!("{r}\nrebuildboot\n"));
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
     assert!(t[0].text.contains("rebuildboot"), "{}", t[0].text);
@@ -172,7 +172,7 @@ fn a_word_of_the_family_certifies_the_action() {
 #[test]
 fn the_rule_holds_under_both_confirmation_policies() {
     let look = "list the files inside the current initramfs image";
-    let order = "rebuild the initramfs with booster";
+    let order = "run the initramfs rebuild for booster";
     for flags in POLICIES {
         let t = ask_with(flags, &booster(look), &format!("{look}\n"));
         assert_eq!(t[0].state, "Choose", "{flags:?}: {}", t[0].text);
@@ -411,7 +411,7 @@ fn a_build_without_the_verb_condition_shows_the_look_only_request_as_certain() {
         assert_eq!(tag_of(Mutant::None, r), Tag::Choose, "{r}");
         assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Choose, "{r}");
     }
-    let order = "rebuild the initramfs with booster";
+    let order = "run the initramfs rebuild for booster";
     assert_eq!(tag_of(Mutant::None, order), Tag::Confirm);
 }
 

@@ -1276,10 +1276,20 @@ fn unaccounted_by_change(
         .filter(|t| t.chars().any(char::is_alphanumeric))
         .collect();
     // a modal is courtesy only when it asks the assistant (`could you`, `can you please`)
+    let modal_words_ok = |p: &String| cat.modal_words.contains(p);
     let modal_ok = |i: usize| {
         cat.modal_words.contains(&toks[i])
             && toks.get(i + 1).is_some_and(|n| n == "you" || n == "please")
     };
+    // a helper verb that opens the request says only that the action is done (`run the
+    // initramfs rebuild`, `do something with the sshd service`); `do you`, `do i` ask
+    let helper_ok = |i: usize| {
+        cat.helper_words.contains(&toks[i])
+            && toks[..i].iter().all(|p| cat.courtesy_words.contains(p) || modal_words_ok(p))
+            && toks.get(i + 1).is_some_and(|n| !cat.pronoun_words.contains(n))
+    };
+    // `something` leaves the choice to the assistant: it is what the candidate asks for
+    let asks_value = carried.iter().any(|c| c.1.is_null());
     let mut out = Vec::new();
     for (i, t) in toks.iter().enumerate() {
         let attached = cat.preposition_words.contains(t)
@@ -1288,7 +1298,13 @@ fn unaccounted_by_change(
                 .find(|n| !cat.courtesy_words.contains(*n))
                 .is_some_and(|n| !cat.preposition_words.contains(n) && token_ok(n));
         let unit = i > 0 && unit_of(&toks[i - 1], t);
-        if !(attached || unit || modal_ok(i) || token_ok(t)) {
+        if !(attached
+            || unit
+            || modal_ok(i)
+            || helper_ok(i)
+            || (asks_value && cat.vague_words.contains(t))
+            || token_ok(t))
+        {
             out.push((i, t.clone()));
         }
     }
@@ -1361,7 +1377,7 @@ fn unaccounted_by_change(
             .iter()
             .all(|p| cat.courtesy_words.contains(p) || cat.modal_words.contains(p));
         let asks = (cat.modal_words.contains(t) && !modal_ok(i))
-            || (opens && cat.question_words.contains(t));
+            || (opens && cat.question_words.contains(t) && !helper_ok(i));
         if asks && !said(t) && !out.contains(t) {
             out.push(t.clone());
         }

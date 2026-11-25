@@ -226,6 +226,15 @@ pub struct Catalog {
     /// Words that ask or offer (`can`, `could`, `should`): courtesy only directly before `you` or
     /// `please` (`could you restart nginx`); any other use asks a question or states a condition.
     pub modal_words: BTreeSet<String>,
+    /// Verbs that only say that an action is done (`run`, `do`, `perform`): at the start of a
+    /// request, before anything but a pronoun, they carry no meaning of their own (`run the
+    /// initramfs rebuild`); `do you`, `do i` ask.
+    pub helper_words: BTreeSet<String>,
+    /// Subject pronouns (`i`, `you`, `it`): after a helper verb they make a question.
+    pub pronoun_words: BTreeSet<String>,
+    /// Words that leave the choice to the assistant (`something`, `anything`): accounted for when the
+    /// candidate asks for the value.
+    pub vague_words: BTreeSet<String>,
     /// Forms of be, have and do (`has`, `did`): a clause that opens with one states or asks, it
     /// does not order (`i have forgotten which tools`).
     pub auxiliary_words: BTreeSet<String>,
@@ -311,6 +320,12 @@ struct LangFile {
     courtesy_words: Vec<String>,
     #[serde(default)]
     modal_words: Vec<String>,
+    #[serde(default)]
+    helper_words: Vec<String>,
+    #[serde(default)]
+    pronoun_words: Vec<String>,
+    #[serde(default)]
+    vague_words: Vec<String>,
     #[serde(default)]
     auxiliary_words: Vec<String>,
     #[serde(default)]
@@ -747,6 +762,9 @@ impl Catalog {
             question_words: lang.question_words.iter().map(|w| w.to_lowercase()).collect(),
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
+            helper_words: lang.helper_words.iter().map(|w| w.to_lowercase()).collect(),
+            pronoun_words: lang.pronoun_words.iter().map(|w| w.to_lowercase()).collect(),
+            vague_words: lang.vague_words.iter().map(|w| w.to_lowercase()).collect(),
             auxiliary_words: lang.auxiliary_words.iter().map(|w| w.to_lowercase()).collect(),
             negation_words: lang.negation_words.iter().map(|w| w.to_lowercase()).collect(),
             reversal_words: lang.reversal_words.iter().map(|w| w.to_lowercase()).collect(),

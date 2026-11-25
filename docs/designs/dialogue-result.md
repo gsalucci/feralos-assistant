@@ -1872,3 +1872,14 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    `trainset::modules_asked`; a bare module name such as `snapshots`, which the scores alone
    decline, is placed by the easy case as it is in the product
    (`the_generator_routes_as_the_dialogue_does`).
+8. **Test wordings changed earlier only to pass.** Decided on the merits. `run the initramfs rebuild
+   for booster` and `do something with the sshd service` are fully understood: `run`, `do`,
+   `perform` and `execute` (`helper_words`) say only that the action is done when they open the
+   request and no subject pronoun follows (`do you`, `do i` ask), and `something` or `anything`
+   (`vague_words`) leaves the choice to the assistant, which is what a candidate that asks for the
+   value does. Both original wordings are back in `destructive_verb.rs` and `control_words.rs`.
+   `stored network profile` stays out of `chat.rs` and `destructive_verb.rs`: `stored` and `profile`
+   are words nothing accounts for, and a destructive action stays a choice then; the test says why.
+   Measured against the state before this change: three first screens came back (`run the initramfs
+   rebuild for booster`, `do something with the auditd service`, `do something about the clamd
+   service, it is acting up`), the same as at `0f53d87`.

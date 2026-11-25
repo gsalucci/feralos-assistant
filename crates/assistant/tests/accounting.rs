@@ -450,3 +450,14 @@ fn a_read_runs_only_for_a_request_that_asks_for_one() {
     );
     check_state(&users, &["list the users", "show all users", "which users are there?"], &["RunRead"], true);
 }
+
+/// A helper verb that opens the request says only that the action is done; `do you`, `do i` ask.
+#[test]
+fn a_helper_verb_says_nothing_but_a_question_with_it_asks() {
+    let restart = Case { ranking: vec!["service_action"], ..restart() };
+    check(
+        &restart,
+        &["do you restart nginx", "do i restart nginx", "run nginx and do restart sshd"],
+        &["run restart nginx", "please do restart nginx"],
+    );
+}
