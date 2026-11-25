@@ -359,7 +359,9 @@ fn the_end_of_the_connection_after_a_stop_means_the_service_is_stopped() {
         !std::path::Path::new(&format!("/proc/{pid}")).exists(),
         "the model server outlives the connection"
     );
-    assert!(bind(&s.socket).is_ok(), "the lock outlives the connection");
+    // (the lock is let go then too; `assistant stop` then `start` in crates/assistant/tests/launch.rs
+    // checks it, in a process of its own: here another test of this process may be starting a
+    // child, which holds a copy of the lock until it runs its program)
     s.ended.join().unwrap();
 }
 

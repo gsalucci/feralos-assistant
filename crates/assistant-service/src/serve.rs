@@ -712,14 +712,15 @@ impl Service {
         let everyone: Vec<u64> = self.clients.keys().copied().collect();
         self.send_all(everyone.clone(), &Event::Bye { reason });
         // Everything is let go before the front ends are, so the end of a connection means the
-        // service is stopped: no socket file, no lock (a new service can start at once), no
-        // conversation, and the servers stopped and waited for.
+        // service is stopped: no conversation, the servers stopped and waited for, no socket file,
+        // no lock (a new service can start at once). The lock goes last: a server started again
+        // in between would be a child that holds it until it runs its program.
+        self.conversations.clear();
+        self.servers.iter_mut().for_each(|s| s.supervised.stop());
         if let Some(socket) = self.socket.take() {
             let _ = std::fs::remove_file(socket);
         }
         drop(self.lock.take());
-        self.conversations.clear();
-        self.servers.iter_mut().for_each(|s| s.supervised.stop());
         everyone.into_iter().for_each(|c| self.gone(c));
         reason
     }
