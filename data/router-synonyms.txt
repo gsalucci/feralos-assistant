@@ -7,7 +7,7 @@
 # 2026-11-24, later (docs/designs/routed-strategy.md, "Everyday wordings"): words a tester typed on a real machine and their
 # siblings. A word written twice counts more: only for the few words that are the everyday name of what a
 # module with a long text does (`ip`, `internet`, `online` and `wireless` for the network).
-system: version status task tasks progress finished ursine hostname reboot poweroff shutdown shutdown timezone timezone rename restart power power shut shut shut computer computer computer machine machine machine
+system: info information build version status task tasks progress finished ursine hostname reboot poweroff shutdown shutdown timezone timezone rename restart power power shut shut shut computer computer computer machine machine machine
 config: settings preferences option configuration setup
 packages_nix: program software application install uninstall remove upgrade package nixpkgs update updates outdated newer installed inventory delete erase purge add get rid
 packages_apk: program software application install uninstall remove upgrade package alpine update updates outdated newer installed inventory delete erase purge add get rid
@@ -34,6 +34,8 @@ capabilities: feature features
 firewall -zone: time zone
 system +zone: time timezone
 system +time: zone timezone
+system +info: ursine daemon version protocol
+system +build: ursine daemon version protocol info information
 system +name: computer machine host hostname
 system -name: bluetooth name, user name, login name, full name, printer name, display name
 system -computer: bluetooth name
@@ -58,9 +60,21 @@ apparmor +switch: apparmor profile profiles mode enforce complain
 apparmor -back: back up
 packages_nix -back: back up
 apparmor +any: apparmor profile profiles
+booster +build: initrd initramfs boot image kernel ramdisk
+booster +fix: initrd initramfs boot image kernel
+booster +apk: initrd initramfs boot image kernel
+config +apk: ursine daemon setting settings automatic automatically auto
+packages_apk +preview: install package packages apk alpine upgrade
+packages_flatpak +preview: install package packages flatpak app upgrade remove
+snapshots +point: restore rollback snapshot backup checkpoint recovery
+disks +start: partition partitions mib sector offset
+disks +end: partition partitions mib sector offset
+disks +number: partition partitions
 # Words that ask to see something and name nothing: the easy case of the router reads a request without
 # them (`list users` is `users`). `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
 ~asking: list get see display view tell give which
+# A phrase that means one word: `~phrase up to date: update` scores `is my system up to date` as `update`.
+~phrase up to date: update
 # The shape of an identifier says which module owns it: the word after the colon is added to the request when one of its
 # words has the shape (a `~shape` line, the shapes are recognised in crates/assistant/src/router.rs). A shape that
 # belongs to a member of a group (data/router-groups.txt) scores only when no other member is named by a word.

@@ -330,9 +330,34 @@ fn query(request: &str) -> Vec<String> {
             .collect::<Vec<_>>()
             .join(" "),
     );
+    rewrite_phrases(&mut words);
     let extra = shape_terms(request, &words);
     words.extend(extra);
     words
+}
+
+/// `~phrase up to date: update` lines of the data file: a phrase of the request that means one
+/// word (`is it up to date` asks about updates) is replaced by that word, as terms.
+fn rewrite_phrases(words: &mut Vec<String>) {
+    for (phrase, with) in SYNONYMS
+        .lines()
+        .filter_map(|l| l.strip_prefix("~phrase "))
+        .filter_map(|l| l.split_once(": "))
+    {
+        let (phrase, with) = (terms(phrase), terms(with));
+        if phrase.is_empty() {
+            continue;
+        }
+        let mut i = 0;
+        while i + phrase.len() <= words.len() {
+            if words[i..i + phrase.len()] == phrase[..] {
+                words.splice(i..i + phrase.len(), with.iter().cloned());
+                i += with.len();
+            } else {
+                i += 1;
+            }
+        }
+    }
 }
 
 /// Does `word` (as `raw_words` gives it, leading slashes cut) have the shape called `shape`?
@@ -1378,5 +1403,36 @@ mod tests {
             easy_route("add ncdu to this system"),
             Route::AskModule(_)
         ));
+    }
+
+    /// A word that a short module holds only by a parameter name or an action sentence counts for
+    /// it only in that sense: `build` is the initial ramdisk of Booster when `initramfs` is there,
+    /// `start` and `number` are disk words when a partition is.
+    #[test]
+    fn incidental_words_count_only_in_their_own_sense() {
+        let top = |request: &str| {
+            let tools = crate::catalog::builtin_tools();
+            let descs = super::descriptions(STEP1, &tools);
+            rank(&tools, &descs, request, Text::Full)[0].0.clone()
+        };
+        assert_eq!(top("rebuild the initramfs"), "booster");
+        assert_eq!(top("fix the initramfs image"), "booster");
+        assert_eq!(top("create a partition starting at 1 MiB"), "disks");
+        assert_eq!(top("restore point"), "snapshots");
+        assert_eq!(top("ursine build info"), "system");
+        assert!(score("build the new package", "booster") < score("rebuild the initramfs", "booster"));
+        assert!(score("preview the upgrade of the packages", "disks") < 4.5);
+    }
+
+    /// `up to date` asks about updates, whatever the spelling.
+    #[test]
+    fn up_to_date_is_an_update_question() {
+        for r in ["is my system up to date", "is my system up-to-date"] {
+            assert!(score(r, "packages_apk") > score("is my system", "packages_apk"), "{r}");
+        }
+        assert_eq!(
+            score("is my system up to date", "packages_nix"),
+            score("is my system update", "packages_nix")
+        );
     }
 }

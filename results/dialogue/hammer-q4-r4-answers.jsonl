@@ -1123,3 +1123,7 @@
 {"module":"packages_flatpak","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
 {"module":"packages_apk","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
 {"module":"packages_flatpak","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"packages_nix","request":"htop has a bug I read about being fixed in the new build, so refresh that one tool from nix and leave the rest untouched.","answer":"{\"action\": \"upgrade_regex_nix\", \"pattern\": \"htop\"}"}
+{"module":"capabilities","request":"The graphics stack needs fixing: bring everything named mesa-something (pattern ^mesa) to the newest build, not just a preview.","answer":"{\"action\": \"refresh\"}"}
+{"module":"theming","request":"Update openssh to the latest build available.","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"system","request":"ursine build info","answer":"{\"action\": \"status\"}"}

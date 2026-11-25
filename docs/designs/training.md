@@ -704,6 +704,24 @@ action upgrade_apk: "=update the system"
 unserved apparmor: "+copy the profile {path} to my home folder"
 ```
 
+**Frames that gave an example until the words of short modules counted only in their own sense (13).** Words that a short module holds only by a parameter name or an action sentence (`build`, `start`, `end`, `number`, `point`, `preview`) count for it only in that sense now, and the daemon status has the words `info` and `build`; the scores of every module shift a little, the router answers some wordings differently, the values the generator draws shift with it, and 13 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+
+```text
+action add_apk_repository: "=apk repo {url} add"
+action apparmor_autodep: "=run autodep on {path}"
+action apparmor_check: "=check the profile {path} for errors"
+action apparmor_cleanprof: "+tidy the rules in {name} in place"
+action delete_user: "=deluser {name}"
+action generations_nix: "=list generations"
+action get_niri_config: "=show niri config"
+action get_scanner_config: "=scanner configuration"
+action list_flatpak_remotes: "=repos"
+action remove_firewall_port: "=drop {port} from {zone}"
+action search_apk: "=look for a {query}"
+action search_nix: "=look for a {query}"
+action set_timezone: "+put this computer on {zone} time"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card
