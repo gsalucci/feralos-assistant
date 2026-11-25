@@ -39,6 +39,10 @@
     "you",
     "your"
   ],
+  "object_words": {
+    "booster_regenerate": ["initramfs"],
+    "reload_firewall": ["firewalld"]
+  },
   "verb_families": {
     "remove_nix_repository": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","forget","forgets","forgetting","forgot","forgotten","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids"],
     "remove_nix": ["delete","deleted","deletes","deleting","discard","discarded","discarding","discards","drop","dropped","dropping","erase","erased","erases","erasing","purge","purged","purges","purging","remove","removed","removes","removing","rid","ridding","rids","uninstall","uninstalled","uninstalling","uninstalls"],

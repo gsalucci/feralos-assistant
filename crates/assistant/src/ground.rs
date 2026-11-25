@@ -1143,6 +1143,7 @@ fn unaccounted_by_change(
     let is_carried = |x: &ArgInfo| carried.iter().find(|c| c.0 == x.name).map(|c| c.1);
     let mut own: BTreeSet<String> = low_words(&action.sentence).into_iter().collect();
     own.extend(action.verb_family.iter().cloned());
+    own.extend(action.object_words.iter().cloned());
     // the words of a choice or an argument the candidate does not carry
     let mut foreign: BTreeSet<String> = BTreeSet::new();
     for x in &action.args {
@@ -1181,12 +1182,24 @@ fn unaccounted_by_change(
             }
         }
     }
-    let module: BTreeSet<String> = low_words(&action.module.replace('_', " "))
-        .into_iter()
+    let module_name = low_words(&action.module.replace('_', " "));
+    let module_full: BTreeSet<String> = module_name
+        .iter()
+        .cloned()
         .chain(cat.module_labels.get(&action.module).map(|l| low_words(l)).unwrap_or_default())
         .chain(low_words(crate::router::description(&action.module)))
         .filter(|w| !foreign.contains(w))
         .collect();
+    // the description line and the label name the objects of the module's other actions
+    // (`daemon`, `job`, `ports`): they account for a word only when a carried value states the
+    // object of a change that destroys nothing, never for a destructive action or for one that
+    // carries no object (a flag is none): `power off the daemon` is no power off of the computer
+    let states_object = carried.iter().any(|c| !matches!(c.1, Value::Null | Value::Bool(_)));
+    let module: BTreeSet<String> = if action.destructive || !states_object {
+        module_name.into_iter().filter(|w| !foreign.contains(w)).collect()
+    } else {
+        module_full.clone()
+    };
     let mut texts = Vec::new();
     carried.iter().for_each(|c| value_texts(c.1, &mut texts));
     let by_value = |t: &str| texts.iter().any(|c| c.to_lowercase() == t || !spans(c, t).is_empty());
@@ -1251,7 +1264,7 @@ fn unaccounted_by_change(
                 && one != t.as_str()
                 && t.chars().all(char::is_alphabetic)
                 && !own.contains(t.as_str())
-                && (own.contains(one) || module.contains(one) || (module.contains(t.as_str()) && known(one)))
+                && (own.contains(one) || module_full.contains(one) || (module_full.contains(t.as_str()) && known(one)))
         })
         .cloned()
         .collect();

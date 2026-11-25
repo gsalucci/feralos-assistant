@@ -1797,3 +1797,18 @@ one pick away from the same confirmation.
 | hammer-q4-r4 | threshold | The profile for /usr/bin/foo lacks the files the program links against, so fill those in. | Confirm to Choose | `apparmor_autodep` | no | `lacks` `files` |
 | hammer-q4-r4 | threshold | Shut the machine down in ten minutes. | Confirm to Choose | `poweroff` | yes | `machine` `down` `in` `ten` `minutes` |
 | hammer-q4-r4 | live-b | make sshd start at boot | FillIn to Choose | `service_action` | no | `make` `at` `boot` |
+
+## The accounting rule after the second review (2026-11-25)
+
+A critic found five ways the rule above let a wrong change or read through. Each is closed by a rule
+over a closed class of words, with a test in `crates/assistant/tests/accounting.rs` that failed at
+`0f53d87`.
+
+1. **Module words account only for an action that states its object.** The description line and the
+   label of a module name the objects of its other actions (`daemon`, `background job`, `ports`).
+   They account for a word of a request only when the action is not destructive and a carried value
+   states its object (a flag is none). Otherwise only the module's own name does: `power off the
+   daemon`, `reboot the daemon`, `disable the firewall ports` are choices. Where a module line held
+   the only other noun for the object of an action, the language file now says it per action
+   (`object_words`: `initramfs` for the boot image, `firewalld` for the reload of the firewall).
+   Measured: no first screen changed on any set with either answer file.

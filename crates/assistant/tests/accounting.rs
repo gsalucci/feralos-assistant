@@ -269,3 +269,43 @@ fn a_destructive_action_says_exactly_what_it_carries() {
         &["delete partition 1 on /dev/sda"],
     );
 }
+
+fn system(action: &str, ranking: &[&'static str]) -> Case {
+    Case {
+        module: "system",
+        answer: json!({ "action": action }),
+        ranking: ranking.to_vec(),
+        local: false,
+    }
+}
+
+fn firewall_off(ranking: &[&'static str]) -> Case {
+    Case {
+        module: "firewall",
+        answer: json!({"action": "set_firewall_enabled", "enabled": false}),
+        ranking: ranking.to_vec(),
+        local: false,
+    }
+}
+
+/// The words of the module's description line (`daemon`, `background job`, `ports`) name other
+/// actions of the module, not the object of an action that carries none.
+#[test]
+fn module_words_do_not_account_for_an_action_that_carries_no_object() {
+    check(
+        &system("poweroff", &["status"]),
+        &["power off the daemon", "power off the background job"],
+        &["power off the computer"],
+    );
+    check(
+        &system("reboot", &["reboot"]),
+        &["reboot the daemon", "reboot the background job"],
+        &["reboot the computer"],
+    );
+    check(
+        &firewall_off(&["set_firewall_enabled"]),
+        &["disable the firewall ports", "disable the firewall services"],
+        &["disable the firewall"],
+    );
+}
+

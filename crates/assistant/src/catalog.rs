@@ -204,6 +204,9 @@ pub struct ActionInfo {
     /// file) exactly as written: the data rule `verb_families` holds them to lowercase letters, one
     /// word each. The certainty rule of a destructive action reads them.
     pub verb_family: BTreeSet<String>,
+    /// Other nouns for the object of the action (`object_words` of the language file): `initramfs`
+    /// for the boot image. The accounting rule counts them as words of the action.
+    pub object_words: BTreeSet<String>,
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
     pub confirm_word: Option<String>,
@@ -305,6 +308,8 @@ struct LangFile {
     series_words: Vec<String>,
     #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    object_words: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     modules: BTreeMap<String, String>,
     #[serde(default)]
@@ -583,7 +588,7 @@ impl Catalog {
         let lang: LangFile =
             serde_json::from_str(language).map_err(|e| vec![format!("language file: {e}")])?;
         let mut errors = Vec::new();
-        for name in lang.verb_families.keys() {
+        for name in lang.verb_families.keys().chain(lang.object_words.keys()) {
             if !tools.iter().any(|t| &t.action == name) {
                 errors.push(format!(
                     "verb_families: {name} is no action of the tool list"
@@ -688,6 +693,11 @@ impl Catalog {
                     .verb_families
                     .get(&t.action)
                     .map(|f| f.iter().cloned().collect())
+                    .unwrap_or_default(),
+                object_words: lang
+                    .object_words
+                    .get(&t.action)
+                    .map(|f| f.iter().map(|w| w.to_lowercase()).collect())
                     .unwrap_or_default(),
                 confirm_target: s.and_then(|s| s.confirm_target.clone()),
                 confirm_word: l.and_then(|l| l.confirm_word.clone()),
