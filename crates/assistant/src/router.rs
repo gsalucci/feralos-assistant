@@ -523,8 +523,8 @@ fn shape_terms(
                     || (!g.iter().any(|m| owner(m) && m.words.iter().any(|w| words.contains(w)))
                         && elsewhere(&rest, words, &modules)))
         }) || (shape == "device-address"
-            // the name of a network interface says the address is not Bluetooth, as a word does
-            && raw_words(request).any(|w| has_shape("interface", w)));
+            // the name of a network interface, or the word `mac`, says the address is not Bluetooth, as a word does
+            && raw_words(request).any(|w| has_shape("interface", w) || w.eq_ignore_ascii_case("mac")));
         if !other_named {
             out.extend(terms(term));
         }
