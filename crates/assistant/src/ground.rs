@@ -1234,6 +1234,11 @@ fn unaccounted_by_change(
         })
         .filter(|t| t.chars().any(char::is_alphanumeric))
         .collect();
+    // a modal is courtesy only when it asks the assistant (`could you`, `can you please`)
+    let modal_ok = |i: usize| {
+        cat.modal_words.contains(&toks[i])
+            && toks.get(i + 1).is_some_and(|n| n == "you" || n == "please")
+    };
     let mut out = Vec::new();
     for (i, t) in toks.iter().enumerate() {
         let attached = cat.preposition_words.contains(t)
@@ -1242,7 +1247,7 @@ fn unaccounted_by_change(
                 .find(|n| !cat.courtesy_words.contains(*n))
                 .is_some_and(|n| !cat.preposition_words.contains(n) && token_ok(n));
         let unit = i > 0 && number(&toks[i - 1]) && cat.unit_words.contains(t);
-        if !(attached || unit || token_ok(t)) {
+        if !(attached || unit || modal_ok(i) || token_ok(t)) {
             out.push((i, t.clone()));
         }
     }
@@ -1303,7 +1308,26 @@ fn unaccounted_by_change(
                 .collect()
         }
     };
+    // what changes the meaning of a request is more than the candidate carries in the weak form
+    // too: a modal that asks nothing of the assistant (`should the time zone be`), a question word
+    // that opens the request and a question mark
     let mut out = out;
+    let said = |t: &String| own.contains(t.as_str()) || by_value(t);
+    for (i, t) in toks.iter().enumerate() {
+        // a question word asks only where it opens the request (`is bluetooth on`, `what time
+        // zone am i in`); inside one it is a relative clause (`the printer that is chosen`)
+        let opens = toks[..i]
+            .iter()
+            .all(|p| cat.courtesy_words.contains(p) || cat.modal_words.contains(p));
+        let asks = (cat.modal_words.contains(t) && !modal_ok(i))
+            || (opens && cat.question_words.contains(t));
+        if asks && !said(t) && !out.contains(t) {
+            out.push(t.clone());
+        }
+    }
+    if line.contains('?') && !(0..toks.len()).any(modal_ok) {
+        out.push("?".to_string());
+    }
     for t in plural {
         if !out.contains(&t) {
             out.push(t);

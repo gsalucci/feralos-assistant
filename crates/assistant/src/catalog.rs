@@ -223,6 +223,9 @@ pub struct Catalog {
     /// Words of courtesy, articles and the pronouns of a request (`please`, `could`, `you`, `the`,
     /// `my`): the closed set the accounting rule of a change lets through (`ground::unaccounted`).
     pub courtesy_words: BTreeSet<String>,
+    /// Words that ask or offer (`can`, `could`, `should`): courtesy only directly before `you` or
+    /// `please` (`could you restart nginx`); any other use asks a question or states a condition.
+    pub modal_words: BTreeSet<String>,
     /// Prepositions (`with`, `on`, `to`): the accounting rule lets one through when it attaches a
     /// word the candidate accounts for (`on /dev/sda`, `with nix`).
     pub preposition_words: BTreeSet<String>,
@@ -296,6 +299,8 @@ struct LangFile {
     question_words: Vec<String>,
     #[serde(default)]
     courtesy_words: Vec<String>,
+    #[serde(default)]
+    modal_words: Vec<String>,
     #[serde(default)]
     preposition_words: Vec<String>,
     #[serde(default)]
@@ -725,6 +730,7 @@ impl Catalog {
             all_words: lang.all_words.iter().map(|w| w.to_lowercase()).collect(),
             question_words: lang.question_words.iter().map(|w| w.to_lowercase()).collect(),
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
+            modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
             unit_words: lang.unit_words.iter().map(|w| w.to_lowercase()).collect(),
             preposition_words: lang
                 .preposition_words

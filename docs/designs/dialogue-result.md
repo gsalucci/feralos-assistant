@@ -1812,3 +1812,15 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    the only other noun for the object of an action, the language file now says it per action
    (`object_words`: `initramfs` for the boot image, `firewalld` for the reload of the firewall).
    Measured: no first screen changed on any set with either answer file.
+2. **A question is no change.** `could`, `can` and `would` left the courtesy list. A modal (`modal_words`
+   of the language file: can, could, would, will, should, may, might, shall) is courtesy only directly
+   before `you` or `please` (`could you restart nginx`); any other use of one, a question word that
+   opens the request (`is`, `what`, `do`) and a question mark anywhere in a request with no such
+   `could you` make a change not certain, in the weak form too: `could the computer reboot?`,
+   `can partition 1 on /dev/sda delete my data?`. Measured first screens that changed (careful
+   person, every change confirmed; no count of resolved or wrong moved): `do not show the niri hotkey
+   overlay at startup` and `do something about the clamd service, it is acting up` (fill in to
+   choice, word `do`), `Tapping the laptop pad should count as a click ...` and `plotter should
+   become the system default printer` (word `should`), and, with the untrained model, `is bluetooth
+   on?` and `what time zone am I in` (a question that had been read as a change: fill in to choice,
+   words `is`, `what` and the question mark).

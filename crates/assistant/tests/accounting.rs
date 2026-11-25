@@ -309,3 +309,33 @@ fn module_words_do_not_account_for_an_action_that_carries_no_object() {
     );
 }
 
+
+fn partition_delete() -> Case {
+    Case {
+        module: "disks",
+        answer: json!({"action": "partition_delete", "device": "/dev/sda", "number": 1}),
+        ranking: vec!["partition_delete"],
+        local: false,
+    }
+}
+
+/// A modal counts as courtesy only before `you` or `please`; a question stays a question.
+#[test]
+fn a_modal_question_is_no_change() {
+    check(
+        &system("reboot", &["status"]),
+        &["could the computer reboot?", "would the computer reboot", "can the computer reboot"],
+        &["could you reboot the computer?", "can you please reboot the computer", "please reboot the computer"],
+    );
+    check(
+        &firewall_off(&["set_firewall_enabled"]),
+        &["could the firewall disable my services?"],
+        &["could you disable the firewall?"],
+    );
+    check(
+        &partition_delete(),
+        &["can partition 1 on /dev/sda delete my data?"],
+        &["delete partition 1 on /dev/sda"],
+    );
+}
+
