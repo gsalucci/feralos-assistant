@@ -513,6 +513,7 @@ fn the_gate_is_not_consulted_when_the_router_asks_which_module_or_declines() {
         evalrun::router::AskRule::Group {
             ratio: 0.7,
             floor: 1.0,
+            members: 0.65,
         },
         5.0,
     );

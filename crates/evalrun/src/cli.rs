@@ -59,7 +59,7 @@ evalrun gates fit <run> | pairs <a> <b> | steps <oracle> <base> | order <base> <
 const ROUTED_THRESHOLD: f64 = 4.5;
 const ROUTED_GATES: &str = "span,optional";
 /// The rule that asks which module is meant (the value fitted in docs/designs/routed-strategy.md).
-const ROUTED_ASK: &str = "group:0.7:1.0";
+const ROUTED_ASK: &str = "group:0.7:1.0:0.65";
 
 /// Both prompt files of `--data-dir`; `--step2-prompt <file>` replaces step two's text.
 fn load_prompts(data: &Path, step2: Option<&str>) -> Result<Prompts, String> {

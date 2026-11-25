@@ -593,14 +593,18 @@ pub enum AskRule {
     /// The modules scoring at least `ratio` times the best score all belong to one group of
     /// `data/router-groups.txt`, there are two or more of them, the best score is at least `floor`
     /// and the request has no cue of any member: ask among the whole group.
-    Group { ratio: f64, floor: f64 },
+    Group {
+        ratio: f64,
+        floor: f64,
+        members: f64,
+    },
     /// Whatever the modules: two or three modules scoring at least `ratio` times the best score
     /// (best score at least `floor`): ask among them.
     Numeric { ratio: f64, floor: f64 },
 }
 
 impl AskRule {
-    /// `off`, `group:<ratio>:<floor>` or `numeric:<ratio>:<floor>`.
+    /// `off`, `group:<ratio>:<floor>[:<member ratio>]` or `numeric:<ratio>:<floor>`.
     pub fn parse(spec: &str) -> Result<AskRule, String> {
         let mut it = spec.split(':');
         let kind = it.next().unwrap_or("");
@@ -613,8 +617,12 @@ impl AskRule {
                 .ok_or_else(|| format!("--router-ask {kind}:<ratio>:<floor> needs a {what}"))
         };
         let (ratio, floor) = (number("ratio")?, number("floor")?);
+        let members = match it.next() {
+            Some(v) => v.parse::<f64>().map_err(|_| format!("--router-ask group member ratio is a number, not {v}"))?,
+            None => ratio,
+        };
         match kind {
-            "group" => Ok(AskRule::Group { ratio, floor }),
+            "group" => Ok(AskRule::Group { ratio, floor, members }),
             "numeric" => Ok(AskRule::Numeric { ratio, floor }),
             other => Err(format!(
                 "--router-ask takes off, group or numeric, not {other}"
@@ -626,7 +634,7 @@ impl AskRule {
     pub fn name(&self) -> String {
         match self {
             AskRule::Off => "off".into(),
-            AskRule::Group { ratio, floor } => format!("group({ratio},{floor})"),
+            AskRule::Group { ratio, floor, members } => format!("group({ratio},{floor},{members})"),
             AskRule::Numeric { ratio, floor } => format!("numeric({ratio},{floor})"),
         }
     }
@@ -662,23 +670,26 @@ pub fn ask_set(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Option
                 close
             })
         }
-        AskRule::Group { ratio, floor } => {
-            let close = near(ratio);
-            if best < floor || close.len() < 2 {
-                return None;
-            }
-            let group = groups().into_iter().find(|g| {
-                close
-                    .iter()
-                    .all(|m| g.iter().any(|member| member.module == *m))
-            })?;
+        AskRule::Group { floor, members, .. } => {
             let request_terms = terms(request);
-            if group.iter().any(|m| has_cue(m, request, &request_terms)) {
-                return None;
-            }
-            let mut all: Vec<String> = group.into_iter().map(|m| m.module).collect();
-            all.sort();
-            Some(all)
+            groups().into_iter().find_map(|group| {
+                let score = |m: &str| ranked.iter().find(|r| r.0 == m).map_or(0.0, |r| r.1);
+                let g = group.iter().map(|m| score(&m.module)).fold(0.0, f64::max);
+                // a module outside the group above its best member keeps the request
+                if g < floor || best > g {
+                    return None;
+                }
+                let near = group
+                    .iter()
+                    .filter(|m| score(&m.module) >= members * g)
+                    .count();
+                if near < 2 || group.iter().any(|m| has_cue(m, request, &request_terms)) {
+                    return None;
+                }
+                let mut all: Vec<String> = group.into_iter().map(|m| m.module).collect();
+                all.sort();
+                Some(all)
+            })
         }
     }
 }
@@ -688,7 +699,7 @@ pub fn ask_set(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Option
 /// cue tells the alternatives apart, so the scores do not have to. `None` when no member or more
 /// than one has a cue, and under any rule but [`AskRule::Group`].
 pub fn cued_member(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Option<String> {
-    let AskRule::Group { ratio, floor } = rule else {
+    let AskRule::Group { ratio, floor, .. } = rule else {
         return None;
     };
     let best = ranked.first()?.1;
@@ -875,6 +886,7 @@ mod tests {
     const RULE: AskRule = AskRule::Group {
         ratio: 0.7,
         floor: 1.0,
+        members: 0.65,
     };
 
     fn ranked(scores: &[(&str, f64)]) -> Vec<(String, f64)> {
@@ -941,6 +953,40 @@ mod tests {
         // under the floor of the rule nothing is picked
         let low = ranked(&[("packages_apk", 0.9), ("packages_flatpak", 0.8)]);
         assert_eq!(cued_member(RULE, &low, request), None);
+    }
+
+    /// Package managers score 7.4, 5.0 and 3.9 and the request names none: the question goes to
+    /// the whole group, where the 0.7 ratio of the best member alone left the first one routed.
+    /// A module outside the group above the best member keeps the request; a manager's cue never asks.
+    #[test]
+    fn the_group_is_asked_by_its_own_scores() {
+        let spread = ranked(&[
+            ("packages_apk", 7.4),
+            ("packages_flatpak", 5.0),
+            ("packages_nix", 3.9),
+            ("disks", 6.0),
+        ]);
+        assert_eq!(
+            decide(&spread, "list the packages that are behind", 4.5, RULE),
+            Route::AskModule(vec![
+                "packages_apk".into(),
+                "packages_flatpak".into(),
+                "packages_nix".into()
+            ])
+        );
+        let above = ranked(&[
+            ("disks", 8.0),
+            ("packages_apk", 7.4),
+            ("packages_flatpak", 5.0),
+        ]);
+        assert_eq!(
+            decide(&above, "list the packages that are behind", 4.5, RULE),
+            Route::Module("disks".into(), 8.0)
+        );
+        assert_eq!(
+            decide(&spread, "list the apk packages that are behind", 4.5, RULE),
+            Route::Module("packages_apk".into(), 7.4)
+        );
     }
 
     fn route(request: &str) -> Route {
@@ -1316,7 +1362,6 @@ mod tests {
             "show me when each user last logged in",
             // the module named is not the best one
             "print the users",
-            "add ncdu to this system",
             // no module named: one module word and a name stay with the scores
             "stop cupsd",
             "change my password",
@@ -1328,5 +1373,10 @@ mod tests {
                 "{request}"
             );
         }
+        // no manager named: the question goes to the package managers
+        assert!(matches!(
+            easy_route("add ncdu to this system"),
+            Route::AskModule(_)
+        ));
     }
 }

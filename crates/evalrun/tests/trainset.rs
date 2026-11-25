@@ -410,12 +410,27 @@ fn round_three_has_every_kind_for_every_read_action() {
         );
     }
     assert!(frames >= 600, "{frames} frames of round three");
-    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it
+    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it. Which
+    // fragment the seed leaves bare depends on its draws (a typo, the router's answers), so any
+    // one-word fragment of the file will do.
+    let book: Value = serde_json::from_str(
+        &std::fs::read_to_string("../../data/training/round3-fragments.json").unwrap(),
+    )
+    .unwrap();
+    let words: BTreeSet<String> = book["actions"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|l| l.as_array().unwrap())
+        .filter_map(|w| w.as_str()?.strip_prefix('='))
+        .filter(|w| !w.contains(' ') && !w.contains('{'))
+        .map(str::to_lowercase)
+        .collect();
     let bare = set()
         .into_iter()
-        .filter(|e| e.raw.to_lowercase().trim_end_matches(['?', '.']) == "disks")
+        .filter(|e| words.contains(e.raw.to_lowercase().trim_end_matches(['?', '.'])))
         .count();
-    assert!(bare >= 1, "the fragment \"disks\" is in the set as typed");
+    assert!(bare >= 1, "a one-word fragment is in the set as typed");
 }
 
 fn wordings(list: &Value) -> Vec<&Value> {

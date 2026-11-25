@@ -661,7 +661,7 @@ pub fn router_ask_fit(
     let text = router_text(text)?;
     let t: f64 = threshold.parse().map_err(|_| "threshold is a number")?;
     let make = |ratio: f64, floor: f64| match family {
-        "group" => Ok(AskRule::Group { ratio, floor }),
+        "group" => Ok(AskRule::Group { ratio, floor, members: ratio }),
         "numeric" => Ok(AskRule::Numeric { ratio, floor }),
         other => Err(format!("rule family is group or numeric, not {other}")),
     };

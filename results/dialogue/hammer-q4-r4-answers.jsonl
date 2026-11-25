@@ -1115,3 +1115,11 @@
 {"module":"packages_nix","request":"nix: retain 5 newest states, apply","answer":"{\"action\": \"prune_generations_nix\", \"keep\": 5, \"dry_run\": false}"}
 {"module":"packages_apk","request":"Before I commit disk space to libreoffice I want to see what apk would pull along, without touching anything.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
 {"module":"packages_apk","request":"point apk at one more mirror","answer":"{\"action\": \"add_apk_repository\", \"url\": \"http://new-mirror.com\", \"tag\": \"new_mirror\"}"}
+{"module":"packages_nix","request":"add ncdu to this system","answer":"{\"action\": \"install_nix\", \"package\": \"ncdu\"}"}
+{"module":"packages_apk","request":"add ncdu to this system","answer":"{\"action\": \"install_apk\", \"package\": \"ncdu\"}"}
+{"module":"packages_flatpak","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"list_apk_updates\", \"ask\": \"refresh\"}"}
+{"module":"packages_flatpak","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_apk","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}

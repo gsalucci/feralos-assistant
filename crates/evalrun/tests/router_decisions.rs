@@ -17,7 +17,7 @@ fn decisions() -> String {
     let cases =
         parse_cases(&std::fs::read_to_string(root().join("data/cases/dev.jsonl")).expect("dev"))
             .expect("cases");
-    let rule = AskRule::parse("group:0.7:1.0").expect("rule");
+    let rule = AskRule::parse("group:0.7:1.0:0.65").expect("rule");
     let mut out = String::new();
     for c in &cases {
         let ranked = router::rank(&tools, &descs, &c.request, Text::Full);

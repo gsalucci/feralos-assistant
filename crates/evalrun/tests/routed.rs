@@ -291,7 +291,7 @@ fn the_command_line_records_the_settings() {
     );
     assert_eq!(
         a.header.strategy,
-        "routed[text=full,threshold=4.5,gates=span+optional,ask=group(0.7,1)]"
+        "routed[text=full,threshold=4.5,gates=span+optional,ask=group(0.7,1,0.65)]"
     );
     assert!(
         b.header.strategy.contains(",step2="),
@@ -324,7 +324,7 @@ fn the_command_line_records_the_settings() {
             .unwrap()
             .header
             .strategy,
-        "routed[text=names,threshold=2.5,gates=off,ask=group(0.7,1)]"
+        "routed[text=names,threshold=2.5,gates=off,ask=group(0.7,1,0.65)]"
     );
 }
 

@@ -217,6 +217,7 @@ impl Default for Params {
             ask: AskRule::Group {
                 ratio: 0.7,
                 floor: 1.0,
+                members: 0.65,
             },
             text: Text::Full,
             margin: 1,

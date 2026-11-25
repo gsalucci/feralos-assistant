@@ -684,6 +684,26 @@ unserved apparmor: "+run {binary} under the profile {path} with aa-exec"
 unserved firewall: "+open {port} only for the address 192.168.1.10"
 ```
 
+**Frames that gave an example until the package managers were asked among by their own scores (15).** The question about a package manager now goes to the whole group when the members score close to its best member (member ratio 0.65), so the router answers some wordings differently, the values the generator draws shift with it, and 15 frames that gave an example before give none at seed 1 while 20 others now give one: 157 of the 5,091 frames of round four give no example. The causes are those above (the router sends it nowhere, the overlap guards cut every line, or every line equals an earlier one).
+
+```text
+action apparmor_profile_set: "+change the rules in {path}"
+action apparmor_profile_set: "=put {content} in {path}"
+action apparmor_profile_set: "=write {path}"
+action apparmor_profile_set: "{content} goes into {path}"
+action apparmor_set_mode: {"t":"+set {path} to enforce, no need to reload anything else","plus":{"mode":"enforce"}}
+action apparmor_set_mode: {"t":"+turn the disabled profile {path} back on, enable mode","plus":{"mode":"enable"}}
+action connect_wifi: "=get on {ssid}"
+action generations_nix: "=what nix generations do i have[?|]"
+action list_nix_updates: "=available updates"
+action search_apk: "=search {query}"
+action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
+action set_password: "=change pw of user {name}"
+action set_password: "=chnage the password of {name}"
+action upgrade_apk: "=update the system"
+unserved apparmor: "+copy the profile {path} to my home folder"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

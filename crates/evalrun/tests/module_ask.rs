@@ -236,6 +236,7 @@ fn ranked(request: &str) -> Vec<(String, f64)> {
 const GROUP: AskRule = AskRule::Group {
     ratio: 0.7,
     floor: 1.0,
+    members: 0.65,
 };
 
 fn route(request: &str, rule: AskRule) -> Route {
@@ -316,16 +317,18 @@ fn a_request_that_fits_no_group_is_not_asked() {
 
 #[test]
 fn the_floor_and_the_ratio_bound_the_rule() {
-    // "uninstall htop": 1.37, 1.20, 1.13. A floor above the best score, or a ratio above the
+    // "uninstall htop": 1.37, 1.20, 1.13. A floor above the best score, or a member ratio above the
     // runner-up's share (0.88), gives no ask.
     for rule in [
         AskRule::Group {
             ratio: 0.7,
             floor: 1.5,
+            members: 0.65,
         },
         AskRule::Group {
             ratio: 0.95,
             floor: 1.0,
+            members: 0.95,
         },
     ] {
         assert!(
@@ -355,11 +358,11 @@ fn the_numeric_rule_asks_among_whatever_is_close() {
 
 #[test]
 fn rule_specs_round_trip() {
-    for spec in ["off", "group:0.7:1.0", "numeric:0.8:0.5"] {
+    for spec in ["off", "group:0.7:1.0:0.65", "numeric:0.8:0.5"] {
         let rule = AskRule::parse(spec).expect(spec);
         assert!(!rule.name().is_empty());
     }
-    assert_eq!(AskRule::parse("group:0.7:1.0"), Ok(GROUP));
+    assert_eq!(AskRule::parse("group:0.7:1.0:0.65"), Ok(GROUP));
     for bad in [
         "",
         "group",

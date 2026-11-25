@@ -350,7 +350,7 @@ ask-module-packages-609	ask:packages_apk+packages_flatpak+packages_nix	packages_
 ask-module-packages-610	ask:packages_apk+packages_flatpak+packages_nix	packages_flatpak=1.298251 packages_nix=1.263930 packages_apk=1.225915
 ask-module-packages-611	ask:packages_apk+packages_flatpak+packages_nix	packages_apk=3.246949 packages_nix=2.825752 packages_flatpak=1.889434
 ask-module-packages-612	decline	packages_flatpak=1.800821 system=0.000000 config=0.000000
-ask-module-packages-613	decline	packages_flatpak=3.660685 printers=3.196073 packages_nix=2.563617
+ask-module-packages-613	ask:packages_apk+packages_flatpak+packages_nix	packages_flatpak=3.660685 printers=3.196073 packages_nix=2.563617
 ask-module-packages-614	ask:packages_apk+packages_flatpak+packages_nix	packages_apk=3.513338 packages_flatpak=3.398292 packages_nix=2.825752
 ask-module-packages-615	ask:packages_apk+packages_flatpak+packages_nix	packages_flatpak=2.936245 packages_apk=2.628592 packages_nix=2.250765
 ask-module-packages-616	decline	logs=3.624528 apparmor=3.183297 users=2.038295
