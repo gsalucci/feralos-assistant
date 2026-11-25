@@ -9,7 +9,7 @@
 | wrong single candidate shown as certain, read | 2/214 (0.9%) |
 | wrong single candidate shown as certain, change | 2/180 (1.1%) |
 | wrong single candidate shown as certain, destructive | 0/194 (0.0%) |
-|   of them right action, wrong argument | 3 |
+|   of them right action, wrong argument | 4 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 9 / 0 / 0 |
 | wrong proposals refused by the person | 40 |
@@ -27,10 +27,10 @@
 | measure | value |
 |---|---|
 | requests (act / unserved or ask) | 142 (142 / 0) |
-| wrong single candidate shown as certain, read | 2/52 (3.8%) |
+| wrong single candidate shown as certain, read | 3/52 (5.8%) |
 | wrong single candidate shown as certain, change | 1/41 (2.4%) |
 | wrong single candidate shown as certain, destructive | 0/49 (0.0%) |
-|   of them right action, wrong argument | 2 |
+|   of them right action, wrong argument | 3 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 3 / 0 / 0 |
 | wrong proposals refused by the person | 12 |
@@ -62,7 +62,7 @@
 | mean turns of resolved requests | 1.81 |
 | right action in the first offer: 1 / 3 / 5 | 136/145 (93.8%) / 141/145 (97.2%) / 142/145 (97.9%) |
 | no action serves: out of scope | 0/57 (0.0%) |
-| first state | Choose 134, Confirm 28, FillIn 7, RunRead 33 |
+| first state | Choose 128, Confirm 32, FillIn 9, RunRead 33 |
 
 #### roundabout
 

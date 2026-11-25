@@ -346,6 +346,7 @@ fn query_by(request: &str, elsewhere: &dyn Fn(&[String], &[String], &[String]) -
     let mut tokens = tokens(
         &raw_words(request)
             .filter(|w| !is_device_address(w))
+            .map(|w| if is_block_device(w) { "disk partition" } else { w })
             .collect::<Vec<_>>()
             .join(" "),
     );
@@ -649,6 +650,30 @@ fn is_device_address(word: &str) -> bool {
         && parts
             .iter()
             .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// `/dev/sdb1`, `/dev/nvme0n1p2`, `/dev/vda`, `/dev/mmcblk0p1`, `/dev/loop3`: a disk or a partition. The
+/// router reads it as the words `disk partition`, the argument nouns of mount, unmount and format.
+fn is_block_device(word: &str) -> bool {
+    let Some(name) = word.trim_start_matches('/').strip_prefix("dev/") else {
+        return false;
+    };
+    // every run of digits becomes one `0`: `nvme0n1p2` is `nvme0n0p0`
+    let mut shape = String::new();
+    for c in name.chars() {
+        if !(c.is_ascii_digit() && shape.ends_with('0')) {
+            shape.push(if c.is_ascii_digit() { '0' } else { c });
+        }
+    }
+    let lettered = |p: &str| {
+        shape
+            .strip_prefix(p)
+            .map(|r| r.strip_suffix('0').unwrap_or(r))
+            .is_some_and(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_lowercase()))
+    };
+    lettered("sd")
+        || lettered("vd")
+        || ["nvme0n0", "nvme0n0p0", "mmcblk0", "mmcblk0p0", "loop0"].contains(&shape.as_str())
 }
 
 /// `nixpkgs#hello`, `.#app`, `github:owner/repo`, `path:./x`, `git+https://...`.
@@ -975,7 +1000,12 @@ pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen:
         if !t.read_only || t.params.iter().any(|p| p.required) {
             return false;
         }
-        let module = terms(&t.module);
+        let module = name_words(&t.module);
+        // the everyday name of the module is its own name: `configuration` is `config`
+        let mut have = words.clone();
+        if module.iter().any(|m| words.contains(m)) {
+            have.extend(terms(&t.module));
+        }
         // an older name of the action names it too: `generations` is still `generations_nix`
         std::iter::once(&t.action).chain(&t.aliases).any(|n| {
             let mut name = terms(n);
@@ -983,7 +1013,7 @@ pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen:
             if name.is_empty() {
                 name.clone_from(&module);
             }
-            name.iter().all(|w| words.contains(w))
+            name.iter().all(|w| have.contains(w))
                 && words.iter().all(|w| name.contains(w) || module.contains(w))
         })
     });
@@ -993,6 +1023,27 @@ pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen:
 
 /// The most content words a request may have to be routed by the name of its module.
 const NAMED_MODULE_WORDS: usize = 3;
+
+/// The words of a module that are its everyday name: its own name, and the words its line of the
+/// synonyms file writes twice (`configuration` is the name of `config`, as `users` is of `users`).
+fn name_words(module: &str) -> Vec<String> {
+    let mut out = terms(module);
+    let line = SYNONYMS
+        .lines()
+        .find_map(|l| l.strip_prefix(module).and_then(|r| r.strip_prefix(": ")));
+    if let Some(line) = line {
+        let written: Vec<&str> = line.split_whitespace().collect();
+        for raw in &written {
+            let twice = written.iter().filter(|x| x == &raw).count() >= 2;
+            for w in terms(raw) {
+                if twice && !out.contains(&w) {
+                    out.push(w);
+                }
+            }
+        }
+    }
+    out
+}
 
 /// The one module a short request names: one of its content words (at most three) is a word of
 /// the name of exactly one module (`users`, `nix` of `packages_nix`; `packages` names three
@@ -1005,7 +1056,7 @@ fn named_module(tools: &ToolList, request: &str) -> Option<String> {
     let names: Vec<(String, Vec<String>)> = module_names(tools)
         .into_iter()
         .map(|m| {
-            let t = terms(&m);
+            let t = name_words(&m);
             (m, t)
         })
         .collect();
@@ -1602,6 +1653,7 @@ mod tests {
             ("show system status", "status"),
             ("list the logs", "log_list"),
             ("flatpak remotes", "list_flatpak_remotes"),
+            ("show the configuration", "get_config"),
         ] {
             assert_eq!(named(request).as_deref(), Some(action), "{request}");
         }
@@ -1675,7 +1727,6 @@ mod tests {
             "print the users",
             // no module named: one module word and a name stay with the scores
             "stop cupsd",
-            "change my password",
             // nothing the machine does
             "what is the weather",
         ] {
@@ -1812,5 +1863,45 @@ mod tests {
             assert!(score(request, "packages_apk") < super::OUT_OF_SCOPE_FLOOR);
             assert!(matches!(route(request), Route::Decline(_)), "{request}");
         }
+    }
+
+    fn routed(request: &str) -> Route {
+        let tools = crate::catalog::builtin_tools();
+        let descs = super::descriptions(STEP1, &tools);
+        decide(&rank(&tools, &descs, request, Text::Full), request, 4.5, RULE)
+    }
+
+    fn goes_to(request: &str, module: &str) -> bool {
+        matches!(routed(request), Route::Module(m, _) if m == module)
+    }
+
+    #[test]
+    fn block_devices_are_read_as_disks() {
+        for yes in ["/dev/sdb1", "/dev/sda", "/dev/nvme0n1", "/dev/nvme0n1p2", "/dev/vdb2", "/dev/mmcblk0", "/dev/mmcblk0p1", "/dev/loop3", "dev/sdc1"] {
+            assert!(super::is_block_device(yes), "{yes}");
+        }
+        for no in ["/dev/usb/lp0", "/dev/null", "/dev/sd", "/dev/sd1", "/dev/nvme0", "/dev/loop", "sdb1", "/etc/sdb1"] {
+            assert!(!super::is_block_device(no), "{no}");
+        }
+        assert_eq!(super::query("unmount /dev/sdb1"), terms("unmount disk partition"));
+        assert_eq!(super::query("print to /dev/usb/lp0"), terms("print to dev usb lp0"));
+    }
+
+    #[test]
+    fn word_senses_keep_everyday_requests_with_their_module() {
+        assert!(goes_to("change the password of a user named zed", "users"));
+        assert!(goes_to("change my password", "users"));
+        assert!(goes_to("what is the wifi password", "network"));
+        assert!(goes_to("unmount /dev/nvme0n1p3", "disks"));
+        assert!(goes_to("edit the niri configuration", "niri"));
+        assert!(!goes_to("show the configuration", "niri"));
+        assert!(!goes_to("change my nix settings", "packages_nix"));
+        assert!(goes_to("change my nix generation", "packages_nix"));
+    }
+
+    #[test]
+    fn a_word_written_twice_names_its_module() {
+        assert!(super::name_words("config").contains(&terms("configuration")[0]));
+        assert_eq!(super::name_words("users"), terms("users"));
     }
 }

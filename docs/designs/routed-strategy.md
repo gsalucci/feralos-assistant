@@ -784,3 +784,12 @@ Training diagnosis, requests the router misroutes (class "the router sent it to 
 The untrained model on threshold ends in the form 14 times; the earlier figure of 12 was not printed for all groups and may not be comparable.
 
 Answers recorded in this work: for each model the requests that now reach modules whose answer was missing, the last one the capabilities module. All sets replay with no missing answer.
+## Everyday names and block devices, 2026-11-25 (branch `fa-eng-easy`)
+
+Four changes so plain requests clear the threshold without the embedding vote:
+
+- Sense lines of `data/router-synonyms.txt`, each justified by the catalogue: the only network password is the Wi-Fi password (`network +password`), only `diff_closures_nix` says change (`packages_nix +change`), `niri +configuration`, and `delete` and `remove` count for the users module only beside a user word (`users +delete`, `users +remove`, the words also on the users line). The config line writes `configuration` twice.
+- A block device (`/dev/sdb1`, `/dev/nvme0n1p2`, `/dev/vda`, `/dev/mmcblk0p1`, `/dev/loop3`) is read as the words `disk partition`, the argument nouns of mount, unmount and format (`is_block_device` in `router.rs`). `/dev/usb/lp0` is not one.
+- A word written twice on a module's synonym line is a name word of that module for `named_read` and `named_module` (`name_words`): `show the configuration` is `get_config`.
+
+Measured with the round four answers, careful person, every change confirmed: easy no form 127 to 128 of 131, direct first screens 116 to 119, threshold wrong certain reads 1 to 0, dev unchanged. Two out of scope requests of the development set now reach a module before the model is asked (a password cracking request reaches users, a file system check of a named partition reaches disks); both still end out of scope in the replay and nothing wrong is certain.
