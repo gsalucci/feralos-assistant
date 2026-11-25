@@ -487,3 +487,21 @@ fn the_plan_names_the_exclusion_list() {
         );
     }
 }
+
+/// A destructive action whose pair is settled by the request (a value the partners do not take)
+/// still needs a word of its verb family: without one the request stays a choice.
+#[test]
+fn a_settled_destructive_pair_member_without_a_verb_stays_a_choice() {
+    let answer = |r: &str| {
+        format!(
+            "{}\n",
+            serde_json::json!({"module": "printers", "request": r, "answer": {"action": "cancel_printer_jobs"}})
+        )
+    };
+    let r = "all print jobs";
+    let t = ask(&answer(r), &format!("{r}\n"));
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    let r = "cancel the queued print jobs";
+    let t = ask(&answer(r), &format!("{r}\ncancelprinterjobs\n"));
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+}

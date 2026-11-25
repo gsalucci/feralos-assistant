@@ -1,5 +1,7 @@
 {
   "language": "en",
+  "all_words": ["all", "every", "everything", "each", "whole"],
+  "question_words": ["is", "are", "am", "was", "were", "does", "do", "did", "which", "what", "how", "whether"],
   "stopwords": [
     "a",
     "an",

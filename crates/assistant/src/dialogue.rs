@@ -1658,7 +1658,9 @@ impl<'a> Dialogue<'a> {
                 && emb.get(1) == Some(i)
                 && emb.first().is_some_and(|&e| {
                     let first = &cat.actions()[e];
-                    !first.read_only && first.module == action.module
+                    !first.read_only
+                        && first.module == action.module
+                        && self.scorer.no_command(cat, line)
                 });
             let embed_ok =
                 emb.iter().take(self.params.embed_top).any(|e| e == i) || after_change || named;
@@ -1671,6 +1673,11 @@ impl<'a> Dialogue<'a> {
             // them. Two reads pass it: the read the request is the name of, and a read whose
             // partners all change something when the embedding model ranks that read first (the
             // model and the embedding model both chose "show it" over "change it")
+            // the lists are read for the grounding only when a rule below needs it
+            let o0 = opt_of(*i);
+            let ev0 = std::cell::OnceCell::new();
+            let ev_of =
+                || ev0.get_or_init(|| evaluate(cat, action, &o0.proposed, shown, &self.lists));
             let pair_ok = !self.scorer.in_pair(*i)
                 || named
                 || (action.read_only
@@ -1679,15 +1686,21 @@ impl<'a> Dialogue<'a> {
                         .scorer
                         .partners(*i)
                         .iter()
-                        .all(|&p| !cat.actions()[p].read_only));
+                        .all(|&p| !cat.actions()[p].read_only))
+                || (emb.first() == Some(i)
+                    && self
+                        .scorer
+                        .partners(*i)
+                        .iter()
+                        .all(|&p| self.scorer.settled(cat, *i, p, line, ev_of())));
             let passes = vote_ok
                 && pair_ok
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && embed_ok
                 && verb_ok;
             if passes {
-                let o = opt_of(*i);
-                let mut ev = evaluate(cat, action, &o.proposed, shown, &self.lists);
+                let mut ev = ev_of().clone();
+                let o = o0.clone();
                 // the value the model asks for is asked even when the action could run without it
                 // (an optional one); a group of which one is named is asked by its first member
                 let ask = asked

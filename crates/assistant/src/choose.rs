@@ -3,14 +3,19 @@
 
 use std::collections::BTreeSet;
 
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, Kind, Valid};
+use crate::ground::Eval;
+use crate::shape;
 use crate::similar::{action_words, similar_pairs};
+use crate::text::stated_values;
 
 /// The longest "choose" list (the contract: five candidate actions).
 pub const LIST_LEN: usize = 5;
 
 pub struct Scorer {
     words: Vec<BTreeSet<String>>,
+    /// Every verb form any changing action has in its verb family.
+    verbs: BTreeSet<String>,
     partners: Vec<Vec<usize>>,
 }
 
@@ -28,7 +33,17 @@ impl Scorer {
         for p in &mut partners {
             p.sort_unstable();
         }
-        Scorer { words, partners }
+        let verbs = cat
+            .actions()
+            .iter()
+            .filter(|a| !a.read_only)
+            .flat_map(|a| a.verb_family.iter().cloned())
+            .collect();
+        Scorer {
+            words,
+            verbs,
+            partners,
+        }
     }
 
     /// The distinct lowercase words of a request, minus the stopwords of the data file.
@@ -121,4 +136,116 @@ pub fn build_list(
     }
     list.truncate(LIST_LEN);
     list
+}
+
+fn lower_words(s: &str) -> BTreeSet<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// A question: it ends with a question mark or opens with a word of the closed list of the language
+/// file (`is`, `which`, `how`).
+fn asks(cat: &Catalog, line: &str) -> bool {
+    line.trim_end().ends_with('?')
+        || line
+            .split(|c: char| !c.is_alphanumeric())
+            .find(|w| !w.is_empty())
+            .is_some_and(|w| cat.question_words.contains(&w.to_lowercase()))
+}
+
+impl Scorer {
+    /// The words of the action: template and cue words with its verb family.
+    fn own(&self, cat: &Catalog, i: usize) -> BTreeSet<String> {
+        let mut w = self.words[i].clone();
+        w.extend(cat.actions()[i].verb_family.iter().cloned());
+        w
+    }
+
+    /// The partner `p` of a similar pair is settled against `i` by what the request itself says,
+    /// so that the pair is no choice: the request holds no word that belongs to `p` and not to
+    /// `i`, a question asks for no change, no value that the request says by a cue word of a fixed
+    /// choice was left out of the answer, and one sign tells `i` from `p`: a word of `i` that `p`
+    /// lacks while every word of the request is accounted for (a), a value of an argument `p` has
+    /// not (b), no value of the shape `p` requires (c), or "all" where `i` needs nothing more and
+    /// `p` needs a value (e).
+    pub fn settled(&self, cat: &Catalog, i: usize, p: usize, line: &str, ev: &Eval) -> bool {
+        let (a, b) = (&cat.actions()[i], &cat.actions()[p]);
+        if !a.read_only && asks(cat, line) {
+            return false;
+        }
+        let raw = lower_words(line);
+        let (wi, wp) = (self.own(cat, i), self.own(cat, p));
+        if wp.difference(&wi).any(|w| raw.contains(w)) {
+            return false;
+        }
+        let dropped = a.args.iter().any(|x| {
+            x.derived_from.is_none()
+                && !ev.sent.contains_key(&x.name)
+                && matches!(&x.kind, Kind::Choice(cs)
+                    if cs.iter().flat_map(|c| &c.cues).any(|w| raw.contains(w)))
+        });
+        if dropped {
+            return false;
+        }
+        let lacks = |name: &str| !a.args.iter().any(|x| x.name == name);
+        // the weakest sign: a qualifier the answer dropped ("my account only", "without") must not
+        // slip through, so every word of the request has to be accounted for
+        let accounted = || {
+            let said: BTreeSet<String> = ev
+                .sent
+                .values()
+                .flat_map(|v| lower_words(&v.to_string()))
+                .collect();
+            let cues: BTreeSet<&String> = a
+                .args
+                .iter()
+                .filter_map(|x| match &x.kind {
+                    Kind::Choice(cs) => Some(cs),
+                    _ => None,
+                })
+                .flatten()
+                .flat_map(|c| &c.cues)
+                .collect();
+            raw.iter().all(|w| {
+                cat.stopwords.contains(w) || wi.contains(w) || said.contains(w) || cues.contains(w)
+            })
+        };
+        let word_of_i = wi.difference(&wp).any(|w| raw.contains(w)) && accounted();
+        let value_of_i = ev.sent.keys().any(|k| !b.args.iter().any(|x| x.name == *k));
+        let shape_missing = || {
+            let said = stated_values(line);
+            b.args.iter().any(|x| {
+                x.required
+                    && x.derived_from.is_none()
+                    && lacks(&x.name)
+                    && matches!(&x.valid, Some(Valid::Shape(s))
+                        if !said.iter().any(|v| shape::ok(s, v)))
+            })
+        };
+        let all_of_it = || {
+            raw.iter().any(|w| cat.all_words.contains(w))
+                && !ev
+                    .fill
+                    .iter()
+                    .any(|n| a.args.iter().any(|x| x.name == *n && x.required))
+                && b.args
+                    .iter()
+                    .any(|x| x.required && x.derived_from.is_none() && lacks(&x.name))
+        };
+        word_of_i || value_of_i || shape_missing() || all_of_it()
+    }
+
+    /// A read passes behind a change in the embedding ranking only when the request is no command:
+    /// a question, or one that does not open with a verb form of a changing action (one word
+    /// before it is allowed: "please add").
+    pub fn no_command(&self, cat: &Catalog, line: &str) -> bool {
+        asks(cat, line)
+            || !line
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .take(2)
+                .any(|w| self.verbs.contains(&w.to_lowercase()))
+    }
 }

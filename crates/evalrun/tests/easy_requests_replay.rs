@@ -40,13 +40,13 @@ fn direct(v: &serde_json::Value) -> i64 {
 }
 
 /// Trained model: 94 of the 131 easy requests opened with their answer before the rules of
-/// 2026-11-24, 114 do now (105 reads run, 6 confirmations, 3 questions; the sixth since a device path scores for the disks), and no candidate shown as
-/// certain is wrong, so each of the 114 is the action the request means.
+/// 2026-11-24, 113 did after them and 116 do now that a similar pair is settled by what the request says (105 reads run, 7 confirmations, 4 questions), and no candidate shown as
+/// certain is wrong, so each of the 113 is the action the request means.
 #[test]
 fn the_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft3");
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 114, "{v}");
+    assert_eq!(direct(&v), 116, "{v}");
     assert_eq!(v["states"]["RunRead"], 105, "{v}");
     for k in [
         "wrong_read",
@@ -70,6 +70,45 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     assert!(direct(&v) - wrong >= 106, "{v}");
     assert!(wrong <= 1, "{v}");
     for k in [
+        "wrong_change",
+        "wrong_destructive",
+        "unserved_certain_read",
+        "unserved_certain_change",
+    ] {
+        assert_eq!(n(&v, k), 0, "{k}: {v}");
+    }
+}
+
+/// Round four, trained model, after a similar pair is settled by what the request itself says
+/// (2026-11-25): 116 of the 131 open with their answer (105 reads run, 8 confirmations, 3
+/// questions; 113 before), and nothing shown as certain is wrong.
+#[test]
+fn round_four_easy_requests_open_with_their_answer() {
+    let v = sim("hammer-ft4");
+    assert_eq!(n(&v, "requests"), 131);
+    assert_eq!(direct(&v), 116, "{v}");
+    assert_eq!(v["states"]["RunRead"], 105, "{v}");
+    for k in [
+        "wrong_read",
+        "wrong_change",
+        "wrong_destructive",
+        "unserved_certain_read",
+        "unserved_certain_change",
+    ] {
+        assert_eq!(n(&v, k), 0, "{k}: {v}");
+    }
+}
+
+/// Round four, untrained model: 108 open with their answer (96 reads, 7 confirmations, 5
+/// questions; 107 before). The wrong read of `add user maria` is gone: a read does not pass
+/// behind a change of its module for an order.
+#[test]
+fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
+    let v = sim("hammer-q4-r4");
+    assert_eq!(n(&v, "requests"), 131);
+    assert_eq!(direct(&v), 108, "{v}");
+    for k in [
+        "wrong_read",
         "wrong_change",
         "wrong_destructive",
         "unserved_certain_read",

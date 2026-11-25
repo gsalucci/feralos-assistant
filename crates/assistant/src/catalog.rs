@@ -213,6 +213,10 @@ pub struct ActionInfo {
 pub struct Catalog {
     pub language: String,
     pub stopwords: BTreeSet<String>,
+    /// Words that say a request means every one (`all`, `every`): a closed list of the language file.
+    pub all_words: BTreeSet<String>,
+    /// Words that open a question (`is`, `which`): a closed list of the language file.
+    pub question_words: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
     /// Every sentence and word of the screens that is not an action's own.
     pub ui: BTreeMap<String, String>,
@@ -269,6 +273,10 @@ struct LangFile {
     language: String,
     #[serde(default)]
     stopwords: Vec<String>,
+    #[serde(default)]
+    all_words: Vec<String>,
+    #[serde(default)]
+    question_words: Vec<String>,
     #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
@@ -676,6 +684,12 @@ impl Catalog {
         let mut cat = Catalog {
             language: lang.language,
             stopwords,
+            all_words: lang.all_words.iter().map(|w| w.to_lowercase()).collect(),
+            question_words: lang
+                .question_words
+                .iter()
+                .map(|w| w.to_lowercase())
+                .collect(),
             module_labels: lang.modules,
             ui: lang.ui,
             actions,

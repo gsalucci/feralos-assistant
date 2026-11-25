@@ -34,6 +34,10 @@ impl Ursine for Daemon {
 /// The first screen for `request` when the model answers `answer` and the embedding ranking is
 /// `ranking`.
 fn first(request: &str, answer: Value, ranking: &[&'static str]) -> Reply {
+    first_with(request, answer, ranking, StaticLists::default())
+}
+
+fn first_with(request: &str, answer: Value, ranking: &[&'static str], lists: StaticLists) -> Reply {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let mut d = Dialogue::new(
         cat,
@@ -41,7 +45,7 @@ fn first(request: &str, answer: Value, ranking: &[&'static str]) -> Reply {
         assistant::router::STEP1,
         Box::new(Says(answer)),
         Box::new(Daemon),
-        Box::new(StaticLists::default()),
+        Box::new(lists),
         Params::default(),
     )
     .unwrap();
@@ -161,10 +165,18 @@ fn a_read_paired_with_changes_only_runs_when_the_embedding_ranks_it_first() {
         &["cancel_printer_jobs", "printer_jobs"],
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
-    // the changing partner is never helped
+    // the changing partner is helped only by what the request says: the order to cancel is a word
+    // of it that its partner lacks, so its confirmation opens (the destructive verb is there)
+    let order = json!({"action": "cancel_printer_jobs"});
     let r = first(
         "cancel the print jobs",
-        json!({"action": "cancel_printer_jobs"}),
+        order.clone(),
+        &["cancel_printer_jobs", "printer_jobs"],
+    );
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    let r = first(
+        "print jobs",
+        order,
         &["cancel_printer_jobs", "printer_jobs"],
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
@@ -192,4 +204,72 @@ fn a_change_only_a_manager_name_placed_is_not_certain() {
     // a name with the words of the request above the threshold is as certain as before
     let r = first("install hut from alpine", says, &ranking);
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+}
+
+/// A similar pair is settled by what the request itself says. Installing by a reverse-domain
+/// identifier names no remote, no update and no information request, so `install_flatpak` is the
+/// only action that fits and its confirmation opens; one word of a partner (`update`) makes it a
+/// choice again.
+#[test]
+fn a_pair_is_settled_by_the_word_of_the_action() {
+    let says = json!({"action": "install_flatpak", "app_id": "org.example.Viewer"});
+    let ranking = ["install_flatpak", "remove_flatpak"];
+    let r = first(
+        "install the flatpak org.example.Viewer",
+        says.clone(),
+        &ranking,
+    );
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    let r = first(
+        "update and install the flatpak org.example.Viewer",
+        says,
+        &ranking,
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    // a bare verb says nothing that tells one action of the family from another
+    let r = first(
+        "remove",
+        json!({"action": "remove_flatpak"}),
+        &["remove_flatpak", "remove_flatpak_remote"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+/// An action with a port value is told from the service action by the value of a shape the
+/// partner does not take; naming a service brings the pair back as a choice.
+#[test]
+fn a_port_request_is_told_from_the_service_request() {
+    let public = || assistant::lists::ListEntry {
+        name: "public".into(),
+        value: json!("public"),
+    };
+    let zones = || {
+        StaticLists(
+            [
+                ("get_firewall.zones".to_string(), vec![public()]),
+                ("get_firewall.default_zone".to_string(), vec![public()]),
+            ]
+            .into(),
+        )
+    };
+    let says = json!({"action": "add_firewall_port", "port": "8080/tcp"});
+    let ranking = ["add_firewall_port", "add_firewall_service"];
+    let r = first_with("open port 8080/tcp", says.clone(), &ranking, zones());
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    let r = first_with("open the service port 8080/tcp", says, &ranking, zones());
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+/// The model answers the list of users for an order to add one, and the embedding ranking puts the
+/// change of the module first: the read passes behind the change only for a request that is no
+/// command.
+#[test]
+fn a_read_never_passes_behind_a_change_for_an_order() {
+    let says = json!({"action": "list_users"});
+    let ranking = ["create_user", "list_users"];
+    let r = first("add user maria", says.clone(), &ranking);
+    assert_ne!(r.tag, Tag::RunRead, "{}", r.text);
+    // a question about the users still runs the read
+    let r = first("which users are there", says, &ranking);
+    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
 }
