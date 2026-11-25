@@ -117,6 +117,23 @@ fn every_action_that_changes_something_has_a_verb_family_and_a_read_has_none() {
     assert!(found.is_empty(), "{found:?}");
 }
 
+/// The data rule refuses a change without a family, and a read with one.
+#[test]
+fn the_data_rule_refuses_a_change_without_a_family_and_a_read_with_one() {
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+    v["verb_families"].as_object_mut().unwrap().remove("pause_printer");
+    v["verb_families"]["list_disks"] = json!(["list"]);
+    let cat = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &v.to_string(),
+    )
+    .unwrap();
+    let found = assistant::rules::check_all(&cat);
+    assert!(found.iter().any(|e| e.contains("pause_printer has no verb family")), "{found:?}");
+    assert!(found.iter().any(|e| e.contains("list_disks is a read and has a verb family")), "{found:?}");
+}
+
 /// The words a family holds are verbs that mean the operation: none that names a reading.
 #[test]
 fn the_families_of_the_changes_hold_the_verbs_the_critic_inputs_use() {
@@ -303,7 +320,18 @@ fn a_vague_word_never_accounts_for_a_destructive_action() {
     must_act(&hostname, &["set something as the hostname"]);
 }
 
-/// The module's description words account for no destructive action (kept from the second review).
+/// The module's description words (`print` of the printers line, `print jobs`) account for a change that
+/// destroys nothing and carries a value, never for a destructive action.
+#[test]
+fn the_module_line_accounts_for_no_destructive_action() {
+    let remove = case("printers", json!({"action": "remove_printer", "name": "hp"}), "list_printers");
+    must_act(&remove, &["remove printer hp"]);
+    must_choose(&remove, &["remove printer hp print"]);
+    let pause = case("printers", json!({"action": "pause_printer", "name": "hp", "pause": true}), "list_printers");
+    must_act(&pause, &["pause printer hp print"]);
+}
+
+/// The strict form applies to a change the embedding placed too: nothing is weaker for it.
 #[test]
 fn the_strict_form_applies_to_a_change_the_embedding_placed_too() {
     let wifi = case("network", json!({"action": "set_wifi_enabled", "enabled": false}), "get_network");
@@ -393,6 +421,8 @@ fn a_plain_look_runs_the_read() {
     must_read(&case("packages_apk", json!({"action": "list_apk_repositories"}), "add_apk_repository"), &["which alpine repositories do i use"]);
     must_read(&case("printers", json!({"action": "printer_jobs"}), "pause_printer"), &["print queue"]);
     must_read(&case("disks", json!({"action": "list_disks"}), "mount_disk"), &["give me the list of disks"]);
+    // `window` and `manager` are words of the module's line only
+    must_read(&case("niri", json!({"action": "get_niri_config"}), "set_niri_section"), &["show the niri window manager configuration"]);
 }
 
 /// A read does not answer a request that orders a change, with any verb of any change action and
@@ -419,6 +449,8 @@ fn a_read_never_answers_an_order_for_a_change() {
     must_choose_read(&case("printers", json!({"action": "list_printers"}), "pause_printer"), &[
         "pause the printer hp",
         "make hp the default printer",
+        // every word of this one is known to the system: only the order test stops the read
+        "make the printers",
     ]);
     must_choose_read(&case("system", json!({"action": "status"}), "reboot"), &[
         "set the hostname to box",

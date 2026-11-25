@@ -2037,3 +2037,51 @@ The easy file's direct reads fall by one request, with the word `shell`; the fir
 rule (every word of the request known) lost 23 of them, the words that each of those carried are
 the data of the list above. The untrained model `hammer-q4-r4` shows no wrong certain read any
 more (two before). With `qwen3-ft4` the same.
+
+### Part D: every rule has a test that fails when the rule is removed
+
+Each rule of parts A, B and C was removed once in a scratch copy of the tree (one change of the source or
+of the language file, the tests of the assistant crate run: `one_rule`, `accounting`, `round3`, `unconfirmed`,
+`review_f001_second_object`, `review2_f010`, `review2_f011`, `destructive_verb`, `control_words`, `chat`,
+`first_conversations`, `review_round1`, `direct_answers`, `review_f007_nix_profile`, `wording`, `which_module`
+and the library tests). Three rules had no failing test at first (the verb of a change tested before the
+filler words: `make the printers`; the module line for a destructive action: `remove printer hp print`;
+the words of a module line for a read: `show the niri window manager configuration`) and two data rules
+had only the test of the destructive case; their tests are added in `one_rule.rs`. After that every row fails:
+
+| Rule removed | First failing tests |
+|---|---|
+| the verb family of a change (pause_printer) removed | `every_destructive_action_has_a_verb_family`, `every_action_that_changes_something_has_a_verb_family_and_a_read_has_none` |
+| the cues of a choice stay in the family of a carried choice | `the_weak_form_form_keeps_negations_questions_reversals_and_second_objects`, `a_time_a_condition_a_question_or_an_undo_makes_a_restart_a_choice` |
+| a verb of a change is tested after the filler words | `a_read_never_answers_an_order_for_a_change` |
+| the data rule: a change needs a verb family | `the_data_rules_refuse_a_destructive_action_without_a_family_and_a_family_that_is_not_verb_forms`, `the_data_rule_refuses_a_change_without_a_family_and_a_read_with_one` |
+| the data rule: a read has no verb family | `the_data_rules_refuse_a_destructive_action_without_a_family_and_a_family_that_is_not_verb_forms`, `the_data_rule_refuses_a_change_without_a_family_and_a_read_with_one` |
+| should, may, might, shall are modals of the courtesy opening | `only_can_could_would_and_will_you_are_courtesy_before_a_destructive_action` |
+| a question mark is accepted without a courtesy opening | `the_weak_form_form_keeps_negations_questions_reversals_and_second_objects`, `a_question_mark_is_accepted_only_after_a_courtesy_opening` |
+| a vague word accounts for a destructive action | `a_vague_word_never_accounts_for_a_destructive_action` |
+| one family for every unit | `a_unit_word_word_does_not_turn_a_size_into_an_index`, `a_unit_is_the_unit_of_its_argument_and_no_other` |
+| an attached unit (2000mib) is not split from its number | `a_unit_is_the_unit_of_its_argument_and_no_other` |
+| a particle after a verb of the family is not accounted | `a_particle_after_the_verb_is_part_of_it` |
+| a word that points at a listed value is not accounted | `a_word_that_points_at_a_listed_value_is_accounted_for` |
+| a verb form counts as the plural of a word of the action | `the_weak_form_form_keeps_negations_questions_reversals_and_second_objects`, `a_time_a_condition_a_question_or_an_undo_makes_a_restart_a_choice` |
+| the other nouns for the object (object_words) of a change | `a_word_of_another_meaning_beside_the_service_makes_a_choice`, `the_weak_form_form_keeps_negations_questions_reversals_and_second_objects` and more |
+| the pronouns of a request are not function words | `the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for` |
+| a helper verb that opens the request is accounted | `a_helper_verb_says_nothing_but_a_question_with_it_asks`, `a_word_the_question_offers_is_an_answer` and more |
+| module description words account for a destructive action | `the_module_line_accounts_for_no_destructive_action` |
+| a pick takes a listed name that is also a verb or a cue | `the_one_entry_a_word_points_at_is_proposed_and_a_change_with_it_is_confirmed` |
+| the plural of a word of the action beside one value is accounted | `a_second_package_the_answer_leaves_out_is_no_certain_install` |
+| the courtesy opening needs no `you` | `a_modal_question_is_no_change` |
+| a preposition attaches nothing | `a_second_object_makes_a_choice`, `a_word_the_question_offers_is_an_answer` and more |
+| a unit accounts for no number | `a_unit_word_word_does_not_turn_a_size_into_an_index`, `a_word_that_stops_is_control_in_every_state` |
+| a colon opens no clause of an order | `a_read_never_answers_an_order_for_a_change` |
+| a verb after `be` is no order | `a_read_never_answers_an_order_for_a_change` |
+| the obligation words (should, must, ...) of the language file | `a_read_never_answers_an_order_for_a_change` |
+| a word nothing in the system knows does not stop a read | `a_read_runs_only_for_a_request_that_asks_for_one`, `a_read_never_answers_a_request_with_a_word_nothing_knows` |
+| the other words for what a read shows (object_words) | `the_plain_update_list_runs_directly_and_the_refreshing_one_is_confirmed`, `a_plain_look_runs_the_read` |
+| the words of a read's name are its own | `a_plain_look_runs_the_read` |
+| another form of a known word (switched, queued) is known | `a_plain_look_runs_the_read` |
+| the neutral words of a question (use, see, know) are function words | `a_plain_look_runs_the_read` |
+| who is a question word | `a_plain_look_runs_the_read` |
+| a possessive (what's) is its owner in a read | `a_plain_look_runs_the_read` |
+| the other words for what a read shows count for the order test | `a_plain_look_runs_the_read` |
+| the words of the modules are known to a read | `a_plain_look_runs_the_read` |
