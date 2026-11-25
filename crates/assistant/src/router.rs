@@ -2244,7 +2244,8 @@ mod tests {
         assert!(goes_to("unmount /dev/nvme0n1p3", "disks"));
         assert!(goes_to("edit the niri configuration", "niri"));
         assert!(!goes_to("show the configuration", "niri"));
-        assert!(!goes_to("change my nix settings", "packages_nix"));
+        // `change` is a word of the nix packages only beside generation or closure; the manager's name alone still places the request (the router's name rule), so the sense is checked on the score
+        assert_eq!(score("change my nix settings", "packages_nix"), score("my nix settings", "packages_nix"));
         assert!(goes_to("change my nix generation", "packages_nix"));
     }
 

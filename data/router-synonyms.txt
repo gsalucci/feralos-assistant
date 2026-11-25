@@ -94,7 +94,6 @@ users +remove: user users account accounts login group groups
 # belongs to a member of a group (data/router-groups.txt) scores only when no other member is named by a word.
 ~shape flatpak-id: flatpak
 ~shape interface: interface
-~shape block-device: disk
 ~shape snapshot-name: snapshot
 ~shape log-file: log
 ~shape device-address: bluetooth

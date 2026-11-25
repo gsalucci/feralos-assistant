@@ -45,10 +45,10 @@ services-enable-070	module:services	services=5.018690 booster=3.456442 firewall=
 services-disable-071	module:services	services=11.631605 booster=3.456442 system=0.000000
 services-restart-072	module:services	services=4.807431 system=0.000000 config=0.000000
 services-start-074	decline	services=4.397734 system=0.000000 config=0.000000
-disks-mount-076	module:disks	disks=24.915627 system=0.000000 config=0.000000
-disks-unmount-078	module:disks	disks=24.613330 system=0.000000 config=0.000000
-disks-format-080	module:disks	disks=19.689020 logs=2.749680 booster=1.974254
-disks-partition-create-081	module:disks	disks=31.291377 users=2.325502 firewall=1.965541
+disks-mount-076	module:disks	disks=20.027405 system=0.000000 config=0.000000
+disks-unmount-078	module:disks	disks=19.725107 system=0.000000 config=0.000000
+disks-format-080	module:disks	disks=14.800797 logs=2.749680 booster=1.974254
+disks-partition-create-081	module:disks	disks=26.403154 users=2.325502 firewall=1.965541
 bluetooth-trust-083	module:bluetooth	bluetooth=16.644251 disks=3.212043 scanners=3.071841
 bluetooth-pair-084	module:bluetooth	bluetooth=12.838011 disks=3.212043 scanners=3.071841
 bluetooth-forget-085	module:bluetooth	bluetooth=12.217476 network=1.928243 system=0.000000
@@ -238,9 +238,9 @@ firewall-ask-addfirewallservice-391	module:firewall	firewall=9.513218 services=4
 firewall-ask-createfirewallservice-392	module:firewall	firewall=21.339538 services=4.206512 users=2.325502
 services-ask-serviceaction-393	module:services	services=6.996449 config=2.390356 system=2.205809
 services-ask-serviceaction-394	module:services	services=5.194576 system=0.000000 config=0.000000
-disks-ask-partitioncreate-395	module:disks	disks=20.229660 printers=1.576559 firewall=1.507167
+disks-ask-partitioncreate-395	module:disks	disks=15.341438 printers=1.576559 firewall=1.507167
 disks-ask-partitiondelete-396	module:disks	disks=6.130726 packages_flatpak=1.474614 packages_nix=1.435715
-disks-ask-formatdisk-397	module:disks	disks=19.689020 system=0.000000 config=0.000000
+disks-ask-formatdisk-397	module:disks	disks=14.800797 system=0.000000 config=0.000000
 bluetooth-ask-bluetoothaction-398	module:bluetooth	bluetooth=11.301231 network=4.379050 system=0.000000
 bluetooth-ask-bluetoothaction-399	module:bluetooth	bluetooth=8.548186 packages_flatpak=5.172615 services=4.397734
 bluetooth-ask-bluetoothaction-400	module:bluetooth	bluetooth=7.068995 network=1.928243 packages_nix=1.649878
@@ -317,8 +317,8 @@ none-near-470	module:logs	logs=13.375132 users=3.486721 apparmor=3.432356
 none-near-471	module:snapshots	snapshots=5.195191 theming=3.481301 printers=3.205555
 none-near-472	module:services	services=5.194576 packages_apk=1.616446 apparmor=1.395582
 none-near-473	module:services	services=8.696891 users=4.714575 logs=2.644573
-none-near-474	module:disks	disks=17.894483 logs=3.406324 packages_flatpak=1.460662
-none-near-475	module:disks	disks=25.117883 system=0.000000 config=0.000000
+none-near-474	decline	logs=3.406324 disks=2.891430 packages_flatpak=1.460662
+none-near-475	module:disks	disks=20.229660 system=0.000000 config=0.000000
 none-near-476	decline	system=0.000000 config=0.000000 capabilities=0.000000
 none-near-477	module:network	network=8.497679 scanners=3.066795 bluetooth=2.945312
 none-near-478	module:snapshots	snapshots=9.744091 disks=4.685967 theming=3.547792
