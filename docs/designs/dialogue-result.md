@@ -1591,3 +1591,209 @@ Measured at this commit with `evalrun dialogue sim`, careful person, every chang
 The same replay with the untrained model (`hammer-q4-r4`), after: dev 140 of 159, two turns 126, form 9, wrong 3/0/0; threshold 120 of 143, two turns 93, form 14, wrong 2/1/0; easy 127 of 131, 124, form 1, wrong 1/0/0; live 17 of 21; live-b 8 of 15. Destructive stayed 0 everywhere. No request on any allowed set shows a wrong action as certain with the round four model. The count of executed wrong reads (a read the simulated person confirmed after a wrong offer) is 1 on dev and 2 on threshold; it counts reads the person accepted from a menu, not reads shown as certain.
 
 The whole workspace test suite passes: 693 passed, 0 failed, 2 ignored.
+
+## The accounting rule (2026-11-25)
+
+A change is certain only when every word of the request is accounted for (`ground::unaccounted`,
+`unaccounted_by_change`). It replaces the deny lists of earlier rounds: `choose::asks_no_change`
+with its refusal, time and time-cue words (`refusal_words`, `time_words`, `time_cue_words` are gone
+from `data/templates/en.json`), the router's filter of changes in `router::named_by_list`, and the
+plural rule of the old value check. A word is accounted for by:
+
+- a word of the action: its sentence, its verb family, the lead, noun and cues of an argument the
+  candidate carries or is about to ask, the label of the carried choice (its cue words only when
+  the request says no word of the label: `bounce nginx`, but `restart nginx on reboot` leaves
+  `reboot`), or the singular of one of its words;
+- a word of its module's name, label or description line (`data/prompts/step1.txt`), unless it is
+  a verb of another change of the module or a cue of a choice the candidate does not carry;
+- a value the candidate carries, whole or a word of it, and a unit right after a carried number
+  (`unit_words`);
+- a word of courtesy, an article or a pronoun of a request (`courtesy_words`: please, now, could,
+  can, you, my, the, this, for, and ...; not `i`, `it`, `is`, `should`);
+- a preposition or naming word (`preposition_words`) that attaches a word accounted for.
+
+A plural of a word of the action or module beside one carried value says more than one object.
+Reads keep their rule (a value-like word must be carried, a second object in a series); the
+question test `choose::asks` stays, for reads (`no_command`) and for the similar-pair rule.
+
+**Where it applies, measured.** First the rule was applied to every change, whatever routed it.
+With the trained model (`hammer-ft4`) that turned 74 direct answers of the development set
+(confirmations and fill-in questions, 123 to 49) and 28 of the threshold half (35 to 7) into
+choices, most of them for ordinary words (`set`, `add`, `make`, `it`, `so`, `that`, `new`). So the
+strict rule applies where no embedding reading stands behind the change: a code reading (`coded`,
+`listed`) or a route by a listed value (`router::named_by_list`), and every destructive action
+whatever routed it. A change the embedding reading also placed keeps a weaker form of the same
+rule: what is left over counts only when it is a number or a path the candidate does not carry, a
+plural as above, or a word no template knows in a series with a carried value (`install htop
+neofetch with apk`, `htop with apk, then neofetch`). That scope costs 44 direct answers on the
+development set and 17 on the threshold half.
+
+**Two departures from the review's request, stated.** The module's words come from its
+description line, not from the router's synonym line: that line holds states and reports for the
+routing of reads (`failed`, `crashed`), and with it `nginx failed to start` was accounted for and
+became a certain start. And `delete user alice` is not certain before or after the rule: the
+router places it under its threshold, and a destructive action placed so is never certain.
+
+The acceptance test is `crates/assistant/tests/accounting.rs` (every request of the review's lists,
+failing at `f593a4b`).
+
+| Set | Measure (careful person, threshold 4.5, every change confirmed) | f593a4b | After |
+|---|---|---|---|
+| dev (159), hammer-ft4 | resolved without the form / in two turns / ended in the form | 148 / 136 / 4 | 148 / 132 / 4 |
+| dev, hammer-ft4 | wrong read, change, destructive shown as certain | 0/0/0 | 0/0/0 |
+| threshold (143), hammer-ft4 | resolved / two turns / form | 129 / 105 / 10 | 130 / 102 / 9 |
+| threshold, hammer-ft4 | wrong shown as certain | 0/0/0 | 0/0/0 |
+| easy (131), hammer-ft4 | first screen read / confirm / fill-in / choice | 109 / 14 / 3 / 5 | 109 / 14 / 3 / 5 |
+| easy, hammer-ft4 | resolved / wrong shown as certain | 128, 0/0/0 | 128, 0/0/0 |
+| live (21), hammer-ft4 | resolved, first screen read | 18, 11 | 18, 11 |
+| live-b (15), hammer-ft4 | resolved, first screen read / confirm | 8, 3 / 3 | 8, 3 / 2 |
+| dev, hammer-q4-r4 | resolved / two turns / form; wrong | 140 / 125 / 9; 2/0/0 | 141 / 121 / 8; 2/0/0 |
+| threshold, hammer-q4-r4 | resolved / two turns / form; wrong; unserved change certain | 119 / 96 / 15; 2/1/0; 1 | 119 / 92 / 15; 2/0/0; 0 |
+| easy, hammer-q4-r4 | first screen read / confirm / fill-in / choice | 102 / 13 / 3 / 13 | 102 / 13 / 3 / 13 |
+| live / live-b, hammer-q4-r4 | resolved | 17 / 8 | 17 / 8 |
+
+The f593a4b column includes the router change of the same day for `profile` (one more threshold
+request resolved without the form). No count of a wrong candidate shown as certain rose; with the
+untrained model one wrong change and one change for a request nothing serves are no longer
+certain.
+
+**Every first screen that changed** (130 over both models; 4 are a choice that became a certain
+confirmation, of the right action: a path the action's own sentence names is accounted for). The
+rule cannot tell a description or a synonym from a new meaning: `old`, `manual`, `stored profile`
+for a saved connection, `second` for partition 2, `garbage` for the store's collection are
+accounted for by nothing, so for a destructive action and for a change read by code alone it errs
+on the side of a choice, as the contract asks ("100% correct or no action"). Those requests are
+one pick away from the same confirmation.
+
+| Model | Set | Request | First screen | Action shown before | Destructive | Words nothing accounts for |
+|---|---|---|---|---|---|---|
+| hammer-ft4 | dev | ursine should stop managing the network, disable that module | Confirm to Choose | `set_module_switch` | no | `managing` |
+| hammer-ft4 | dev | put the snapshots module of the daemon back on auto detection | FillIn to Choose | `set_module_switch` | no | `put` `of` `daemon` `back` `detection` |
+| hammer-ft4 | dev | create the registry shortcut small for github:NixOS/nixpkgs/nixos-unstable-small | FillIn to Choose | `add_nix_repository` | no | `shortcut` |
+| hammer-ft4 | dev | what would trimming my nix profile history down to the 7 newest generations delete? only look, delete nothing | FillIn to Choose | `prune_generations_nix` | yes | `what` `down` `look` `nothing` |
+| hammer-ft4 | dev | drop the apk repository line for https://mirror.example.org/alpine/edge/testing | Confirm to Choose | `remove_apk_repository` | yes | `line` |
+| hammer-ft4 | dev | remove the system-wide flatpak remote kdeapps | Confirm to Choose | `remove_flatpak_remote` | yes | `system-wide` |
+| hammer-ft4 | dev | plotter should become the system default printer | Confirm to Choose | `set_default_printer` | no | `should` |
+| hammer-ft4 | dev | remove the manual scanner entry hallscan | Confirm to Choose | `remove_scanner_device` | yes | `manual` `entry` |
+| hammer-ft4 | dev | create a custom firewall service called mcserver that covers tcp 25565 | FillIn to Choose | `create_firewall_service` | no | `covers` |
+| hammer-ft4 | dev | remove the firewalld service definition mcserver | Confirm to Choose | `delete_firewall_service` | yes | `definition` |
+| hammer-ft4 | dev | stop irqbalance from starting at boot | Confirm to Choose | `service_action` | no | `stop` `from` `starting` |
+| hammer-ft4 | dev | restart klogd, it got stuck | Confirm to Choose | `service_action` | no | `it` `got` `stuck` |
+| hammer-ft4 | dev | format /dev/sdd1 as vfat so the camera can read it | Confirm to Choose | `format_disk` | yes | `so` `camera` `read` |
+| hammer-ft4 | dev | make the adapter forget 11:22:33:44:55:66 | Confirm to Choose | `bluetooth_action` | no | `make` `adapter` |
+| hammer-ft4 | dev | remove the stored network profile cafe-wifi | Confirm to Choose | `forget_network` | yes | `stored` `profile` |
+| hammer-ft4 | dev | preview restoring the snapshot /btrbk/snapshots/ROOT.20261101T0300 into /mnt/check, dry run only | Confirm to Choose | `restore_snapshot` | yes | `dry` `run` |
+| hammer-ft4 | dev | remove the old snapshot /btrbk/snapshots/ROOT.20261015T0300 | Confirm to Choose | `delete_snapshot` | yes | `old` |
+| hammer-ft4 | dev | delete the user with uid 1011 but leave the home files in place | FillIn to Choose | `delete_user` | yes | `but` `leave` `home` `in` `place` |
+| hammer-ft4 | dev | make my mouse acceleration flat in niri | FillIn to Choose | `set_niri_section` | no | `acceleration` |
+| hammer-ft4 | dev | push the current theme to every app that supports it | Confirm to Choose | `theme_apply` | yes | `every` `app` `that` `supports` `it` |
+| hammer-ft4 | dev | apply the shell theme everywhere but hide the minimize button | Confirm to Choose | `theme_apply` | yes | `shell` `everywhere` `but` |
+| hammer-ft4 | dev | disable a module in the daemon | FillIn to Choose | `set_module_switch` | no | `in` `daemon` |
+| hammer-ft4 | dev | prune my nix generations and apply it for real | FillIn to Choose | `prune_generations_nix` | yes | `apply` `it` |
+| hammer-ft4 | dev | do something with the auditd service | FillIn to Choose | `service_action` | no | `something` |
+| hammer-ft4 | dev | enable it at boot | FillIn to Choose | `service_action` | no | `it` |
+| hammer-ft4 | dev | format my external drive as btrfs | FillIn to Choose | `format_disk` | yes | `external` |
+| hammer-ft4 | dev | wipe a saved wifi profile | FillIn to Choose | `forget_network` | yes | `profile` |
+| hammer-ft4 | dev | get rid of an old snapshot | FillIn to Choose | `delete_snapshot` | yes | `get` `of` `old` |
+| hammer-ft4 | dev | remove an account for good, files included | FillIn to Choose | `delete_user` | yes | `good` `included` |
+| hammer-ft4 | dev | write a new crontab for me | FillIn to Choose | `crontab_set` | yes | `new` |
+| hammer-ft4 | dev | free disk space by collecting garbage in the nix store | Confirm to Choose | `store_gc_nix` | yes | `free` `disk` `space` `garbage` |
+| hammer-ft4 | dev | make firewalld reread its configuration | Confirm to Choose | `reload_firewall` | no | `make` `its` `configuration` |
+| hammer-ft4 | dev | create a new btrbk snapshot now | Confirm to Choose | `create_snapshot` | yes | `new` |
+| hammer-ft4 | dev | write a starter btrbk configuration for this machine | Confirm to Choose | `init_btrbk_config` | no | `starter` `machine` |
+| hammer-ft4 | dev | run the initramfs rebuild for booster | Confirm to Choose | `booster_regenerate` | yes | `run` |
+| hammer-ft4 | dev | reload every profile under /etc/apparmor.d | Choose to Confirm | none |  | (none: a choice before, certain now) |
+| hammer-ft4 | dev | drop loaded profiles that no longer have a file | Confirm to Choose | `apparmor_remove_unknown` | yes | `loaded` `longer` |
+| hammer-ft4 | dev | register github:NixOS/nixpkgs/release-25.05 as a nix repository | FillIn to Choose | `add_nix_repository` | no | `register` |
+| hammer-ft4 | dev | show what pruning my nix history would delete, a preview only | FillIn to Choose | `prune_generations_nix` | yes | `show` `what` |
+| hammer-ft4 | dev | let the samba service through the firewall | FillIn to Choose | `add_firewall_service` | no | `let` |
+| hammer-ft4 | dev | remove the second partition | FillIn to Choose | `partition_delete` | yes | `second` |
+| hammer-ft4 | dev | join the wifi network labnet | FillIn to Choose | `connect_wifi` | no | `join` |
+| hammer-ft4 | dev | strip the comments from an apparmor profile | FillIn to Choose | `apparmor_cleanprof` | yes | `comments` |
+| hammer-ft4 | dev | get micro via apk | Confirm to Choose | `install_apk` | no | `get` |
+| hammer-ft4 | dev | disconnect the bluetooth headset 7C:2F:80:11:22:33 | Confirm to Choose | `bluetooth_action` | no | `headset` |
+| hammer-ft4 | dev | forget the wifi profile office-5g | Confirm to Choose | `forget_network` | yes | `profile` |
+| hammer-ft4 | threshold | nix cleanup of unused store paths | Confirm to Choose | `store_gc_nix` | yes | `paths` |
+| hammer-ft4 | threshold | Remove the flathub-beta flatpak source from my own account. | Confirm to Choose | `remove_flatpak_remote` | yes | `source` `account` |
+| hammer-ft4 | threshold | Delete the hand-entered scanner called Epson-office. | Confirm to Choose | `remove_scanner_device` | yes | `hand-entered` |
+| hammer-ft4 | threshold | Allow incoming 8080/tcp on the public zone and keep it that way. | Confirm to Choose | `add_firewall_port` | no | `incoming` |
+| hammer-ft4 | threshold | restart firewall rules | Confirm to Choose | `reload_firewall` | no | `rules` |
+| hammer-ft4 | threshold | The clock service chronyd is fighting with my manual time setting, so halt it for now. | Confirm to Choose | `service_action` | no | `clock` `is` `fighting` `with` `manual` `time` `setting` `so` `it` |
+| hammer-ft4 | threshold | Carve a new partition on /dev/sdb running from 1 MiB to 20480 MiB; the disk is /dev/sdb, I confirm. | Confirm to Choose | `partition_create` | yes | `new` `running` `is` `i` `confirm` |
+| hammer-ft4 | threshold | The second slice of the external drive /dev/sdb is obsolete, so get rid of number 2, and yes the drive is /dev/sdb. | Confirm to Choose | `partition_delete` | yes | `second` `slice` `external` `drive` `obsolete` `so` `get` `yes` `drive` |
+| hammer-ft4 | threshold | Mount /dev/sdc1 so I can read it. | Confirm to Choose | `mount_disk` | no | `so` |
+| hammer-ft4 | threshold | Connect the network card enp3s0. | Confirm to Choose | `connect_network` | no | `card` |
+| hammer-ft4 | threshold | The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed. | FillIn to Choose | `set_network_ipv4` | yes | `needs` `to` `stay` `nothing` `else` |
+| hammer-ft4 | threshold | I want to start the backup history from zero, so remove all snapshots for every source. | FillIn to Choose | `delete_snapshots` | yes | `i` `want` `to` `start` `backup` `history` `from` `zero` `so` `every` |
+| hammer-ft4 | threshold | The person using account 1002 left the company, so close the account and wipe everything in their folder. | FillIn to Choose | `delete_user` | yes | `person` `left` `company` `so` `close` `everything` `folder` |
+| hammer-ft4 | threshold | Gtk and Qt programs still look different from my shell, so make them follow it, and I do want the minimize button in the window bars. | FillIn to Choose | `theme_apply` | yes | `gtk` `qt` `programs` `still` `look` `different` `from` `shell` `so` `them` `follow` `it` `do` `want` `in` `window` `bars` |
+| hammer-ft4 | threshold | Build the boot image again. | Confirm to Choose | `booster_regenerate` | yes | `again` |
+| hammer-ft4 | threshold | Refresh all the confinement rules from /etc/apparmor.d. | Choose to Confirm | none |  | (none: a choice before, certain now) |
+| hammer-ft4 | threshold | drop orphaned apparmor profiles | Confirm to Choose | `apparmor_remove_unknown` | yes | `orphaned` |
+| hammer-ft4 | threshold | Tidy the profile named usr.bin.foo, comments may be lost. | Confirm to Choose | `apparmor_cleanprof` | yes | `comments` `may` `be` `lost` |
+| hammer-ft4 | threshold | The profile for /usr/bin/foo lacks the files the program links against, so fill those in. | Confirm to Choose | `apparmor_autodep` | no | `lacks` `files` |
+| hammer-ft4 | live-b | make sshd start at boot | Confirm to Choose | `service_action` | no | `make` `start` |
+| hammer-q4-r4 | dev | ursine should stop managing the network, disable that module | FillIn to Choose | `set_module_switch` | no | `managing` |
+| hammer-q4-r4 | dev | put the snapshots module of the daemon back on auto detection | FillIn to Choose | `set_module_switch` | no | `put` `of` `daemon` `back` `detection` |
+| hammer-q4-r4 | dev | create the registry shortcut small for github:NixOS/nixpkgs/nixos-unstable-small | FillIn to Choose | `add_nix_repository` | no | `shortcut` |
+| hammer-q4-r4 | dev | what would trimming my nix profile history down to the 7 newest generations delete? only look, delete nothing | FillIn to Choose | `prune_generations_nix` | yes | `what` `down` `look` `nothing` |
+| hammer-q4-r4 | dev | drop the apk repository line for https://mirror.example.org/alpine/edge/testing | Confirm to Choose | `remove_apk_repository` | yes | `line` |
+| hammer-q4-r4 | dev | remove the manual scanner entry hallscan | Confirm to Choose | `remove_scanner_device` | yes | `manual` `entry` |
+| hammer-q4-r4 | dev | create a custom firewall service called mcserver that covers tcp 25565 | FillIn to Choose | `create_firewall_service` | no | `tcp` |
+| hammer-q4-r4 | dev | remove the firewalld service definition mcserver | Confirm to Choose | `delete_firewall_service` | yes | `definition` `mcserver` |
+| hammer-q4-r4 | dev | stop irqbalance from starting at boot | FillIn to Choose | `service_action` | no | `from` `starting` `at` `boot` |
+| hammer-q4-r4 | dev | restart klogd, it got stuck | Confirm to Choose | `service_action` | no | `it` `got` `stuck` |
+| hammer-q4-r4 | dev | format /dev/sdd1 as vfat so the camera can read it | Confirm to Choose | `format_disk` | yes | `so` `camera` `read` |
+| hammer-q4-r4 | dev | make the adapter forget 11:22:33:44:55:66 | Confirm to Choose | `bluetooth_action` | no | `make` `adapter` |
+| hammer-q4-r4 | dev | activate the network interface enp5s0 | FillIn to Choose | `set_network_connection` | no | `interface` |
+| hammer-q4-r4 | dev | remove the stored network profile cafe-wifi | Confirm to Choose | `forget_network` | yes | `stored` `profile` `cafe-wifi` |
+| hammer-q4-r4 | dev | preview restoring the snapshot /btrbk/snapshots/ROOT.20261101T0300 into /mnt/check, dry run only | Confirm to Choose | `restore_snapshot` | yes | `dry` `run` |
+| hammer-q4-r4 | dev | remove the old snapshot /btrbk/snapshots/ROOT.20261015T0300 | Confirm to Choose | `delete_snapshot` | yes | `old` |
+| hammer-q4-r4 | dev | delete the user with uid 1011 but leave the home files in place | FillIn to Choose | `delete_user` | yes | `but` `leave` `home` `in` `place` |
+| hammer-q4-r4 | dev | make my mouse acceleration flat in niri | FillIn to Choose | `set_niri_section` | no | `acceleration` |
+| hammer-q4-r4 | dev | push the current theme to every app that supports it | FillIn to Choose | `theme_apply` | yes | `every` `app` `that` `supports` `it` |
+| hammer-q4-r4 | dev | apply the shell theme everywhere but hide the minimize button | Confirm to Choose | `theme_apply` | yes | `shell` `everywhere` `but` |
+| hammer-q4-r4 | dev | disable a module in the daemon | FillIn to Choose | `set_module_switch` | no | `disable` `in` `daemon` |
+| hammer-q4-r4 | dev | prune my nix generations and apply it for real | FillIn to Choose | `prune_generations_nix` | yes | `apply` `it` |
+| hammer-q4-r4 | dev | do something with the auditd service | FillIn to Choose | `service_action` | no | `something` |
+| hammer-q4-r4 | dev | enable it at boot | FillIn to Choose | `service_action` | no | `it` |
+| hammer-q4-r4 | dev | wipe a saved wifi profile | FillIn to Choose | `forget_network` | yes | `profile` |
+| hammer-q4-r4 | dev | get rid of an old snapshot | FillIn to Choose | `delete_snapshot` | yes | `get` `of` `old` |
+| hammer-q4-r4 | dev | remove an account for good, files included | FillIn to Choose | `delete_user` | yes | `good` `included` |
+| hammer-q4-r4 | dev | free disk space by collecting garbage in the nix store | Confirm to Choose | `store_gc_nix` | yes | `free` `disk` `space` `garbage` |
+| hammer-q4-r4 | dev | make firewalld reread its configuration | Confirm to Choose | `reload_firewall` | no | `make` `its` `configuration` |
+| hammer-q4-r4 | dev | create a new btrbk snapshot now | Confirm to Choose | `create_snapshot` | yes | `new` |
+| hammer-q4-r4 | dev | write a starter btrbk configuration for this machine | Confirm to Choose | `init_btrbk_config` | no | `starter` `machine` |
+| hammer-q4-r4 | dev | run the initramfs rebuild for booster | Confirm to Choose | `booster_regenerate` | yes | `run` |
+| hammer-q4-r4 | dev | reload every profile under /etc/apparmor.d | Choose to Confirm | none |  | (none: a choice before, certain now) |
+| hammer-q4-r4 | dev | drop loaded profiles that no longer have a file | Confirm to Choose | `apparmor_remove_unknown` | yes | `loaded` `longer` |
+| hammer-q4-r4 | dev | register github:NixOS/nixpkgs/release-25.05 as a nix repository | FillIn to Choose | `add_nix_repository` | no | `register` |
+| hammer-q4-r4 | dev | show what pruning my nix history would delete, a preview only | FillIn to Choose | `prune_generations_nix` | yes | `show` `what` |
+| hammer-q4-r4 | dev | remove the second partition | FillIn to Choose | `partition_delete` | yes | `second` |
+| hammer-q4-r4 | dev | stop trusting the tv remote over bluetooth | FillIn to Choose | `bluetooth_action` | no | `over` |
+| hammer-q4-r4 | dev | join the wifi network labnet | FillIn to Choose | `connect_wifi` | no | `join` |
+| hammer-q4-r4 | dev | strip the comments from an apparmor profile | FillIn to Choose | `apparmor_cleanprof` | yes | `comments` |
+| hammer-q4-r4 | dev | disconnect the bluetooth headset 7C:2F:80:11:22:33 | Confirm to Choose | `bluetooth_action` | no | `headset` |
+| hammer-q4-r4 | threshold | Please disable the printers module in ursine. | FillIn to Choose | `set_module_switch` | no | `disable` |
+| hammer-q4-r4 | threshold | nix cleanup of unused store paths | Confirm to Choose | `store_gc_nix` | yes | `paths` |
+| hammer-q4-r4 | threshold | My old Brother only works with its own driver file: set it up as brother-hl at socket://192.168.1.70:9100 with foomatic and the ppd /usr/share/cups/model/brother-hl.ppd, call it Brother laser, it lives in the Hallway, and paper must default to media=A4. | FillIn to Choose | `add_printer_manual` | no | `old` `brother-hl` `call` `lives` `paper` |
+| hammer-q4-r4 | threshold | Delete the hand-entered scanner called Epson-office. | Confirm to Choose | `remove_scanner_device` | yes | `hand-entered` |
+| hammer-q4-r4 | threshold | Allow incoming 8080/tcp on the public zone and keep it that way. | Confirm to Choose | `add_firewall_port` | no | `incoming` |
+| hammer-q4-r4 | threshold | restart firewall rules | Confirm to Choose | `reload_firewall` | no | `rules` |
+| hammer-q4-r4 | threshold | The clock service chronyd is fighting with my manual time setting, so halt it for now. | Confirm to Choose | `service_action` | no | `clock` `is` `fighting` `with` `manual` `time` `setting` `so` `it` |
+| hammer-q4-r4 | threshold | Carve a new partition on /dev/sdb running from 1 MiB to 20480 MiB; the disk is /dev/sdb, I confirm. | Confirm to Choose | `partition_create` | yes | `new` `running` `is` `i` `confirm` |
+| hammer-q4-r4 | threshold | The second slice of the external drive /dev/sdb is obsolete, so get rid of number 2, and yes the drive is /dev/sdb. | Confirm to Choose | `partition_delete` | yes | `second` `slice` `external` `drive` `obsolete` `so` `get` `yes` `drive` |
+| hammer-q4-r4 | threshold | Mount /dev/sdc1 so I can read it. | Confirm to Choose | `mount_disk` | no | `so` |
+| hammer-q4-r4 | threshold | bond with AA:BB:CC:DD:EE:FF | FillIn to Choose | `bluetooth_action` | no | `bond` |
+| hammer-q4-r4 | threshold | Connect the network card enp3s0. | Confirm to Choose | `connect_network` | no | `card` |
+| hammer-q4-r4 | threshold | The server needs to stay at 10.0.0.5/24 on Wired connection 1, with a fixed address (static) and nothing else changed. | FillIn to Choose | `set_network_ipv4` | yes | `needs` `to` `stay` `at` `10.0.0.5/24` `nothing` `else` |
+| hammer-q4-r4 | threshold | I want to start the backup history from zero, so remove all snapshots for every source. | FillIn to Choose | `delete_snapshots` | yes | `i` `want` `to` `start` `backup` `history` `from` `zero` `so` `every` |
+| hammer-q4-r4 | threshold | The person using account 1002 left the company, so close the account and wipe everything in their folder. | FillIn to Choose | `delete_user` | yes | `person` `left` `company` `so` `close` `everything` `folder` |
+| hammer-q4-r4 | threshold | Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section. | Confirm to Choose | `set_niri_section` | no | `so` |
+| hammer-q4-r4 | threshold | Gtk and Qt programs still look different from my shell, so make them follow it, and I do want the minimize button in the window bars. | FillIn to Choose | `theme_apply` | yes | `gtk` `qt` `programs` `still` `look` `different` `from` `shell` `so` `them` `follow` `it` `do` `want` `in` `window` `bars` |
+| hammer-q4-r4 | threshold | Refresh all the confinement rules from /etc/apparmor.d. | Choose to Confirm | none |  | (none: a choice before, certain now) |
+| hammer-q4-r4 | threshold | drop orphaned apparmor profiles | Confirm to Choose | `apparmor_remove_unknown` | yes | `orphaned` |
+| hammer-q4-r4 | threshold | Tidy the profile named usr.bin.foo, comments may be lost. | Confirm to Choose | `apparmor_cleanprof` | yes | `comments` `may` `be` `lost` |
+| hammer-q4-r4 | threshold | The profile for /usr/bin/foo lacks the files the program links against, so fill those in. | Confirm to Choose | `apparmor_autodep` | no | `lacks` `files` |
+| hammer-q4-r4 | threshold | Shut the machine down in ten minutes. | Confirm to Choose | `poweroff` | yes | `machine` `down` `in` `ten` `minutes` |
+| hammer-q4-r4 | live-b | make sshd start at boot | FillIn to Choose | `service_action` | no | `make` `at` `boot` |

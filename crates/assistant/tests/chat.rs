@@ -307,7 +307,7 @@ fn chat_with(daemon: &Daemon, models: &str, more: &[&str], script: &str) -> std:
 }
 
 const READ: &str = "list the disks and partitions";
-const FORGET: &str = "please drop the stored network profile cafe-wifi";
+const FORGET: &str = "please drop the saved network connection cafe-wifi";
 
 fn read_models() -> Models {
     Models::start(&[("disks", json!({"action": "list_disks"}))])

@@ -1,0 +1,271 @@
+//! The accounting rule of a change (`ground::unaccounted`, `docs/designs/interaction-contract.md`):
+//! a change is certain only when every word of the request is accounted for by the action, its
+//! module, the values it carries, a word of courtesy or a preposition that attaches one of those.
+//! A time, a condition, a question, an undo, a report of a failure or a second object is a
+//! meaning the candidate does not carry: the request is a choice, never a certain change. The
+//! model's answers and the embedding rankings come from files; no model, clock or network.
+
+mod support;
+
+use serde_json::{json, Value};
+use support::ask_ranked;
+
+const BIN: &str = env!("CARGO_BIN_EXE_assistant");
+
+fn lists(local: bool) -> String {
+    let mut services = vec![json!({"name": "nginx", "value": "nginx"}), json!({"name": "sshd", "value": "sshd"})];
+    if local {
+        services.push(json!({"name": "local", "value": "local"}));
+    }
+    json!({
+        "list_disks.devices": [{"name": "/dev/sda", "value": "/dev/sda"}],
+        "list_users.users": [{"name": "alice", "value": 1001}, {"name": "bob", "value": 1002}],
+        "list_printers.printers": [{"name": "hp", "value": "hp"}],
+        "list_snapshots.snapshots": [{"name": "root.20261101", "value": "root.20261101"}],
+        "list_services.services": services,
+    })
+    .to_string()
+}
+
+/// The first state of `request`, the model answering `answer` from `module` and the embedding
+/// ranking `ranking` first.
+fn first(module: &str, answer: &Value, ranking: &[&str], lists: &str, request: &str) -> String {
+    let p = json!({"module": module, "request": request, "answer": answer});
+    let r = json!({"request": request, "ranking": ranking});
+    let t = ask_ranked(BIN, &format!("{p}\n"), Some(&format!("{r}\n")), lists, &format!("{request}\n"));
+    t[0].state.clone()
+}
+
+/// A change the request says no more than: its confirmation, or the question for a missing value.
+fn certain(state: &str) -> bool {
+    ["Confirm", "FillIn", "RunChange"].contains(&state)
+}
+
+struct Case {
+    module: &'static str,
+    answer: Value,
+    ranking: Vec<&'static str>,
+    local: bool,
+}
+
+fn restart() -> Case {
+    Case {
+        module: "services",
+        answer: json!({"action": "service_action", "name": "nginx", "op": "restart"}),
+        ranking: vec!["list_services"],
+        local: false,
+    }
+}
+
+fn check(case: &Case, choose: &[&str], keep: &[&str]) {
+    let lists = lists(case.local);
+    let mut wrong = Vec::new();
+    for r in choose {
+        let s = first(case.module, &case.answer, &case.ranking, &lists, r);
+        if s != "Choose" {
+            wrong.push(format!("{r}: {s}, wanted Choose"));
+        }
+    }
+    for r in keep {
+        let s = first(case.module, &case.answer, &case.ranking, &lists, r);
+        if !certain(&s) {
+            wrong.push(format!("{r}: {s}, wanted a certain change"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_time_a_condition_a_question_or_an_undo_makes_a_restart_a_choice() {
+    check(
+        &restart(),
+        &[
+            "restart nginx next week",
+            "restart nginx every hour",
+            "restart nginx daily",
+            "restart nginx in five minutes",
+            "restart nginx at five",
+            "restart nginx after lunch",
+            "restart nginx on reboot",
+            "restart nginx this evening",
+            "restart nginx tomorow",
+            "restart nginx if it crashes",
+            "restart nginx only if needed",
+            "restart nginx when you can",
+            "should i restart nginx",
+            "can i restart nginx",
+            "tell me how to restart nginx",
+            "explain restart nginx",
+            "maybe restart nginx",
+            "restart nginx gives an error",
+            "nginx restart errors out",
+            "nginx dies on restart",
+            "nginx crashes when I restart it",
+            "cancel the nginx restart",
+            "undo the nginx restart",
+            "restart nginx, just kidding",
+        ],
+        &[
+            "restart nginx",
+            "restart nginx now",
+            "please restart nginx",
+            "could you restart nginx",
+        ],
+    );
+}
+
+#[test]
+fn a_word_of_another_meaning_beside_the_service_makes_a_choice() {
+    let stop = Case {
+        answer: json!({"action": "service_action", "name": "nginx", "op": "stop"}),
+        ..restart()
+    };
+    check(&stop, &["stop nginx caching"], &["stop nginx"]);
+    let enable = Case {
+        answer: json!({"action": "service_action", "name": "nginx", "op": "enable"}),
+        ..restart()
+    };
+    check(&enable, &["enable nginx gzip"], &[]);
+    for (request, op) in [
+        ("stop local backups", "stop"),
+        ("restart local printing", "restart"),
+        ("disable local login", "disable"),
+        ("stop the local network", "stop"),
+    ] {
+        let local = Case {
+            answer: json!({"action": "service_action", "name": "local", "op": op}),
+            local: true,
+            ..restart()
+        };
+        check(&local, &[request], &[]);
+    }
+    let pause = Case {
+        module: "printers",
+        answer: json!({"action": "pause_printer", "name": "hp", "pause": true}),
+        ranking: vec!["list_printers"],
+        local: false,
+    };
+    check(&pause, &["pause printer hp every evening"], &[]);
+    let wifi = Case {
+        module: "network",
+        answer: json!({"action": "set_wifi_enabled", "enabled": false}),
+        ranking: vec!["set_wifi_enabled"],
+        local: false,
+    };
+    check(&wifi, &[], &["disable the wifi radio"]);
+}
+
+#[test]
+fn a_statement_or_a_question_about_the_time_zone_is_no_change_of_it() {
+    let zone = Case {
+        module: "system",
+        answer: json!({"action": "set_timezone", "zone": "Europe/Rome"}),
+        ranking: vec!["status"],
+        local: false,
+    };
+    check(
+        &zone,
+        &[
+            "who set the time zone to Europe/Rome",
+            "someone set the time zone to Europe/Rome",
+            "my time zone is Europe/Rome",
+            "the time zone is set to Europe/Rome",
+        ],
+        &[
+            "set the time zone to Europe/Rome",
+            "set the time zone to Europe/Rome, thanks",
+        ],
+    );
+}
+
+/// A second object, however it is joined, is more than the candidate carries.
+#[test]
+fn a_second_object_makes_a_choice() {
+    let apk = Case {
+        module: "packages_apk",
+        answer: json!({"action": "install_apk", "package": "htop"}),
+        ranking: vec!["install_apk"],
+        local: false,
+    };
+    check(
+        &apk,
+        &[
+            "install htop neofetch with apk",
+            "install htop with apk; install neofetch with apk",
+            "install htop with apk. and neofetch",
+            "install htop with apk, then neofetch",
+        ],
+        &["install htop with apk", "install the htop package with apk"],
+    );
+    let nix = Case {
+        module: "packages_nix",
+        answer: json!({"action": "install_nix", "package": "hello"}),
+        ranking: vec!["install_nix"],
+        local: false,
+    };
+    check(
+        &nix,
+        &["install hello cowsay with nix", "install hello with nix + cowsay"],
+        &["install hello with nix"],
+    );
+}
+
+/// A destructive action, whatever routed it: a second object, a second name, more than the one
+/// carried, or a choice the request states that the candidate does not carry.
+#[test]
+fn a_destructive_action_says_exactly_what_it_carries() {
+    let user = Case {
+        module: "users",
+        answer: json!({"action": "delete_user", "name": "alice"}),
+        ranking: vec!["delete_user"],
+        local: false,
+    };
+    check(
+        &user,
+        &[
+            "delete user alice; delete user bob",
+            "delete user alice. also delete bob",
+            "delete user alice and her files",
+            "delete user alice, do not keep her files",
+        ],
+        // (`delete user alice` alone was a choice before the rule too: the router places it under
+        // its threshold, and a destructive action placed so is never certain)
+        &[],
+    );
+    let printer = Case {
+        module: "printers",
+        answer: json!({"action": "remove_printer", "name": "hp"}),
+        ranking: vec!["remove_printer"],
+        local: false,
+    };
+    check(
+        &printer,
+        &["remove printer hp; remove printer canon"],
+        &["remove printer hp"],
+    );
+    let snapshot = Case {
+        module: "snapshots",
+        answer: json!({"action": "delete_snapshot", "snapshot": "root.20261101"}),
+        ranking: vec!["delete_snapshot"],
+        local: false,
+    };
+    check(
+        &snapshot,
+        &[
+            "delete snapshot root.20261101 and older",
+            "delete snapshot root.20261101 plus the older ones",
+        ],
+        &["delete snapshot root.20261101"],
+    );
+    let partition = Case {
+        module: "disks",
+        answer: json!({"action": "partition_delete", "device": "/dev/sda", "number": 1}),
+        ranking: vec!["partition_delete"],
+        local: false,
+    };
+    check(
+        &partition,
+        &["delete partition 1 on /dev/sda and on sdb too"],
+        &["delete partition 1 on /dev/sda"],
+    );
+}

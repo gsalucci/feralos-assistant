@@ -217,11 +217,14 @@ pub struct Catalog {
     pub all_words: BTreeSet<String>,
     /// Words that open a question (`is`, `which`): a closed list of the language file.
     pub question_words: BTreeSet<String>,
-    /// Words that refuse or report a failure (`not`, `never`, `fails`): a request with one asks for no change now. A word ending in `n't` counts too.
-    pub refusal_words: BTreeSet<String>,
-    /// Words that put a change in the future (`later`, `tomorrow`), and the words that open a time (`at 5`, `in an hour`).
-    pub time_words: BTreeSet<String>,
-    pub time_cue_words: BTreeSet<String>,
+    /// Words of courtesy, articles and the pronouns of a request (`please`, `could`, `you`, `the`,
+    /// `my`): the closed set the accounting rule of a change lets through (`ground::unaccounted`).
+    pub courtesy_words: BTreeSet<String>,
+    /// Prepositions (`with`, `on`, `to`): the accounting rule lets one through when it attaches a
+    /// word the candidate accounts for (`on /dev/sda`, `with nix`).
+    pub preposition_words: BTreeSet<String>,
+    /// Units of a number (`MiB`, `GB`): after a carried number the accounting rule lets one through.
+    pub unit_words: BTreeSet<String>,
     /// Words of courtesy (`thanks`, `please`): they name no object.
     pub politeness_words: BTreeSet<String>,
     /// Function words of an ordinary request (`could`, `want`, `just`): they name no object.
@@ -289,11 +292,11 @@ struct LangFile {
     #[serde(default)]
     question_words: Vec<String>,
     #[serde(default)]
-    refusal_words: Vec<String>,
+    courtesy_words: Vec<String>,
     #[serde(default)]
-    time_words: Vec<String>,
+    preposition_words: Vec<String>,
     #[serde(default)]
-    time_cue_words: Vec<String>,
+    unit_words: Vec<String>,
     #[serde(default)]
     politeness_words: Vec<String>,
     #[serde(default)]
@@ -710,19 +713,11 @@ impl Catalog {
             language: lang.language,
             stopwords,
             all_words: lang.all_words.iter().map(|w| w.to_lowercase()).collect(),
-            question_words: lang
-                .question_words
-                .iter()
-                .map(|w| w.to_lowercase())
-                .collect(),
-            refusal_words: lang
-                .refusal_words
-                .iter()
-                .map(|w| w.to_lowercase())
-                .collect(),
-            time_words: lang.time_words.iter().map(|w| w.to_lowercase()).collect(),
-            time_cue_words: lang
-                .time_cue_words
+            question_words: lang.question_words.iter().map(|w| w.to_lowercase()).collect(),
+            courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
+            unit_words: lang.unit_words.iter().map(|w| w.to_lowercase()).collect(),
+            preposition_words: lang
+                .preposition_words
                 .iter()
                 .map(|w| w.to_lowercase())
                 .collect(),

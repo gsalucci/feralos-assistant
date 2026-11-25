@@ -390,16 +390,16 @@ fn the_code_reading_never_replaces_the_verb_of_a_destructive_action() {
         "store_gc_nix",
     ];
     let says = json!({"action": "store_gc_nix"});
-    let r = first("collect nix store garbage", says.clone(), &ranking);
+    let r = first("clean the nix store", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
-    let r = first("nix store garbage", says.clone(), &ranking);
+    let r = first("the nix store", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     let params = Params {
         mutant: Mutant::NoVerbTest,
         ..Params::default()
     };
     let r = first_params(
-        "nix store garbage",
+        "the nix store",
         says,
         &ranking,
         StaticLists::default(),
@@ -605,11 +605,8 @@ fn a_question_or_a_refusal_is_never_a_certain_change_by_the_code() {
         let r = first_with(request, says, &ranking, zorb_lists());
         assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
     }
-    let cat = Catalog::builtin().unwrap();
-    let lists = zorb_lists();
-    for request in ["why did zorbd restart", "do not restart zorbd", "never stop zorbd"] {
-        assert!(!assistant::router::named_by_list(&cat, &lists, "services", request), "{request}");
-    }
+    // (the router may name the services module by the listed `zorbd`: the accounting rule of
+    // the change, not a list of words in the router, keeps each of these a choice)
 }
 
 fn two_services() -> StaticLists {

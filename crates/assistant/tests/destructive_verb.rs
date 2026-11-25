@@ -150,7 +150,7 @@ fn the_verb_of_another_action_does_not_certify_a_destructive_action() {
 
 #[test]
 fn a_request_that_orders_the_destructive_action_is_still_confirmed() {
-    let r = "run the initramfs rebuild for booster";
+    let r = "rebuild the initramfs with booster";
     let t = ask(&booster(r), &format!("{r}\nrebuildboot\n"));
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
     assert!(t[0].text.contains("rebuildboot"), "{}", t[0].text);
@@ -159,20 +159,20 @@ fn a_request_that_orders_the_destructive_action_is_still_confirmed() {
 
 #[test]
 fn a_word_of_the_family_certifies_the_action() {
-    let fw = r#"{"module":"firewall","request":"make firewalld reread its configuration","answer":{"action":"reload_firewall"}}
+    let fw = r#"{"module":"firewall","request":"reread firewalld","answer":{"action":"reload_firewall"}}
 "#;
-    let t = ask(fw, "make firewalld reread its configuration\n");
+    let t = ask(fw, "reread firewalld\n");
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
-    let net = r#"{"module":"network","request":"please drop the stored network profile cafe-wifi","answer":{"action":"forget_network","connection":"cafe-wifi"}}
+    let net = r#"{"module":"network","request":"please drop the saved network connection cafe-wifi","answer":{"action":"forget_network","connection":"cafe-wifi"}}
 "#;
-    let t = ask(net, "please drop the stored network profile cafe-wifi\n");
+    let t = ask(net, "please drop the saved network connection cafe-wifi\n");
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
 }
 
 #[test]
 fn the_rule_holds_under_both_confirmation_policies() {
     let look = "list the files inside the current initramfs image";
-    let order = "run the initramfs rebuild for booster";
+    let order = "rebuild the initramfs with booster";
     for flags in POLICIES {
         let t = ask_with(flags, &booster(look), &format!("{look}\n"));
         assert_eq!(t[0].state, "Choose", "{flags:?}: {}", t[0].text);
@@ -398,15 +398,20 @@ fn a_build_without_the_verb_condition_shows_the_look_only_request_as_certain() {
         d.set_ranker(Box::new(RebuildFirst));
         d.message(request, 1).tag
     };
-    for r in [
-        "list the files inside the current initramfs image",
-        "the boot image files",
-        "delete the initramfs image",
-    ] {
+    // a request with no word of the family that says nothing else: only the verb condition stops it
+    for r in ["the initramfs image", "the boot image"] {
         assert_eq!(tag_of(Mutant::None, r), Tag::Choose, "{r}");
         assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Confirm, "{r}");
     }
-    let order = "run the initramfs rebuild for booster";
+    // a request that says more (a look, another verb) is stopped by the accounting rule as well
+    for r in [
+        "list the files inside the current initramfs image",
+        "delete the initramfs image",
+    ] {
+        assert_eq!(tag_of(Mutant::None, r), Tag::Choose, "{r}");
+        assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Choose, "{r}");
+    }
+    let order = "rebuild the initramfs with booster";
     assert_eq!(tag_of(Mutant::None, order), Tag::Confirm);
 }
 
@@ -444,11 +449,12 @@ fn a_read_only_request_with_a_loose_word_does_not_certify_a_rollback() {
     }
 }
 
-/// A known and tested limit (review finding F002): "clean" and "empty" are verbs of the action
-/// `store_gc` and also adjectives, so a question about the state of the store passes the verb
-/// condition. The candidate reaches the confirmation screen and nothing runs without the person.
+/// Review finding F002, once a known limit: "clean" and "empty" are verbs of the action `store_gc`
+/// and also adjectives, so a question about the state of the store passes the verb condition. The
+/// accounting rule closes it: `is` is a word nothing accounts for, so the question is a choice,
+/// and nothing runs without the person.
 #[test]
-fn a_question_with_a_word_that_is_also_a_verb_of_the_action_reaches_the_confirmation_screen() {
+fn a_question_with_a_word_that_is_also_a_verb_of_the_action_is_a_choice() {
     let r = "is my nix store clean";
     let p = format!(
         "{}\n",
@@ -456,7 +462,7 @@ fn a_question_with_a_word_that_is_also_a_verb_of_the_action_reaches_the_confirma
     );
     for flags in POLICIES {
         let t = ask_with(flags, &p, &format!("{r}\nnot this\n"));
-        assert_eq!(t[0].state, "Confirm", "{flags:?}: {}", t[0].text);
+        assert_eq!(t[0].state, "Choose", "{flags:?}: {}", t[0].text);
         assert_eq!(calls(&t), 0, "nothing runs without the person's yes");
         let t = ask_with(flags, &p, &format!("{r}\ndo it\n"));
         assert_eq!(

@@ -62,8 +62,12 @@ fn the_rule_removes_the_wrong_certain_destructive_candidate_at_a_small_cost() {
         let (without, wrong_without) = sim(tag, &["--mutant", "no-verb-test"]);
         assert_eq!(wrong, 0, "{tag}");
         assert_eq!(n(&shipped, "wrong_destructive"), 0, "{tag}");
-        // not vacuous: without the condition hammer shows `none-near-488` as certain
-        assert_eq!(wrong_without, usize::from(tag == "hammer"), "{tag}");
+        // without the condition hammer showed `none-near-488` as certain; since the accounting
+        // rule of a destructive action a word of it that nothing accounts for stops it too, so the
+        // replay shows none either way. The control of the verb condition alone is
+        // `a_build_without_the_verb_condition_shows_the_look_only_request_as_certain` in
+        // crates/assistant/tests/destructive_verb.rs, on requests that say nothing else.
+        assert_eq!(wrong_without, 0, "{tag}");
         // the cost: at most 4 requests fewer resolved in two turns
         assert!(
             n(&without, "resolved_two_turns") - n(&shipped, "resolved_two_turns") <= 4,

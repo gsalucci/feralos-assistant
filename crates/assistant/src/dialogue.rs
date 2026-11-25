@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use toolgen::ToolList;
 
 use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
-use crate::choose::{self, build_list, Scorer, LIST_LEN};
+use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
@@ -1799,11 +1799,8 @@ impl<'a> Dialogue<'a> {
                     && !emb.is_empty()
                     && !declined_by_router
                     && !easy
-                    && (if action.read_only {
-                        self.scorer.no_command(cat, line)
-                    } else {
-                        !choose::asks_no_change(cat, line)
-                    })
+                    // a change says nothing more than it does: the accounting rule below
+                    && (!action.read_only || self.scorer.no_command(cat, line))
                     && self.scorer.names(cat, m, *i, &req, 1)
                     && ev_of()
                         .sent
@@ -1820,7 +1817,6 @@ impl<'a> Dialogue<'a> {
                     && !declined_by_router
                     && (!easy || by_list)
                     && !action.destructive
-                    && (action.read_only || !choose::asks_no_change(cat, line))
                     && ev_of().fill.is_empty()
                     && action
                         .args
@@ -1866,15 +1862,28 @@ impl<'a> Dialogue<'a> {
                     let first = a.one_of.first().unwrap_or(&a.name);
                     ev.fill.contains(first)
                 };
-                let carried: Vec<&serde_json::Value> = ev
+                let carried: Vec<(&str, &serde_json::Value)> = ev
                     .sent
-                    .values()
-                    .chain(action.args.iter().filter(asked).filter_map(|a| o.proposed.get(&a.name)))
+                    .iter()
+                    .map(|(k, v)| (k.as_str(), v))
+                    .chain(action.args.iter().filter(asked).map(|a| {
+                        // an argument about to be asked accounts for its own words (`start a daemon`)
+                        (a.name.as_str(), o.proposed.get(&a.name).unwrap_or(&serde_json::Value::Null))
+                    }))
                     .collect();
-                // nor a word, number or name the request says and the candidate neither carries nor knows
+                // nor a word, number or name the request says and the candidate neither carries nor
+                // knows; for a change, any word nothing accounts for (the accounting rule)
                 let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
+                // every word must be accounted for when no embedding reading stands behind the
+                // change (a code reading, or a route by a listed value) and for every destructive
+                // action; otherwise only a number, a path or a series object is left over
+                // (measured with the trained model: the strict rule for every change turned 74
+                // direct answers of the development set and 28 of the threshold half into choices,
+                // this one 44 and 17, most of the difference for ordinary words such as `set`,
+                // `add`, `make`, `it`; docs/designs/dialogue-result.md, "The accounting rule")
+                let strict = action.destructive || !embed_ok || by_list;
                 if self.params.mutant == Mutant::MarginOnly
-                    || unaccounted(cat, action, shown, &carried, &known).is_empty()
+                    || unaccounted(cat, action, shown, &carried, &known, strict).is_empty()
                 {
                     return Verdict::One(o, ev);
                 }

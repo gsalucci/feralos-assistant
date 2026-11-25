@@ -696,6 +696,14 @@ fn rank_words(
 /// Step one's prompt: its lines `module: description` are what the router reads for each module.
 pub const STEP1: &str = include_str!("../../../data/prompts/step1.txt");
 
+/// The description line of a module in [`STEP1`] (`services: list, start, stop ...`), or nothing.
+pub(crate) fn description(module: &str) -> &'static str {
+    STEP1
+        .lines()
+        .find_map(|l| l.split_once(": ").filter(|(m, _)| *m == module).map(|(_, d)| d))
+        .unwrap_or("")
+}
+
 /// Modules that are alternatives of one another (`data/router-groups.txt`), compiled in.
 const GROUPS: &str = include_str!("../../../data/router-groups.txt");
 
@@ -1296,12 +1304,12 @@ pub fn named_by_list(
     if n == 0 || n > NAMED_MODULE_WORDS {
         return false;
     }
-    let no_change = crate::choose::asks_no_change(cat, request);
     let words = request_words(request);
+    // a request that says more than the change (`restart sshd tomorrow`) is still named here; the
+    // accounting rule of the change keeps it from being certain (`ground::unaccounted`)
     cat.actions()
         .iter()
         .filter(|a| a.module == module && !a.destructive)
-        .filter(|a| a.read_only || !no_change)
         .filter(|a| {
             a.args.iter().any(|x| match &x.kind {
                 crate::catalog::Kind::Choice(cs) => {

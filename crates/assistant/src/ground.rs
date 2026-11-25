@@ -953,13 +953,26 @@ const PREPOSITIONS: [&str; 17] = [
 /// is not certain, whatever the action: `delete partition 1 and partition 2` answered by the
 /// delete of partition 1, `install hello and also ripgrep` answered by hello, `delete partitions 1
 /// to 3`. General: no action, argument or module is named here.
+///
+/// A change goes by the accounting rule instead ([`unaccounted_by_change`]): every word must be
+/// accounted for, not only the words that look like values. `strict` is for a change whose
+/// certainty does not rest on the embedding reading (a code reading stands in for it, or the
+/// router placed the request by a listed value) and for every destructive action; for any other
+/// change the embedding reading has read the request too, and a word some template knows counts
+/// as accounted for.
 pub fn unaccounted(
     cat: &Catalog,
     action: &ActionInfo,
     line: &str,
-    values: &[&Value],
+    carried: &[(&str, &Value)],
     known: &dyn Fn(&str) -> bool,
+    strict: bool,
 ) -> Vec<String> {
+    if !action.read_only {
+        return unaccounted_by_change(cat, action, line, carried, known, strict);
+    }
+    let values: Vec<&Value> = carried.iter().map(|c| c.1).collect();
+    let values = values.as_slice();
     let mut out = unclaimed(line, values.iter().copied());
     let mut texts = Vec::new();
     values.iter().for_each(|v| value_texts(v, &mut texts));
@@ -1006,9 +1019,6 @@ pub fn unaccounted(
         }
         out
     };
-    let list_carried = values
-        .iter()
-        .any(|v| matches!(v, Value::Array(a) if a.len() >= 2));
     // the words as typed, a comma standing for a joiner of its own
     let toks: Vec<String> = line
         .split_whitespace()
@@ -1071,27 +1081,219 @@ pub fn unaccounted(
             out.push(t.clone());
         }
     }
-    // (nothing is carried when the value is asked: `upgrade nix packages` names no second object)
-    let one_carried = values
-        .iter()
-        .any(|v| !matches!(v, Value::Null | Value::Bool(_) | Value::Array(_)) || v.as_array().is_some_and(|a| a.len() == 1));
-    if !action.read_only && one_carried && !list_carried {
-        // the carried value the plural noun stands next to: the first value-like word either side
-        // of it past the words of the action
-        let beside = |k: usize| {
-            let next = |range: &mut dyn Iterator<Item = usize>| {
-                range
-                    .map(|j| &toks[j])
-                    .find(|t| !plain(t) || value_like(t))
-                    .is_some_and(|t| value_like(t) && accounted(t))
-            };
-            next(&mut (k + 1..toks.len())) || next(&mut (0..k).rev())
-        };
-        for (k, t) in toks.iter().enumerate().filter(|(_, t)| t.chars().all(char::is_alphabetic)) {
-            let one = crate::choose::singular(t);
-            if one != t && !own.contains(t) && own.contains(one) && !accounted(t) && beside(k) {
-                out.push(t.clone());
+    out
+}
+
+/// The accounting rule of a change: the words of the line that nothing accounts for. A change is
+/// certain only when every word is accounted for by one of these:
+/// - a word of the action: its sentence, its verb family, the lead, noun and cues of an argument
+///   the candidate carries, the label of the carried choice (its cue words only when the line says
+///   no word of the label: `bounce nginx`, but `restart nginx on reboot` leaves `reboot`);
+/// - a word of its module's name, label or description line (`data/prompts/step1.txt`; not the
+///   router's synonym line, which holds states such as `failed`), unless it is a verb of another change of
+///   the module or a cue of a choice the candidate does not carry (`stop nginx at boot` leaves `boot`);
+/// - a value the candidate carries, whole or a word of it;
+/// - a word of courtesy, an article or a pronoun of a request (the closed list `courtesy_words`);
+/// - a preposition (`preposition_words`) that attaches a word accounted for (`on /dev/sda`).
+///
+/// Anything else is a meaning the candidate does not carry: a time (`next week`, `daily`), a
+/// condition (`if it crashes`), a question (`should i`), a refusal or an undo (`cancel`), a
+/// second object (`and bob`), a state the request reports (`gives an error`). General: no
+/// action, argument or module is named here.
+///
+/// A plural of a word of the action or of its module beside one carried value says more than one
+/// object (`install the packages hello`, `delete the accounts alice`); `known` says whether a template
+/// knows a word (`initramfs` is no plural). Not `strict` (a change the embedding reading has read
+/// too): what is left over counts only when it is such a plural, a number or a path the candidate
+/// does not carry, or a word no template knows in a series with a carried value (`install htop
+/// neofetch with apk` leaves `neofetch`, `ursine should stop managing the network` leaves
+/// nothing).
+fn unaccounted_by_change(
+    cat: &Catalog,
+    action: &ActionInfo,
+    line: &str,
+    carried: &[(&str, &Value)],
+    known: &dyn Fn(&str) -> bool,
+    strict: bool,
+) -> Vec<String> {
+    let low_words = |s: &str| -> Vec<String> {
+        // a slot of a sentence (`{name}`) is no word of it
+        let mut out = String::new();
+        let mut inside = false;
+        for c in s.chars() {
+            match c {
+                '{' => inside = true,
+                '}' => inside = false,
+                c if !inside => out.push(c),
+                _ => {}
             }
+        }
+        plain_words(&out)
+    };
+    let line_words: BTreeSet<String> = plain_words(line).into_iter().collect();
+    // the words of an action that say what it does, and of a choice
+    let choice_words = |c: &crate::catalog::Choice| -> Vec<String> {
+        let label = low_words(&c.label);
+        if label.iter().any(|w| line_words.contains(w)) {
+            label
+        } else {
+            label.into_iter().chain(c.cues.iter().map(|w| w.to_lowercase())).collect()
+        }
+    };
+    let is_carried = |x: &ArgInfo| carried.iter().find(|c| c.0 == x.name).map(|c| c.1);
+    let mut own: BTreeSet<String> = low_words(&action.sentence).into_iter().collect();
+    own.extend(action.verb_family.iter().cloned());
+    // the words of a choice or an argument the candidate does not carry
+    let mut foreign: BTreeSet<String> = BTreeSet::new();
+    for x in &action.args {
+        let value = is_carried(x);
+        match &x.kind {
+            Kind::Choice(cs) => {
+                for c in cs {
+                    let words = choice_words(c);
+                    if value == Some(&c.value) {
+                        own.extend(words);
+                    } else {
+                        foreign.extend(c.cues.iter().map(|w| w.to_lowercase()));
+                    }
+                }
+                own.extend(x.lead.iter().flat_map(|t| low_words(t)));
+            }
+            _ if value.is_some() => {
+                own.extend(x.cues.iter().map(|w| w.to_lowercase()));
+                own.extend([&x.lead, &x.noun].into_iter().flatten().flat_map(|t| low_words(t)));
+            }
+            _ => foreign.extend(x.cues.iter().map(|w| w.to_lowercase())),
+        }
+    }
+    // the verbs of the module's other changes: the first word of the sentence, the verb family and
+    // the cues of a choice (`restart` is the system's word for its reboot, not for its time zone)
+    for other in cat
+        .actions()
+        .iter()
+        .filter(|a| a.module == action.module && a.name != action.name && !a.read_only)
+    {
+        foreign.extend(low_words(&other.sentence).into_iter().take(1));
+        foreign.extend(other.verb_family.iter().cloned());
+        for x in &other.args {
+            if let Kind::Choice(cs) = &x.kind {
+                foreign.extend(cs.iter().flat_map(|c| c.cues.iter().map(|w| w.to_lowercase())));
+            }
+        }
+    }
+    let module: BTreeSet<String> = low_words(&action.module.replace('_', " "))
+        .into_iter()
+        .chain(cat.module_labels.get(&action.module).map(|l| low_words(l)).unwrap_or_default())
+        .chain(low_words(crate::router::description(&action.module)))
+        .filter(|w| !foreign.contains(w))
+        .collect();
+    let mut texts = Vec::new();
+    carried.iter().for_each(|c| value_texts(c.1, &mut texts));
+    let by_value = |t: &str| texts.iter().any(|c| c.to_lowercase() == t || !spans(c, t).is_empty());
+    let hidden = crate::secret::HIDDEN.to_lowercase();
+    // the singular of a word of the action says one of it (`a fixed address`, `addresses`)
+    let own_or_plural = |t: &str| {
+        own.contains(t) || own.contains(&format!("{t}s")) || own.contains(&format!("{t}es"))
+    };
+    let word_ok = |t: &str| {
+        t.contains(&hidden) || own_or_plural(t) || module.contains(t) || by_value(t)
+            || cat.courtesy_words.contains(t)
+    };
+    // a unit after a carried number (`2000 MiB`) is part of the value
+    let number = |t: &str| t.chars().all(|c| c.is_ascii_digit()) && by_value(t);
+    // a word of several parts (`root.20261101`, `100mib`) is accounted for when it is whole or
+    // when every part is
+    let token_ok = |t: &str| word_ok(t) || {
+        let ps = plain_words(t);
+        ps.len() > 1
+            && ps.iter().enumerate().all(|(k, p)| {
+                word_ok(p) || (k > 0 && number(&ps[k - 1]) && cat.unit_words.contains(p))
+            })
+    };
+    let toks: Vec<String> = line
+        .split_whitespace()
+        .map(|t| {
+            let t = t.trim_matches(|c: char| !c.is_alphanumeric() && c != '/').to_lowercase();
+            // a possessive is its owner (`alice's`)
+            t.strip_suffix("'s")
+                .or_else(|| t.strip_suffix("\u{2019}s"))
+                .map_or(t.clone(), str::to_string)
+        })
+        .filter(|t| t.chars().any(char::is_alphanumeric))
+        .collect();
+    let mut out = Vec::new();
+    for (i, t) in toks.iter().enumerate() {
+        let attached = cat.preposition_words.contains(t)
+            && toks[i + 1..]
+                .iter()
+                .find(|n| !cat.courtesy_words.contains(*n))
+                .is_some_and(|n| !cat.preposition_words.contains(n) && token_ok(n));
+        let unit = i > 0 && number(&toks[i - 1]) && cat.unit_words.contains(t);
+        if !(attached || unit || token_ok(t)) {
+            out.push((i, t.clone()));
+        }
+    }
+    // a plural of a word of the action or its module beside one carried value says more than one
+    // object (`install the packages hello`, `delete partitions 1 to 3`)
+    // (nothing is carried when the value is asked: `upgrade nix packages` names no second object)
+    let one_value = carried.iter().any(|c| match c.1 {
+        Value::Null | Value::Bool(_) => false,
+        Value::Array(a) => a.len() == 1,
+        _ => true,
+    }) && !carried
+        .iter()
+        .any(|c| matches!(c.1, Value::Array(a) if a.len() >= 2));
+    let plural: Vec<String> = toks
+        .iter()
+        .filter(|t| {
+            let one = crate::choose::singular(t);
+            one_value
+                && one != t.as_str()
+                && t.chars().all(char::is_alphabetic)
+                && !own.contains(t.as_str())
+                && (own.contains(one) || module.contains(one) || (module.contains(t.as_str()) && known(one)))
+        })
+        .cloned()
+        .collect();
+    // read by the embedding too: what is left must be a number or a path the candidate does not
+    // carry, or a word no template knows that stands in a series with a carried value, the words
+    // between being words of the action, of its module, prepositions, courtesy or joiners
+    // (`install htop neofetch`, `htop with apk, then neofetch`)
+    let out: Vec<String> = match strict {
+        true => out.into_iter().map(|o| o.1).collect(),
+        false => {
+            let bridge = |t: &str| {
+                own.contains(t) || module.contains(t) || cat.preposition_words.contains(t)
+                    || cat.courtesy_words.contains(t)
+                    || JOINERS.contains(&t) || t == "then" || t == "also"
+            };
+            let series = |i: usize, step: isize| {
+                let mut j = i as isize + step;
+                while let Some(t) = usize::try_from(j).ok().and_then(|j| toks.get(j)) {
+                    if by_value(t) {
+                        return true;
+                    }
+                    if !bridge(t) {
+                        return false;
+                    }
+                    j += step;
+                }
+                false
+            };
+            out.into_iter()
+                .filter(|(i, t)| {
+                    t.chars().any(|c| c.is_ascii_digit())
+                        || t.contains('/')
+                        || (!known(t) && (series(*i, -1) || series(*i, 1)))
+                })
+                .map(|o| o.1)
+                .collect()
+        }
+    };
+    let mut out = out;
+    for t in plural {
+        if !out.contains(&t) {
+            out.push(t);
         }
     }
     out

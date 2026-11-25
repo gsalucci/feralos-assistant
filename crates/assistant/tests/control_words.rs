@@ -11,7 +11,7 @@ const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 const PROPOSALS: &str = r#"{"module":"packages_apk","request":"install ripgrep with apk","answer":{"action":"install_apk","package":"ripgrep"}}
 {"module":"packages_apk","request":"remove the alpine package","answer":{"action":"remove_apk","package":"sshd"}}
 {"module":"disks","request":"create a partition on sda from 100 to 2000 MiB","answer":{"action":"partition_create","device":"sda","start_mib":2000,"end_mib":100}}
-{"module":"services","request":"do something with the sshd service","answer":{"action":"service_action","ask":"op","name":"sshd"}}
+{"module":"services","request":"the sshd service","answer":{"action":"service_action","ask":"op","name":"sshd"}}
 "#;
 
 const LISTS: &str = r#"{
@@ -59,15 +59,12 @@ fn after_the_word_the_next_message_is_a_new_request() {
 
 /// Where the question offers the word as a choice it is the answer: "stop" is what should
 /// happen to the service, not the end of the question. (The request names the services module,
-/// so since the easy case of the router it opens with the question, without a pick before it.)
+/// so since the easy case of the router it opens with the question, without a pick before it. A
+/// vague verb, `do something with`, is more than the change says: since the accounting rule that
+/// request opens with a choice.)
 #[test]
 fn a_word_the_question_offers_is_an_answer() {
-    let t = ask(
-        BIN,
-        PROPOSALS,
-        LISTS,
-        "do something with the sshd service\nstop\n",
-    );
+    let t = ask(BIN, PROPOSALS, LISTS, "the sshd service\nstop\n");
     assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
     assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
     assert!(t[1].text.contains("Stop"), "{}", t[1].text);
