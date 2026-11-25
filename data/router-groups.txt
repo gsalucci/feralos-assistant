@@ -16,5 +16,5 @@ packages_nix: =nix =nixpkgs =nixos flake flakes profile generation generations c
 # they count for the modules of this group only: the thing is then a name no word list holds, a package.
 ~alone: install uninstall remove delete erase purge upgrade update check add get rid
 [wireless]
-network: wifi wi fi ssid ethernet vpn lan dhcp ipv4 dns gateway network
+network: wifi wi fi ssid ethernet vpn lan dhcp ip ipv4 dns gateway network
 bluetooth: bluetooth pair paired pairing headphones headset earbuds airpods speaker keyboard mouse controller gamepad ~device-address

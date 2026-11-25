@@ -385,6 +385,7 @@ fn has_shape(shape: &str, word: &str) -> bool {
         // `home.20261120T0300`: a name, a dot, the date and the time (a btrbk snapshot)
         "snapshot-name" => lower.rsplit_once('.').is_some_and(|(name, stamp)| {
             stamp.len() == 13
+                && stamp.is_ascii()
                 && !name.is_empty()
                 && digits(&stamp[..8.min(stamp.len())])
                 && stamp.as_bytes()[8] == b't'
@@ -419,7 +420,9 @@ fn shape_terms(request: &str, words: &[String]) -> Vec<String> {
             g.iter().any(owner)
                 && g.iter()
                     .any(|m| !owner(m) && m.words.iter().any(|w| words.contains(w)))
-        });
+        }) || (shape == "device-address"
+            // the name of a network interface says the address is not Bluetooth, as a word does
+            && raw_words(request).any(|w| has_shape("interface", w)));
         if !other_named {
             out.extend(terms(term));
         }
@@ -1149,6 +1152,9 @@ mod tests {
         assert!(bt("remove AA:BB:CC:00:11:22"));
         assert!(!bt("set the mac address of eth0 to AA:BB:CC:00:11:22 on the wifi"));
         assert!(!bt("pair AA:BB:CC:00:11:22 over wifi"));
+        // an address in a request about a network device is not Bluetooth: an interface name or the word ip tells
+        assert!(!bt("set the mac address of eth0 to AA:BB:CC:00:11:22"));
+        assert!(!bt("which ip has the device AA:BB:CC:DD:EE:FF"));
         let has = |r: &str, w: &str| super::query(r).contains(&w.to_string());
         assert!(has("unmount /dev/sdz9", "disk"));
         assert!(has("restore home.20261120T0300", "snapshot"));
@@ -1157,6 +1163,16 @@ mod tests {
         assert!(has("search the example.log", "log"));
         assert!(!has("open example.logic", "log"));
         assert!(!has("check ethical", "interface"));
+    }
+
+    /// A word with multi-byte letters never panics the shape test: one typed word must not crash the assistant.
+    #[test]
+    fn a_word_with_multi_byte_letters_is_no_snapshot_name() {
+        let tools = crate::catalog::builtin_tools();
+        let descs = super::descriptions(STEP1, &tools);
+        for request in ["restore x.1234567é1234", "restore x.12345678t123é", "restore é.1234567890123"] {
+            let _ = rank(&tools, &descs, request, Text::Full);
+        }
     }
 
     /// The pairs of a hardware address are not words of the request; the address as a whole is `bluetooth`.

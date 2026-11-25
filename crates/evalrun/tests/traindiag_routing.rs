@@ -27,7 +27,7 @@ fn open(dir: &str, answers: &str, ranks: &str) -> Diagnosis {
 #[test]
 fn a_request_the_easy_case_places_is_not_a_router_failure() {
     let mut d = open("easy", "", "");
-    let v = d.verdict(&req("apk look ripgrep", "search_apk", "packages_apk"));
+    let v = d.verdict(&req("list users", "list_users", "users"));
     assert_ne!(v.class, ROUTER, "{}", v.got);
 }
 

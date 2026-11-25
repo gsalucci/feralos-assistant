@@ -1470,7 +1470,13 @@ impl<'a> Dialogue<'a> {
         // the easy case: a request the scores decline that is the name of a read of the router's
         // best module, or is short and names that module, goes there without the vote, so the
         // embedding reading stays an independent reading of the action
-        let under = matches!(route, Route::Decline(_));
+        // (a request a manager's name routes under the threshold is under it all the same)
+        let threshold = self.params.router_threshold;
+        let under = match &route {
+            Route::Decline(_) => true,
+            Route::Module(_, score) => *score < threshold,
+            Route::AskModule(_) => false,
+        };
         let route = router::easy(route, &ranked, &self.tools, line);
         let easy = under && !matches!(route, Route::Decline(_));
         let declined_by_router = matches!(route, Route::Decline(_));

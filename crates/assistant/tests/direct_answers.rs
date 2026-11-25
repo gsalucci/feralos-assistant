@@ -126,7 +126,7 @@ fn a_request_the_vote_routed_runs_a_read() {
 }
 
 #[test]
-fn a_request_the_vote_routed_never_shows_a_change_as_certain() {
+fn a_request_that_asks_which_manager_never_shows_a_change_as_certain() {
     let r = first(
         "put gimp on this box from the system packages",
         json!({"action": "install_apk", "package": "gimp"}),
@@ -179,4 +179,28 @@ fn a_destructive_action_keeps_its_place_with_its_verb_or_as_the_models_answer() 
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     assert_eq!(offered(&r)[0], "format_disk", "{}", r.text);
+}
+
+#[test]
+fn a_destructive_action_of_a_request_routed_under_the_threshold_by_a_name_is_never_certain() {
+    // the name of the manager routes `clean nix` although its score is under the threshold: the
+    // garbage collection of the whole store is not shown as the one certain candidate
+    let r = first(
+        "clean nix",
+        json!({"action": "store_gc_nix"}),
+        &["store_gc_nix", "list_installed_nix"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}
+
+#[test]
+fn a_change_of_a_request_the_router_declined_and_the_vote_routed_is_never_certain() {
+    // the router declines this wording (no name of a manager, no cue, one module word, four content
+    // words); the first two actions of the embedding ranking are in its best module: the vote routes it
+    let r = first(
+        "any snapshots from last week",
+        json!({"action": "create_snapshot"}),
+        &["create_snapshot", "list_snapshots"],
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
 }

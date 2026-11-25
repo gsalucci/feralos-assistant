@@ -500,7 +500,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
             continue;
         }
         let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
-        let Route::Module(m, _) = router::decide(
+        let Route::Module(m, score) = router::decide(
             &ranked,
             &r.request,
             env.params.router_threshold,
@@ -508,6 +508,11 @@ fn margin_control(f: &Flags) -> Result<String, String> {
         ) else {
             continue;
         };
+        // a request a name routes under the threshold has its own rule (never certain for a
+        // destructive action), not the margin: left out, as the easy case of a declined one is
+        if score < env.params.router_threshold {
+            continue;
+        }
         let Some(gi) = cat
             .actions()
             .iter()
