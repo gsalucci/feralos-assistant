@@ -1892,3 +1892,34 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    versions were not kept: dropping every piece of a path, and dropping its directories too, cost
    three direct answers and three training frames (the apparmor paths: `etc` and `apparmor` route
    them together). Measured: no first screen changed on any set with either answer file.
+
+## One accounting rule, 2026-11-25
+
+Three rounds of review patched the "weak form" of the accounting rule (a change the embedding
+reading also placed, where only some classes of words block certainty) with closed word lists:
+negations, reversals, modals, the verbs of other actions. Each critic found a phrasing outside the
+lists (`tell me how to restart nginx`, `restart nginx every day`, `roll back the nginx restart`,
+`should you reboot the computer?`). The fix is structural, in five parts, one commit each.
+
+### Part A: a verb family for every change
+
+A verb family existed only for the 51 destructive actions, so an ordinary change verb (`set`,
+`add`, `make`, `pause`, `stop`) was no word of any action, and a read was not kept from running for
+a request that orders one (`stop nginx` answered by `list_services`). `verb_families` of
+`data/templates/en.json` now holds a family for **every** action that changes something (43 more,
+94 in all): the verbs that mean that operation, derived from the action's name words, its sentence
+and its description and then read by hand, each with its inflections. A read has none (the data
+rule `rules::verb_families` says so, and a test checks that every change has one).
+
+Judgment calls, each for the reason that a word belongs in a family only when it means the
+operation: `get` is in no family (`get the list of users` is a read); `create` and `make` are not
+in `init_btrbk_config` (`create a snapshot` is no initialisation of the configuration; with them,
+`create a snapshot` became a choice); `open` is in the family of `add_firewall_port` (`open port
+80`).
+
+Two code changes go with the data. In the accounting rule, the family of an action that carries a
+choice accounts for the words of the choice only as the carried value says them (`restart nginx on
+reboot` leaves `reboot`, a cue of the restart choice, as before; without this the family of
+`service_action` would have accounted for it). In `Scorer::orders_change`, a verb of a change opens
+an order before the filler test (`make hp the default printer`: `make` is also the filler of `make
+sure`).

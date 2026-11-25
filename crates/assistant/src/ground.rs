@@ -1172,7 +1172,21 @@ fn unaccounted_by_change(
     };
     let is_carried = |x: &ArgInfo| carried.iter().find(|c| c.0 == x.name).map(|c| c.1);
     let mut own: BTreeSet<String> = low_words(&action.sentence).into_iter().collect();
-    own.extend(action.verb_family.iter().cloned());
+    // the verb family holds every verb of the action, but where the candidate carries a choice
+    // (`restart` of the services), the cues of the choice are accounted for only as the carried
+    // value says them: `restart nginx on reboot` leaves `reboot`, a cue of another value
+    let value_cues: BTreeSet<String> = action
+        .args
+        .iter()
+        .filter(|x| is_carried(x).is_some_and(|v| !v.is_null()))
+        .filter_map(|x| match &x.kind {
+            Kind::Choice(cs) => Some(cs),
+            _ => None,
+        })
+        .flatten()
+        .flat_map(|c| c.cues.iter().map(|w| w.to_lowercase()))
+        .collect();
+    own.extend(action.verb_family.iter().filter(|w| !value_cues.contains(*w)).cloned());
     own.extend(action.object_words.iter().cloned());
     // the words of a choice or an argument the candidate does not carry
     let mut foreign: BTreeSet<String> = BTreeSet::new();

@@ -303,6 +303,10 @@ impl Scorer {
             let stops = edge.len() != w.len();
             let word = edge.trim_start_matches(|c: char| ",;.!?".contains(c));
             if open && !word.is_empty() {
+                // a verb of a change opens the order even where the word is also filler (`make`)
+                if verbs.contains(&word.to_string()) {
+                    return true;
+                }
                 let skip = !cat.auxiliary_words.contains(word)
                     && (cat.courtesy_words.contains(word)
                         || cat.filler_words.contains(word)

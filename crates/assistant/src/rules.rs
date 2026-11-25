@@ -231,17 +231,15 @@ fn hygiene(cat: &Catalog) -> Vec<String> {
     out
 }
 
-/// Every destructive action has a verb family; a family holds verb forms only: one lowercase word
-/// of letters per entry; an action that is not destructive has none (the condition is not read).
+/// Every action that changes something has a verb family (the accounting rule of a change counts
+/// the words of the family as its own, and a read gives way to a request that holds one); a family
+/// holds verb forms only: one lowercase word of letters per entry; a read has none.
 fn verb_families(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     for a in cat.actions() {
-        if !a.destructive {
+        if a.read_only {
             if !a.verb_family.is_empty() {
-                out.push(format!(
-                    "{} is not destructive and has a verb family",
-                    a.name
-                ));
+                out.push(format!("{} is a read and has a verb family", a.name));
             }
             continue;
         }
