@@ -436,7 +436,7 @@ What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summa
 
 ### Round four frames that give no example
 
-185 of the 5,091 frames of round four gave no example at seed 1, and 187 do since the generator stopped putting a typo on the verb of a destructive action (the last list of this section). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185.
+185 of the 5,091 frames of round four gave no example at seed 1, 187 did once the generator stopped putting a typo on the verb of a destructive action; on 2026-11-25, after the router work of that day and the rule that `profile` counts for a module only next to a word of that module, the command below gives 167 (the last two lists of this section; the lists above were not pruned of frames that give an example again). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185.
 
 ```bash
 target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
@@ -807,6 +807,25 @@ action apparmor_set_mode: "+set {path} to a different mode"
 ```text
 action remove_apk_repository: "=delete apk repo {url}"
 action set_network_ipv4: {"t":"=set {connection} static {addresses} gw {gateway} dns {dns}","args":{"connection":"{connection}","method":"static","addresses":"{addresses}","gateway":"{gateway}","dns":"{dns}"}}
+```
+
+**Frames that give no example since `profile` counts for a module only next to a word of that module (14).** Since 2026-11-25 the word `profile` counts for AppArmor only beside an AppArmor word or a profile name of a path's shape, for Nix only beside a Nix word, for the network only beside a network word (`data/router-synonyms.txt`). A frame that says `profile` and nothing else of AppArmor is now declined, as the request of a fan, a camera or a person's profile is; two frames of other modules moved with the scores (`flatpack`, `set a fresh password`), and two lose their lines to the overlap guards once their wording routes elsewhere. Router work, not training: the AppArmor ones are the price of a rule that sends no other profile to AppArmor.
+
+```text
+action search_flatpak: "=flatpack search {query}"
+action set_password: "+set a fresh password for the login {name}"
+action apparmor_set_mode: {"t":"i need to disable a profile","plus":{"mode":"disable"}}
+action apparmor_load: "+reload the profile i changed"
+action apparmor_remove: "+pull the profile {path} out of the kernel"
+action apparmor_reload_all: "=reload profiles"
+action apparmor_reload_all: "+reload all of them, not just one profile"
+action apparmor_reload_all: "=reload all profiles[ pls|]"
+action apparmor_reload_all: "=relaod all profiles"
+action apparmor_remove_unknown: "=unload orphaned profiles"
+action apparmor_profile_get: "=show a profile"
+action apparmor_profile_get: "=cat a profile file"
+action apparmor_cleanprof: "the profile {name} got messy after all my edits, tidy it"
+action apparmor_decode: "{hex}: just the plain text, not the profile"
 ```
 
 ### Round four measured, 2026-11-24
