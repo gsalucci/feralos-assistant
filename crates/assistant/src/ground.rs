@@ -935,6 +935,12 @@ pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], l
 /// The words that join two objects a request names (`install hello and ripgrep`).
 const JOINERS: [&str; 5] = ["and", "or", "plus", "&", ","];
 
+/// The prepositions and closing words that end a phrase naming objects (`install hello and ripgrep with nix`).
+const PREPOSITIONS: [&str; 17] = [
+    "with", "from", "on", "in", "into", "via", "using", "for", "at", "to", "by", "under", "as", "of",
+    "please", "now", "then",
+];
+
 /// The converse of condition 3 for objects: a thing the person names beside one the answer carries,
 /// and the answer leaves out. Two objects the line joins (`hello and ripgrep`, `/dev/sda and
 /// /dev/sdb`, `1 and 2`) of which exactly one is in a carried value: the person asked for two and
@@ -965,12 +971,18 @@ pub fn dropped_joined<'v>(
         }
     }
     let object = |w: &String| {
-        w.chars().any(char::is_alphabetic)
+        w.chars().any(char::is_alphanumeric)
             && !JOINERS.contains(&w.as_str())
             && (carried.contains(w) || !known(w))
     };
-    seq.windows(3).any(|t| {
-        JOINERS.contains(&t[1].as_str())
+    (0..seq.len().saturating_sub(2)).any(|i| {
+        let t = &seq[i..i + 3];
+        // the second object ends the phrase: a line end, another joiner or a preposition follows,
+        // not a second clause (`timeout and give me 20 hits`, `x.ppd, call it Brother`)
+        let ends = seq
+            .get(i + 3)
+            .is_none_or(|n| JOINERS.contains(&n.as_str()) || PREPOSITIONS.contains(&n.as_str()));
+        ends && JOINERS.contains(&t[1].as_str())
             && object(&t[0])
             && object(&t[2])
             && carried.contains(&t[0]) != carried.contains(&t[2])
