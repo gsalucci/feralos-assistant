@@ -176,3 +176,20 @@ fn a_read_paired_with_changes_only_runs_when_the_embedding_ranks_it_first() {
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
 }
+
+/// A package manager's name places a request under the threshold, but a change that only the name
+/// places is not certain: `get me an alpine hut` scores 3.29 for the Alpine packages by the word
+/// `alpine` alone, and the model and the embedding ranking (written here) both name an install.
+/// Under the floor of out-of-scope requests the name places nothing at all.
+#[test]
+fn a_change_only_a_manager_name_placed_is_not_certain() {
+    let says = json!({"action": "install_apk", "package": "hut"});
+    let ranking = ["install_apk", "search_apk", "list_apk"];
+    for request in ["get me an alpine hut", "book an alpine hut for the weekend"] {
+        let r = first(request, says.clone(), &ranking);
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
+    }
+    // a name with the words of the request above the threshold is as certain as before
+    let r = first("install hut from alpine", says, &ranking);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+}

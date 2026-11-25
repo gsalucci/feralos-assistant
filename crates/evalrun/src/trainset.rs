@@ -169,6 +169,16 @@ fn pieces(text: &str) -> Vec<(String, bool)> {
     out
 }
 
+/// The lowercase texts of the strings inside a value, at least three letters long.
+fn value_texts(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(s) if s.len() >= 3 => out.push(s.to_lowercase()),
+        Value::Array(a) => a.iter().for_each(|x| value_texts(x, out)),
+        Value::Object(o) => o.values().for_each(|x| value_texts(x, out)),
+        _ => {}
+    }
+}
+
 fn plain(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_string)
 }
@@ -530,12 +540,29 @@ impl Generator {
     }
 
     /// Opener, closer, now and then a sentence of context before the request, a capital letter
-    /// and a full stop, a question mark, a typo outside the values, a lost apostrophe.
-    fn dress(&mut self, mut parts: Vec<(String, bool)>, verb: Dress, module: &str) -> String {
+    /// and a full stop, a question mark, a typo outside the values, a lost apostrophe. A part of the
+    /// wording that states a value in its own text (`to linear` of a frame with fixed arguments)
+    /// takes no typo: the answer would hold a value that the request misspells.
+    fn dress(
+        &mut self,
+        mut parts: Vec<(String, bool)>,
+        args: &Map<String, Value>,
+        verb: Dress,
+        module: &str,
+    ) -> String {
         if self.rng.chance(8) {
-            let at: Vec<usize> = (0..parts.len()).filter(|&i| !parts[i].1).collect();
-            let i = *self.rng.pick(&at);
-            parts[i].0 = self.typo(&parts[i].0);
+            let mut values = Vec::new();
+            args.values().for_each(|v| value_texts(v, &mut values));
+            let at: Vec<usize> = (0..parts.len())
+                .filter(|&i| {
+                    let text = parts[i].0.to_lowercase();
+                    !parts[i].1 && !values.iter().any(|x| text.contains(x))
+                })
+                .collect();
+            if !at.is_empty() {
+                let i = *self.rng.pick(&at);
+                parts[i].0 = self.typo(&parts[i].0);
+            }
         }
         if self.rng.chance(20) {
             for p in parts.iter_mut().filter(|p| !p.1) {
@@ -657,7 +684,7 @@ impl Generator {
             mut args,
             evidence,
         } = self.fill(Some(tool), frame)?;
-        let raw = self.dress(parts, verb, &tool.module);
+        let raw = self.dress(parts, &args, verb, &tool.module);
         let Some((line, shown, modules)) = self.route(&raw, Some(&tool.module), true) else {
             return Ok(false);
         };
@@ -742,7 +769,7 @@ impl Generator {
     /// One request no action serves, asked in the module the router sends it to.
     fn none(&mut self, frame: &Frame, home: Option<&str>, kind: Kind) -> Result<bool, String> {
         let filled = self.fill(None, frame)?;
-        let raw = self.dress(filled.parts, filled.verb, "");
+        let raw = self.dress(filled.parts, &filled.args, filled.verb, "");
         let fallback = self
             .tools
             .first()

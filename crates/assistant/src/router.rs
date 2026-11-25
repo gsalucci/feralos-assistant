@@ -454,7 +454,9 @@ fn shape_terms(
                 && (g
                     .iter()
                     .any(|m| !owner(m) && m.words.iter().any(|w| words.contains(w)))
-                    || elsewhere(&rest, words, &modules))
+                    // a request that says the manager's own word needs no other reading of its identifier
+                    || (!g.iter().any(|m| owner(m) && m.words.iter().any(|w| words.contains(w)))
+                        && elsewhere(&rest, words, &modules)))
         }) || (shape == "device-address"
             // the name of a network interface says the address is not Bluetooth, as a word does
             && raw_words(request).any(|w| has_shape("interface", w)));
@@ -798,9 +800,17 @@ pub fn cued_member(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Op
     cued.next().is_none().then_some(only.module)
 }
 
+/// The score under which a request is out of scope when the router declines it (the default of
+/// `Params::oos_floor` of the dialogue, 3.0): a manager's name alone does not place a request that
+/// scores less, as it cannot place a request the scores decline.
+pub const OUT_OF_SCOPE_FLOOR: f64 = 3.0;
+
 /// The one member of any group whose own name the request says (`alpine`, `nixpkgs`), when it scores
-/// above zero and at least `ratio` times the best score: the name decides, whatever other modules
-/// are close. `None` when no member or more than one is named.
+/// at least [`OUT_OF_SCOPE_FLOOR`] and at least `ratio` times the best score: the name decides
+/// whatever other modules are close, unless the best module is outside the member's group and the
+/// request says its name or one of its synonyms (`show the firewall rules for flatpak` is the
+/// firewall's, `format the disk that has the nix store` is the disks'). `None` when no member or more
+/// than one is named.
 fn named_member(
     ranked: &[(String, f64)],
     best: f64,
@@ -817,7 +827,28 @@ fn named_member(
         return None;
     }
     let score = ranked.iter().find(|r| r.0 == only.module)?.1;
-    (score > 0.0 && score >= ratio * best).then(|| only.module.clone())
+    let better = ranked.first().map(|b| b.0.as_str()).filter(|b| {
+        !groups
+            .iter()
+            .any(|g| g.iter().any(|m| m.module == only.module) && g.iter().any(|m| m.module == *b))
+    });
+    let claimed = better.is_some_and(|b| {
+        terms(b)
+            .into_iter()
+            .chain(terms(synonyms(b)))
+            .any(|w| request_terms.contains(&w))
+    });
+    (score >= OUT_OF_SCOPE_FLOOR && score >= ratio * best && !claimed).then(|| only.module.clone())
+}
+
+/// Did the name of a package manager place this request (see [`named_member`])? The name skips the
+/// threshold, so a request it places under the threshold has no score behind it but the name.
+pub fn name_placed(rule: AskRule, ranked: &[(String, f64)], request: &str) -> bool {
+    let AskRule::Group { ratio, .. } = rule else {
+        return false;
+    };
+    let best = ranked.first().map_or(0.0, |r| r.1);
+    named_member(ranked, best, ratio, &terms(request)).is_some()
 }
 
 /// The router's decision for one request: the ask when `rule` says so; the member of a group the
@@ -1530,6 +1561,12 @@ mod tests {
             let descs = super::descriptions(STEP1, &tools);
             rank(&tools, &descs, request, Text::Full)[0].0.clone()
         };
+        // the manager's own word is there: the identifier counts as before
+        let flatpak = super::query("show flatpak info of org.example.Notepad")
+            .iter()
+            .filter(|w| *w == "flatpak")
+            .count();
+        assert_eq!(flatpak, 2);
         assert!(matches!(
             route("is org.freedesktop.NetworkManager running"),
             Route::Decline(_)
@@ -1544,6 +1581,30 @@ mod tests {
             "org.videolan.VLC",
         ] {
             assert_eq!(top(r), "packages_flatpak", "{r}");
+        }
+    }
+
+    /// A manager's name decides among modules that are about as good, never over a clearly better
+    /// one, and never for a request under the out-of-scope floor.
+    #[test]
+    fn a_name_does_not_take_a_request_from_a_clearly_better_module() {
+        for (request, module) in [
+            ("format the disk that has the nix store", "disks"),
+            ("wipe the partition with the alpine install", "disks"),
+            ("remove the printer nix", "printers"),
+            ("show the firewall rules for flatpak", "firewall"),
+            ("show the journal of the flatpak service", "services"),
+        ] {
+            assert!(
+                matches!(route(request), Route::Module(m, _) if m == module),
+                "{request}: {:?}",
+                route(request)
+            );
+        }
+        // under the floor of out-of-scope requests the name places nothing
+        for request in ["book an alpine hut for the weekend"] {
+            assert!(score(request, "packages_apk") < super::OUT_OF_SCOPE_FLOOR);
+            assert!(matches!(route(request), Route::Decline(_)), "{request}");
         }
     }
 }

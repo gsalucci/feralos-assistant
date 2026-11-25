@@ -737,6 +737,16 @@ action search_nix: "=find {query}"
 action set_hostname: "this laptop is called {name} from now on"
 ```
 
+**Frames that gave an example until the name of a package manager and the typo rule moved the draws (5).** A package manager name alone no longer places a request that scores under the floor of out-of-scope requests, and does not take a request from a module whose own name or synonym the request says; an identifier asked about in another module is no Flatpak application; a typo no longer lands in a part of a wording that states a value in its own text (the niri curve `linear`). The routes and the draws of the values shift with them, and 5 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+
+```text
+action apparmor_profile_set: "=write {content} into {path}"
+action list_flatpak_remotes: "=list repos"
+action remove_firewall_service: "=revoke {service} in {zone}"
+action set_password: "=reset password {name}"
+action theme_detect: "=detect theme"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

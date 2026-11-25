@@ -226,7 +226,7 @@ impl Default for Params {
             decline: Decline::Choose,
             unconfirmed_all: false,
             embed_top: 1,
-            oos_floor: 3.0,
+            oos_floor: router::OUT_OF_SCOPE_FLOOR,
             reads: ReadPolicy::Direct,
         }
     }
@@ -1477,6 +1477,10 @@ impl<'a> Dialogue<'a> {
             Route::Module(_, score) => *score < threshold,
             Route::AskModule(_) => false,
         };
+        // a manager's name placed it under the threshold: no score is behind the placement but the name
+        let by_name = under
+            && matches!(route, Route::Module(..))
+            && router::name_placed(self.params.ask, &ranked, line);
         let route = router::easy(route, &ranked, &self.tools, line);
         let easy = under && !matches!(route, Route::Decline(_));
         let declined_by_router = matches!(route, Route::Decline(_));
@@ -1613,9 +1617,10 @@ impl<'a> Dialogue<'a> {
             let action = &cat.actions()[*i];
             // a request the vote routed may be certain for a read only: a read changes nothing,
             // and the vote already used the embedding reading once. A request the easy case routed
-            // is under the threshold all the same: never certain for a destructive action
-            let vote_ok =
-                action.read_only || (!declined_by_router && !(easy && action.destructive));
+            // is under the threshold all the same: never certain for a destructive action. A request
+            // only a manager's name placed under the threshold is not certain for a change either
+            let vote_ok = action.read_only
+                || (!declined_by_router && !by_name && !(easy && action.destructive));
             // the request is the name of the read the model answers: a reading of its own, which
             // stands in for the embedding reading and for the similar-pair rule (no other read
             // has that name). Reads only
