@@ -77,6 +77,9 @@ disks +number: partition partitions
 network +password: wifi wi-fi wireless network ssid hotspot connect
 users =password: root change reset set update new
 packages_nix =profile: nix nixpkgs generation generations rollback
+# A profile of a person, a browser or the power settings is no confinement profile and no saved connection (the word counts there only in its own sense)
+apparmor -profile: profile picture, profile photo, profile image, profile avatar, profile pic, profile setting, profile settings, profile page, profile info, profile information, user profile, power profile, browser profile, firefox profile, chrome profile, chromium profile, account profile, social profile, colour profile, color profile, display profile, sound profile, audio profile, battery profile, performance profile
+network -profile: profile picture, profile photo, profile image, profile avatar, profile pic, profile setting, profile settings, profile page, profile info, profile information, user profile, power profile, browser profile, firefox profile, chrome profile, chromium profile, account profile, social profile, colour profile, color profile, display profile, sound profile, audio profile, battery profile, performance profile
 packages_nix +change: generation generations closure closures profile
 niri +configuration: niri window windows workspace monitor compositor keyboard layout
 users +delete: user users account accounts login group groups
