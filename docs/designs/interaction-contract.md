@@ -1731,3 +1731,64 @@ may assume English beyond the data files: the sentence templates, cue words, sto
 data (`data/templates/en.json` is the English pack), and the rules, thresholds and tests refer to them only
 through those files. The cue words of "Prompt injection", item 5, are already named a stated limit for other
 languages. The model is a setting ("Settings"); a language pack, like a model, gets its own measured thresholds.
+
+## Easy requests, second pass, 2026-11-25
+
+Goal: an everyday request that names one action clearly is read, or offered for one confirmation, at once, and never
+shown as certain when it is wrong. The second pass changed the router and the certainty rule in general ways only, no
+rule copies the wording of a case.
+
+What changed and why:
+
+- Router vocabulary. Everyday names of the things an action works on, block device words and word senses are data in
+  `data/router-synonyms.txt` and `data/router-groups.txt`, each justified by the action's own description in the
+  catalogue. A plain request now clears the threshold of 4.5 that it missed before.
+- A word names a module only when the module knows that word. A password counts for the users module only beside words
+  it knows (a password of something else than a system account is no matter of that module), and a device path names
+  disks only when the ranking itself counts it. This removes wrong modules that the old broad matching let through.
+- Code reading in place of the embedding vote. When the router chose the module, or the request names a service the
+  machine lists, or asks the state of a module that has one status read, the code reads the request and names the
+  action. A similar pair is settled by what the request says, and a read behind a change is kept for questions only.
+- Plural nouns no longer tell one delete from delete all in the code reading, and the all sign accounts for every word
+  of the request.
+- Safety rule added: a change that drops a service the person named is never certain. Destructive stays never certain
+  without the verb condition, and a change chosen by the embedding vote is never certain.
+- Grounding keeps the listed on and off cues of a flag and runs a named read without its optional value.
+
+Measured with recorded answers, the careful person, every change confirmed, threshold 4.5. "Before" is the start of
+this pass. Wrong certain is read / change / destructive. Answer file ft4 is the trained model of round four, q4-r4 the
+untrained one.
+
+| set (answers) | measure | before | after |
+|---|---|---|---|
+| dev (ft4) | resolved without the form | 147/159 | 147/159 |
+| dev (ft4) | resolved in two turns | 137 | 138 |
+| dev (ft4) | ended in the form | 5 | 5 |
+| dev (ft4) | wrong certain | 0/0/0 | 0/0/0 |
+| threshold (ft4) | resolved without the form | 127/143 | 128/143 |
+| threshold (ft4) | resolved in two turns | 101 | 102 |
+| threshold (ft4) | ended in the form | 10 | 10 |
+| threshold (ft4) | wrong certain | 1/0/0 | 0/0/0 |
+| easy (ft4) | resolved without the form | 127/131 | 128/131 |
+| easy (ft4) | resolved in two turns | 124 | 127 |
+| easy (ft4) | ended in the form | 1 | 0 |
+| easy (ft4) | first screen read / confirm / fill in / choice / out of scope | 105/5/3/17/1 | 109/14/3/5/0 |
+| easy (ft4) | right action in the first offer | 129/131 | 131/131 |
+| easy (ft4) | wrong certain | 0/0/0 | 0/0/0 |
+| live (ft4) | resolved without the form | 18/21 | 18/21 |
+| live (ft4) | first screen read / confirm / fill in / choice | 11/1/1/9 | 11/1/2/8 |
+| live-b (ft4) | resolved without the form | 8/15 | 8/15 |
+| live-b (ft4) | first screen read | 3 | 3 |
+| dev (q4-r4) | resolved without the form | 140/159 | 140/159 |
+| dev (q4-r4) | wrong certain reads | 3 | 3 |
+| threshold (q4-r4) | wrong certain read / change | 1/1 | 2/1 |
+| easy (q4-r4) | resolved without the form | 127/131 | 128/131 |
+| easy (q4-r4) | first screen read / choice / confirm / fill in | 97/23/5/5 | 102/13/13/3 |
+| easy (q4-r4) | wrong certain read | 1 | 0 |
+| live (q4-r4) | resolved without the form | 17/21 | 17/21 |
+| live-b (q4-r4) | resolved without the form | 8/15 | 8/15 |
+
+Open points: the whole workspace test run passes (709 tests). Wrong reads executed (the person confirmed a wrong
+offer) read 2 on dev and 2 on threshold with the trained answers, and 7 on dev and 5 on threshold with the untrained
+answers; none was shown as certain with the trained answers. On the untrained answers the wrong certain reads on
+threshold went from 1 to 2. Live and live-b stay near their start: most of their requests still open a choice screen.
