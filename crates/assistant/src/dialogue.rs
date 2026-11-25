@@ -215,7 +215,7 @@ impl Default for Params {
         Params {
             router_threshold: 4.5,
             ask: AskRule::Group {
-                ratio: 0.7,
+                ratio: 0.65,
                 floor: 1.0,
                 members: 0.65,
             },

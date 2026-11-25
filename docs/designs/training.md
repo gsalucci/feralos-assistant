@@ -436,15 +436,16 @@ What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summa
 
 ### Round four frames that give no example
 
-201 of the 5,091 frames of round four give no example at seed 1. The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list):
+206 of the 5,091 frames of round four give no example at seed 1. The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames.
 
 ```bash
 target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
 ```
 
-**The router sends it nowhere (180).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
+**The router sends it nowhere (186).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
 
 ```text
+action add_firewall_service: "=let {service} through[ pls|]"
 action apparmor_decode: "=decdoe {hex}"
 action apparmor_decode: "=readable form of {hex}"
 action apparmor_decode: "=unhex {hex}"
@@ -453,12 +454,16 @@ action apparmor_decode: "=what is {hex}[?|]"
 action apparmor_decode: "=whats {hex} mean"
 action apparmor_decode: "=which file is {hex}[?|]"
 action apparmor_decode: "={hex} in ascii"
-action apparmor_decode: "the value is {hex}, turn it into text"
+action apparmor_decode: "name={hex} in the audit line, what does it say"
+action apparmor_remove_unknown: "=remove unkown profiles"
 action apparmor_unconfined: "=unconfied processes"
+action bluetooth_action: {"t":"+reconnect {address}","plus":{"op":"connect"}}
 action bluetooth_action: {"t":"=conect {address}","plus":{"op":"connect"}}
 action bluetooth_action: {"t":"=dissconnect {address}","plus":{"op":"disconnect"}}
 action booster_regenerate: "=mkinitfs"
+action cancel_printer_jobs: "=clear queue {printer}"
 action cancel_printer_jobs: "=clear the queue of {printer} plz"
+action connect_network: "+bring up {device}, leave {other_device} down"
 action connect_network: "=bring up {device} plese"
 action connect_network: "=bring up {device}[ pls|]"
 action connect_network: "=conect {device}"
@@ -468,7 +473,7 @@ action connect_network: "=reconnect {device}"
 action connect_network: "=turn on {device}"
 action connect_network: "={device} up"
 action connect_network: "{device} is down, bring it up"
-action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
+action connect_wifi: "=get on {ssid}"
 action crontab_get: "=cronjobs[ pls|]"
 action crontab_get: "=my sheduled jobs"
 action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
@@ -482,8 +487,8 @@ action disconnect_network: "={device} down"
 action format_disk: {"t":"=mkfs -t {fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
 action format_disk: {"t":"=mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
 action format_disk: {"t":"=mkfs.{fstype}","args":{"fstype":"{fstype}"}}
-action format_disk: {"t":"=reformat {device} to {fstype}","args":{"device":"{device}","fstype":"{fstype}","confirm_device":"{device}"}}
 action format_disk: {"t":"=reformat {device}","args":{"device":"{device}","confirm_device":"{device}"}}
+action format_disk: {"t":"=sudo mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
 action get_bluetooth: "=bluetoothctl info"
 action get_bluetooth: "=bluetoothctl show"
 action get_bluetooth: "=bluetoth status"
@@ -491,9 +496,8 @@ action get_bluetooth: "=bt [working|up|ok]?"
 action get_bluetooth: "=bt devices"
 action get_bluetooth: "=bt on or off"
 action get_firewall: "=firewal status"
-action get_flatpak_info: "=what version is {app_id}"
-action get_flatpak_info: "={app_id} details"
 action get_network: "=ifconfig"
+action get_network: "=is {other_ssid} in range[?|]"
 action get_network: "=iwconfig"
 action get_network: "=nmcli device status"
 action get_network: "=show netwrok"
@@ -502,7 +506,6 @@ action install_apk: "=get {package}"
 action install_apk: "=i need {package}"
 action install_apk: "=i want {package}"
 action install_apk: "=put {package} on here"
-action install_apk: "{package} should be on this machine, use apk"
 action install_nix: "=get {package}"
 action install_nix: "=i need {package}"
 action install_nix: "=i want {package}"
@@ -510,6 +513,7 @@ action install_nix: "=put {package} on here"
 action list: "=capabilites"
 action list: "=what works on this box[?|]"
 action list: "=what's not available and why"
+action list_apk: "=system packages"
 action list_apk_repositories: "=list repos"
 action list_apk_repositories: "=repos"
 action list_apk_repositories: "=which repos do i have[?|]"
@@ -520,10 +524,10 @@ action list_apk_updates: "=system updates[?|]"
 action list_disks: "=blkid"
 action list_disks: "=df -h"
 action list_disks: "=fdisk -l"
-action list_disks: "=how big is {other_device}[?|]"
 action list_disks: "=lsblk -f"
 action list_flatpak: "=flatpack list"
-action list_flatpak_updates: "=is everything up to date"
+action list_flatpak_remotes: "=list repos"
+action list_nix_updates: "=available updates"
 action list_nix_updates: "=is everything up to date[?|]"
 action list_nix_updates: "=list updates"
 action list_printers: "=lpstat -a"
@@ -534,6 +538,7 @@ action list_services: "=what is running on this box[?|]"
 action list_snapshots: "=is there something i can roll back to[?|]"
 action list_users: "=cat /etc/passwd"
 action list_users: "=getent passwd"
+action log_list: "=which logs are there, just the names"
 action log_list: "not the content, only which logs exist"
 action log_read: {"t":"+show all of the end of {file}, no filter","args":{"file":"{file}","cursor":{"mode":"end"}}}
 action partition_create: {"t":"=parted {device} mkpart primary {start_mib}MiB {end_mib}MiB","args":{"device":"{device}","start_mib":"{start_mib}","end_mib":"{end_mib}","confirm_device":"{device}"}}
@@ -542,7 +547,6 @@ action pause_printer: {"t":"=cupsenable {name}","plus":{"pause":false}}
 action pause_printer: {"t":"=unpause {name} pls","plus":{"pause":false}}
 action poweroff: "=halt"
 action poweroff: "=power off[ now|]"
-action printer_jobs: "=is {printer} [busy|printing|done][?|]"
 action printer_jobs: "=lpq -P {printer}"
 action printer_jobs: "=lpstat -o {printer}"
 action reboot: "+cycle the machine"
@@ -557,7 +561,7 @@ action remove_apk: "=drop {package}"
 action remove_apk: "=unistall {package}"
 action remove_apk_repository: "=delete mirror {url}"
 action remove_apk_repository: "=remove repo {url}"
-action remove_firewall_service: "=block {service} in {zone}"
+action remove_firewall_service: "=close {service} in the {zone} zoen"
 action remove_firewall_service: "=stop letting {service} through in {zone}"
 action remove_flatpak: "=drop {app_id}"
 action remove_nix: "=drop {package}"
@@ -571,18 +575,16 @@ action scan_bluetooth: "=scan bt"
 action search_apk: "=find me a {query}"
 action search_apk: "=find {query}"
 action search_apk: "=search for {query}"
+action search_apk: "=search {query}"
 action search_flatpak: "=find {query}"
-action search_flatpak: "=flatpack search {query}"
-action search_flatpak: "=look for a {query}"
-action search_flatpak: "=search for {query}"
-action search_flatpak: "=search {query}"
 action search_nix: "=find me a {query}"
 action search_nix: "=search for {query}"
 action search_nix: "=search {query}"
-action service_action: {"t":"+start {name} automatically from now on","plus":{"op":"enable"}}
 action service_action: {"t":"+turn off {name} at boot","plus":{"op":"disable"}}
+action service_action: {"t":"+unregister {name} from boot","plus":{"op":"disable"}}
 action service_action: {"t":"=rc-update add {name} default","plus":{"op":"enable"}}
 action service_action: {"t":"=rc-update del {name} default","plus":{"op":"disable"}}
+action service_action: {"t":"={name} on boot pls","plus":{"op":"enable"}}
 action set_bluetooth_power: "=switch {on} bt pls"
 action set_bluetooth_power: "=turn bt {on}"
 action set_bluetooth_power: {"t":"=disable bt","plus":{"on":false}}
@@ -599,10 +601,10 @@ action set_default_printer: "=make {name} default"
 action set_default_printer: "=make {name} the default pritner"
 action set_default_printer: "=use {name} as default"
 action set_firewall_enabled: {"t":"=disable firewal","plus":{"enabled":false}}
+action set_groups: "=edit {name}'s groups"
 action set_hostname: "+call this machine {name}"
 action set_hostname: "{name}, that is what this computer should be called"
 action set_password: "=passwd {name}"
-action set_printer_options: "=lpoptions -p {name} -o {options}"
 action set_timezone: "=tz {zone}"
 action set_wifi_enabled: "=wlan {enabled}"
 action set_wifi_enabled: {"t":"=disable wfii","plus":{"enabled":false}}
@@ -622,44 +624,43 @@ action unmount_disk: "=detach {device} pls"
 action unmount_disk: "=disconnect drive {device}"
 action unmount_disk: "=dismount {device}"
 action unmount_disk: "=release {device}"
+action unmount_disk: "=umount {device} pls"
 action unmount_disk: "=umount"
 action unmount_disk: "can i unplug {device}? eject it first"
+action upgrade_apk: "=full system upgrade"
+action upgrade_apk: "=update the system"
+action upgrade_apk_package: "=update one program"
 action upgrade_nix: {"t":"=get the latest {package}","plus":{"all":false}}
 ```
 
 **The overlap guards cut its lines (19).** Every generated line shared six consecutive words with a request of a case file or equalled one; for most the shared run is a path or an address from the value pools.
 
 ```text
-action add_apk_repository: "=add {url} to apk"
-action apparmor_autodep: "+work out the hardlink dependencies and put them in {path}"
-action apparmor_check: "=syntax errors in {path}[?|]"
+action apparmor_check: "=test {path}[ pls|]"
+action apparmor_cleanprof: "=remove duplicate rules in {name}"
 action apparmor_load: "+relaod the profile {path}"
 action apparmor_load: "+start using the profile in {path}"
+action apparmor_load: "=reload the profile {path}"
+action apparmor_profile_get: "=rules in {path}[?|]"
 action apparmor_profile_get: "what is written in {path}, not whether it is loaded"
 action apparmor_profile_set: "+change the text of {path} to {content}"
-action apparmor_remove: "+pull the profile {path} out of the kernel"
-action apparmor_remove: "=take {path} out of the kernel"
-action apparmor_remove: "take {path} out of the kernl"
-action apparmor_set_mode: "+set {path} to a different mode"
+action apparmor_profile_set: "the profile {path} needs new rules, here they are: {content}"
+action apparmor_remove: "+remove the loaded profile {path}, don't touch its file"
+action apparmor_set_mode: "set {path} to {mode} mode pleas"
 action apparmor_set_mode: "the mode of {path} should be {mode} from now on, change it"
-action booster_config_get: "=show booster config"
-action crontab_get: "=show crontab"
 action crontab_get: "=what cron jobs do i have[?|]"
 action get_firewall: "=wich ports are open in the firewall"
 action remove_all_nix: "+uninstall everything that is in my nix profile"
-action remove_apk_repository: "=delete apk repo {url}"
 action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
-```
-
-**The router sends it to another module of the same group (1).** The other module may well serve the wording, so no example is written, neither an action nor a decline.
-
-```text
-action preview_apk_install: "=what would installing {package} download[?|]"
+action theme_get: "=show theme"
+unserved apparmor: "+copy the profile {path} to my home folder"
+unserved apparmor: "+email me the profile {path}"
 ```
 
 **Every line equals an earlier one (1).** The frame without a value gives one line, and another frame gave it first.
 
 ```text
+action set_password: "=reset password pls"
 action apparmor_profile_get: "=rules in {path}[?|]"
 ```
 

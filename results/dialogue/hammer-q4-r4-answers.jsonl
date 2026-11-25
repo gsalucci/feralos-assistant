@@ -1128,3 +1128,4 @@
 {"module":"theming","request":"Update openssh to the latest build available.","answer":"{\"action\": \"theme_detect\"}"}
 {"module":"system","request":"ursine build info","answer":"{\"action\": \"status\"}"}
 {"module":"capabilities","request":"htop has a bug I read about being fixed in the new build, so refresh that one tool from nix and leave the rest untouched.","answer":"{\"action\": \"refresh\"}"}
+{"module":"packages_flatpak","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"flatpak_remove_regex\", \"ask\": \"pattern\"}"}

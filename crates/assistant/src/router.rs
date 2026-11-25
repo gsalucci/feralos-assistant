@@ -1199,6 +1199,19 @@ mod tests {
         assert!(matches!(route("firefox"), Route::Decline(_)));
     }
 
+    /// A near tie between package managers, the best one winning only through a description word, is
+    /// asked, not shown as certain (ratio 0.65 of the shipped parameters).
+    #[test]
+    fn a_near_tie_in_the_packages_family_is_asked() {
+        let ranked = vec![
+            ("packages_nix".to_string(), 7.43),
+            ("packages_apk".to_string(), 5.04),
+            ("packages_flatpak".to_string(), 3.95),
+        ];
+        let rule = crate::dialogue::Params::default().ask;
+        assert_eq!(decide(&ranked, "show the available updates", 4.5, rule), packages());
+    }
+
     /// Everyday wordings a tester typed on a real machine and saw declined.
     #[test]
     fn everyday_wordings_reach_their_module() {
