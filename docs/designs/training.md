@@ -792,6 +792,16 @@ action apparmor_load: "+refresh the loaded profile from {path}"
 action apparmor_autodep: "=autodep profile {path}"
 ```
 
+**Frames that gave an example until the three router fixes of the engine review (5).** The `profile` sense of the Nix module, the possessive owner before `password` and the word `mac` each change the routing of some requests, and the generator draws from one seeded stream, so the examples of other frames move with them (the frames that gave no example before and give one now are not listed again here: the list above only grows). Three of the five are not routed to their module at all (`the router sends it nowhere`), two lose every line to the overlap guards (`the overlap guards cut every line`). The same change gives examples to frames of `set_password`, `set_groups`, `generations_nix` and others that had none.
+
+```text
+action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
+action delete_user: "+delete the user called {name} from this machine"
+action set_password: "{name} is locked out, new password pls"
+action booster_config_get: "=show booster config"
+action apparmor_set_mode: "+set {path} to a different mode"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

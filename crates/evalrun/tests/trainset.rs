@@ -327,6 +327,34 @@ fn no_answer_holds_a_value_that_the_model_was_not_given() {
 
 /// The certainty rule shows a destructive action as certain only when the request holds a word of
 /// its verb family; a typo or the redaction may take the word away, so not every wording has one.
+/// The generator spells a longer word wrong on purpose (two neighbouring letters swapped, an inner
+/// letter lost or doubled): such a word is the verb family word the frame meant, and
+/// which wordings of an action get a typo moves with every draw of the seeded stream.
+fn holds_typo_of_family_word(a: &assistant::catalog::ActionInfo, request: &str) -> bool {
+    let typos = |f: &str| -> Vec<String> {
+        let c: Vec<char> = f.chars().collect();
+        let mut out = Vec::new();
+        if c.len() >= 5 {
+            for at in 1..c.len() - 1 {
+                let mut s = c.clone();
+                s.swap(at, at + 1);
+                out.push(s.iter().collect());
+                let mut l = c.clone();
+                l.remove(at);
+                out.push(l.iter().collect());
+                let mut d = c.clone();
+                d.insert(at, c[at]);
+                out.push(d.iter().collect());
+            }
+        }
+        out
+    };
+    request
+        .to_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| a.verb_family.iter().any(|f| typos(f).iter().any(|t| t == w)))
+}
+
 #[test]
 fn destructive_wordings_use_the_verb_families() {
     let cat = Catalog::builtin().unwrap();
@@ -335,7 +363,7 @@ fn destructive_wordings_use_the_verb_families() {
         let a = cat.action(e.action.as_deref().unwrap()).unwrap();
         if a.destructive {
             let n = per.entry(a.name.clone()).or_default();
-            n.0 += usize::from(a.verb_in(&[&e.request]));
+            n.0 += usize::from(a.verb_in(&[&e.request]) || holds_typo_of_family_word(a, &e.request));
             n.1 += 1;
         }
     }
