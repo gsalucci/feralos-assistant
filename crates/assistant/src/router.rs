@@ -211,15 +211,27 @@ fn synonyms(module: &str) -> &'static str {
 /// of the synonyms file (the word is not counted for the module when the request holds one of the
 /// phrases, `zone` of the firewall inside `time zone`), or `module +word: word word` (the word is
 /// counted for the module only when the request holds one of these words too, `service` of the
-/// firewall next to `port` or `allow`).
+/// firewall next to `port` or `allow`), or `module =word: word word` (the word is counted for the
+/// module only when each of the two words typed before it and the one after it is a word of the module's own text or
+/// one of these words: `password` of the users module in `change my password`, not in `change my
+/// steam password`, where the word before it makes it the password of something else).
 struct Sense {
     module: &'static str,
     /// The stemmed word.
     word: String,
-    /// `-`: the phrases block the word; `+`: the word needs one of them.
-    blocks: bool,
+    kind: Kind,
     /// Each phrase as stemmed terms.
     phrases: Vec<Vec<String>>,
+}
+
+#[derive(PartialEq)]
+enum Kind {
+    /// `-`: the phrases block the word.
+    Blocks,
+    /// `+`: the word needs one of them.
+    Needs,
+    /// `=`: the words next to the word must be known to the module.
+    Beside,
 }
 
 fn senses() -> Vec<Sense> {
@@ -229,9 +241,14 @@ fn senses() -> Vec<Sense> {
         .filter_map(|l| l.split_once(": "))
         .filter_map(|(head, rest)| {
             let (module, word) = head.split_once(' ')?;
-            let blocks = word.starts_with('-');
-            let word = terms(word.strip_prefix(['-', '+'])?).pop()?;
-            let phrases = if blocks {
+            let kind = match word.chars().next()? {
+                '-' => Kind::Blocks,
+                '+' => Kind::Needs,
+                '=' => Kind::Beside,
+                _ => return None,
+            };
+            let word = terms(word.strip_prefix(['-', '+', '='])?).pop()?;
+            let phrases = if kind == Kind::Blocks {
                 rest.split(',').map(terms).collect()
             } else {
                 terms(rest).into_iter().map(|t| vec![t]).collect()
@@ -239,24 +256,50 @@ fn senses() -> Vec<Sense> {
             Some(Sense {
                 module,
                 word,
-                blocks,
+                kind,
                 phrases,
             })
         })
         .collect()
 }
 
-/// Is `word` of the request (its terms in `query`) left out of the score of `module`?
-fn other_sense(senses: &[Sense], module: &str, word: &str, query: &[String]) -> bool {
+/// Is `word` of the request (its terms in `query`, the words as typed in `raw`) left out of the
+/// score of `module`, whose own words are `own`?
+fn other_sense(
+    senses: &[Sense],
+    module: &str,
+    word: &str,
+    query: &[String],
+    raw: &[String],
+    own: &[String],
+) -> bool {
     senses
         .iter()
         .filter(|s| s.module == module && s.word == word)
         .any(|s| {
-            let held = s
-                .phrases
-                .iter()
-                .any(|p| !p.is_empty() && query.windows(p.len()).any(|w| w == p.as_slice()));
-            held == s.blocks
+            let held = |s: &Sense| {
+                s.phrases
+                    .iter()
+                    .any(|p| !p.is_empty() && query.windows(p.len()).any(|w| w == p.as_slice()))
+            };
+            // a word as typed is known to the module: a stop word, or a word of its text or its line
+            let known = |w: &String| {
+                STOP.contains(&w.as_str())
+                    || terms(w).iter().all(|t| {
+                        own.contains(t) || s.phrases.iter().any(|p| p.contains(t))
+                    })
+            };
+            match s.kind {
+                Kind::Blocks => held(s),
+                Kind::Needs => !held(s),
+                Kind::Beside => raw.iter().enumerate().any(|(i, r)| {
+                    terms(r) == [s.word.clone()]
+                        && raw[i.saturating_sub(2)..(i + 2).min(raw.len())]
+                            .iter()
+                            .enumerate()
+                            .any(|(j, n)| i.saturating_sub(2) + j != i && !known(n))
+                }),
+            }
         })
 }
 
@@ -531,6 +574,13 @@ fn rank_words(
     devices: bool,
     text: Text,
 ) -> Vec<(String, f64)> {
+    // the words as typed, stop words too: what stands right next to a word
+    let raw: Vec<String> = request
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect();
     let docs = docs(tools, descs, text);
     let n = docs.len() as f64;
     let avg = docs.iter().map(|d| d.1.len()).sum::<usize>() as f64 / n;
@@ -541,7 +591,7 @@ fn rank_words(
         let of_group = |w: &String| group.iter().any(|m| terms(synonyms(m)).contains(w));
         let of_other = |w: &String| {
             docs.iter().any(|(m, d)| {
-                !group.contains(m) && d.contains(w) && !other_sense(&senses, m, w, words)
+                !group.contains(m) && d.contains(w) && !other_sense(&senses, m, w, words, &raw, d)
             })
         };
         rest.iter().any(of_other) && !rest.iter().any(of_group)
@@ -555,7 +605,7 @@ fn rank_words(
         seen.sort_unstable();
         seen.dedup();
         for t in seen {
-            if !other_sense(&senses, m, t, &query) {
+            if !other_sense(&senses, m, t, &query, &raw, d) {
                 *df.entry(t).or_default() += 1.0;
             }
         }
@@ -569,7 +619,7 @@ fn rank_words(
         let rest = rest.into_iter().filter(|q| !filler.contains(q));
         let named = |q: &&String| {
             docs.iter()
-                .any(|(m, d)| d.contains(*q) && !other_sense(&senses, m, q, &query))
+                .any(|(m, d)| d.contains(*q) && !other_sense(&senses, m, q, &query, &raw, d))
         };
         (!alone.is_empty() && !rest.into_iter().any(|q| named(&q))).then_some(members)
     });
@@ -578,7 +628,7 @@ fn rank_words(
         .map(|(m, d)| {
             let score = query
                 .iter()
-                .filter(|q| !other_sense(&senses, m, q, &query))
+                .filter(|q| !other_sense(&senses, m, q, &query, &raw, d))
                 .filter(|q| only.is_none() || !filler.contains(q))
                 .filter(|_| only.as_ref().is_none_or(|ms| ms.contains(&m.as_str())))
                 .map(|q| {
@@ -923,7 +973,7 @@ fn named_member(
     });
     let claimed = better.is_some_and(|b| {
         // the best module holds the manager's name in a word sense of its own (`config +apk`)
-        senses().iter().any(|s| s.module == b && !s.blocks && only.names.contains(&s.word))
+        senses().iter().any(|s| s.module == b && s.kind != Kind::Blocks && only.names.contains(&s.word))
             ||
         terms(b)
             .into_iter()
@@ -2093,6 +2143,36 @@ mod tests {
         for request in ["/dev/sda", "unmount /dev/sdb1"] {
             assert_eq!(super::named_module(&tools, request).as_deref(), Some("disks"), "{request}");
         }
+    }
+
+    /// The password of the users module is a system account's: a word next to `password` that the
+    /// module does not know (`steam`, `strong`, `manager`) makes it the password of something else.
+    /// No list of kinds of password: the words the users module knows are the ones that stay.
+    #[test]
+    fn a_password_of_something_else_is_no_matter_of_the_users_module() {
+        for request in [
+            "change my steam password",
+            "reset my outlook password",
+            "change my netflix password",
+            "change my github password",
+            "what is a strong password",
+            "generate a random password",
+            "my password manager is slow",
+            "change the root password policy to require twelve characters",
+            "where do i keep my passwords",
+        ] {
+            assert!(!goes_to(request, "users"), "{request}");
+        }
+        for request in [
+            "change my password",
+            "reset password",
+            "change the root password",
+            "set the password for bob",
+            "change the password of user maria",
+        ] {
+            assert!(goes_to(request, "users"), "{request}");
+        }
+        assert!(goes_to("change the wifi password", "network"));
     }
 
     fn routed(request: &str) -> Route {

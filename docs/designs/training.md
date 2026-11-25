@@ -653,6 +653,12 @@ action apparmor_profile_get: "+show the content of {path}, not the list of profi
 action apparmor_profile_get: "=rules in {path}[?|]"
 action apparmor_set_mode: {"t":"+set the profile {path} so it never loads at boot, disable it","plus":{"mode":"disable"}}
 action theme_detect: "=detect theme"
+action apparmor_autodep: "the profile {path} is missing its dependencies, add them with autodep"
+action apparmor_cleanprof: "=tidy up the profile {name}"
+action apparmor_remove: "=take {path} out of the kernel"
+action get_btrbk_config: "=btrbk configuration"
+action get_firewall: "=wich ports are open in the firewall"
+unserved apparmor: "+run {binary} under the profile {path} with aa-exec"
 ```
 
 **One line equals an earlier one (1).** Every line this frame generates equals a line of another frame of its action.
