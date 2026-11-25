@@ -8,7 +8,7 @@
 use std::io::Write;
 
 use assistant_proto::view::{table_lines, Front};
-use assistant_proto::{Block, Client, ClientKind, Event, Input, Request, MAIN};
+use assistant_proto::{Block, Client, ClientKind, ErrorCode, Event, Input, Request, MAIN};
 
 use crate::launch::connect_or_start;
 use crate::tty;
@@ -19,6 +19,9 @@ const PROMPT: &str = "> ";
 const GUTTER: &str = "| ";
 /// Removes the line the cursor is on.
 const ERASE_LINE: &str = "\r\x1b[2K";
+/// Fewest characters of a piece of a wrapped line, so a very narrow terminal cannot make one
+/// character a line.
+const MIN_PIECE: usize = 10;
 
 /// Where a conversation reads its lines and learns the size of the screen. A line is read hidden
 /// when the first argument says so; `None` is the end of the input, or a hidden line not given.
@@ -30,15 +33,31 @@ pub struct Terminal<'a, W: Write> {
     pub erase: bool,
 }
 
-fn write_block(out: &mut impl Write, block: &Block) -> std::io::Result<()> {
+/// One line of text of the daemon behind the gutter. Where the terminal is narrower, the line is
+/// cut here, so every piece has the gutter: the terminal's own wrapping would leave the
+/// continuation without one, looking like the assistant's own words.
+/// shortcut: width is counted in characters, so wide characters can still wrap on their own;
+/// upgrade with a column-width table when text of the daemon in such scripts matters.
+fn write_gutter(out: &mut impl Write, line: &str, width: Option<usize>) -> std::io::Result<()> {
+    let room = width.map(|w| w.saturating_sub(GUTTER.len()).max(MIN_PIECE));
+    let chars: Vec<char> = line.chars().collect();
+    match room {
+        Some(room) if chars.len() > room => chars
+            .chunks(room)
+            .try_for_each(|piece| writeln!(out, "{GUTTER}{}", piece.iter().collect::<String>())),
+        _ => writeln!(out, "{GUTTER}{line}"),
+    }
+}
+
+fn write_block(out: &mut impl Write, block: &Block, width: Option<usize>) -> std::io::Result<()> {
     match block {
         // what was typed is on the screen already, typed here
         Block::Person { text } => writeln!(out, "{PROMPT}{text}"),
         Block::Assistant { text } => writeln!(out, "{text}"),
-        Block::Untrusted { lines } => lines.iter().try_for_each(|l| writeln!(out, "{GUTTER}{l}")),
+        Block::Untrusted { lines } => lines.iter().try_for_each(|l| write_gutter(out, l, width)),
         Block::Table { columns, rows } => table_lines(columns, rows)
             .iter()
-            .try_for_each(|l| writeln!(out, "{GUTTER}{l}")),
+            .try_for_each(|l| write_gutter(out, l, width)),
     }
 }
 
@@ -58,6 +77,8 @@ pub fn drive<W: Write>(mut client: Client, mut term: Terminal<'_, W>) -> Result<
     // a request went out and the service has not answered it yet: its first answer is a screen
     // (the line shown back, or the question dropped) or a refusal
     let mut unanswered = false;
+    // the columns of the terminal as last asked; none for a pipe or a file, which are not wrapped
+    let mut width = None;
     loop {
         // everything the service says, until it waits for the person (or ends)
         while unanswered || !front.view.waits() {
@@ -68,14 +89,23 @@ pub fn drive<W: Write>(mut client: Client, mut term: Terminal<'_, W>) -> Result<
             let Some(event) = client.event()? else {
                 return Err("the service ended without a word".into());
             };
-            if matches!(event, Event::Error { .. }) {
-                // refused: the line was not taken, so nothing will be shown back
+            // an error with a `reply_to` answers a request of this terminal: the line was not
+            // taken, so nothing will be shown back. Any other error was not asked for (a model
+            // server went down): it is no answer, and what is still owed stays owed.
+            let refusal = matches!(event, Event::Error { reply_to: Some(_), .. });
+            if let Event::Error {
+                code: ErrorCode::Engine,
+                message,
+                ..
+            } = &event
+            {
+                // the service could not make this conversation: nothing more will come
+                return Err(message.clone());
+            }
+            if refusal {
                 echo_pending = false;
             }
-            if matches!(
-                event,
-                Event::Screen(_) | Event::Error { .. } | Event::Bye { .. }
-            ) {
+            if refusal || matches!(event, Event::Screen(_) | Event::Bye { .. }) {
                 unanswered = false;
             }
             if let Event::Notice { text, .. } = &event {
@@ -101,7 +131,7 @@ pub fn drive<W: Write>(mut client: Client, mut term: Terminal<'_, W>) -> Result<
                 if matches!(block, Block::Person { .. }) && std::mem::take(&mut echo_pending) {
                     continue;
                 }
-                write_block(&mut term.out, block).map_err(said)?;
+                write_block(&mut term.out, block, width).map_err(said)?;
             }
             shown = front.view.blocks.len();
             if let (true, Input::Choice { options }) = (is_screen, &front.view.input) {
@@ -133,6 +163,7 @@ pub fn drive<W: Write>(mut client: Client, mut term: Terminal<'_, W>) -> Result<
         let request = front.typed(line).or_else(|| front.submit());
         let Some(request) = request else { continue };
         if let Some((lines, columns)) = (term.size)() {
+            width = Some(columns);
             client.send(&Request::Size {
                 conversation: MAIN.into(),
                 lines: lines as u32,
