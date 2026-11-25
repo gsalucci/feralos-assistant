@@ -722,6 +722,21 @@ action search_nix: "=look for a {query}"
 action set_timezone: "+put this computer on {zone} time"
 ```
 
+**Frames that gave an example until the word `build` left the daemon status (10).** The word `build` was written for the daemon status although its description names the version, the protocol and the authentication method only; it is gone from the status words again. The status text is shorter, so the average length of a module text and the scores of every module shift a little, the router answers some wordings differently, and 10 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+
+```text
+action apparmor_autodep: "the profile {path} is missing its dependencies, add them with autodep"
+action apparmor_cleanprof: "=strip comments from {name}"
+action apparmor_load: "=load profile {path}"
+action apparmor_set_mode: "set {path} to {mode} mode pleas"
+action list_flatpak_remotes: "=which repos do i have"
+action reboot: "+boot the computer again"
+action refresh: "+scan again, the old capability list is not enough"
+action remove_firewall_service: "=close {service}[ pls|]"
+action search_nix: "=find {query}"
+action set_hostname: "this laptop is called {name} from now on"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

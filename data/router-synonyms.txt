@@ -7,7 +7,7 @@
 # 2026-11-24, later (docs/designs/routed-strategy.md, "Everyday wordings"): words a tester typed on a real machine and their
 # siblings. A word written twice counts more: only for the few words that are the everyday name of what a
 # module with a long text does (`ip`, `internet`, `online` and `wireless` for the network).
-system: info information build version status task tasks progress finished ursine hostname reboot poweroff shutdown shutdown timezone timezone rename restart power power shut shut shut computer computer computer machine machine machine
+system: info information version status task tasks progress finished ursine hostname reboot poweroff shutdown shutdown timezone timezone rename restart power power shut shut shut computer computer computer machine machine machine
 config: settings preferences option configuration setup
 packages_nix: program software application install uninstall remove upgrade package nixpkgs update updates outdated newer installed inventory delete erase purge add get rid
 packages_apk: program software application install uninstall remove upgrade package alpine update updates outdated newer installed inventory delete erase purge add get rid
@@ -35,7 +35,6 @@ firewall -zone: time zone
 system +zone: time timezone
 system +time: zone timezone
 system +info: ursine daemon version protocol
-system +build: ursine daemon version protocol info information
 system +name: computer machine host hostname
 system -name: bluetooth name, user name, login name, full name, printer name, display name
 system -computer: bluetooth name

@@ -382,7 +382,7 @@ fn has_shape(shape: &str, word: &str) -> bool {
                 .iter()
                 .any(|p| r.starts_with(p))
         }),
-        // `home.20261120T0300`: a name, a dot, the date and the time (a btrbk snapshot)
+        // `name.20270105T1200`: a name, a dot, the date and the time (a btrbk snapshot)
         "snapshot-name" => lower.rsplit_once('.').is_some_and(|(name, stamp)| {
             stamp.len() == 13
                 && stamp.is_ascii()
@@ -995,7 +995,7 @@ mod tests {
             ("disks", 6.0),
         ]);
         assert_eq!(
-            decide(&spread, "list the packages that are behind", 4.5, RULE),
+            decide(&spread, "list the packages that lag behind", 4.5, RULE),
             Route::AskModule(vec![
                 "packages_apk".into(),
                 "packages_flatpak".into(),
@@ -1008,11 +1008,11 @@ mod tests {
             ("packages_flatpak", 5.0),
         ]);
         assert_eq!(
-            decide(&above, "list the packages that are behind", 4.5, RULE),
+            decide(&above, "list the packages that lag behind", 4.5, RULE),
             Route::Module("disks".into(), 8.0)
         );
         assert_eq!(
-            decide(&spread, "list the apk packages that are behind", 4.5, RULE),
+            decide(&spread, "list the apk packages that lag behind", 4.5, RULE),
             Route::Module("packages_apk".into(), 7.4)
         );
     }
@@ -1157,7 +1157,7 @@ mod tests {
         assert!(!bt("which ip has the device AA:BB:CC:DD:EE:FF"));
         let has = |r: &str, w: &str| super::query(r).contains(&w.to_string());
         assert!(has("unmount /dev/sdz9", "disk"));
-        assert!(has("restore home.20261120T0300", "snapshot"));
+        assert!(has("restore root.20270105T1200", "snapshot"));
         assert!(!has("install version 2.0.20261120", "snapshot"));
         assert!(has("search /var/log/example.log", "log"));
         assert!(has("search the example.log", "log"));
@@ -1435,7 +1435,9 @@ mod tests {
         assert_eq!(top("fix the initramfs image"), "booster");
         assert_eq!(top("create a partition starting at 1 MiB"), "disks");
         assert_eq!(top("restore point"), "snapshots");
-        assert_eq!(top("ursine build info"), "system");
+        assert_eq!(top("ursine info"), "system");
+        // `build` is no word of the system module: the description says version, protocol and method
+        assert_eq!(score("ursine build info", "system"), score("ursine info", "system"));
         assert!(score("build the new package", "booster") < score("rebuild the initramfs", "booster"));
         assert!(score("preview the upgrade of the packages", "disks") < 4.5);
     }
