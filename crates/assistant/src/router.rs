@@ -276,7 +276,7 @@ fn alone_verbs() -> Vec<(Vec<&'static str>, Vec<String>)> {
             members.clear();
         } else if let Some(words) = line.strip_prefix("~alone: ") {
             out.push((members.clone(), terms(words)));
-        } else if line.starts_with("~filler: ") {
+        } else if line.starts_with("~filler: ") || line.starts_with("~state:") {
         } else if let Some((module, _)) = line.split_once(": ") {
             members.push(module);
         }
@@ -584,6 +584,7 @@ pub fn groups() -> Vec<Vec<Member>> {
             && !l.starts_with('#')
             && !l.starts_with("~alone:")
             && !l.starts_with("~filler:")
+            && !l.starts_with("~state:")
     }) {
         if line.starts_with('[') {
             out.push(Vec::new());
@@ -1022,6 +1023,49 @@ pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen:
             name.iter().all(|w| have.contains(w))
                 && words.iter().all(|w| name.contains(w) || module.contains(w))
         })
+    });
+    let only = fits.next()?;
+    fits.next().is_none().then_some(only)
+}
+
+/// The words a yes or no question about a state may hold besides the module and the read's own
+/// sentence (`~state:` line of the groups file), stemmed.
+fn state_words() -> Vec<String> {
+    GROUPS
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("~state: "))
+        .map(terms)
+        .unwrap_or_default()
+}
+
+/// The status read a state question asks for: the request opens with a question word (`is`,
+/// `are`, `does`, `do`, `which`, `what`), names one module, and every other content word is a word
+/// of that module's name, of the sentence of its read, or a state word (`on`, `enabled`,
+/// `running`). The module has exactly one read whose name is or ends in `status`, taking no
+/// required value. Imperatives never open with a question word. `None` otherwise.
+pub fn status_question<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen::Tool> {
+    let first = raw_words(request).next()?.to_lowercase();
+    if !["is", "are", "does", "do", "which", "what"].contains(&first.as_str()) {
+        return None;
+    }
+    let words = content(request);
+    let state = state_words();
+    let mut fits = tools.iter().filter(|t| {
+        let reads = |m: &&toolgen::Tool| {
+            m.module == t.module
+                && m.read_only
+                && m.params.iter().all(|p| !p.required)
+                && (m.action == "status" || m.action.ends_with("_status"))
+        };
+        if !reads(&t) || tools.iter().filter(reads).count() != 1 {
+            return false;
+        }
+        let module = name_words(&t.module);
+        let own = terms(&format!("{} {}", t.action, t.description));
+        words.iter().any(|w| module.contains(w))
+            && words
+                .iter()
+                .all(|w| module.contains(w) || own.contains(w) || state.contains(w))
     });
     let only = fits.next()?;
     fits.next().is_none().then_some(only)

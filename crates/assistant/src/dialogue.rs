@@ -1661,7 +1661,9 @@ impl<'a> Dialogue<'a> {
             // stands in for the embedding reading and for the similar-pair rule (no other read
             // has that name). Reads only
             let named = action.read_only
-                && router::named_read(&self.tools, line).is_some_and(|t| t.action == action.name);
+                && (router::named_read(&self.tools, line).is_some_and(|t| t.action == action.name)
+                    || router::status_question(&self.tools, line)
+                        .is_some_and(|t| t.action == action.name));
             // a read also passes in the second place of the embedding ranking when the first place
             // is a changing action of the same module: the two readings agree on the module, and
             // the embedding model ranks "turn it on" over "is it on" for a question

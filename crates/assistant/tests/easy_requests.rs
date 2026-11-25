@@ -479,3 +479,35 @@ fn a_destructive_action_with_a_listed_value_names_no_module() {
         "restart zorbd"
     ));
 }
+
+/// A yes or no question about a state of a module with one status read is the name of that read:
+/// the read runs although the embedding model ranks a change first. An order is not a question.
+#[test]
+fn a_status_question_runs_the_status_read() {
+    let says = json!({"action": "apparmor_status"});
+    let ranking = ["apparmor_set_mode", "apparmor_status"];
+    for request in ["is apparmor on", "are my apparmor profiles enforcing"] {
+        let r = first(request, says.clone(), &ranking);
+        assert_eq!(r.tag, Tag::RunRead, "{request}: {}", r.text);
+    }
+    // an extra word that is neither the module, its sentence nor a state: not this rule
+    assert!(assistant::router::status_question(
+        &builtin_tools(),
+        "is apparmor going to crash my banana"
+    )
+    .is_none());
+    // an order never opens with a question word
+    assert!(assistant::router::status_question(&builtin_tools(), "turn apparmor on").is_none());
+    let r = first(
+        "turn apparmor on",
+        json!({"action": "apparmor_set_mode", "mode": "enforce"}),
+        &ranking,
+    );
+    assert_ne!(r.tag, Tag::RunRead, "{}", r.text);
+}
+
+/// A module with no single status read is left alone: `users` has none.
+#[test]
+fn a_question_about_a_module_without_a_status_read_is_unchanged() {
+    assert!(assistant::router::status_question(&builtin_tools(), "are the users enabled").is_none());
+}

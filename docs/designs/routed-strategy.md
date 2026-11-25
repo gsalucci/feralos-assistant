@@ -793,3 +793,7 @@ Four changes so plain requests clear the threshold without the embedding vote:
 - A word written twice on a module's synonym line is a name word of that module for `named_read` and `named_module` (`name_words`): `show the configuration` is `get_config`.
 
 Measured with the round four answers, careful person, every change confirmed: easy no form 127 to 128 of 131, direct first screens 116 to 119, threshold wrong certain reads 1 to 0, dev unchanged. Two out of scope requests of the development set now reach a module before the model is asked (a password cracking request reaches users, a file system check of a named partition reaches disks); both still end out of scope in the replay and nothing wrong is certain.
+
+### A state question names the status read
+
+A request that opens with a question word (is, are, does, do, which, what), names one module, and holds no other content word than the module's name, words of its status read's own sentence, or a state word (`~state:` line of `data/router-groups.txt`: on, off, enabled, enforcing and the like) is the name of that module's single status read (`status_question` in `router.rs`). Like `named_read` it stands in for the embedding reading, for reads only, so `is apparmor on` runs `apparmor_status` although the embedding model ranks a change first. An order never opens with a question word. Measured, round four trained model, careful person: easy first screen reads 107 to 109, choices 6 to 4; no wrong certain candidate anywhere.

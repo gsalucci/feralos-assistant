@@ -8,6 +8,9 @@
 # A cue written `=word` is the manager's own name (`=apk`, `=nixpkgs`): when the request says exactly one such name and
 # that member scores close to the best module, it is picked even when modules outside the group are close too.
 # Written from general knowledge of how people name these things, not copied from any case file.
+# Words of a yes or no question about a state (`is apparmor on`, `are the profiles enforcing`): with the
+# module and the words of its status read they make the request the name of that read.
+~state: on off enabled disabled active running enforcing enforced loaded
 [packages]
 packages_apk: =apk =apks =alpine apkindex
 packages_flatpak: =flatpak =flatpaks =flathub remote ~reverse-domain
