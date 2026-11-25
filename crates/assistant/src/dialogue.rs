@@ -1572,13 +1572,29 @@ impl<'a> Dialogue<'a> {
                     .any(|x| x.list.is_some() && sent.contains_key(&x.name))
             };
             let place = |i: usize| emb.iter().position(|&e| e == i).unwrap_or(usize::MAX);
-            let mut lines: Vec<&(usize, Args)> = answers.iter().flatten().collect();
+            // a module whose answer is a read, while the request says a value of exactly one
+            // change of the module (on, off, enable) is listed with that change: "switch it
+            // back on" is not "show the bluetooth state"
+            let mut lines: Vec<(usize, Args)> = Vec::new();
+            for (m, a) in tops.iter().zip(&answers) {
+                let Some((i, args)) = a else { continue };
+                let change = cat.actions()[*i]
+                    .read_only
+                    .then(|| self.named_change(cat, m))
+                    .flatten();
+                lines.push(change.map_or_else(|| (*i, args.clone()), |c| (c, Args::default())));
+            }
             lines.sort_by_key(|(i, args)| (!listed(*i, args), place(*i)));
             list = lines.iter().map(|x| x.0).collect();
             // a module the model has no answer for keeps its line, the code's best reading of it,
-            // after the answers: the person may mean it all the same
+            // after the answers: the person may mean it all the same; a read there gives way to the
+            // one change the request says a value of
             for (m, answer) in tops.iter().zip(&idx) {
                 let best = self.scorer.ranked(cat, m, &req).first().copied();
+                let best = match best {
+                    Some(b) if cat.actions()[b].read_only => self.named_change(cat, m).or(best),
+                    _ => best,
+                };
                 list.extend(best.filter(|b| answer.is_none() && !list.contains(b)));
             }
         }
@@ -1706,6 +1722,30 @@ impl<'a> Dialogue<'a> {
             }
         }
         Verdict::Choose(list.into_iter().map(opt_of).collect())
+    }
+
+    /// The one action of `module` that changes something without destroying, and that has an on or
+    /// off argument of which the request says the label ("on", "off"), a whole word as typed. `None` for none or for several: the request does not name one change.
+    fn named_change(&self, cat: &Catalog, module: &str) -> Option<usize> {
+        let said: BTreeSet<String> = self
+            .verb_lines
+            .iter()
+            .flat_map(|l| l.split(|c: char| !c.is_alphanumeric()))
+            .map(str::to_lowercase)
+            .collect();
+        let mut hits = (0..cat.actions().len()).filter(|&i| {
+            let a = &cat.actions()[i];
+            a.module == module
+                && !a.read_only
+                && !a.destructive
+                && a.args.iter().any(|x| match &x.kind {
+                    Kind::Choice(cs) if x.kind.is_flag() => {
+                        cs.iter().any(|c| said.contains(&c.label.to_lowercase()))
+                    }
+                    _ => false,
+                })
+        });
+        hits.next().filter(|_| hits.next().is_none())
     }
 
     /// Turn a verdict into the screen of its state.

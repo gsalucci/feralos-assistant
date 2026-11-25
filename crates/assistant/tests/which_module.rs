@@ -154,3 +154,42 @@ fn a_declined_request_the_embedding_places_in_one_family_asks_that_family() {
         r.text
     );
 }
+
+/// A module the model answers with a read, while the request reads closer to that module's change
+/// ("switch the wireless back on": Bluetooth power), is listed with the change, not the read.
+#[test]
+fn a_read_answer_is_listed_as_the_change_the_request_names() {
+    let p = r#"{"module":"network","request":"switch the wireless back on","answer":{"action":"set_wifi_enabled","enabled":true}}
+{"module":"bluetooth","request":"switch the wireless back on","answer":{"action":"get_bluetooth"}}
+"#;
+    let t = ask(BIN, p, "{}", "switch the wireless back on\n");
+    let l = lines(&t[0].text);
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert_eq!(l.len(), 2, "{}", t[0].text);
+    assert!(
+        l.iter().any(|x| x.contains("Turn the Bluetooth")),
+        "{}",
+        t[0].text
+    );
+    assert!(l.iter().any(|x| x.contains("Wi-Fi")), "{}", t[0].text);
+    assert!(t.iter().all(|x| x.calls.is_empty()));
+}
+
+/// The same when the model answers nothing for the module: its kept line is the change the request
+/// says a value of, not the first read of the module.
+#[test]
+fn a_kept_line_is_the_change_the_request_names() {
+    let p = r#"{"module":"network","request":"switch the wireless back on","answer":{"action":"set_wifi_enabled","enabled":true}}
+{"module":"bluetooth","request":"switch the wireless back on","answer":{"action":"none"}}
+"#;
+    let t = ask(BIN, p, "{}", "switch the wireless back on\n");
+    let l = lines(&t[0].text);
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert_eq!(l.len(), 2, "{}", t[0].text);
+    assert!(
+        l.iter().any(|x| x.contains("Turn the Bluetooth")),
+        "{}",
+        t[0].text
+    );
+    assert!(t.iter().all(|x| x.calls.is_empty()));
+}
