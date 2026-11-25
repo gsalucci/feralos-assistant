@@ -89,7 +89,7 @@ config-ask-module-switch-142	module:config	config=7.393662 services=5.195409 sys
 packages_nix-ask-nix-install-143	module:packages_nix	packages_nix=13.232614 packages_apk=6.643027 packages_flatpak=5.029417
 packages_nix-ask-nix-prune-144	module:packages_nix	packages_nix=10.695911 config=4.595704 theming=1.795911
 packages_apk-ask-apk-remove-145	module:packages_apk	packages_apk=8.151284 packages_nix=4.210693 packages_flatpak=2.929377
-packages_apk-ask-apk-repo-146	decline	snapshots=4.358339 packages_apk=4.277113 config=2.860622
+packages_apk-ask-apk-repo-146	module:packages_apk	snapshots=4.358339 packages_apk=4.277113 config=2.860622
 packages_flatpak-ask-flatpak-install-147	module:packages_flatpak	packages_flatpak=13.269896 packages_nix=4.266007 capabilities=4.065807
 packages_flatpak-ask-flatpak-update-148	module:packages_flatpak	packages_flatpak=10.757622 config=4.105634 booster=1.510744
 printers-ask-default-printer-149	module:printers	printers=8.492767 firewall=2.969249 snapshots=2.067630
@@ -335,7 +335,7 @@ none-near-488	module:booster	booster=8.968299 apparmor=4.684584 logs=4.217931
 none-near-489	module:apparmor	apparmor=5.342849 system=0.000000 config=0.000000
 none-near-490	module:packages_nix	packages_nix=7.460099 apparmor=3.537693 packages_apk=3.357399
 none-near-491	module:packages_apk	packages_apk=8.406917 config=3.939858 packages_nix=3.799026
-none-near-492	decline	packages_flatpak=4.456555 config=2.501490 system=0.000000
+none-near-492	module:packages_flatpak	packages_flatpak=4.456555 config=2.501490 system=0.000000
 none-near-493	module:firewall	firewall=5.230133 config=4.898848 system=4.446413
 none-near-494	module:system	system=6.896947 printers=6.773197 crontab=3.165395
 ask-module-packages-601	ask:packages_apk+packages_flatpak+packages_nix	packages_apk=1.673686 packages_flatpak=1.661158 packages_nix=1.383081
@@ -363,14 +363,14 @@ ask-module-wireless-622	ask:bluetooth+network	bluetooth=5.698021 network=5.43825
 ask-module-wireless-623	ask:bluetooth+network	network=9.816509 bluetooth=8.449193 disks=3.211549
 ask-module-wireless-624	ask:bluetooth+network	bluetooth=5.698021 network=5.438259 disks=3.211549
 packages_apk-cue-625	module:packages_apk	packages_apk=5.021596 booster=2.285265 config=2.114465
-packages_apk-cue-626	decline	packages_apk=4.105080 booster=2.803528 config=2.593994
-packages_apk-cue-627	decline	packages_apk=2.980705 system=0.000000 config=0.000000
+packages_apk-cue-626	module:packages_apk	packages_apk=4.105080 booster=2.803528 config=2.593994
+packages_apk-cue-627	module:packages_apk	packages_apk=2.980705 system=0.000000 config=0.000000
 packages_apk-cue-628	module:packages_apk	packages_apk=7.722964 packages_nix=3.342968 booster=2.285265
 packages_apk-cue-629	module:packages_apk	packages_apk=7.042630 packages_nix=2.825752 booster=2.285265
 packages_nix-cue-630	module:packages_nix	packages_nix=10.285852 apparmor=3.537693 packages_apk=3.513338
 packages_nix-cue-631	module:packages_nix	packages_nix=5.582810 config=2.501490 packages_flatpak=1.298251
 packages_nix-cue-632	module:packages_nix	packages_nix=5.401736 packages_apk=3.513338 packages_flatpak=3.398292
-packages_nix-cue-633	decline	packages_nix=2.575983 system=0.000000 config=0.000000
+packages_nix-cue-633	module:packages_nix	packages_nix=2.575983 system=0.000000 config=0.000000
 packages_nix-cue-634	module:packages_nix	packages_nix=10.406862 apparmor=3.537693 packages_apk=3.129689
 packages_flatpak-cue-635	module:packages_flatpak	packages_flatpak=10.615157 users=3.959812 packages_apk=3.513338
 packages_flatpak-cue-636	module:packages_flatpak	packages_flatpak=7.389937 capabilities=5.911666 packages_nix=3.451936

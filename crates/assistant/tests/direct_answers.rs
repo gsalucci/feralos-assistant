@@ -128,7 +128,7 @@ fn a_request_the_vote_routed_runs_a_read() {
 #[test]
 fn a_request_the_vote_routed_never_shows_a_change_as_certain() {
     let r = first(
-        "put gimp on this box from alpine",
+        "put gimp on this box from the system packages",
         json!({"action": "install_apk", "package": "gimp"}),
         &["install_apk", "upgrade_apk_package", "list_apk"],
     );

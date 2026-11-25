@@ -33,7 +33,7 @@ fn a_request_the_easy_case_places_is_not_a_router_failure() {
 
 #[test]
 fn a_request_only_the_vote_places_carries_the_vote_class() {
-    let request = "alpine ripgrep";
+    let request = "ripgrep dependencies";
     let answers = serde_json::json!({"module": "packages_apk", "request": request,
         "answer": r#"{"action": "search_apk", "query": "ripgrep"}"#});
     let ranks = serde_json::json!({"request": request,

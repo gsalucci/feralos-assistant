@@ -5,11 +5,13 @@
 # A cue written `~reverse-domain` or `~flake-reference` stands for a shape instead of a word:
 # `org.gnome.Gimp` (a Flatpak application identifier), `nixpkgs#hello` or `github:owner/repo` (a
 # flake reference), `~device-address` for the hardware address of a Bluetooth device, `AA:BB:CC:00:11:22`.
+# A cue written `=word` is the manager's own name (`=apk`, `=nixpkgs`): when the request says exactly one such name and
+# that member scores close to the best module, it is picked even when modules outside the group are close too.
 # Written from general knowledge of how people name these things, not copied from any case file.
 [packages]
-packages_apk: apk apks alpine apkindex
-packages_flatpak: flatpak flatpaks flathub remote ~reverse-domain
-packages_nix: nix nixpkgs nixos flake flakes profile generation generations closure channel registry ~flake-reference
+packages_apk: =apk =apks =alpine apkindex
+packages_flatpak: =flatpak =flatpaks =flathub remote ~reverse-domain
+packages_nix: =nix =nixpkgs =nixos flake flakes profile generation generations closure channel registry ~flake-reference
 # Verbs that say what to do, not to what. When no other word of the request is a word of any module,
 # they count for the modules of this group only: the thing is then a name no word list holds, a package.
 ~alone: install uninstall remove delete erase purge upgrade update check add get rid

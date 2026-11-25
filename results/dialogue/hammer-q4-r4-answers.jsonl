@@ -1112,3 +1112,6 @@
 {"module":"packages_flatpak","request":"newer com.valvesoftware.Steam for all users","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\"}"}
 {"module":"packages_flatpak","request":"The game launcher com.valvesoftware.Steam that everyone here uses wants a newer build, refresh only that one.","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\"}"}
 {"module":"snapshots","request":"The old copy home.20261001T0300 is taking space and I no longer need it, so throw it away.","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"old copy home.20261001T0300\"}"}
+{"module":"packages_nix","request":"nix: retain 5 newest states, apply","answer":"{\"action\": \"prune_generations_nix\", \"keep\": 5, \"dry_run\": false}"}
+{"module":"packages_apk","request":"Before I commit disk space to libreoffice I want to see what apk would pull along, without touching anything.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"point apk at one more mirror","answer":"{\"action\": \"add_apk_repository\", \"url\": \"http://new-mirror.com\", \"tag\": \"new_mirror\"}"}

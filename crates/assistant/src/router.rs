@@ -473,6 +473,8 @@ pub struct Member {
     pub module: String,
     /// Stemmed cue words.
     pub words: Vec<String>,
+    /// The cue words that are the manager's own name (`=apk`), a subset of `words`.
+    pub names: Vec<String>,
     pub reverse_domain: bool,
     pub flake_reference: bool,
     pub device_address: bool,
@@ -493,6 +495,7 @@ pub fn groups() -> Vec<Vec<Member>> {
             let mut member = Member {
                 module: module.to_string(),
                 words: Vec::new(),
+                names: Vec::new(),
                 reverse_domain: false,
                 flake_reference: false,
                 device_address: false,
@@ -502,6 +505,11 @@ pub fn groups() -> Vec<Vec<Member>> {
                     "~reverse-domain" => member.reverse_domain = true,
                     "~flake-reference" => member.flake_reference = true,
                     "~device-address" => member.device_address = true,
+                    name if name.starts_with('=') => {
+                        let stems = terms(&name[1..]);
+                        member.names.extend(stems.iter().cloned());
+                        member.words.extend(stems);
+                    }
                     word => member.words.extend(terms(word)),
                 }
             }
@@ -689,18 +697,43 @@ pub fn cued_member(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Op
         .filter(|r| r.1 >= ratio * best)
         .map(|r| r.0.as_str())
         .collect();
+    let request_terms = terms(request);
+    if let Some(module) = named_member(ranked, best, ratio, &request_terms) {
+        return Some(module);
+    }
     if best < floor || close.len() < 2 {
         return None;
     }
     let group = groups()
         .into_iter()
         .find(|g| close.iter().all(|m| g.iter().any(|x| x.module == *m)))?;
-    let request_terms = terms(request);
     let mut cued = group
         .into_iter()
         .filter(|m| has_cue(m, request, &request_terms));
     let only = cued.next()?;
     cued.next().is_none().then_some(only.module)
+}
+
+/// The one member of any group whose own name the request says (`alpine`, `nixpkgs`), when it scores
+/// above zero and at least `ratio` times the best score: the name decides, whatever other modules
+/// are close. `None` when no member or more than one is named.
+fn named_member(
+    ranked: &[(String, f64)],
+    best: f64,
+    ratio: f64,
+    request_terms: &[String],
+) -> Option<String> {
+    let groups = groups();
+    let mut named = groups
+        .iter()
+        .flatten()
+        .filter(|m| m.names.iter().any(|w| request_terms.contains(w)));
+    let only = named.next()?;
+    if named.next().is_some() {
+        return None;
+    }
+    let score = ranked.iter().find(|r| r.0 == only.module)?.1;
+    (score > 0.0 && score >= ratio * best).then(|| only.module.clone())
 }
 
 /// The router's decision for one request: the ask when `rule` says so; the member of a group the
@@ -850,6 +883,34 @@ mod tests {
 
     /// The three package modules score alike and the request names a Flatpak application: the
     /// identifier decides, where the scores alone gave the first module or a decline.
+    #[test]
+    fn a_name_picks_its_member_among_outside_modules() {
+        let close = ranked(&[
+            ("disks", 4.3),
+            ("packages_apk", 4.2),
+            ("snapshots", 4.0),
+            ("packages_nix", 1.0),
+        ]);
+        let request = "drop blorptool from alpine";
+        assert_eq!(
+            cued_member(RULE, &close, request).as_deref(),
+            Some("packages_apk")
+        );
+        assert_eq!(
+            decide(&close, request, 4.5, RULE),
+            Route::Module("packages_apk".into(), 4.2)
+        );
+        // an outside module far above the member keeps the request
+        let far = ranked(&[("disks", 7.0), ("packages_nix", 4.0)]);
+        assert_eq!(cued_member(RULE, &far, "nix disks"), None);
+        // an ordinary-word cue is not a name
+        let profile = ranked(&[("disks", 4.3), ("packages_nix", 4.2), ("snapshots", 4.0)]);
+        assert_eq!(cued_member(RULE, &profile, "drop the profile"), None);
+        // two names: no pick
+        let two = ranked(&[("disks", 4.3), ("packages_nix", 4.2), ("packages_apk", 4.2)]);
+        assert_eq!(cued_member(RULE, &two, "apk and nix"), None);
+    }
+
     #[test]
     fn a_cue_picks_its_member_of_a_group() {
         let close = ranked(&[
@@ -1218,6 +1279,8 @@ mod tests {
                 "{request}"
             );
         }
+        // the name of a manager alone is its own cue: it routes without the easy-case rule
+        assert!(matches!(route("nix"), Route::Module(m, _) if m == "packages_nix"));
         // `services` alone reaches its module by the scores since the firewall's sense of the
         // word no longer makes it a commoner one
         assert!(matches!(route("services"), Route::Module(m, _) if m == "services"));
@@ -1239,7 +1302,6 @@ mod tests {
             ("add user maria", "users"),
             ("delete user tom", "users"),
             ("what does the log say about sshd", "logs"),
-            ("nix", "packages_nix"),
         ] {
             assert!(matches!(route(request), Route::Decline(_)), "{request}");
             assert!(
