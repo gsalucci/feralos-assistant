@@ -1139,3 +1139,6 @@
 {"module":"packages_flatpak","request":"is a newer vlc available?","answer":"{\"action\": \"update_flatpak_app\", \"ask\": \"app_id\"}"}
 {"module":"packages_apk","request":"is a newer vlc available?","answer":"{\"action\": \"list_apk_updates\", \"ask\": \"refresh\"}"}
 {"module":"packages_nix","request":"is a newer vlc available?","answer":"{\"action\": \"upgrade_regex_nix\", \"pattern\": \"vlc\"}"}
+{"module":"packages_apk","request":"add ncdu to this system","answer":"{\"action\": \"install_apk\", \"package\": \"ncdu\"}"}
+{"module":"packages_nix","request":"add ncdu to this system","answer":"{\"action\": \"install_nix\", \"package\": \"ncdu\"}"}
+{"module":"packages_flatpak","request":"I only use vim, so get the nano editor off this machine.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"nano\"}"}

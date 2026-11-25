@@ -12,6 +12,8 @@
 //! The family question (a declined request whose three best embedding actions lie in one family)
 //! adds ten of them on the development set: four requests asked of the other modules of their
 //! family, recorded for the two current models only.
+//! The place-noun rule (`~filler:`) adds two more on the development set: a request to add a
+//! program "to this system" is now asked of the apk and nix modules too.
 
 use std::path::Path;
 use std::process::Command;

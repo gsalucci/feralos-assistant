@@ -276,11 +276,22 @@ fn alone_verbs() -> Vec<(Vec<&'static str>, Vec<String>)> {
             members.clear();
         } else if let Some(words) = line.strip_prefix("~alone: ") {
             out.push((members.clone(), terms(words)));
+        } else if line.starts_with("~filler: ") {
         } else if let Some((module, _)) = line.split_once(": ") {
             members.push(module);
         }
     }
     out
+}
+
+/// The nouns that say where, not what (`~filler:` line of the groups file): next to a verb that
+/// stands alone they do not name a module, so `add to this system` stays a request about a package.
+fn filler_words() -> Vec<String> {
+    GROUPS
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("~filler: "))
+        .flat_map(terms)
+        .collect()
 }
 
 fn module_text(tools: &ToolList, descs: &[(String, String)], module: &str, text: Text) -> String {
@@ -506,9 +517,11 @@ pub fn rank(
     }
     // the modules a verb that stands alone counts for: the request has such a verb, and none of
     // its other words is a word of any module (in the sense that module has it)
+    let filler = filler_words();
     let only: Option<Vec<&str>> = alone_verbs().into_iter().find_map(|(members, verbs)| {
         let (alone, rest): (Vec<&String>, Vec<&String>) =
             query.iter().partition(|q| verbs.contains(q));
+        let rest = rest.into_iter().filter(|q| !filler.contains(q));
         let named = |q: &&String| {
             docs.iter()
                 .any(|(m, d)| d.contains(*q) && !other_sense(&senses, m, q, &query))
@@ -521,6 +534,7 @@ pub fn rank(
             let score = query
                 .iter()
                 .filter(|q| !other_sense(&senses, m, q, &query))
+                .filter(|q| only.is_none() || !filler.contains(q))
                 .filter(|_| only.as_ref().is_none_or(|ms| ms.contains(&m.as_str())))
                 .map(|q| {
                     let tf = d.iter().filter(|t| *t == q).count() as f64;
@@ -558,11 +572,12 @@ pub struct Member {
 /// The groups of the data file, each a list of members.
 pub fn groups() -> Vec<Vec<Member>> {
     let mut out: Vec<Vec<Member>> = Vec::new();
-    for line in GROUPS
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("~alone:"))
-    {
+    for line in GROUPS.lines().map(str::trim).filter(|l| {
+        !l.is_empty()
+            && !l.starts_with('#')
+            && !l.starts_with("~alone:")
+            && !l.starts_with("~filler:")
+    }) {
         if line.starts_with('[') {
             out.push(Vec::new());
         } else if let (Some((module, cues)), Some(group)) = (line.split_once(": "), out.last_mut())
@@ -1157,6 +1172,22 @@ mod tests {
             "packages_flatpak".into(),
             "packages_nix".into(),
         ])
+    }
+
+    /// A noun that says where (`system`, `computer`) is not the thing: next to an alone verb and a
+    /// name no module holds the request is still about a package; next to a verb that is not alone
+    /// the noun reaches its module as before.
+    #[test]
+    fn a_place_noun_does_not_block_the_alone_verb() {
+        for request in [
+            "add zorblax to this system",
+            "add ncdu to this system",
+            "install zorblax on this computer",
+        ] {
+            assert_eq!(route(request), packages(), "{request}");
+            assert_eq!(score(request, "printers"), 0.0, "{request}");
+        }
+        assert!(matches!(route("restart the computer"), Route::Module(m, _) if m == "system"));
     }
 
     /// `zone` is a word of the firewall, `time zone` is not a firewall matter; `mode` is a word of
