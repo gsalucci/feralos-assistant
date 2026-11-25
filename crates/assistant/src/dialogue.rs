@@ -564,7 +564,8 @@ impl<'a> Dialogue<'a> {
             let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
             let route =
                 router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
-            match router::easy(route, &ranked, &self.tools, line) {
+            // no list is read here: this decides which lists will be
+            match router::easy(route, &ranked, &self.tools, line, |_| false) {
                 Route::Module(m, _) => {
                     modules.insert(m);
                 }
@@ -1485,7 +1486,13 @@ impl<'a> Dialogue<'a> {
         let by_name = under
             && matches!(route, Route::Module(..))
             && router::name_placed(self.params.ask, &ranked, line);
-        let route = router::easy(route, &ranked, &self.tools, line);
+        // the easy case went by a value the system lists (`restart sshd`): its action may then be
+        // certain without the embedding reading, as for a route the scores chose
+        let mut by_list = false;
+        let route = router::easy(route, &ranked, &self.tools, line, |m| {
+            by_list = router::named_by_list(cat, &self.lists, m, line);
+            by_list
+        });
         let easy = under && !matches!(route, Route::Decline(_));
         let declined_by_router = matches!(route, Route::Decline(_));
         let route = if declined_by_router {
@@ -1714,10 +1721,32 @@ impl<'a> Dialogue<'a> {
                         .keys()
                         .all(|k| action.args.iter().any(|a| a.name == *k && a.required))
             };
+            // a request that names a value the system lists next to a cue of a choice (`restart
+            // sshd`) is read by the code alone: the list-backed argument is grounded against the
+            // system list and a choice argument by its cue. Never for a destructive action and
+            // never for a vote route; the route is the router's own (its score, or this clause)
+            let listed = || {
+                let words = router::tokens(line);
+                !emb.is_empty()
+                    && !declined_by_router
+                    && (!easy || by_list)
+                    && !action.destructive
+                    && ev_of().fill.is_empty()
+                    && action
+                        .args
+                        .iter()
+                        .any(|a| a.list.is_some() && ev_of().sent.contains_key(&a.name))
+                    && action.args.iter().any(|a| {
+                        ev_of()
+                            .sent
+                            .get(&a.name)
+                            .is_some_and(|v| router::cued_choice(a, v, &words))
+                    })
+            };
             let passes = vote_ok
                 && pair_ok
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
-                && (embed_ok || coded())
+                && (embed_ok || coded() || listed())
                 && verb_ok;
             if passes {
                 let mut ev = ev_of().clone();

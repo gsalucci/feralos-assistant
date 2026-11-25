@@ -346,7 +346,13 @@ fn query_by(request: &str, elsewhere: &dyn Fn(&[String], &[String], &[String]) -
     let mut tokens = tokens(
         &raw_words(request)
             .filter(|w| !is_device_address(w))
-            .map(|w| if is_block_device(w) { "disk partition" } else { w })
+            .map(|w| {
+                if is_block_device(w) {
+                    "disk partition"
+                } else {
+                    w
+                }
+            })
             .collect::<Vec<_>>()
             .join(" "),
     );
@@ -1069,16 +1075,83 @@ fn named_module(tools: &ToolList, request: &str) -> Option<String> {
     named.next().is_none().then(|| only.clone())
 }
 
+/// The lowercase words of a request as it was typed, trimmed of punctuation.
+pub fn tokens(request: &str) -> Vec<String> {
+    request
+        .to_lowercase()
+        .split_whitespace()
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// Whether a cue word of the choice value `v` of `arg` is among these words.
+pub fn cued_choice(arg: &crate::catalog::ArgInfo, v: &serde_json::Value, words: &[String]) -> bool {
+    match &arg.kind {
+        crate::catalog::Kind::Choice(cs) => cs
+            .iter()
+            .filter(|c| &c.value == v)
+            .any(|c| c.cues.iter().any(|w| words.contains(w))),
+        _ => false,
+    }
+}
+
+/// Whether a short request names the module `module` by a value the system lists: a word is a
+/// listed value of a list-backed argument of a non-destructive action of that module, and another
+/// word is a cue of a choice value of the same action (`restart sshd` names `services` when the
+/// machine lists `sshd`). The cue is looked for first, so no list is read for a request without
+/// one. False for a list that cannot be read.
+pub fn named_by_list(
+    cat: &crate::catalog::Catalog,
+    lists: &dyn crate::lists::SystemLists,
+    module: &str,
+    request: &str,
+) -> bool {
+    let n = content(request).len();
+    if n == 0 || n > NAMED_MODULE_WORDS {
+        return false;
+    }
+    let words = tokens(request);
+    cat.actions()
+        .iter()
+        .filter(|a| a.module == module && !a.destructive)
+        .filter(|a| {
+            a.args.iter().any(|x| match &x.kind {
+                crate::catalog::Kind::Choice(cs) => {
+                    cs.iter().any(|c| c.cues.iter().any(|w| words.contains(w)))
+                }
+                _ => false,
+            })
+        })
+        .any(|a| {
+            a.args.iter().filter_map(|x| x.list.as_ref()).any(|key| {
+                let entries = lists.entries(key).unwrap_or_default();
+                words
+                    .iter()
+                    .any(|w| entries.iter().any(|e| e.name.to_lowercase() == *w))
+            })
+        })
+}
+
 /// The easy case, for a request the scores decline: it goes to the router's best module when it is
 /// the name of a read of that module ([`named_read`]), or is short and names that module and no
-/// other ([`named_module`]). Any other route is returned as it is, and so is a request whose best
-/// module is not the one named. Measured in docs/designs/routed-strategy.md ("Easy requests").
-pub fn easy(route: Route, ranked: &[(String, f64)], tools: &ToolList, request: &str) -> Route {
+/// other ([`named_module`]), or names a value the system lists next to a cue of a choice of that
+/// module ([`named_by_list`], `by_list` is asked, with that module, only for a declined request). Any
+/// other route is returned as it is, and so is a request whose best module is not the one named.
+/// Measured in docs/designs/routed-strategy.md ("Easy requests").
+pub fn easy(
+    route: Route,
+    ranked: &[(String, f64)],
+    tools: &ToolList,
+    request: &str,
+    by_list: impl FnOnce(&str) -> bool,
+) -> Route {
     let (Route::Decline(score), Some((best, _))) = (&route, ranked.first()) else {
         return route;
     };
     let named = named_read(tools, request).is_some_and(|t| t.module == *best)
-        || named_module(tools, request).as_ref() == Some(best);
+        || named_module(tools, request).as_ref() == Some(best)
+        || by_list(best);
     if *score > 0.0 && named {
         Route::Module(best.clone(), *score)
     } else {
@@ -1631,6 +1704,7 @@ mod tests {
             &ranked,
             &tools,
             request,
+            |_| false,
         )
     }
 
@@ -1868,7 +1942,12 @@ mod tests {
     fn routed(request: &str) -> Route {
         let tools = crate::catalog::builtin_tools();
         let descs = super::descriptions(STEP1, &tools);
-        decide(&rank(&tools, &descs, request, Text::Full), request, 4.5, RULE)
+        decide(
+            &rank(&tools, &descs, request, Text::Full),
+            request,
+            4.5,
+            RULE,
+        )
     }
 
     fn goes_to(request: &str, module: &str) -> bool {
@@ -1877,14 +1956,39 @@ mod tests {
 
     #[test]
     fn block_devices_are_read_as_disks() {
-        for yes in ["/dev/sdb1", "/dev/sda", "/dev/nvme0n1", "/dev/nvme0n1p2", "/dev/vdb2", "/dev/mmcblk0", "/dev/mmcblk0p1", "/dev/loop3", "dev/sdc1"] {
+        for yes in [
+            "/dev/sdb1",
+            "/dev/sda",
+            "/dev/nvme0n1",
+            "/dev/nvme0n1p2",
+            "/dev/vdb2",
+            "/dev/mmcblk0",
+            "/dev/mmcblk0p1",
+            "/dev/loop3",
+            "dev/sdc1",
+        ] {
             assert!(super::is_block_device(yes), "{yes}");
         }
-        for no in ["/dev/usb/lp0", "/dev/null", "/dev/sd", "/dev/sd1", "/dev/nvme0", "/dev/loop", "sdb1", "/etc/sdb1"] {
+        for no in [
+            "/dev/usb/lp0",
+            "/dev/null",
+            "/dev/sd",
+            "/dev/sd1",
+            "/dev/nvme0",
+            "/dev/loop",
+            "sdb1",
+            "/etc/sdb1",
+        ] {
             assert!(!super::is_block_device(no), "{no}");
         }
-        assert_eq!(super::query("unmount /dev/sdb1"), terms("unmount disk partition"));
-        assert_eq!(super::query("print to /dev/usb/lp0"), terms("print to dev usb lp0"));
+        assert_eq!(
+            super::query("unmount /dev/sdb1"),
+            terms("unmount disk partition")
+        );
+        assert_eq!(
+            super::query("print to /dev/usb/lp0"),
+            terms("print to dev usb lp0")
+        );
     }
 
     #[test]

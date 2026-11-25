@@ -303,36 +303,34 @@ fn users() -> Vec<ListEntry> {
 }
 
 #[test]
-fn a_choice_reads_no_list_and_the_pick_checks_the_stated_value_against_the_list() {
+fn a_listed_service_is_confirmed_and_an_unlisted_one_is_asked_after_the_pick() {
     let all = || lists(&[("list_services.services", services())]);
     let answer = |name: &str| json!({"action": "service_action", "op": "restart", "name": name});
+    // a listed service with the cue of an operation is read by the code alone and confirmed: the
+    // list is read for it (the clause of the easy case, `named_by_list`)
     let mut r = rig_ranked(answer("bluetooth"), all(), "ok", "list_services");
     let c = r.say("restart the bluetooth service");
-    assert_eq!(c.tag, Tag::Choose, "{}", c.text);
-    // the option shows what the person said, and no list was read for it
+    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(
         c.text.contains("‹Restart› the service ‹bluetooth›"),
         "{}",
         c.text
     );
-    assert!(r.reads.borrow().is_empty(), "{:?}", r.reads.borrow());
-    let i = c.options.iter().position(|o| o.action == "service_action");
-    let p = r.say(&(i.unwrap() + 1).to_string());
-    assert_eq!(p.tag, Tag::Confirm, "{}", p.text);
     assert!(r
         .reads
         .borrow()
         .iter()
         .any(|k| k == "list_services.services"));
-    // a name the system does not list is shown as said, and asked for after the pick
+    // a name the system does not list is shown as said, and asked for after the pick; the screen
+    // of options itself reads no list for the options, only the check of the listed value did
     let mut r = rig_ranked(answer("nosuch"), all(), "ok", "list_services");
     let c = r.say("restart the nosuch service");
+    assert_eq!(c.tag, Tag::Choose, "{}", c.text);
     assert!(
         c.text.contains("‹Restart› the service ‹nosuch›"),
         "{}",
         c.text
     );
-    assert!(r.reads.borrow().is_empty());
     let i = c.options.iter().position(|o| o.action == "service_action");
     let p = r.say(&(i.unwrap() + 1).to_string());
     assert_eq!(p.tag, Tag::FillIn, "{}", p.text);

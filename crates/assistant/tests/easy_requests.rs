@@ -407,3 +407,75 @@ fn the_code_reading_never_replaces_the_verb_of_a_destructive_action() {
     );
     assert_eq!(r.tag, Tag::Confirm, "control: {}", r.text);
 }
+
+/// A machine that lists the made-up service `zorbd`.
+fn zorb_lists() -> StaticLists {
+    StaticLists(std::collections::BTreeMap::from([
+        (
+            "list_services.services".to_string(),
+            vec![assistant::lists::ListEntry {
+                name: "zorbd".into(),
+                value: json!("zorbd"),
+            }],
+        ),
+        (
+            "list_disks.devices".to_string(),
+            vec![assistant::lists::ListEntry {
+                name: "/dev/sdz".into(),
+                value: json!("/dev/sdz"),
+            }],
+        ),
+    ]))
+}
+
+/// `restart zorbd` names a service the machine lists next to the cue of a service operation: one
+/// confirm screen with the right action, although the embedding ranking is led by a firewall
+/// action. A name the machine does not list, or a list that cannot be read, stays a choice.
+#[test]
+fn a_listed_service_with_an_operation_is_one_confirm_screen() {
+    let ranking = ["reload_firewall", "service_action"];
+    let says = |name: &str| json!({"action": "service_action", "name": name, "op": "restart"});
+    let r = first_with("restart zorbd", says("zorbd"), &ranking, zorb_lists());
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    assert!(
+        r.text.contains("zorbd") && r.text.contains("estart"),
+        "{}",
+        r.text
+    );
+    let r = first_with("restart yarbd", says("yarbd"), &ranking, zorb_lists());
+    assert_eq!(r.tag, Tag::Choose, "unlisted: {}", r.text);
+    let r = first_with(
+        "restart zorbd",
+        says("zorbd"),
+        &ranking,
+        StaticLists::default(),
+    );
+    assert_eq!(r.tag, Tag::Choose, "unreadable list: {}", r.text);
+    // the model answers a different operation than the one the request cues: no cue grounds it
+    let r = first_with(
+        "restart zorbd",
+        json!({"action": "service_action", "name": "zorbd", "op": "stop"}),
+        &ranking,
+        zorb_lists(),
+    );
+    assert_eq!(r.tag, Tag::Choose, "operation not in the words: {}", r.text);
+}
+
+/// The clause names no destructive action: `format /dev/sdz ext4` has a listed device and the cue
+/// of a filesystem, and still names no module.
+#[test]
+fn a_destructive_action_with_a_listed_value_names_no_module() {
+    let cat = Catalog::builtin().unwrap();
+    let lists = zorb_lists();
+    let named = |m: &str, r: &str| assistant::router::named_by_list(&cat, &lists, m, r);
+    assert!(named("services", "restart zorbd"));
+    assert!(!named("services", "restart yarbd"));
+    assert!(!named("disks", "format /dev/sdz ext4"));
+    let none = StaticLists::default();
+    assert!(!assistant::router::named_by_list(
+        &cat,
+        &none,
+        "services",
+        "restart zorbd"
+    ));
+}
