@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use assistant::catalog::{Call, Catalog};
-use assistant::dialogue::{Params, Proposal, Ranker};
+use assistant::dialogue::{Params, Proposal};
 use assistant::lists::StaticLists;
 use assistant::router::{self, Route};
-use assistant::secret::{redact_message, Vocabulary};
+use assistant::secret::Vocabulary;
 
 use crate::dialogue::{call_matches, load_dev, load_unseen, AnswerStore, EmbedRanker, Gold, Req};
 use crate::grade::extract_object;
@@ -94,36 +94,20 @@ impl Diagnosis {
             Gold::Act(alts) => alts.first().map_or("-", |a| a.1.as_str()).to_string(),
             _ => "-".to_string(),
         };
-        let message = redact_message(
-            &self.cat,
-            &self.vocab,
-            &StaticLists::default(),
-            &req.request,
+        let params = Params::default();
+        let lists = StaticLists::default();
+        let message = assistant::dialogue::redact(
+            &self.cat, &self.vocab, &self.tools, &self.descs, &params, &lists, &req.request,
         );
         let ([line], [shown]) = (message.lines.as_slice(), message.redacted.as_slice()) else {
             return v(OTHER, &gold_action, "several lines");
         };
-        let params = Params::default();
-        let ranked = router::rank(&self.tools, &self.descs, line, params.text);
-        // the same path as `assistant::dialogue` analyze: scores, the easy case, then the vote
-        let route = router::decide(&ranked, line, params.router_threshold, params.ask);
-        let route = router::easy(route, &ranked, &self.tools, line, |_| false);
-        let mut by_vote = false;
-        let route = if matches!(route, Route::Decline(_)) && !shown.trim().is_empty() {
-            let modules: Vec<&str> = self
-                .ranker
-                .rank(shown)
-                .unwrap_or_default()
-                .iter()
-                .filter_map(|n| self.cat.actions().iter().find(|a| a.name == *n))
-                .map(|a| a.module.as_str())
-                .collect();
-            let voted = router::second_vote(route, &ranked, &modules);
-            by_vote = matches!(voted, Route::Module(..));
-            voted
-        } else {
-            route
-        };
+        // the product's own routing (`assistant::dialogue::route`), without system lists
+        let routing = assistant::dialogue::route(
+            &self.cat, &self.tools, &self.descs, &lists, &params, line, shown, Some(&mut self.ranker),
+        );
+        let route = routing.route;
+        let by_vote = routing.declined_by_router && matches!(route, Route::Module(..));
         let routed = match &route {
             Route::Module(m, _) => vec![m.clone()],
             Route::AskModule(ms) => ms.clone(),

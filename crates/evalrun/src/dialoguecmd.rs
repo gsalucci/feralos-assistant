@@ -954,10 +954,10 @@ fn router_report(f: &Flags) -> Result<String, String> {
 
 /// One line of JSON per request of the development set and the threshold half: the router's
 /// decision, its first five modules with scores, the modules each word of the request scores in,
-/// and the modules of the first five actions of the embedding ranking (`--vote off`: the decision
-/// without the embedding vote, `router::second_vote`). The embedding is asked with the request as
-/// typed, the product asks it with the redacted request. The held-out half is refused, so its
-/// wordings are never printed.
+/// and the modules of the first five actions of the embedding ranking of the request as typed. The
+/// decision is the product's own (`assistant::dialogue::route`, on the redacted line as the product
+/// reads it); `--vote off` takes it without the embedding reading. The held-out half is refused, so
+/// its wordings are never printed.
 fn router_cases(f: &Flags) -> Result<String, String> {
     let sets = f.get("set").unwrap_or("dev+threshold");
     if sets
@@ -993,34 +993,28 @@ fn router_cases(f: &Flags) -> Result<String, String> {
             .find(|t| t.action == action)
             .map(|t| t.module.clone())
     };
+    let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
     let mut s = String::new();
     for r in &env.reqs {
-        let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
         use assistant::dialogue::Ranker;
         let embed: Option<Vec<Option<String>>> = env
             .ranker
             .rank(&r.request)
             .map(|names| names.iter().take(5).map(|n| module_of(n)).collect());
-        let decided = router::decide(
-            &ranked,
-            &r.request,
-            env.params.router_threshold,
-            env.params.ask,
+        // the product's own routing of the line, on the line the embedding model would read
+        let message = assistant::dialogue::redact(
+            &env.cat, &vocab, &env.tools, &descs, &env.params, &env.lists, &r.request,
         );
-        let decided = router::easy(decided, &ranked, &env.tools, &r.request, |m| {
-            router::named_by_list(&env.cat, &env.lists, m, &r.request)
-        });
+        let (line, shown) = (
+            message.lines.first().map_or("", String::as_str),
+            message.redacted.first().map_or("", String::as_str),
+        );
         let voted = f.get("vote") != Some("off");
-        let modules: Vec<&str> = embed
-            .iter()
-            .flatten()
-            .map(|m| m.as_deref().unwrap_or(""))
-            .collect();
-        let route = match if voted {
-            router::second_vote(decided, &ranked, &modules)
-        } else {
-            decided
-        } {
+        let ranker: Option<&mut dyn Ranker> = voted.then_some(&mut env.ranker as _);
+        let routing = assistant::dialogue::route(
+            &env.cat, &env.tools, &descs, &env.lists, &env.params, line, shown, ranker,
+        );
+        let route = match routing.route {
             Route::Module(m, _) => json!({"module": m}),
             Route::Decline(_) => json!({"decline": true}),
             Route::AskModule(ms) => json!({"ask": ms}),
@@ -1044,7 +1038,8 @@ fn router_cases(f: &Flags) -> Result<String, String> {
         };
         let kind = format!("{:?}", r.gold);
         let kind = kind.split("(").next().unwrap_or("");
-        let top: Vec<Value> = ranked
+        let top: Vec<Value> = routing
+            .ranked
             .iter()
             .take(5)
             .map(|m| json!([m.0, (m.1 * 100.0).round() / 100.0]))
@@ -1420,7 +1415,7 @@ fn unconfirmed_list(f: &Flags) -> Result<String, String> {
 // ---------------------------------------------------------------------------------------------
 // The fixture of a FeralOS machine's lists
 
-fn load_fixture(path: &Path) -> Result<assistant::lists::StaticLists, String> {
+pub fn load_fixture(path: &Path) -> Result<assistant::lists::StaticLists, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let v: BTreeMap<String, Vec<Value>> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     Ok(assistant::lists::StaticLists(

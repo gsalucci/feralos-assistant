@@ -451,6 +451,176 @@ fn pick_number(t: &str, n: usize) -> Option<usize> {
     (1..=n).contains(&k).then(|| k - 1)
 }
 
+/// The lines of one request and what the model, the logs and the screen receive of them: the
+/// names the system lists that the lines say are kept. The one copy of the redaction: the
+/// dialogue and the evaluations that report a route call it.
+pub fn redact(
+    cat: &Catalog,
+    vocab: &crate::secret::Vocabulary,
+    tools: &ToolList,
+    descs: &[(String, String)],
+    params: &Params,
+    lists: &dyn SystemLists,
+    raw: &str,
+) -> crate::secret::Message {
+    let keys = lists_of_request(cat, tools, descs, params, &crate::text::split_lines(raw));
+    let only = OnlyLists(lists, &keys);
+    crate::secret::redact_message(cat, vocab, &only, raw)
+}
+
+/// The system lists a request can need: the ones the arguments of the modules read that the
+/// router names for its lines (its one module, the modules it would ask about, its two best
+/// when it declines; none when the request is out of scope), as `analyze` takes them. The
+/// redaction keeps the listed names of these lists only, so a request that holds a secret
+/// cue word does not make ursine read every list of the system.
+fn lists_of_request(
+    cat: &Catalog,
+    tools: &ToolList,
+    descs: &[(String, String)],
+    params: &Params,
+    lines: &[String],
+) -> BTreeSet<String> {
+    let mut modules: BTreeSet<String> = BTreeSet::new();
+    for line in lines {
+        // any possessive owner may be a person here: this only decides which lists are read, the
+        // users list among them
+        let ranked = router::rank_for(tools, descs, line, params.text, &|_| true);
+        let route = router::decide(&ranked, line, params.router_threshold, params.ask);
+        // no list is read here: this decides which lists will be
+        match router::easy(route, &ranked, tools, line, |_| false) {
+            Route::Module(m, _) => {
+                modules.insert(m);
+            }
+            Route::AskModule(ms) => modules.extend(ms),
+            Route::Decline(best)
+                if params.decline == Decline::Choose && best >= params.oos_floor =>
+            {
+                modules.extend(ranked.iter().take(2).map(|r| r.0.clone()));
+            }
+            Route::Decline(_) => {}
+        }
+    }
+    cat.actions()
+        .iter()
+        .filter(|a| modules.contains(&a.module))
+        .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+        .collect()
+}
+
+/// The embedding reading of the redacted line, when there is one: action indexes, best first.
+/// No ranker, no ranking for this request, or no text to rank: the reading gives nothing.
+pub fn embedding(cat: &Catalog, ranker: Option<&mut (dyn Ranker + '_)>, shown: &str) -> Vec<usize> {
+    ranker
+        .filter(|_| !shown.trim().is_empty())
+        .and_then(|r| r.rank(shown))
+        .map(|names| {
+            names
+                .iter()
+                .filter_map(|n| cat.actions().iter().position(|a| a.name == *n))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether a word is the name of a person the system lists.
+fn person_of(lists: &dyn SystemLists) -> impl Fn(&str) -> bool + '_ {
+    move |w| {
+        lists
+            .entries(crate::ground::USERS_LIST)
+            .is_some_and(|es| es.iter().any(|e| e.name.to_lowercase() == w))
+    }
+}
+
+/// What the routing made of one line, and how it got there.
+pub struct Routing {
+    /// The router's scores, best first.
+    pub ranked: Vec<(String, f64)>,
+    pub route: Route,
+    /// The easy case placed a request the scores put under the threshold or declined.
+    pub easy: bool,
+    /// Only a manager's name placed the request, under the threshold.
+    pub by_name: bool,
+    /// The easy case went by a value the system lists (`restart sshd`).
+    pub by_list: bool,
+    /// Neither the scores nor the easy case placed it: the embedding's vote was asked.
+    pub declined_by_router: bool,
+    /// The embedding reading, when the vote asked for it.
+    pub emb: Option<Vec<usize>>,
+}
+
+/// The routing of one line: the scores, the easy case, then for a request still declined the
+/// embedding's vote and the family question. `line` is what the person typed, `shown` the
+/// redacted line the embedding model reads. The one copy of the routing: the dialogue
+/// (`analyze`), `evalrun dialogue router-cases` and `evalrun traindiag` call it.
+#[allow(clippy::too_many_arguments)]
+pub fn route(
+    cat: &Catalog,
+    tools: &ToolList,
+    descs: &[(String, String)],
+    lists: &dyn SystemLists,
+    params: &Params,
+    line: &str,
+    shown: &str,
+    ranker: Option<&mut (dyn Ranker + '_)>,
+) -> Routing {
+    let ranked = router::rank_for(tools, descs, line, params.text, &person_of(lists));
+    let route = router::decide(&ranked, line, params.router_threshold, params.ask);
+    // A declined request the second reading places in the router's best module goes there, and
+    // is then certain for a read at most: the embedding reading has given its vote to the
+    // routing and cannot count a second time as the independent reading of a change (measured:
+    // with the vote counted twice an untrained model showed a wrong destructive candidate as
+    // certain). The easy case: a request the scores decline that is the name of a read of the
+    // router's best module, or is short and names that module, goes there without the vote, so
+    // the embedding reading stays an independent reading of the action (a request a manager's
+    // name routes under the threshold is under it all the same).
+    let under = match &route {
+        Route::Decline(_) => true,
+        Route::Module(_, score) => *score < params.router_threshold,
+        Route::AskModule(_) => false,
+    };
+    // a manager's name placed it under the threshold: no score is behind the placement but the name
+    let by_name = under
+        && matches!(route, Route::Module(..))
+        && router::name_placed(params.ask, &ranked, line);
+    // the easy case went by a value the system lists (`restart sshd`): its action may then be
+    // certain without the embedding reading, as for a route the scores chose
+    let mut by_list = false;
+    let route = router::easy(route, &ranked, tools, line, |m| {
+        by_list = router::named_by_list(cat, lists, m, line);
+        by_list
+    });
+    let easy = under && !matches!(route, Route::Decline(_));
+    let declined_by_router = matches!(route, Route::Decline(_));
+    let mut emb = None;
+    let route = if declined_by_router {
+        let reading = embedding(cat, ranker, shown);
+        let modules: Vec<&str> = reading
+            .iter()
+            .map(|&i| cat.actions()[i].module.as_str())
+            .collect();
+        let route = router::second_vote(route, &ranked, &modules);
+        // still declined: when the embedding's first three actions all lie in one family the
+        // router also scores, the family is the question (it never yields a certain action)
+        let route = match (&route, router::family_vote(params.ask, &ranked, &modules, line)) {
+            (Route::Decline(_), Some(family)) => Route::AskModule(family),
+            _ => route,
+        };
+        emb = Some(reading);
+        route
+    } else {
+        route
+    };
+    Routing {
+        ranked,
+        route,
+        easy,
+        by_name,
+        by_list,
+        declined_by_router,
+        emb,
+    }
+}
+
 impl<'a> Dialogue<'a> {
     pub fn new(
         cat: &'a Catalog,
@@ -545,48 +715,9 @@ impl<'a> Dialogue<'a> {
         self.redact_message(raw).redacted.join(" / ")
     }
 
-    /// The lines of one request and what the model, the logs and the screen receive of them: the
-    /// names the system lists that the lines say are kept.
+    /// The lines of one request and what the model, the logs and the screen receive of them.
     fn redact_message(&self, raw: &str) -> crate::secret::Message {
-        let keys = self.lists_of_request(&crate::text::split_lines(raw));
-        let only = OnlyLists(&self.lists, &keys);
-        crate::secret::redact_message(self.cat, &self.vocab, &only, raw)
-    }
-
-    /// The system lists a request can need: the ones the arguments of the modules read that the
-    /// router names for its lines (its one module, the modules it would ask about, its two best
-    /// when it declines; none when the request is out of scope), as `analyze` takes them. The
-    /// redaction keeps the listed names of these lists only, so a request that holds a secret
-    /// cue word does not make ursine read every list of the system.
-    fn lists_of_request(&self, lines: &[String]) -> BTreeSet<String> {
-        let mut modules: BTreeSet<String> = BTreeSet::new();
-        for line in lines {
-            // any possessive owner may be a person here: this only decides which lists are read, the users
-            // list among them
-            let ranked =
-                router::rank_for(&self.tools, &self.descs, line, self.params.text, &|_| true);
-            let route =
-                router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
-            // no list is read here: this decides which lists will be
-            match router::easy(route, &ranked, &self.tools, line, |_| false) {
-                Route::Module(m, _) => {
-                    modules.insert(m);
-                }
-                Route::AskModule(ms) => modules.extend(ms),
-                Route::Decline(best)
-                    if self.params.decline == Decline::Choose && best >= self.params.oos_floor =>
-                {
-                    modules.extend(ranked.iter().take(2).map(|r| r.0.clone()));
-                }
-                Route::Decline(_) => {}
-            }
-        }
-        self.cat
-            .actions()
-            .iter()
-            .filter(|a| modules.contains(&a.module))
-            .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
-            .collect()
+        redact(self.cat, &self.vocab, &self.tools, &self.descs, &self.params, &self.lists, raw)
     }
 
     /// The embedding model's identity, part of the identity of the list in force.
@@ -1433,42 +1564,15 @@ impl<'a> Dialogue<'a> {
         evaluate(self.cat, &unlisted, &o.proposed, &o.line, &none).sent
     }
 
-    /// Whether a word is the name of a user the system lists: the owner of `alice's password` is a
-    /// person only then (the router reads this lazily, only for a possessive before a word it counts).
-    fn person(&self) -> impl Fn(&str) -> bool + '_ {
-        move |w| {
-            self.lists
-                .entries(crate::ground::USERS_LIST)
-                .is_some_and(|es| es.iter().any(|e| e.name.to_lowercase() == w))
-        }
-    }
-
     /// The modules a request nobody can serve is nearest to: at most three, and only those whose
     /// score reaches the floor under which a request is out of scope.
     fn nearest(&self, line: &str) -> Vec<String> {
-        router::rank_for(&self.tools, &self.descs, line, self.params.text, &self.person())
+        router::rank_for(&self.tools, &self.descs, line, self.params.text, &person_of(&self.lists))
             .into_iter()
             .filter(|r| r.1 >= self.params.oos_floor)
             .take(3)
             .map(|r| r.0)
             .collect()
-    }
-
-    /// The embedding reading of the redacted line, when there is one: action indexes, best first.
-    /// No ranker, no ranking for this request, or no text to rank: the reading gives nothing.
-    fn embedding(&mut self, shown: &str) -> Vec<usize> {
-        let cat = self.cat;
-        self.ranker
-            .as_mut()
-            .filter(|_| !shown.trim().is_empty())
-            .and_then(|r| r.rank(shown))
-            .map(|names| {
-                names
-                    .iter()
-                    .filter_map(|n| cat.actions().iter().position(|a| a.name == *n))
-                    .collect()
-            })
-            .unwrap_or_default()
     }
 
     /// The router's modules for a line, the model's answers, and the verdict of the rules.
@@ -1477,59 +1581,24 @@ impl<'a> Dialogue<'a> {
     /// ever hold.
     fn analyze(&mut self, line: &str, shown: &str, line_no: Option<usize>) -> Verdict {
         let cat = self.cat;
-        let ranked =
-            router::rank_for(&self.tools, &self.descs, line, self.params.text, &self.person());
-        let route = router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
-        // a declined request the second reading places in the router's best module goes there, and
-        // is then certain for a read at most: the embedding reading has given its vote to the
-        // routing and cannot count a second time as the independent reading of a change (measured:
-        // with the vote counted twice an untrained model showed a wrong destructive candidate as
-        // certain). Any other request is read by the embedding model after the language model.
-        let mut early: Option<Vec<usize>> = None;
-        // the easy case: a request the scores decline that is the name of a read of the router's
-        // best module, or is short and names that module, goes there without the vote, so the
-        // embedding reading stays an independent reading of the action
-        // (a request a manager's name routes under the threshold is under it all the same)
-        let threshold = self.params.router_threshold;
-        let under = match &route {
-            Route::Decline(_) => true,
-            Route::Module(_, score) => *score < threshold,
-            Route::AskModule(_) => false,
-        };
-        // a manager's name placed it under the threshold: no score is behind the placement but the name
-        let by_name = under
-            && matches!(route, Route::Module(..))
-            && router::name_placed(self.params.ask, &ranked, line);
-        // the easy case went by a value the system lists (`restart sshd`): its action may then be
-        // certain without the embedding reading, as for a route the scores chose
-        let mut by_list = false;
-        let route = router::easy(route, &ranked, &self.tools, line, |m| {
-            by_list = router::named_by_list(cat, &self.lists, m, line);
-            by_list
-        });
-        let easy = under && !matches!(route, Route::Decline(_));
-        let declined_by_router = matches!(route, Route::Decline(_));
-        let route = if declined_by_router {
-            let emb = self.embedding(shown);
-            let modules: Vec<&str> = emb
-                .iter()
-                .map(|&i| cat.actions()[i].module.as_str())
-                .collect();
-            let route = router::second_vote(route, &ranked, &modules);
-            // still declined: when the embedding's first three actions all lie in one family the
-            // router also scores, the family is the question (it never yields a certain action)
-            let route = match (
-                &route,
-                router::family_vote(self.params.ask, &ranked, &modules, line),
-            ) {
-                (Route::Decline(_), Some(family)) => Route::AskModule(family),
-                _ => route,
-            };
-            early = Some(emb);
-            route
-        } else {
-            route
-        };
+        let Routing {
+            ranked,
+            route,
+            easy,
+            by_name,
+            by_list,
+            declined_by_router,
+            emb: early,
+        } = route(
+            cat,
+            &self.tools,
+            &self.descs,
+            &self.lists,
+            &self.params,
+            line,
+            shown,
+            self.ranker.as_deref_mut(),
+        );
         let score_of = |m: &str| ranked.iter().find(|r| r.0 == m).map_or(0.0, |r| r.1);
         let tops: Vec<String> = match &route {
             Route::Decline(_) => Vec::new(),
@@ -1576,7 +1645,7 @@ impl<'a> Dialogue<'a> {
         let idx: Vec<Option<usize>> = answers.iter().map(|a| a.as_ref().map(|x| x.0)).collect();
         let emb = match early {
             Some(emb) => emb,
-            None => self.embedding(shown),
+            None => embedding(cat, self.ranker.as_deref_mut(), shown),
         };
         // a second reading that cannot be had (no embedding model, server down, no ranking, an
         // empty text) is a check that cannot be made: no candidate is certain, the screen says so
