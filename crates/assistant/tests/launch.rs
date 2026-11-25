@@ -196,3 +196,96 @@ fn the_settings_file_sets_the_idle_time_a_flag_overrides_it_and_a_broken_file_st
     drop(guard);
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// The bare `assistant`: the program with the lines of a person on its standard input.
+fn converse(home: &Path, lines: &[&str]) -> (i32, String, String) {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_assistant"))
+        .args([
+            "--socket",
+            SOCKET,
+            "--no-model-servers",
+            "--idle-seconds",
+            "0",
+        ])
+        .current_dir(home)
+        .env("XDG_STATE_HOME", home.join("state"))
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CONFIG_DIRS", home.join("xdg"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    input.write_all(lines.join("\n").as_bytes()).unwrap();
+    input.write_all(b"\n").unwrap();
+    // the end of the input ends the conversation
+    drop(input);
+    let out = child.wait_with_output().unwrap();
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn the_bare_command_starts_the_service_shows_the_opening_and_answers_the_first_line() {
+    let home = home_of("bare");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("run")).unwrap();
+    let guard = Stopped(home.clone());
+    assert_eq!(assistant(&home, &["status"]).0, 3, "nothing runs yet");
+
+    // no service runs: the command starts it, then the first screen and the answer to the first
+    // line follow. Without model servers there is no progress line to print.
+    let (code, out, err) = converse(&home, &["hello"]);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert_eq!(
+        out,
+        "Hello. What do you want to do?\n> You said: hello\n> \n"
+    );
+    // the service stays up when the terminal leaves, and the second command finds it
+    let (code, status) = assistant(&home, &["status"]);
+    assert_eq!(code, 0, "{status}");
+
+    // the same conversation, attached to by a later command, with a hidden value in it: the
+    // value is read, shown nowhere, and is in no log
+    let (code, out, err) = converse(&home, &["users", "login", SECRET, "password", SECRET]);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    for want in [
+        "| name  number\n",
+        "Logged in.\n",
+        "The password has 14 characters.\n",
+    ] {
+        assert!(out.contains(want), "{want:?} is not in\n{out}");
+    }
+    assert!(!out.contains(SECRET), "{out}");
+    assert_eq!(
+        assistant(&home, &["stop"]),
+        (0, "The assistant is stopped.\n".into())
+    );
+    let log = std::fs::read_to_string(home.join("state/feralos-assistant/service.log")).unwrap();
+    assert!(!log.contains(SECRET), "{log}");
+    drop(guard);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn the_bare_command_says_why_the_service_could_not_start() {
+    let home = home_of("bare-broken");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("run")).unwrap();
+    std::fs::create_dir_all(home.join("config/feralos-assistant")).unwrap();
+    std::fs::write(
+        home.join("config/feralos-assistant/settings.conf"),
+        "idle_seconds = soon\n",
+    )
+    .unwrap();
+    let (code, out, err) = converse(&home, &["hello"]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.contains("idle_seconds takes a whole number"), "{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}

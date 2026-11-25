@@ -6,3 +6,5 @@
 pub mod launch;
 pub mod serve;
 pub mod supervise;
+pub mod terminal;
+pub mod tty;

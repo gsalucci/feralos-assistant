@@ -9,6 +9,7 @@ pub mod choose;
 pub mod cli;
 pub mod confirm;
 pub mod dialogue;
+pub mod engine;
 pub mod escape;
 pub mod form;
 pub mod ground;

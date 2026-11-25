@@ -15,6 +15,9 @@ rustix = { version = "1", features = ["net", "process"] }
 # Blocking client, plain http only: the health address of a model server on the loopback.
 ureq = { version = "3", default-features = false }
 
+# Echo off for hidden values and the terminal size: a safe wrapper over libc (unsafe code is forbidden here).
+termios = "0.3"
+
 [dev-dependencies]
 serde_json.workspace = true
 

@@ -13,18 +13,23 @@ use std::time::Duration;
 
 use assistant_proto::{Client, ClientKind, Event, Request, ServerState};
 
-use crate::serve::{bind, default_socket, run, Config, Factory};
+use crate::serve::{bind, default_socket, run, Config, Factory, FakeEngine};
 use crate::supervise::{
     health_probe, llama_server, shared_args, threads, with_cache_cap, CHAT_ARGS, EMBEDDING_ARGS,
 };
 use assistant_proto::settings::Settings;
 
-pub const USAGE: &str = "assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --no-model-servers     start no model server (for tests of the service)";
+pub const USAGE: &str = "assistant [OPTIONS]         the conversation in this terminal; starts the service when none runs\n       assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --no-model-servers     start no model server (for tests of the service)";
 
 /// The system's models, and the name each has there.
 pub const SYSTEM_MODELS: &str = "/usr/share/feralos-assistant/models";
 pub const CHAT_MODEL: &str = "chat.gguf";
 pub const EMBEDDING_MODEL: &str = "embedding.gguf";
+/// What makes the conversations of the service: from the addresses of the language model and of
+/// the embedding model (`http://127.0.0.1:<port>`, the ports the service picked), the factory of
+/// the conversation's engine. Without model servers (`--no-model-servers`) the stand-in answers.
+pub type Engines<'a> = &'a dyn Fn(&str, &str) -> Factory;
+
 /// What the service writes on its standard output once it takes connections.
 const LISTENING: &str = "listening";
 
@@ -115,11 +120,12 @@ fn free_port() -> Result<u16, String> {
         .map_err(|e| format!("no free port on the loopback: {e}"))
 }
 
-fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
+fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
     let o = options(args)?;
     let settings = o.settings.clone()?;
     let idle_seconds = o.idle_seconds.unwrap_or(settings.idle_seconds);
     let mut servers = Vec::new();
+    let mut endpoints = Vec::new();
     if o.model_servers {
         let folders = model_folders(o.models.as_deref(), data_home());
         let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
@@ -145,6 +151,7 @@ fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
                 None => find_model(&folders, file)?,
             };
             let port = free_port()?;
+            endpoints.push(format!("http://127.0.0.1:{port}"));
             let spec = llama_server(
                 name,
                 &o.llama_server,
@@ -156,6 +163,10 @@ fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
             servers.push((spec, health_probe(port)));
         }
     }
+    let factory = match endpoints.as_slice() {
+        [chat, embedding] => engines(chat, embedding),
+        _ => FakeEngine::factory(),
+    };
     let bound = bind(&o.socket)?;
     let config = Config {
         idle: (idle_seconds > 0).then(|| Duration::from_secs(idle_seconds)),
@@ -310,15 +321,15 @@ fn status(args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
-/// The subcommands of this file; `None` for any other first word. `engine` makes the
+/// The subcommands of this file; `None` for any other first word. `engines` makes the
 /// conversations of `serve`.
-pub fn run_command(args: &[String], engine: Factory) -> Option<i32> {
+pub fn run_command(args: &[String], engines: Engines<'_>) -> Option<i32> {
     let rest = args.get(1..).unwrap_or_default();
     let done = match args.first().map(String::as_str)? {
         "start" => start(rest),
         "stop" => stop(rest),
         "status" => status(rest),
-        "serve" => serve(rest, engine),
+        "serve" => serve(rest, engines),
         _ => return None,
     };
     Some(done.unwrap_or_else(|e| {

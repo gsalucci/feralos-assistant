@@ -101,6 +101,31 @@ impl Host {
     pub fn notice(&self, text: Option<&str>) {
         self.tell(FromEngine::Notice(text.map(str::to_string)));
     }
+
+    /// The waiting line alone, which may be handed to another thread (the host itself may not).
+    pub fn notifier(&self) -> Notifier {
+        Notifier {
+            conversation: self.conversation.clone(),
+            service: self.service.clone(),
+        }
+    }
+}
+
+/// The waiting line of one conversation, from any thread.
+#[derive(Clone)]
+pub struct Notifier {
+    conversation: String,
+    service: Sender<Msg>,
+}
+
+impl Notifier {
+    /// Set (`Some`) or remove the waiting line of the conversation.
+    pub fn notice(&self, text: Option<&str>) {
+        let what = FromEngine::Notice(text.map(str::to_string));
+        let _ = self
+            .service
+            .send(Msg::Engine(self.conversation.clone(), what));
+    }
 }
 
 /// Makes the engine of a new conversation, on the conversation's own thread.

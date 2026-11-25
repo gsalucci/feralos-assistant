@@ -42,7 +42,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "termios",
  "toolgen",
  "unicode-general-category",
  "unicode-normalization",
@@ -67,6 +66,7 @@ dependencies = [
  "assistant-proto",
  "rustix",
  "serde_json",
+ "termios",
  "ureq",
 ]
 

@@ -1,0 +1,29 @@
+{"front":{"type":"hello","protocol":1,"client":"terminal"}}
+{"service":{"type":"welcome","protocol":1,"ready":true}}
+{"front":{"type":"open","conversation":"main"}}
+{"service":{"type":"screen","conversation":"main","seq":1,"blocks":[],"input":{"kind":"line"}}}
+{"front":{"type":"size","conversation":"main","lines":20,"columns":80}}
+{"front":{"type":"say","conversation":"main","reply_to":1,"text":"list the disks and partitions"}}
+{"service":{"type":"screen","conversation":"main","seq":2,"blocks":[{"kind":"person","text":"list the disks and partitions"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":3,"blocks":[{"kind":"assistant","text":"Password of tester for ursine:"}],"input":{"kind":"hidden"}}}
+{"front":{"type":"say","conversation":"main","reply_to":3,"text":"Tr0ub4dor-canary-9"}}
+{"service":{"type":"screen","conversation":"main","seq":4,"blocks":[{"kind":"person","text":"[hidden]"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":5,"blocks":[{"kind":"assistant","text":"Showing: The disks and partitions"},{"kind":"untrusted","lines":["format_enabled: false","disks:","  name  path      kind  size  removable  read_only","  sda   /dev/sda  disk  1T    false      false"]}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":5,"text":"what is the weather"}}
+{"service":{"type":"screen","conversation":"main","seq":6,"blocks":[{"kind":"person","text":"what is the weather"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":7,"blocks":[{"kind":"assistant","text":"ursine has no action for that. Say guided form to pick an action yourself."}],"input":{"kind":"line"}}}
+{"front":{"type":"say","conversation":"main","reply_to":7,"text":"please drop the saved network connection cafe-wifi"}}
+{"service":{"type":"screen","conversation":"main","seq":8,"blocks":[{"kind":"person","text":"please drop the saved network connection cafe-wifi"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":9,"blocks":[{"kind":"assistant","text":"Which of these do you mean?\nAnswer with a number, or say: none of these, rephrase, cancel, or guided form."}],"input":{"kind":"choice","options":["The version of the ursine daemon, its protocol version and its authentication method","Delete a saved network connection","The progress log of a background job, from its start","The network devices, the saved and active connections and the visible Wi-Fi networks","Restart this computer now"]}}}
+{"front":{"type":"cancel","conversation":"main","reply_to":9}}
+{"service":{"type":"screen","conversation":"main","seq":10,"blocks":[],"input":{"kind":"choice","options":["The version of the ursine daemon, its protocol version and its authentication method","Delete a saved network connection","The progress log of a background job, from its start","The network devices, the saved and active connections and the visible Wi-Fi networks","Restart this computer now"]}}}
+{"front":{"type":"say","conversation":"main","reply_to":10,"text":"2"}}
+{"service":{"type":"screen","conversation":"main","seq":11,"blocks":[{"kind":"person","text":"2"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":12,"blocks":[{"kind":"assistant","text":"Please check this action.\nDelete the saved network connection ‹cafe-wifi›\nThe saved connection is deleted with its saved password, if it has one; if it is connected now, it is disconnected.\nFound on this computer: ‹cafe-wifi›.\nThis change cannot be undone.\nType ‹cafe-wifi› to confirm\nType the string above to confirm, or answer: not this, or rephrase."}],"input":{"kind":"typed_word","word":"cafe-wifi"}}}
+{"front":{"type":"cancel","conversation":"main","reply_to":12}}
+{"service":{"type":"screen","conversation":"main","seq":13,"blocks":[],"input":{"kind":"typed_word","word":"cafe-wifi"}}}
+{"front":{"type":"say","conversation":"main","reply_to":13,"text":"cancel"}}
+{"service":{"type":"screen","conversation":"main","seq":14,"blocks":[{"kind":"person","text":"cancel"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":15,"blocks":[{"kind":"assistant","text":"Cancelled. Nothing was run."}],"input":{"kind":"line"}}}
+{"front":{"type":"stop"}}
+{"service":{"type":"bye","reason":"stopped"}}

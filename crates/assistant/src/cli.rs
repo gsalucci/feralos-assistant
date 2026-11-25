@@ -104,11 +104,16 @@ fn form(cat: &Catalog, args: &[String]) -> Result<i32, String> {
 }
 
 pub fn run(args: Vec<String>) -> i32 {
-    // The service and its commands (crate `assistant-service`) need no templates. The engine handed
-    // in is the stand-in, until the dialogue is put behind the service (the plan's step 6).
-    let engine = assistant_service::serve::FakeEngine::factory();
-    if let Some(code) = assistant_service::launch::run_command(&args, engine) {
+    // The service and its commands (crate `assistant-service`) need no templates. Each
+    // conversation of the service is a dialogue of its own, talking to the model servers the
+    // service started; with `--no-model-servers` the service keeps its stand-in.
+    let engines = crate::engine::DialogueEngine::factory;
+    if let Some(code) = assistant_service::launch::run_command(&args, &engines) {
         return code;
+    }
+    // no command, only options of the service: the conversation in this terminal
+    if args.first().is_none_or(|a| a.starts_with("--")) {
+        return assistant_service::terminal::run(&args);
     }
     let cat = match Catalog::builtin() {
         Ok(c) => c,
