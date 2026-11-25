@@ -385,6 +385,37 @@ pub fn evaluate(
             }
         }
     }
+    // role repair: a value the line holds but its own argument cannot take (wrong shape) goes to
+    // the one other required, still empty argument whose strict shape it has (never a word)
+    for i in 0..args.len() {
+        let Some(s) = proposed.get(&args[i].name).and_then(|v| v.as_str()) else {
+            continue;
+        };
+        if grounded[i].is_some() || args[i].secret || s.trim().is_empty() {
+            continue;
+        }
+        let sp = spans(line, s);
+        if sp.is_empty() {
+            continue;
+        }
+        let fits: Vec<usize> = (0..args.len())
+            .filter(|&j| {
+                j != i
+                    && args[j].required
+                    && !args[j].secret
+                    && grounded[j].is_none()
+                    && args[j].one_of.is_empty()
+                    && matches!(args[j].kind, Kind::Text)
+                    && args[j].list.is_none()
+                    && matches!(&args[j].valid, Some(Valid::Shape(n))
+                        if ["url", "path", "ip", "port_proto"].contains(&n.as_str())
+                            && crate::shape::ok(n, s))
+            })
+            .collect();
+        if let [j] = fits[..] {
+            grounded[j] = Some((Value::String(s.to_string()), sp));
+        }
+    }
     // one span grounds at most one argument
     let mut used: Vec<Span> = Vec::new();
     for g in grounded.iter_mut() {
