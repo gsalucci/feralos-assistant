@@ -1144,3 +1144,7 @@
 {"module":"disks","request":"The usb stick showed up as /dev/sdc1 but I cannot see its files; make it available in the file manager.","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdc1\"}"}
 {"module":"users","request":"change the root password policy to [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"new_password\"}"}
 {"module":"config","request":"show the configuration","answer":"{\"action\": \"get_config\"}"}
+{"module":"apparmor","request":"change the [hidden] password policy to [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\", \"content\": \"[hidden]\"}"}
+{"module":"logs","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"log_search\", \"file\": \"auth.log\", \"query\": \"password\"}"}
+{"module":"snapshots","request":"I deleted some files last weekend; before I roll /home back to home.20261120T0300 I need to see the plan, without changing anything.","answer":"{\"action\": \"stats\"}"}
+{"module":"system","request":"[hidden] me [hidden] the password of my [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}

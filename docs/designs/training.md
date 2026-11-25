@@ -769,6 +769,29 @@ action apparmor_cleanprof: "=tidy up the profile {name}"
 action set_password: "=reset password {name}"
 ```
 
+**Frames that gave an example until the three engine branches were combined (18).** The router work of the which-module branch, the router fixes and the easy-request work each move the routing of the set, and the generator draws values from one seeded stream, so combined they leave 18 frames that gave an example in each branch alone without one at seed 1 (161 of the 5,091 frames of round four give no example). The causes are those above (the router sends it nowhere, or the overlap guards cut every line).
+
+```text
+action search_apk: "=find me a {query}"
+action add_apk_repository: "apk: {url} is a repository to add, dont install anything"
+action list_apk_updates: "=available updates"
+action search_flatpak: "=search for {query}"
+action search_flatpak: "=search {query}"
+action remove_flatpak: "=drop {app_id}"
+action set_default_printer: "=use {name} as default"
+action add_firewall_service: "=let {service} through[ pls|]"
+action add_firewall_service: "=unblock {service} in {zone}"
+action unmount_disk: "can i unplug {device}? eject it first"
+action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
+action set_password: "=reset {name}'s password"
+action set_password: "=reset password pls"
+action set_password: "=i forgot my password"
+action set_groups: "=make {name} a member of {groups} only"
+action log_list: "not the content, only which logs exist"
+action apparmor_load: "+refresh the loaded profile from {path}"
+action apparmor_autodep: "=autodep profile {path}"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

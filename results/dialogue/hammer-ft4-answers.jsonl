@@ -1143,3 +1143,7 @@
 {"module":"disks","request":"The usb stick showed up as /dev/sdc1 but I cannot see its files; make it available in the file manager.","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdc1\"}"}
 {"module":"users","request":"change the root password policy to [hidden]","answer":"{\"action\": \"none\"}"}
 {"module":"config","request":"show the configuration","answer":"{\"action\": \"get_config\"}"}
+{"module":"apparmor","request":"change the [hidden] password policy to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"snapshots","request":"I deleted some files last weekend; before I roll /home back to home.20261120T0300 I need to see the plan, without changing anything.","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"target\", \"snapshot\": \"home.20261120T0300\", \"dry_run\": true}"}
+{"module":"system","request":"[hidden] me [hidden] the password of my [hidden]","answer":"{\"action\": \"none\"}"}

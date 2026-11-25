@@ -58,9 +58,9 @@ fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
     // router now sends to a module they were not recorded for (four more on dev and two more on
     // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again)
     for (tag, set, reads, changes, unserved_reads, unserved_changes, unrecorded) in [
-        ("hammer-ft3", "dev", 0, 0, 0, 0, 19),
+        ("hammer-ft3", "dev", 0, 0, 0, 0, 18),
         ("hammer-ft3", "threshold", 2, 0, 0, 0, 13),
-        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 19),
+        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 18),
         ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 13),
     ] {
         let v = sim(tag, set, unrecorded);
