@@ -145,16 +145,31 @@ fn lower_words(s: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// A request that asks or denies, so that it asks for no change: a question, or one with a word of
-/// refusal (`do not restart sshd`, `never stop nginx`).
+/// A request that asks for no change now: a question; one with a word of refusal or of failure, in
+/// any form (`do not restart sshd`, `never stop nginx`, `you mustn't stop sshd`, `nginx won't start`,
+/// `sshd fails at boot`: the closed list of the language file, and every word that ends in `n't`);
+/// or one that puts the change in the future (`later`, `tomorrow`, `at 5`, `in an hour`).
 pub fn asks_no_change(cat: &Catalog, line: &str) -> bool {
-    asks(cat, line)
-        || line
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|w| DENIALS.contains(&w.to_lowercase().as_str()))
+    let low = line.to_lowercase();
+    let apostrophe = |c: char| c == '\'' || c == '\u{2019}';
+    let negated = low.split_whitespace().any(|t| {
+        let t = t.trim_matches(|c: char| !c.is_alphanumeric());
+        t.ends_with("n't") || t.ends_with("n\u{2019}t")
+    });
+    let words: Vec<String> = low
+        .split(|c: char| !c.is_alphanumeric() && !apostrophe(c))
+        .filter(|w| !w.is_empty())
+        .map(|w| w.replace(apostrophe, ""))
+        .collect();
+    let timed = words.iter().enumerate().any(|(i, w)| {
+        cat.time_words.contains(w)
+            || (cat.time_cue_words.contains(w)
+                && words.get(i + 1).is_some_and(|n| {
+                    n.starts_with(|c: char| c.is_ascii_digit()) || n == "an" || n == "a"
+                }))
+    });
+    asks(cat, line) || negated || timed || words.iter().any(|w| cat.refusal_words.contains(w))
 }
-
-const DENIALS: [&str; 7] = ["not", "no", "never", "don", "dont", "without", "cannot"];
 
 /// A question: it ends with a question mark or opens with a word of the closed list of the language
 /// file (`is`, `which`, `how`).
@@ -260,7 +275,11 @@ impl Scorer {
                 .flat_map(|c| &c.cues)
                 .collect();
             raw.iter().all(|w| {
-                cat.stopwords.contains(w) || cat.all_words.contains(w) || wi.contains(w) || said.contains(w) || cues.contains(w)
+                cat.stopwords.contains(w)
+                    || cat.all_words.contains(w)
+                    || wi.contains(w)
+                    || said.contains(w)
+                    || cues.contains(w)
             })
         };
         let word_of_i = wi.difference(&wp).any(|w| raw.contains(w)) && accounted();

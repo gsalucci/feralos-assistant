@@ -217,6 +217,11 @@ pub struct Catalog {
     pub all_words: BTreeSet<String>,
     /// Words that open a question (`is`, `which`): a closed list of the language file.
     pub question_words: BTreeSet<String>,
+    /// Words that refuse or report a failure (`not`, `never`, `fails`): a request with one asks for no change now. A word ending in `n't` counts too.
+    pub refusal_words: BTreeSet<String>,
+    /// Words that put a change in the future (`later`, `tomorrow`), and the words that open a time (`at 5`, `in an hour`).
+    pub time_words: BTreeSet<String>,
+    pub time_cue_words: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
     /// Every sentence and word of the screens that is not an action's own.
     pub ui: BTreeMap<String, String>,
@@ -277,6 +282,12 @@ struct LangFile {
     all_words: Vec<String>,
     #[serde(default)]
     question_words: Vec<String>,
+    #[serde(default)]
+    refusal_words: Vec<String>,
+    #[serde(default)]
+    time_words: Vec<String>,
+    #[serde(default)]
+    time_cue_words: Vec<String>,
     #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
@@ -689,6 +700,17 @@ impl Catalog {
             all_words: lang.all_words.iter().map(|w| w.to_lowercase()).collect(),
             question_words: lang
                 .question_words
+                .iter()
+                .map(|w| w.to_lowercase())
+                .collect(),
+            refusal_words: lang
+                .refusal_words
+                .iter()
+                .map(|w| w.to_lowercase())
+                .collect(),
+            time_words: lang.time_words.iter().map(|w| w.to_lowercase()).collect(),
+            time_cue_words: lang
+                .time_cue_words
                 .iter()
                 .map(|w| w.to_lowercase())
                 .collect(),

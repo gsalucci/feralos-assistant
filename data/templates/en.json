@@ -2,6 +2,9 @@
   "language": "en",
   "all_words": ["all", "every", "everything", "each", "whole"],
   "question_words": ["is", "are", "am", "was", "were", "does", "do", "did", "why", "which", "what", "how", "whether"],
+  "refusal_words": ["not", "no", "never", "don", "dont", "without", "cannot", "cant", "wont", "doesnt", "isnt", "arent", "wasnt", "werent", "didnt", "shouldnt", "mustnt", "couldnt", "wouldnt", "havent", "hasnt", "hadnt", "neither", "nor", "nothing", "fail", "fails", "failed", "failing", "failure", "broken", "unable", "stuck", "crashed", "crashes", "crashing", "refuses", "refused", "wrong"],
+  "time_words": ["later", "tomorrow", "tonight", "soon", "midnight", "noon", "afterwards", "eventually", "someday", "sometime", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+  "time_cue_words": ["at", "in", "after", "until", "till"],
   "stopwords": [
     "a",
     "an",
