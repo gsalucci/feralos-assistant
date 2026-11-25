@@ -46,8 +46,10 @@ fn direct(v: &serde_json::Value) -> i64 {
 fn the_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft3", 0);
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 126, "{v}");
-    assert_eq!(v["states"]["RunRead"], 109, "{v}");
+    // 125, one fewer than before the one accounting rule of 2026-11-25 (docs/designs/dialogue-result.md, part C): the
+    // read `which shell does the theme come from` holds `shell`, a word nothing in the system knows, so it is a choice
+    assert_eq!(direct(&v), 125, "{v}");
+    assert_eq!(v["states"]["RunRead"], 108, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -86,8 +88,10 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
 fn round_four_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft4", 0);
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 126, "{v}");
-    assert_eq!(v["states"]["RunRead"], 109, "{v}");
+    // 125, one fewer than before the one accounting rule of 2026-11-25 (docs/designs/dialogue-result.md, part C): the
+    // read `which shell does the theme come from` holds `shell`, a word nothing in the system knows, so it is a choice
+    assert_eq!(direct(&v), 125, "{v}");
+    assert_eq!(v["states"]["RunRead"], 108, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -106,7 +110,9 @@ fn round_four_easy_requests_open_with_their_answer() {
 fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     let v = sim("hammer-q4-r4", 0);
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 118, "{v}");
+    // 117, one fewer than before part C of the one accounting rule: `which shell does the theme come from`
+    // holds `shell`, a word nothing in the system knows
+    assert_eq!(direct(&v), 117, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

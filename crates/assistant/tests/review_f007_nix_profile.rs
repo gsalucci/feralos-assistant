@@ -83,7 +83,6 @@ fn an_apparmor_profile_is_still_an_apparmor_profile() {
     for request in [
         "which apparmor profiles are enforcing",
         "show the apparmor profiles",
-        "show the profile usr.bin.foo",
     ] {
         let p = format!(
             "{}\n",
@@ -93,6 +92,19 @@ fn an_apparmor_profile_is_still_an_apparmor_profile() {
         let t = ask(BIN, &p, "{}", &format!("{request}\n")).remove(0);
         assert_eq!(t.state, "RunRead", "{request}: {}", t.text);
     }
+    // the name of one profile (`usr.bin.foo`) is a word nothing in the system knows, and the status
+    // read shows all of them: since the one accounting rule it is a choice, but of the AppArmor
+    // actions, not of the Nix profile (the wording `show the profile usr.bin.foo` ran the status read)
+    let request = "show the profile usr.bin.foo";
+    let p = format!(
+        "{}\n",
+        serde_json::json!({"module": "apparmor", "request": request,
+            "answer": {"action": "apparmor_status"}})
+    );
+    let t = ask(BIN, &p, "{}", &format!("{request}\n")).remove(0);
+    assert_eq!(t.state, "Choose", "{request}: {}", t.text);
+    assert!(t.text.contains("AppArmor"), "{request}: {}", t.text);
+    assert!(!t.text.contains("Nix"), "{request}: {}", t.text);
     // a path the status read does not carry makes it a choice, but of the AppArmor actions
     let request = "show the profile of /usr/bin/foo";
     let p = format!(

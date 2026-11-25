@@ -1990,3 +1990,50 @@ answer files, cumulative after parts A and B; full table at the end of this sect
 | dev (159), hammer-ft4 | 79 | 67 |
 | threshold (143), hammer-ft4 | 15 | 9 |
 | easy (131), hammer-ft4 | 17 | 17 |
+
+### Part C: a read stays certain only for a plain look
+
+A read is certain only when the request holds no verb of a change and no word that nothing in the
+system knows.
+
+- **Orders** (`Scorer::orders_change`). A clause that opens with a verb form of a change of the
+  read's module that the read does not use itself (`stop nginx`, `pause the printer hp`, `set the
+  hostname to box`, `add a user bob`, `make hp the default printer`, `power off bluetooth`,
+  `disconnect the wifi`) is an order, not a look. Clauses open at the start, at a comma, a
+  semicolon, a colon or a stop (`users: delete them all`), after a joiner, and after courtesy,
+  modals and filler. A verb form after `be` after an obligation (`obligation_words`: should, must,
+  need to) is an order too (`all users should be deleted`); `which packages can be updated` is a
+  question. A verb of another module (`give` of the users, in `give me the statistics`) is no order
+  to a read of this one: a first version that took every module's verbs made `give me ...` a
+  choice for every read. The words a read uses itself (`open` of the firewall read, `snapshots`),
+  its `object_words` and the words of its name are not verbs of an order.
+- **Unknown words** (`ground::unaccounted`, the read branch). Any word of the request that no
+  template, module name, label or description line, function word (courtesy, question, preposition,
+  auxiliary, joiner, particle, vague, helper, modal words and `filler_words`) and no word of the
+  read (its template, cues, name and `object_words`) knows, in the form typed or another form of a
+  known word (`switched`, `queued`, `waiting`), is not accounted for. `list the users of my github
+  account`, `list the users in my github account`, `list my github users` and `list the users of
+  our github account` hold `github`, and `nuke all users`, `garbage collect the nix store` hold
+  `nuke` and `garbage`: choices. The check of `owned_elsewhere` (`of my` followed by an unknown word)
+  is gone; this contains it.
+- **Data.** `object_words` for reads (`open`, `rules` and `status` of the firewall read; `queue` and
+  `waiting` of the print jobs; `inventory`, `valid`, `mistakes`, `feature`, `index`, `poll`,
+  `convert`, `init`, `drive`, `attached`, `cards`, `range`, `fonts`, `forward`, `recent`, `box`,
+  `entries`, `difference`), the question words `who`, `whom`, `whose`, `where`, `when`, and
+  neutral words of a question in `filler_words` (see, look, know, use, exist, come, support, tell,
+  any, much, many, left, since, around, outside, yet, give). They name no object and no operation.
+
+**Cost, trained model `hammer-ft4`, careful person, threshold 4.5, every change confirmed.** Reads
+that ran at `6a4d5b2` and do not now (the unaccounted word in brackets):
+
+| Set | Reads that ran | Now | The requests that fell |
+|---|---|---|---|
+| easy (131) | 109 | 108 | `which shell does the theme come from` (shell) |
+| dev (159 acting, 388 requests) | 47 | 45 | `show the closure difference between the last two nix generations` (two), `which shell is the theme source here` (shell) |
+| threshold | 28 | 20 | eight, each with the words of a plain or roundabout wording: `forgotten`, `tools`, `pulled`, `months` / `builds`, `waiting` / `broke`, `past` / `contract`, `sees`, `pick` / `wins` / `early`, `built`, `before`, `touch` / `restricting` / and one value the read does not carry (a flatpak name) |
+| live | 11 | 9 | `how much space is left on my disk` (space: the disk list shows no free space, so the read was the wrong answer), `any scanners conected?` (conected) |
+
+The easy file's direct reads fall by one request, with the word `shell`; the first version of the
+rule (every word of the request known) lost 23 of them, the words that each of those carried are
+the data of the list above. The untrained model `hammer-q4-r4` shows no wrong certain read any
+more (two before). With `qwen3-ft4` the same.

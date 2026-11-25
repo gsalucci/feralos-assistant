@@ -282,42 +282,57 @@ impl Scorer {
         word_of_i || value_of_i || shape_missing() || all_of_it()
     }
 
-    /// The request orders a change of the module of the read `read`: a clause of it opens with a
-    /// verb form of a changing action of that module that is no word of the read itself, after courtesy, modals and filler (`please delete`, `could you delete`, `i want to delete`).
-    /// A read does not answer it (`delete all users` is not `list the users`); a verb inside a
-    /// clause (`list disabled services`) is a state, not an order.
+    /// The request orders a change of the module of the read `read`: a clause of it opens with a verb
+    /// form of a changing action of that module that is no word of the read itself, after courtesy, modals and filler (`please delete`, `could you
+    /// delete`, `i want to delete`), or a verb form follows `be` after an obligation (`all users should be
+    /// deleted`, not `which packages can be updated`). A read does not answer it (`delete all users` is not `list the users`); a verb inside
+    /// a clause (`list disabled services`) is a state, not an order. A clause opens at the start, at
+    /// a comma, a semicolon, a colon or a stop, and after a joiner (`users: delete them all`).
     pub fn orders_change(&self, cat: &Catalog, read: usize, line: &str) -> bool {
         let module = &cat.actions()[read].module;
-        let own = self.own(cat, read);
+        // the words of the read: its template, its cues, the other nouns the language file gives for
+        // what it shows, and the words of its name
+        let mut own = self.own(cat, read);
+        own.extend(cat.actions()[read].object_words.iter().cloned());
+        own.extend(cat.actions()[read].name.split('_').map(str::to_string));
+        // the verb forms of the changes of the module, but the words the read itself uses (`open`
+        // ports); a verb of another module (`give` of the users) is no order to this read
         let verbs: BTreeSet<&String> = cat
             .actions()
             .iter()
             .filter(|a| &a.module == module && !a.read_only)
             .flat_map(|a| a.verb_family.iter())
-            .filter(|w| !own.contains(*w))
             .collect();
-        let mut open = true;
-        for w in line.split(|c: char| !c.is_alphanumeric() && !",;.!?".contains(c) && c != '\'') {
+        let verb = |w: &str| {
+            verbs.contains(&w.to_string())
+                && !own.contains(w)
+                && !own.contains(singular(w))
+                && !own.contains(&format!("{w}s"))
+        };
+        let (mut open, mut after_be, mut prev) = (true, false, String::new());
+        for w in line.split(|c: char| !c.is_alphanumeric() && !",;:.!?".contains(c) && c != '\'') {
             let w = w.trim().to_lowercase();
-            let edge = w.trim_end_matches(|c: char| ",;.!?".contains(c));
+            let edge = w.trim_end_matches(|c: char| ",;:.!?".contains(c));
             let stops = edge.len() != w.len();
-            let word = edge.trim_start_matches(|c: char| ",;.!?".contains(c));
-            if open && !word.is_empty() {
-                // a verb of a change opens the order even where the word is also filler (`make`)
-                if verbs.contains(&word.to_string()) {
+            let word = edge.trim_start_matches(|c: char| ",;:.!?".contains(c));
+            if !word.is_empty() {
+                if (open || after_be) && verb(word) {
                     return true;
                 }
-                let skip = !cat.auxiliary_words.contains(word)
-                    && (cat.courtesy_words.contains(word)
-                        || cat.filler_words.contains(word)
-                        || cat.modal_words.contains(word)
-                        || word == "to");
-                if !skip {
-                    if verbs.contains(&word.to_string()) {
-                        return true;
+                if open {
+                    // a word of courtesy, a modal or filler lets the clause go on: the order follows
+                    let skip = !cat.auxiliary_words.contains(word)
+                        && (cat.courtesy_words.contains(word)
+                            || cat.filler_words.contains(word)
+                            || cat.modal_words.contains(word)
+                            || word == "to");
+                    if !skip {
+                        open = false;
                     }
-                    open = false;
                 }
+                // `should be deleted`, `need to be removed`: an obligation, not `can be updated`
+                after_be = ["be", "been"].contains(&word) && cat.obligation_words.contains(&prev);
+                prev = word.to_string();
             }
             if stops || ["and", "then", "also", "plus"].contains(&word) {
                 open = true;

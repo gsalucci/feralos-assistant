@@ -231,6 +231,9 @@ pub struct Catalog {
     /// request, before anything but a pronoun, they carry no meaning of their own (`run the
     /// initramfs rebuild`); `do you`, `do i` ask.
     pub helper_words: BTreeSet<String>,
+    /// Words that make what follows an obligation (`should`, `must`, `need to`): a verb form after
+    /// `be` after one of them orders the change (`all users should be deleted`).
+    pub obligation_words: BTreeSet<String>,
     /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): accounted
     /// for when they stand directly after a word of the verb family.
     pub particle_words: BTreeSet<String>,
@@ -321,6 +324,8 @@ struct LangFile {
     modal_words: Vec<String>,
     #[serde(default)]
     helper_words: Vec<String>,
+    #[serde(default)]
+    obligation_words: Vec<String>,
     #[serde(default)]
     particle_words: Vec<String>,
     #[serde(default)]
@@ -760,6 +765,7 @@ impl Catalog {
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
             helper_words: lang.helper_words.iter().map(|w| w.to_lowercase()).collect(),
+            obligation_words: lang.obligation_words.iter().map(|w| w.to_lowercase()).collect(),
             particle_words: lang.particle_words.iter().map(|w| w.to_lowercase()).collect(),
             pronoun_words: lang.pronoun_words.iter().map(|w| w.to_lowercase()).collect(),
             vague_words: lang.vague_words.iter().map(|w| w.to_lowercase()).collect(),

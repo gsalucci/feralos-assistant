@@ -359,3 +359,90 @@ fn a_word_that_points_at_a_listed_value_is_accounted_for() {
     must_act(&stop, &["stop the ngin service"]);
     must_choose(&stop, &["stop the ngin service every day"]);
 }
+
+// ---- C: a read stays certain only for a request that is a plain look
+
+/// The reads that run: no verb of any change, no word nothing in the system knows.
+#[test]
+fn a_plain_look_runs_the_read() {
+    must_read(&case("users", json!({"action": "list_users"}), "create_user"), &[
+        "list users",
+        "list the users",
+        "show all users",
+        "which users are there?",
+        "could you list the users?",
+    ]);
+    must_read(&case("disks", json!({"action": "list_disks"}), "mount_disk"), &["show disks", "list the disks"]);
+    must_read(&case("firewall", json!({"action": "get_firewall"}), "add_firewall_port"), &[
+        "which ports are open in the firewall",
+        "list firewall zones and their open ports",
+    ]);
+    must_read(&case("services", json!({"action": "list_services"}), "service_action"), &[
+        "which services are running",
+        "list disabled services",
+        "list the services and whether they start at boot",
+    ]);
+    must_read(&case("packages_apk", json!({"action": "list_apk"}), "install_apk"), &["show installed apk packages"]);
+    // the name of the read, another form of a word the system knows, a word the language file gives
+    // for what the read shows, a neutral word of a question
+    must_read(&case("system", json!({"action": "status"}), "reboot"), &["show system status"]);
+    must_read(&case("niri", json!({"action": "validate_niri_config"}), "set_niri_section"), &["validate niri config", "is my niri config valid"]);
+    must_read(&case("config", json!({"action": "get_config"}), "set_module_switch"), &["which modules are switched on"]);
+    must_read(&case("crontab", json!({"action": "crontab_get"}), "crontab_set"), &["what's in my crontab"]);
+    must_read(&case("users", json!({"action": "list_users"}), "create_user"), &["who has an account on this computer"]);
+    must_read(&case("packages_apk", json!({"action": "list_apk_repositories"}), "add_apk_repository"), &["which alpine repositories do i use"]);
+    must_read(&case("printers", json!({"action": "printer_jobs"}), "pause_printer"), &["print queue"]);
+    must_read(&case("disks", json!({"action": "list_disks"}), "mount_disk"), &["give me the list of disks"]);
+}
+
+/// A read does not answer a request that orders a change, with any verb of any change action and
+/// whatever its position: at the start, after a colon, after `be`.
+#[test]
+fn a_read_never_answers_an_order_for_a_change() {
+    let users = || case("users", json!({"action": "list_users"}), "create_user");
+    must_choose_read(&users(), &[
+        "add a user bob",
+        "users: delete them all",
+        "all users should be deleted",
+        "all users must be removed",
+        "could you delete all users?",
+        "please delete all users",
+        "list the users and delete them",
+        "list the users, then delete them",
+    ]);
+    must_choose_read(&case("services", json!({"action": "list_services"}), "service_action"), &[
+        "stop nginx",
+        "restart nginx",
+        "disable nginx",
+        "start the nginx service",
+    ]);
+    must_choose_read(&case("printers", json!({"action": "list_printers"}), "pause_printer"), &[
+        "pause the printer hp",
+        "make hp the default printer",
+    ]);
+    must_choose_read(&case("system", json!({"action": "status"}), "reboot"), &[
+        "set the hostname to box",
+        "reboot the computer",
+    ]);
+    must_choose_read(&case("bluetooth", json!({"action": "get_bluetooth"}), "set_bluetooth_power"), &["power off bluetooth"]);
+    must_choose_read(&case("network", json!({"action": "get_network"}), "set_wifi_enabled"), &["disconnect the wifi"]);
+}
+
+/// A read does not answer a request that holds a word nothing in the system knows: no template,
+/// no module line, no label, no list value, no function word.
+#[test]
+fn a_read_never_answers_a_request_with_a_word_nothing_knows() {
+    let users = || case("users", json!({"action": "list_users"}), "create_user");
+    must_choose_read(&users(), &[
+        "list the users of my github account",
+        "list the users in my github account",
+        "list my github users",
+        "list the users of our github account",
+        "nuke all users",
+        "list the users of my gmail account",
+    ]);
+    must_choose_read(&case("packages_nix", json!({"action": "list_installed_nix"}), "install_nix"), &[
+        "garbage collect the nix store",
+        "list the nix packages of my laptop dropbox",
+    ]);
+}

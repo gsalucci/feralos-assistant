@@ -695,6 +695,7 @@ fn tokens(line: &str) -> Vec<&str> {
 fn own_words(action: &ActionInfo) -> BTreeSet<String> {
     let mut texts: Vec<&str> = vec![&action.sentence];
     texts.extend(action.verb_family.iter().map(String::as_str));
+    texts.extend(action.object_words.iter().map(String::as_str));
     for x in &action.args {
         texts.extend(x.cues.iter().map(String::as_str));
         texts.extend(
@@ -709,36 +710,6 @@ fn own_words(action: &ActionInfo) -> BTreeSet<String> {
         }
     }
     texts.into_iter().flat_map(plain_words).collect()
-}
-
-/// The request says whose thing it asks for, and names something this system has no word for:
-/// `the users of my github account` asks for an account somewhere else, not for the accounts of
-/// this machine. The marker is `of my` (or `on`, `from`, `at`) followed by a word that is no word of
-/// the action, of any module's label or description line, of any template (`known_word`), of courtesy
-/// or of the stopwords; the
-/// modules know the words that name this system itself (`computer`, `machine`, `system`).
-pub fn owned_elsewhere(
-    cat: &Catalog,
-    action: &ActionInfo,
-    line: &str,
-    known_word: &dyn Fn(&str) -> bool,
-) -> bool {
-    let words = plain_words(line);
-    let mut known = own_words(action);
-    for m in cat.module_labels.keys() {
-        known.extend(plain_words(m));
-        known.extend(cat.module_labels.get(m).map(|l| plain_words(l)).unwrap_or_default());
-        known.extend(plain_words(crate::router::description(m)));
-    }
-    words.windows(3).any(|w| {
-        ["of", "on", "from", "at"].contains(&w[0].as_str())
-            && w[1] == "my"
-            && !known.contains(&w[2])
-            && !known_word(&w[2])
-            && !known_word(crate::choose::singular(&w[2]))
-            && !cat.stopwords.contains(&w[2])
-            && !cat.courtesy_words.contains(&w[2])
-    })
 }
 
 /// The lowercase words of these values: no word of the line that is one of them names
@@ -1003,12 +974,6 @@ pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], l
 /// ripgrep`, `hello along with ripgrep`).
 const JOINERS: [&str; 7] = ["and", "or", "plus", "&", ",", "well", "along"];
 
-/// The prepositions and closing words that end a phrase naming objects (`install hello and ripgrep with nix`).
-const PREPOSITIONS: [&str; 17] = [
-    "with", "from", "on", "in", "into", "via", "using", "for", "at", "to", "by", "under", "as", "of",
-    "please", "now", "then",
-];
-
 /// The converse of condition 3 for everything the line names: the values and objects of the request
 /// that the candidate neither carries nor knows. `unclaimed` gives the values stated by their
 /// shape (an address, a quoted text, a path); on top of those, every word of the line that looks
@@ -1044,7 +1009,9 @@ pub fn unaccounted(
         .iter()
         .flat_map(|t| plain_words(t).into_iter().chain([t.to_lowercase()]))
         .collect();
-    let own = own_words(action);
+    let mut own = own_words(action);
+    // the words of the action's name are its own too (`status`, `stats`, `diff`)
+    own.extend(action.name.split('_').map(str::to_string));
     let hidden = crate::secret::HIDDEN.to_lowercase();
     let accounted = |t: &str| {
         carried.contains(t)
@@ -1052,17 +1019,52 @@ pub fn unaccounted(
                 .iter()
                 .any(|c| !spans(c, t).is_empty() || !spans(t, c).is_empty())
     };
-    // a word of the action or of courtesy names no object
+    // the words of the modules' names, labels and description lines name this system's things too
+    let module_known: BTreeSet<String> = cat
+        .module_labels
+        .iter()
+        .flat_map(|(m, l)| {
+            let name = plain_words(&m.replace('_', " "));
+            let desc = plain_words(crate::router::description(m));
+            name.into_iter().chain(plain_words(l)).chain(desc)
+        })
+        .collect();
+    // a word of the action, of courtesy or of the language's function words names no object
     let plain = |t: &str| {
-        own.contains(t) || cat.politeness_words.contains(t)
+        own.contains(t) || own.contains(crate::choose::singular(t)) || own.contains(&format!("{t}s")) || own.contains(&format!("{t}es"))
+            || cat.politeness_words.contains(t)
             || cat.filler_words.contains(t)
             || cat.stopwords.contains(t)
+            || [
+                &cat.courtesy_words, &cat.question_words, &cat.preposition_words,
+                &cat.auxiliary_words, &cat.all_words, &cat.series_words, &cat.pronoun_words,
+                &cat.helper_words, &cat.particle_words, &cat.modal_words, &cat.vague_words,
+            ]
+            .iter()
+            .any(|set| set.contains(t))
     };
-    // a number or a path is always a value; any other word is one unless some template knows it
+    // a number or a path is always a value; any other word is one unless something in the system
+    // knows it: a template, a module line or label, a function word. A request that holds one
+    // (`the users of my github account`) asks for something this system has no word for.
+    // (a word in another form of one the system knows: `switched` for `switch`, `queued`, `waiting`)
+    let know = |t: &str| {
+        let forms = [
+            Some(t),
+            Some(crate::choose::singular(t)),
+            t.strip_suffix("es"),
+            t.strip_suffix("ed"),
+            t.strip_suffix("d"),
+            t.strip_suffix("ing"),
+            t.strip_suffix("ly"),
+        ];
+        forms.into_iter().flatten().filter(|w| w.len() >= 3).any(|w| {
+            known(w) || module_known.contains(w) || known(&format!("{w}e")) || module_known.contains(&format!("{w}e"))
+        })
+    };
     let value_like = |t: &str| {
         !t.contains(&hidden)
             && !plain(t)
-            && (t.chars().any(|c| c.is_ascii_digit()) || t.contains('/') || !known(t))
+            && (t.chars().any(|c| c.is_ascii_digit()) || t.contains('/') || !know(t))
     };
     // the parts of a word, split at every non-alphanumeric character and between letters and digits
     let parts = |t: &str| -> Vec<String> {
@@ -1093,45 +1095,20 @@ pub fn unaccounted(
         })
         .flatten()
         .map(|t| {
-            t.trim_matches(|c: char| ".;:!?\"'`()".contains(c))
-                .to_lowercase()
+            let t = t
+                .trim_matches(|c: char| ".;:!?\"'`()".contains(c))
+                .to_lowercase();
+            // `what's` is `what`, a possessive is its owner
+            let one = t.strip_suffix("'s").or_else(|| t.strip_suffix("\u{2019}s"));
+            one.map_or(t.clone(), str::to_string)
         })
         .filter(|t| !t.is_empty())
         .collect();
     let joiner = |t: &str| JOINERS.contains(&t);
     let pending = |t: &str| value_like(t) && !accounted(t);
-    // a word no template knows that the line puts in a series with a carried value (`hello and
-    // also ripgrep`, `alice and bob`): the person named a second object
-    let in_series = |i: usize| -> bool {
-        // a word the series runs over between the joiner and the object that is named (`the`,
-        // `also`, `user`); a clause (`it is acting up`) is not one
-        let of_series = |t: &str| {
-            cat.series_words.contains(t)
-                || (own.contains(t) && !cat.stopwords.contains(t) && !cat.filler_words.contains(t))
-        };
-        let walk = |step: isize| {
-            let (mut j, mut joined) = (i as isize + step, false);
-            while let Some(t) = usize::try_from(j).ok().and_then(|j| toks.get(j)) {
-                if joiner(t) {
-                    joined = true;
-                } else if value_like(t) {
-                    return joined && accounted(t);
-                } else if !(if joined == (step > 0) { of_series(t) } else { plain(t) }) {
-                    return false;
-                }
-                j += step;
-            }
-            false
-        };
-        // the second object ends its phrase: a line end, a joiner or a preposition follows it, not
-        // a second clause (`timeout and give me 20 hits`, `x.ppd, call it Brother`)
-        let ends = toks[i + 1..]
-            .iter()
-            .find(|n| joiner(n) || PREPOSITIONS.contains(&n.as_str()) || !(plain(n) || own.contains(crate::choose::singular(n))))
-            .is_none_or(|n| joiner(n) || PREPOSITIONS.contains(&n.as_str()));
-        walk(1) || (walk(-1) && ends)
-    };
-    for (i, t) in toks.iter().enumerate() {
+    // every word the request says must be accounted for: a number or a path the candidate does not
+    // carry, a second object, a word nothing in the system knows
+    for t in &toks {
         if joiner(t) || !pending(t) {
             continue;
         }
@@ -1139,11 +1116,7 @@ pub fn unaccounted(
         if ps.len() > 1 && ps.iter().all(|p| !value_like(p) || accounted(p)) {
             continue;
         }
-        // a number or a path the candidate does not carry is always more than it did; any other
-        // word only in a series with something it carries
-        if t.chars().any(|c| c.is_ascii_digit()) || t.contains('/') || in_series(i) {
-            out.push(t.clone());
-        }
+        out.push(t.clone());
     }
     out
 }

@@ -106,19 +106,21 @@ fn a_change_is_never_certain_from_the_second_place() {
 
 #[test]
 fn a_request_the_vote_routed_runs_a_read() {
+    // (the wording was `any snapshots from last week`: `week` is a word nothing in the system knows,
+    // a time the read cannot apply, so that request is a choice since the one accounting rule)
     // the router declines this one (one word that only one module has, four content words, so
     // the easy case does not route it), the first two actions of the embedding ranking are in
     // its best module: the vote routes it
     let says = json!({"action": "list_snapshots"});
     let r = first(
-        "any snapshots from last week",
+        "any snapshots from the system",
         says.clone(),
         &["list_snapshots", "delete_snapshot"],
     );
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
     // without the vote the request stays declined: the model is not asked, the person chooses
     let r = first(
-        "any snapshots from last week",
+        "any snapshots from the system",
         says,
         &["list_snapshots", "list_disks"],
     );
@@ -198,7 +200,7 @@ fn a_change_of_a_request_the_router_declined_and_the_vote_routed_is_never_certai
     // the router declines this wording (no name of a manager, no cue, one module word, four content
     // words); the first two actions of the embedding ranking are in its best module: the vote routes it
     let r = first(
-        "any snapshots from last week",
+        "any snapshots from the system",
         json!({"action": "create_snapshot"}),
         &["create_snapshot", "list_snapshots"],
     );
