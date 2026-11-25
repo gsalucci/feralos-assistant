@@ -222,6 +222,12 @@ pub struct Catalog {
     /// Words that put a change in the future (`later`, `tomorrow`), and the words that open a time (`at 5`, `in an hour`).
     pub time_words: BTreeSet<String>,
     pub time_cue_words: BTreeSet<String>,
+    /// Words of courtesy (`thanks`, `please`): they name no object.
+    pub politeness_words: BTreeSet<String>,
+    /// Function words of an ordinary request (`could`, `want`, `just`): they name no object.
+    pub filler_words: BTreeSet<String>,
+    /// Words a list of objects runs over between its joiner and the next object (`the`, `also`, `as`).
+    pub series_words: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
     /// Every sentence and word of the screens that is not an action's own.
     pub ui: BTreeMap<String, String>,
@@ -288,6 +294,12 @@ struct LangFile {
     time_words: Vec<String>,
     #[serde(default)]
     time_cue_words: Vec<String>,
+    #[serde(default)]
+    politeness_words: Vec<String>,
+    #[serde(default)]
+    filler_words: Vec<String>,
+    #[serde(default)]
+    series_words: Vec<String>,
     #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
@@ -711,6 +723,21 @@ impl Catalog {
             time_words: lang.time_words.iter().map(|w| w.to_lowercase()).collect(),
             time_cue_words: lang
                 .time_cue_words
+                .iter()
+                .map(|w| w.to_lowercase())
+                .collect(),
+                series_words: lang
+                .series_words
+                .iter()
+                .map(|w| w.to_lowercase())
+                .collect(),
+            filler_words: lang
+                .filler_words
+                .iter()
+                .map(|w| w.to_lowercase())
+                .collect(),
+        politeness_words: lang
+                .politeness_words
                 .iter()
                 .map(|w| w.to_lowercase())
                 .collect(),

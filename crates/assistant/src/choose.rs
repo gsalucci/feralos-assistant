@@ -322,7 +322,7 @@ impl Scorer {
 }
 
 /// A word without its plural ending (`snapshots` is `snapshot`, `ss` and short words stay).
-fn singular(w: &str) -> &str {
+pub(crate) fn singular(w: &str) -> &str {
     match w.strip_suffix('s') {
         Some(s) if s.len() >= 3 && !s.ends_with('s') => s,
         _ => w,

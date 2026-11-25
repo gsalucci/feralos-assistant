@@ -18,8 +18,8 @@ use crate::choose::{self, build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
-    carry_listed, carry_search, carry_stated, dropped_joined, dropped_listed, evaluate, near_listed, own_user, suggestions,
-    unclaimed, Eval,
+    carry_listed, carry_search, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
+    unaccounted, Eval,
 };
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
@@ -1788,11 +1788,10 @@ impl<'a> Dialogue<'a> {
                     .values()
                     .chain(action.args.iter().filter(asked).filter_map(|a| o.proposed.get(&a.name)))
                     .collect();
-                // nor a name the request joins to a carried one and the candidate leaves out
+                // nor a word, number or name the request says and the candidate neither carries nor knows
                 let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
                 if self.params.mutant == Mutant::MarginOnly
-                    || (unclaimed(shown, carried.iter().copied()).is_empty()
-                        && !dropped_joined(shown, carried.iter().copied(), &known))
+                    || unaccounted(cat, action, shown, &carried, &known).is_empty()
                 {
                     return Verdict::One(o, ev);
                 }

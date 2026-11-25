@@ -932,8 +932,9 @@ pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], l
     changed
 }
 
-/// The words that join two objects a request names (`install hello and ripgrep`).
-const JOINERS: [&str; 5] = ["and", "or", "plus", "&", ","];
+/// The words that join two objects a request names (`install hello and ripgrep`, `hello as well as
+/// ripgrep`, `hello along with ripgrep`).
+const JOINERS: [&str; 7] = ["and", "or", "plus", "&", ",", "well", "along"];
 
 /// The prepositions and closing words that end a phrase naming objects (`install hello and ripgrep with nix`).
 const PREPOSITIONS: [&str; 17] = [
@@ -941,50 +942,157 @@ const PREPOSITIONS: [&str; 17] = [
     "please", "now", "then",
 ];
 
-/// The converse of condition 3 for objects: a thing the person names beside one the answer carries,
-/// and the answer leaves out. Two objects the line joins (`hello and ripgrep`, `/dev/sda and
-/// /dev/sdb`, `1 and 2`) of which exactly one is in a carried value: the person asked for two and
-/// the candidate does one, so it is not certain, whatever the action. An object is a word that
-/// `known` does not know (the templates' own words, the stop words) or that a carried value holds.
-/// General: no action, argument or module is named here.
-pub fn dropped_joined<'v>(
+/// The converse of condition 3 for everything the line names: the values and objects of the request
+/// that the candidate neither carries nor knows. `unclaimed` gives the values stated by their
+/// shape (an address, a quoted text, a path); on top of those, every word of the line that looks
+/// like a value (a number, a path, a word no template knows) must be carried by an argument or be
+/// a word of the action (its own texts, a stopword, a word of courtesy), whole or in each of its
+/// parts (`1-3`, `100mib`); and a plural noun whose singular is a word of the action, with no
+/// carried list of two or more to go with it (`partitions`, `accounts`, `packages` next to one
+/// carried value), says more than one object. A request that says more than the candidate carries
+/// is not certain, whatever the action: `delete partition 1 and partition 2` answered by the
+/// delete of partition 1, `install hello and also ripgrep` answered by hello, `delete partitions 1
+/// to 3`. General: no action, argument or module is named here.
+pub fn unaccounted(
+    cat: &Catalog,
+    action: &ActionInfo,
     line: &str,
-    values: impl Iterator<Item = &'v Value>,
+    values: &[&Value],
     known: &dyn Fn(&str) -> bool,
-) -> bool {
+) -> Vec<String> {
+    let mut out = unclaimed(line, values.iter().copied());
     let mut texts = Vec::new();
-    values.for_each(|v| value_texts(v, &mut texts));
+    values.iter().for_each(|v| value_texts(v, &mut texts));
     let carried: BTreeSet<String> = texts
         .iter()
         .flat_map(|t| plain_words(t).into_iter().chain([t.to_lowercase()]))
         .collect();
-    // the words as typed, a comma after a word standing for a joiner of its own
-    let mut seq: Vec<String> = Vec::new();
-    for t in line.split_whitespace() {
-        let w = t.trim_matches(|c: char| ".;:!?\"'()".contains(c));
-        let (w, comma) = w.strip_suffix(',').map_or((w, false), |w| (w, true));
-        if !w.is_empty() {
-            seq.push(w.to_lowercase());
+    let own = own_words(action);
+    let hidden = crate::secret::HIDDEN.to_lowercase();
+    let accounted = |t: &str| {
+        carried.contains(t)
+            || texts
+                .iter()
+                .any(|c| !spans(c, t).is_empty() || !spans(t, c).is_empty())
+    };
+    // a word of the action or of courtesy names no object
+    let plain = |t: &str| {
+        own.contains(t) || cat.politeness_words.contains(t)
+            || cat.filler_words.contains(t)
+            || cat.stopwords.contains(t)
+    };
+    // a number or a path is always a value; any other word is one unless some template knows it
+    let value_like = |t: &str| {
+        !t.contains(&hidden)
+            && !plain(t)
+            && (t.chars().any(|c| c.is_ascii_digit()) || t.contains('/') || !known(t))
+    };
+    // the parts of a word, split at every non-alphanumeric character and between letters and digits
+    let parts = |t: &str| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut last: Option<bool> = None;
+        for c in t.chars() {
+            if !c.is_alphanumeric() {
+                last = None;
+                continue;
+            }
+            let digit = c.is_ascii_digit();
+            if last == Some(digit) {
+                out.last_mut().expect("a part").push(c);
+            } else {
+                out.push(c.to_string());
+            }
+            last = Some(digit);
         }
-        if comma {
-            seq.push(",".to_string());
+        out
+    };
+    let list_carried = values
+        .iter()
+        .any(|v| matches!(v, Value::Array(a) if a.len() >= 2));
+    // the words as typed, a comma standing for a joiner of its own
+    let toks: Vec<String> = line
+        .split_whitespace()
+        .flat_map(|t| t.split_inclusive(','))
+        .flat_map(|t| {
+            let (w, comma) = t.strip_suffix(',').map_or((t, false), |w| (w, true));
+            [Some(w), comma.then_some(",")]
+        })
+        .flatten()
+        .map(|t| {
+            t.trim_matches(|c: char| ".;:!?\"'`()".contains(c))
+                .to_lowercase()
+        })
+        .filter(|t| !t.is_empty())
+        .collect();
+    let joiner = |t: &str| JOINERS.contains(&t);
+    let pending = |t: &str| value_like(t) && !accounted(t);
+    // a word no template knows that the line puts in a series with a carried value (`hello and
+    // also ripgrep`, `alice and bob`): the person named a second object
+    let in_series = |i: usize| -> bool {
+        // a word the series runs over between the joiner and the object that is named (`the`,
+        // `also`, `user`); a clause (`it is acting up`) is not one
+        let of_series = |t: &str| {
+            cat.series_words.contains(t)
+                || (own.contains(t) && !cat.stopwords.contains(t) && !cat.filler_words.contains(t))
+        };
+        let walk = |step: isize| {
+            let (mut j, mut joined) = (i as isize + step, false);
+            while let Some(t) = usize::try_from(j).ok().and_then(|j| toks.get(j)) {
+                if joiner(t) {
+                    joined = true;
+                } else if value_like(t) {
+                    return joined && accounted(t);
+                } else if !(if joined == (step > 0) { of_series(t) } else { plain(t) }) {
+                    return false;
+                }
+                j += step;
+            }
+            false
+        };
+        // the second object ends its phrase: a line end, a joiner or a preposition follows it, not
+        // a second clause (`timeout and give me 20 hits`, `x.ppd, call it Brother`)
+        let ends = toks[i + 1..]
+            .iter()
+            .find(|n| joiner(n) || PREPOSITIONS.contains(&n.as_str()) || !(plain(n) || own.contains(crate::choose::singular(n))))
+            .is_none_or(|n| joiner(n) || PREPOSITIONS.contains(&n.as_str()));
+        walk(1) || (walk(-1) && ends)
+    };
+    for (i, t) in toks.iter().enumerate() {
+        if joiner(t) || !pending(t) {
+            continue;
+        }
+        let ps = parts(t);
+        if ps.len() > 1 && ps.iter().all(|p| !value_like(p) || accounted(p)) {
+            continue;
+        }
+        // a number or a path the candidate does not carry is always more than it did; any other
+        // word only in a series with something it carries
+        if t.chars().any(|c| c.is_ascii_digit()) || t.contains('/') || in_series(i) {
+            out.push(t.clone());
         }
     }
-    let object = |w: &String| {
-        w.chars().any(char::is_alphanumeric)
-            && !JOINERS.contains(&w.as_str())
-            && (carried.contains(w) || !known(w))
-    };
-    (0..seq.len().saturating_sub(2)).any(|i| {
-        let t = &seq[i..i + 3];
-        // the second object ends the phrase: a line end, another joiner or a preposition follows,
-        // not a second clause (`timeout and give me 20 hits`, `x.ppd, call it Brother`)
-        let ends = seq
-            .get(i + 3)
-            .is_none_or(|n| JOINERS.contains(&n.as_str()) || PREPOSITIONS.contains(&n.as_str()));
-        ends && JOINERS.contains(&t[1].as_str())
-            && object(&t[0])
-            && object(&t[2])
-            && carried.contains(&t[0]) != carried.contains(&t[2])
-    })
+    // (nothing is carried when the value is asked: `upgrade nix packages` names no second object)
+    let one_carried = values
+        .iter()
+        .any(|v| !matches!(v, Value::Null | Value::Bool(_) | Value::Array(_)) || v.as_array().is_some_and(|a| a.len() == 1));
+    if !action.read_only && one_carried && !list_carried {
+        // the carried value the plural noun stands next to: the first value-like word either side
+        // of it past the words of the action
+        let beside = |k: usize| {
+            let next = |range: &mut dyn Iterator<Item = usize>| {
+                range
+                    .map(|j| &toks[j])
+                    .find(|t| !plain(t) || value_like(t))
+                    .is_some_and(|t| value_like(t) && accounted(t))
+            };
+            next(&mut (k + 1..toks.len())) || next(&mut (0..k).rev())
+        };
+        for (k, t) in toks.iter().enumerate().filter(|(_, t)| t.chars().all(char::is_alphabetic)) {
+            let one = crate::choose::singular(t);
+            if one != t && !own.contains(t) && own.contains(one) && !accounted(t) && beside(k) {
+                out.push(t.clone());
+            }
+        }
+    }
+    out
 }

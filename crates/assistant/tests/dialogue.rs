@@ -1,4 +1,4 @@
-//! Acceptance scenarios of step 2 of `docs/designs/interaction-contract.md` that the command line
+//! A    assert_eq!(calls(&t), 0);ceptance scenarios of step 2 of `docs/designs/interaction-contract.md` that the command line
 //! driver `assistant ask` can show: the five states, the certainty rule, the bound confirmation
 //! through the dialogue, the rounds limit. The model's answers come from a file, so no test needs
 //! a model, a clock or a network.
@@ -143,10 +143,11 @@ fn a_request_no_action_serves_is_out_of_scope_and_runs_nothing() {
 fn a_number_in_words_or_not_in_the_request_is_not_grounded() {
     let p = r#"{"module":"logs","request":"show the last 100 log lines of syslog","answer":{"action":"log_read","file":"syslog","lines":10,"cursor":{"mode":"end"}}}
 "#;
-    // a read: the model's 10 is not a number of the request and is dropped without a question
+    // the model's 10 is not a number of the request and is dropped; the 100 the person said is carried
+    // by nothing, so the read with the usual count is a choice, never a certain run
     let t = ask(p, Some(LISTS), "show the last 100 log lines of syslog\n");
-    assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
-    assert!(!t[0].calls[0].contains("\"lines\""), "{:?}", t[0].calls);
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert_eq!(calls(&t), 0);
 }
 
 #[test]
