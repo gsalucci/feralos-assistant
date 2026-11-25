@@ -9,6 +9,9 @@
 //! no answer for a request that the new catalogue sends to another module (the host name, the
 //! time zone and switching the machine off are served now). Those requests are counted here, by
 //! set, until the answers are recorded again after the next training round.
+//! The family question (a declined request whose three best embedding actions lie in one family)
+//! adds ten of them on the development set: four requests asked of the other modules of their
+//! family, recorded for the two current models only.
 
 use std::path::Path;
 use std::process::Command;
@@ -116,7 +119,8 @@ fn the_requests_of_round_three_reach_their_module() {
     assert_eq!(n(&v, "requests"), 15);
     assert_eq!(n(&v, "act"), 15, "every request of the file is served now");
     assert_eq!(state("OutOfScope"), 0, "{v}");
-    assert!(state("RunRead") >= 3, "{v}"); // 3 since the move to ursine's main branch, before the identifier shapes
+    // 3 since the packages question was asked on a near tie (group ratio 0.65): a read that ran before is now that question
+    assert!(state("RunRead") >= 3, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

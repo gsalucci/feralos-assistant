@@ -36,4 +36,11 @@ mkdir -p "$ROOT/results/dialogue"
 "$ROOT/target/release/evalrun" dialogue sim --set easy --threshold 0 --person careful \
   --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
   > "$ROOT/results/dialogue/$tag-record-easy.log"
+# the requests the router declines at the measured threshold are answered by modules the threshold-0
+# run never asked (a family question asks every module of the family): ask those too
+for set in dev threshold easy live live-b; do
+  "$ROOT/target/release/evalrun" dialogue sim --set "$set" --threshold 4.5 --person careful --confirm every \
+    --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
+    > "$ROOT/results/dialogue/$tag-record-threshold-$set.log"
+done
 tail -3 "$ROOT/results/dialogue/$tag-record.log"

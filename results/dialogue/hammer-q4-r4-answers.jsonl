@@ -1129,3 +1129,13 @@
 {"module":"system","request":"ursine build info","answer":"{\"action\": \"status\"}"}
 {"module":"capabilities","request":"htop has a bug I read about being fixed in the new build, so refresh that one tool from nix and leave the rest untouched.","answer":"{\"action\": \"refresh\"}"}
 {"module":"packages_flatpak","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"flatpak_remove_regex\", \"ask\": \"pattern\"}"}
+{"module":"bluetooth","request":"look around for devices","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"network","request":"look around for devices","answer":"{\"action\": \"get_network\"}"}
+{"module":"packages_apk","request":"find a program that plays flac files","answer":"{\"action\": \"search_apk\", \"query\": \"flac\"}"}
+{"module":"packages_flatpak","request":"find a program that plays flac files","answer":"{\"action\": \"list_flatpak\", \"ask\": \"system\"}"}
+{"module":"packages_nix","request":"find a program that plays flac files","answer":"{\"action\": \"search_nix\", \"query\": \"flac\"}"}
+{"module":"packages_apk","request":"how big is the download for blender?","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"how big is the download for blender?","answer":"{\"action\": \"search_nix\", \"query\": \"blender\"}"}
+{"module":"packages_flatpak","request":"is a newer vlc available?","answer":"{\"action\": \"update_flatpak_app\", \"ask\": \"app_id\"}"}
+{"module":"packages_apk","request":"is a newer vlc available?","answer":"{\"action\": \"list_apk_updates\", \"ask\": \"refresh\"}"}
+{"module":"packages_nix","request":"is a newer vlc available?","answer":"{\"action\": \"upgrade_regex_nix\", \"pattern\": \"vlc\"}"}

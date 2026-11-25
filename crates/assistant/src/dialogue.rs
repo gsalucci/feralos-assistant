@@ -1491,6 +1491,15 @@ impl<'a> Dialogue<'a> {
                 .map(|&i| cat.actions()[i].module.as_str())
                 .collect();
             let route = router::second_vote(route, &ranked, &modules);
+            // still declined: when the embedding's first three actions all lie in one family the
+            // router also scores, the family is the question (it never yields a certain action)
+            let route = match (
+                &route,
+                router::family_vote(self.params.ask, &ranked, &modules, line),
+            ) {
+                (Route::Decline(_), Some(family)) => Route::AskModule(family),
+                _ => route,
+            };
             early = Some(emb);
             route
         } else {

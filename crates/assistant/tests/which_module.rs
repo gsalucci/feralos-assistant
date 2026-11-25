@@ -82,3 +82,75 @@ fn a_pick_opens_the_confirmation_of_its_module() {
     );
     assert!(t.iter().all(|x| x.calls.is_empty()));
 }
+
+mod family {
+    use assistant::catalog::{builtin_tools, Call, Catalog};
+    use assistant::dialogue::*;
+    use assistant::lists::StaticLists;
+    use serde_json::json;
+
+    struct Says;
+    impl Proposer for Says {
+        fn propose(&mut self, module: &str, _request: &str) -> Proposal {
+            let answer = match module {
+                "packages_apk" => json!({"action": "remove_apk", "package": "firefox"}),
+                "packages_flatpak" => json!({"action": "remove_flatpak", "app_id": "firefox"}),
+                "packages_nix" => json!({"action": "remove_nix", "package": "firefox"}),
+                _ => json!({"action": "none"}),
+            };
+            Proposal::from_value(&Catalog::builtin().unwrap(), module, &answer)
+        }
+    }
+    struct Ranks(Vec<&'static str>);
+    impl Ranker for Ranks {
+        fn rank(&mut self, _request: &str) -> Option<Vec<String>> {
+            Some(self.0.iter().map(|s| s.to_string()).collect())
+        }
+    }
+    struct Daemon;
+    impl Ursine for Daemon {
+        fn execute(&mut self, _call: &Call) -> Result<String, String> {
+            Ok("ok".into())
+        }
+    }
+
+    pub fn first(request: &str, ranking: &[&'static str]) -> Reply {
+        let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+        let mut d = Dialogue::new(
+            cat,
+            builtin_tools(),
+            assistant::router::STEP1,
+            Box::new(Says),
+            Box::new(Daemon),
+            Box::new(StaticLists::default()),
+            Params::default(),
+        )
+        .unwrap();
+        d.set_ranker(Box::new(Ranks(ranking.to_vec())));
+        d.message(request, 1)
+    }
+}
+
+/// A request the router declines whose three best embedding actions all lie in one family, and
+/// whose words the router also scores in that family, asks which module of the family: the lines
+/// are that family's alone. The same request with an embedding that points elsewhere is not asked.
+#[test]
+fn a_declined_request_the_embedding_places_in_one_family_asks_that_family() {
+    let request = "clear out the programs I no longer use";
+    let r = family::first(request, &["remove_flatpak", "remove_apk", "remove_nix"]);
+    assert_eq!(r.tag, assistant::dialogue::Tag::Choose, "{}", r.text);
+    let l = lines(&r.text);
+    assert_eq!(l.len(), 3, "{}", r.text);
+    for word in ["Alpine", "Flatpak", "Nix"] {
+        assert_eq!(l.iter().filter(|x| x.contains(word)).count(), 1, "{l:?}");
+    }
+    let r = family::first(
+        request,
+        &["set_wifi_enabled", "remove_nix", "remove_flatpak"],
+    );
+    assert!(
+        !lines(&r.text).iter().any(|x| x.contains("Alpine")),
+        "{}",
+        r.text
+    );
+}

@@ -895,6 +895,37 @@ pub fn second_vote(route: Route, ranked: &[(String, f64)], embedding: &[&str]) -
     }
 }
 
+/// The family rescue for a request the router declined and the second vote left alone: when the
+/// modules of the first three embedding actions all belong to one group, one member scores at least
+/// the ask floor (a lexical hit agrees with the embedding) and the request has no cue of any
+/// member, the whole group is the question. `None` under any rule but [`AskRule::Group`], with
+/// fewer than three embedding actions, or when the reading points outside one family.
+pub fn family_vote(
+    rule: AskRule,
+    ranked: &[(String, f64)],
+    embedding: &[&str],
+    request: &str,
+) -> Option<Vec<String>> {
+    let AskRule::Group { floor, .. } = rule else {
+        return None;
+    };
+    let first3 = embedding.get(..3)?;
+    let group = groups()
+        .into_iter()
+        .find(|g| first3.iter().all(|m| g.iter().any(|x| x.module == *m)))?;
+    let score_of = |m: &str| ranked.iter().find(|r| r.0 == m).map_or(0.0, |r| r.1);
+    if !group.iter().any(|m| score_of(&m.module) >= floor) {
+        return None;
+    }
+    let request_terms = terms(request);
+    if group.iter().any(|m| has_cue(m, request, &request_terms)) {
+        return None;
+    }
+    let mut all: Vec<String> = group.into_iter().map(|m| m.module).collect();
+    all.sort();
+    Some(all)
+}
+
 /// The words that ask to see something and name nothing (`~asking:` line of the synonyms file),
 /// stemmed. `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
 fn asking() -> Vec<String> {
@@ -992,8 +1023,8 @@ pub fn easy(route: Route, ranked: &[(String, f64)], tools: &ToolList, request: &
 #[cfg(test)]
 mod tests {
     use super::{
-        cued_member, decide, is_device_address, is_flake_reference, is_reverse_domain, rank,
-        second_vote, terms, AskRule, Route, Text, STEP1,
+        cued_member, decide, family_vote, is_device_address, is_flake_reference, is_reverse_domain,
+        rank, second_vote, terms, AskRule, Route, Text, STEP1,
     };
 
     const RULE: AskRule = AskRule::Group {
@@ -1209,7 +1240,10 @@ mod tests {
             ("packages_flatpak".to_string(), 3.95),
         ];
         let rule = crate::dialogue::Params::default().ask;
-        assert_eq!(decide(&ranked, "show the available updates", 4.5, rule), packages());
+        assert_eq!(
+            decide(&ranked, "show the available updates", 4.5, rule),
+            packages()
+        );
     }
 
     /// Everyday wordings a tester typed on a real machine and saw declined.
@@ -1312,6 +1346,51 @@ mod tests {
         assert_eq!(vote(ask.clone(), &["printers", "printers"]), ask);
         let other = Route::Module("system".into(), 5.0);
         assert_eq!(vote(other.clone(), &["printers", "printers"]), other);
+    }
+
+    #[test]
+    fn the_family_rescue_asks_a_group_only_when_both_readings_point_at_it() {
+        let r = ranked(&[
+            ("logs", 3.62),
+            ("apparmor", 3.18),
+            ("packages_apk", 1.36),
+            ("packages_flatpak", 1.23),
+            ("packages_nix", 1.13),
+        ]);
+        let rule = AskRule::Group {
+            ratio: 0.7,
+            floor: 1.0,
+        };
+        let vote = |emb: &[&str], req: &str| family_vote(rule, &r, emb, req);
+        let fam = ["packages_flatpak"; 3];
+        let all = Some(vec![
+            "packages_apk".to_string(),
+            "packages_flatpak".into(),
+            "packages_nix".into(),
+        ]);
+        assert_eq!(vote(&fam, "make room for new things"), all);
+        // the embedding points outside the family, or has too few actions
+        assert_eq!(
+            vote(&["system", "packages_flatpak", "packages_apk"], "make room"),
+            None
+        );
+        assert_eq!(
+            vote(&["packages_flatpak", "packages_apk"], "make room"),
+            None
+        );
+        assert_eq!(vote(&[], "make room"), None);
+        // a cue of one member is the cued member's business
+        assert_eq!(vote(&fam, "make room with flatpak"), None);
+        // no lexical hit in the family
+        let zero = ranked(&[
+            ("logs", 3.6),
+            ("packages_apk", 0.0),
+            ("packages_flatpak", 0.0),
+            ("packages_nix", 0.0),
+        ]);
+        assert_eq!(family_vote(rule, &zero, &fam, "make room"), None);
+        // another rule never asks
+        assert_eq!(family_vote(AskRule::Off, &r, &fam, "make room"), None);
     }
 
     /// A plural and its singular must give the same terms, because the router matches terms by
