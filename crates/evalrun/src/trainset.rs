@@ -549,6 +549,7 @@ impl Generator {
         args: &Map<String, Value>,
         verb: Dress,
         module: &str,
+        keep: &BTreeSet<String>,
     ) -> String {
         if self.rng.chance(8) {
             let mut values = Vec::new();
@@ -557,6 +558,7 @@ impl Generator {
                 .filter(|&i| {
                     let text = parts[i].0.to_lowercase();
                     !parts[i].1 && !values.iter().any(|x| text.contains(x))
+                        && !text.split(|c: char| !c.is_alphanumeric()).any(|w| keep.contains(w))
                 })
                 .collect();
             if !at.is_empty() {
@@ -684,7 +686,15 @@ impl Generator {
             mut args,
             evidence,
         } = self.fill(Some(tool), frame)?;
-        let raw = self.dress(parts, &args, verb, &tool.module);
+        // the verb family of a destructive action is what the certainty rule needs in the request:
+        // no typo lands on one of its words
+        let keep = self
+            .cat
+            .action(&tool.action)
+            .filter(|a| a.destructive)
+            .map(|a| a.verb_family.iter().cloned().collect())
+            .unwrap_or_default();
+        let raw = self.dress(parts, &args, verb, &tool.module, &keep);
         let Some((line, shown, modules)) = self.route(&raw, Some(&tool.module), true) else {
             return Ok(false);
         };
@@ -769,7 +779,7 @@ impl Generator {
     /// One request no action serves, asked in the module the router sends it to.
     fn none(&mut self, frame: &Frame, home: Option<&str>, kind: Kind) -> Result<bool, String> {
         let filled = self.fill(None, frame)?;
-        let raw = self.dress(filled.parts, &filled.args, filled.verb, "");
+        let raw = self.dress(filled.parts, &filled.args, filled.verb, "", &BTreeSet::new());
         let fallback = self
             .tools
             .first()

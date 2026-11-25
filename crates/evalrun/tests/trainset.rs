@@ -327,34 +327,6 @@ fn no_answer_holds_a_value_that_the_model_was_not_given() {
 
 /// The certainty rule shows a destructive action as certain only when the request holds a word of
 /// its verb family; a typo or the redaction may take the word away, so not every wording has one.
-/// The generator spells a longer word wrong on purpose (two neighbouring letters swapped, an inner
-/// letter lost or doubled): such a word is the verb family word the frame meant, and
-/// which wordings of an action get a typo moves with every draw of the seeded stream.
-fn holds_typo_of_family_word(a: &assistant::catalog::ActionInfo, request: &str) -> bool {
-    let typos = |f: &str| -> Vec<String> {
-        let c: Vec<char> = f.chars().collect();
-        let mut out = Vec::new();
-        if c.len() >= 5 {
-            for at in 1..c.len() - 1 {
-                let mut s = c.clone();
-                s.swap(at, at + 1);
-                out.push(s.iter().collect());
-                let mut l = c.clone();
-                l.remove(at);
-                out.push(l.iter().collect());
-                let mut d = c.clone();
-                d.insert(at, c[at]);
-                out.push(d.iter().collect());
-            }
-        }
-        out
-    };
-    request
-        .to_lowercase()
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .any(|w| a.verb_family.iter().any(|f| typos(f).iter().any(|t| t == w)))
-}
-
 #[test]
 fn destructive_wordings_use_the_verb_families() {
     let cat = Catalog::builtin().unwrap();
@@ -363,7 +335,7 @@ fn destructive_wordings_use_the_verb_families() {
         let a = cat.action(e.action.as_deref().unwrap()).unwrap();
         if a.destructive {
             let n = per.entry(a.name.clone()).or_default();
-            n.0 += usize::from(a.verb_in(&[&e.request]) || holds_typo_of_family_word(a, &e.request));
+            n.0 += usize::from(a.verb_in(&[&e.request]));
             n.1 += 1;
         }
     }
@@ -373,10 +345,7 @@ fn destructive_wordings_use_the_verb_families() {
     assert!(!per.contains_key("set_password"));
     let short: Vec<String> = per
         .iter()
-        // 89 of 100: a typo in the verb is a deliberate wording, and which of them a seed draws moves
-        // with every frame that gains or loses its examples (upgrade_apk_package: 179 of 199 at
-        // seed 1 on 2026-11-25, 15 of the 20 without a family word are typos of the verb)
-        .filter(|(_, (with, all))| with * 100 < all * 89)
+        .filter(|(_, (with, all))| with * 10 < all * 9)
         .map(|(action, (with, all))| format!("{action}: {with} of {all} hold a family word"))
         .collect();
     assert!(short.is_empty(), "{}", short.join("\n"));
@@ -441,27 +410,12 @@ fn round_three_has_every_kind_for_every_read_action() {
         );
     }
     assert!(frames >= 600, "{frames} frames of round three");
-    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it. Which
-    // fragment the seed leaves bare depends on its draws (a typo, the router's answers), so any
-    // one-word fragment of the file will do.
-    let book: Value = serde_json::from_str(
-        &std::fs::read_to_string("../../data/training/round3-fragments.json").unwrap(),
-    )
-    .unwrap();
-    let words: BTreeSet<String> = book["actions"]
-        .as_object()
-        .unwrap()
-        .values()
-        .flat_map(|l| l.as_array().unwrap())
-        .filter_map(|w| w.as_str()?.strip_prefix('='))
-        .filter(|w| !w.contains(' ') && !w.contains('{'))
-        .map(str::to_lowercase)
-        .collect();
+    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it
     let bare = set()
         .into_iter()
-        .filter(|e| words.contains(e.raw.to_lowercase().trim_end_matches(['?', '.'])))
+        .filter(|e| e.raw.to_lowercase().trim_end_matches(['?', '.']) == "disks")
         .count();
-    assert!(bare >= 1, "a one-word fragment is in the set as typed");
+    assert!(bare >= 1, "the fragment \"disks\" is in the set as typed");
 }
 
 fn wordings(list: &Value) -> Vec<&Value> {

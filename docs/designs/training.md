@@ -436,7 +436,7 @@ What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summa
 
 ### Round four frames that give no example
 
-185 of the 5,091 frames of round four give no example at seed 1. The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185.
+185 of the 5,091 frames of round four gave no example at seed 1, and 187 do since the generator stopped putting a typo on the verb of a destructive action (the last list of this section). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185.
 
 ```bash
 target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
@@ -800,6 +800,13 @@ action delete_user: "+delete the user called {name} from this machine"
 action set_password: "{name} is locked out, new password pls"
 action booster_config_get: "=show booster config"
 action apparmor_set_mode: "+set {path} to a different mode"
+```
+
+**Frames that gave an example until no typo lands on the verb of a destructive action (2).** The generator no longer puts a typo on a word of the verb family of a destructive action (the certainty rule needs the family word in the request, and the training-set test counts it without typos again), which moves the draws of the seeded stream. Both frames lose every line to the overlap guards (`the overlap guards cut every line`): a short wording whose values come from the pools.
+
+```text
+action remove_apk_repository: "=delete apk repo {url}"
+action set_network_ipv4: {"t":"=set {connection} static {addresses} gw {gateway} dns {dns}","args":{"connection":"{connection}","method":"static","addresses":"{addresses}","gateway":"{gateway}","dns":"{dns}"}}
 ```
 
 ### Round four measured, 2026-11-24
