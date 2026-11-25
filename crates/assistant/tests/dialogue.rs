@@ -1,4 +1,4 @@
-//! A    assert_eq!(calls(&t), 0);ceptance scenarios of step 2 of `docs/designs/interaction-contract.md` that the command line
+//! Acceptance scenarios of step 2 of `docs/designs/interaction-contract.md` that the command line
 //! driver `assistant ask` can show: the five states, the certainty rule, the bound confirmation
 //! through the dialogue, the rounds limit. The model's answers come from a file, so no test needs
 //! a model, a clock or a network.
