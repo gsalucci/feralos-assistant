@@ -289,3 +289,42 @@ fn the_bare_command_says_why_the_service_could_not_start() {
     assert!(err.contains("idle_seconds takes a whole number"), "{err}");
     let _ = std::fs::remove_dir_all(&home);
 }
+
+#[test]
+fn the_bare_command_says_at_once_that_a_model_server_stays_down_even_when_it_failed_before_it_came() {
+    let home = home_of("bare-down");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("run")).unwrap();
+    std::fs::create_dir_all(home.join("models")).unwrap();
+    for model in ["chat.gguf", "embedding.gguf"] {
+        std::fs::write(home.join("models").join(model), "").unwrap();
+    }
+    let guard = Stopped(home.clone());
+    let run = |extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_assistant"))
+            .args(extra)
+            .args(["--socket", SOCKET, "--models", "models", "--llama-server", "/bin/false"])
+            .current_dir(&home)
+            .env("XDG_STATE_HOME", home.join("state"))
+            .env("XDG_CONFIG_HOME", home.join("config"))
+            .env("XDG_CONFIG_DIRS", home.join("xdg"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap_or(-1), text)
+    };
+    // the first command starts the service and hears the servers fail
+    let (code, text) = run(&["--idle-seconds", "30"]);
+    assert_eq!(code, 2, "{text}");
+    assert!(text.contains("stopped twice and stays stopped"), "{text}");
+    // a command that comes after the failure is told at once, and so is `start`
+    let (code, text) = run(&[]);
+    assert_eq!(code, 2, "{text}");
+    assert!(text.contains("stopped twice and stays stopped"), "{text}");
+    let (code, text) = run(&["start"]);
+    assert_eq!(code, 2, "{text}");
+    drop(guard);
+    let _ = std::fs::remove_dir_all(&home);
+}

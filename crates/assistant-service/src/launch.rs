@@ -191,9 +191,53 @@ fn log_file() -> Result<std::fs::File, String> {
         .ok_or("neither XDG_STATE_HOME nor HOME is set: no place for the service's log")?
         .join("feralos-assistant");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let path = dir.join("service.log");
-    // one start, one log: the file never grows over the runs
-    std::fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))
+    open_log(&dir.join("service.log"))
+}
+
+/// Past this size the log is started again at the next start.
+const LOG_LIMIT: u64 = 256 * 1024;
+
+/// The log of the service, opened to append: two commands that start at once both open it, and
+/// the one that loses must not wipe what the winner has written. The file does not grow without
+/// end: one past `LOG_LIMIT` is emptied (what the winner writes after that follows at the end,
+/// as a file opened to append has it).
+fn open_log(path: &Path) -> Result<std::fs::File, String> {
+    let said = |e: std::io::Error| format!("{}: {e}", path.display());
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(said)?;
+    if log.metadata().is_ok_and(|m| m.len() > LOG_LIMIT) {
+        log.set_len(0)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(log)
+}
+
+/// Whether another process holds the lock of the service, which it takes before it makes its
+/// socket and keeps until it ends.
+fn lock_held(lock: &Path) -> bool {
+    std::fs::File::open(lock)
+        .is_ok_and(|f| matches!(f.try_lock(), Err(std::fs::TryLockError::WouldBlock)))
+}
+
+/// The service of another start holds the lock, so it is coming up: connects to it once it
+/// listens. The wait ends with what is waited for (it listens) or when its lock is let go (it
+/// died).
+/// shortcut: the socket is asked again every 5 ms, for the short window between the lock and the
+/// socket; upgrade to a watch on the folder when that window grows.
+fn wait_for_winner<T>(
+    lock: &Path,
+    mut connect: impl FnMut() -> Result<T, String>,
+) -> Result<T, String> {
+    loop {
+        match connect() {
+            Ok(connected) => return Ok(connected),
+            Err(_) if lock_held(lock) => std::thread::sleep(Duration::from_millis(5)),
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// Follows the service's `progress` until the model servers are ready; `say` gets each line.
@@ -243,6 +287,15 @@ pub fn connect_or_start(
     let _ = BufReader::new(out).read_line(&mut line);
     if line.trim() != LISTENING {
         let _ = service.wait();
+        // Another start won: its service holds the lock and is coming up. This command is then
+        // a front end like any that finds the service running.
+        if let Some(lock) = o.socket.parent().map(|d| d.join("service.lock")) {
+            if lock_held(&lock) {
+                let mut client = wait_for_winner(&lock, || Client::connect(&o.socket, kind))?;
+                await_ready(&mut client, say)?;
+                return Ok((client, false));
+            }
+        }
         return Err(
             "the service did not start; its reason is in ~/.local/state/feralos-assistant/service.log"
                 .into(),
@@ -341,6 +394,7 @@ pub fn run_command(args: &[String], engines: Engines<'_>) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[test]
     fn a_model_is_taken_from_the_named_folder_then_the_users_then_the_systems() {
@@ -381,5 +435,65 @@ mod tests {
         );
         assert!(options(&args(&["--socket", "/x", "--idle-seconds", "soon"])).is_err());
         assert!(options(&args(&["--socket", "/x", "--forever"])).is_err());
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("fa-{}-l{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_second_start_keeps_what_the_first_wrote_in_the_log() {
+        let d = folder("log");
+        let path = d.join("service.log");
+        let mut first = open_log(&path).unwrap();
+        writeln!(first, "service: starts").unwrap();
+        // the start that lost the race opens the same log, and the winner goes on writing
+        let _second = open_log(&path).unwrap();
+        writeln!(first, "service: listening").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "service: starts\nservice: listening\n"
+        );
+        // a log past the limit is emptied at the next start, so it does not grow without end
+        first.set_len(0).unwrap();
+        first.write_all(&vec![b'x'; LOG_LIMIT as usize + 1]).unwrap();
+        open_log(&path).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_start_that_lost_waits_for_the_winner_while_its_lock_is_held() {
+        let d = folder("wait");
+        let lock = d.join("service.lock");
+        let held = std::fs::File::create(&lock).unwrap();
+        held.lock().unwrap();
+        assert!(lock_held(&lock));
+        // the winner listens on the fourth try: the wait asks until then and no longer
+        let mut asked = 0;
+        let connected = wait_for_winner(&lock, || {
+            asked += 1;
+            if asked < 4 {
+                Err("not yet".to_string())
+            } else {
+                Ok(asked)
+            }
+        });
+        assert_eq!(connected, Ok(4));
+        // the winner died: its lock is let go, and the wait ends with the last refusal
+        drop(held);
+        assert!(!lock_held(&lock));
+        let mut asked = 0;
+        let ended = wait_for_winner(&lock, || -> Result<(), String> {
+            asked += 1;
+            Err("refused".to_string())
+        });
+        assert_eq!((ended, asked), (Err("refused".to_string()), 1));
+        // no lock file at all is no winner
+        assert!(!lock_held(&d.join("none.lock")));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
