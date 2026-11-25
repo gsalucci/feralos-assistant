@@ -413,3 +413,63 @@ fn a_connection_without_the_greeting_of_this_version_is_refused_and_closed() {
     s.handle.stop();
     s.ended.join().unwrap();
 }
+
+/// What the service sends a front end between its `welcome` and the answer to a `status` it asks
+/// for at once: the service handles one message at a time, so everything it holds for a late
+/// front end is in between.
+fn sent_before_status(c: &mut Client) -> Vec<Event> {
+    c.send(&Request::Status).unwrap();
+    let mut events = Vec::new();
+    loop {
+        match c.event().unwrap().expect("the service closed the connection") {
+            Event::Status(_) => return events,
+            other => events.push(other),
+        }
+    }
+}
+
+#[test]
+fn a_front_end_that_greets_late_gets_the_progress_it_missed() {
+    let (_healthy, gate) = channel();
+    let s = service("late-progress", vec![stand_in_server(gate)]);
+    let text = "Starting the language model…".to_string();
+    let starting = Event::Progress {
+        text: text.clone(),
+        ready: false,
+    };
+    // the first front end saw it live (or in its own replay): the service has handled it now
+    let mut first = connect(&s, ClientKind::Terminal);
+    until(&mut first, |e| *e == starting);
+    let mut late = connect(&s, ClientKind::Terminal);
+    assert!(!late.ready);
+    let missed = sent_before_status(&mut late);
+    assert_eq!(missed, vec![starting]);
+    s.handle.stop();
+    s.ended.join().unwrap();
+}
+
+#[test]
+fn a_front_end_that_greets_after_a_server_failed_for_good_is_told_at_once() {
+    let (_never, gate) = channel::<()>();
+    let (mut spec, probe) = stand_in_server(gate);
+    spec.program = "/bin/false".into();
+    spec.args = Vec::new();
+    let s = service("late-down", vec![(spec, probe)]);
+    let mut first = connect(&s, ClientKind::Terminal);
+    let down = |e: &Event| {
+        matches!(
+            e,
+            Event::Error {
+                code: ErrorCode::ServerDown,
+                ..
+            }
+        )
+    };
+    until(&mut first, down);
+    let mut late = connect(&s, ClientKind::Terminal);
+    assert!(!late.ready);
+    let missed = sent_before_status(&mut late);
+    assert!(missed.iter().any(down), "{missed:?}");
+    s.handle.stop();
+    s.ended.join().unwrap();
+}

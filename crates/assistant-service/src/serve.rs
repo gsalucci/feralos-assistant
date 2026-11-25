@@ -329,6 +329,8 @@ struct Conversation {
 struct Running {
     spec: Spec,
     state: ServerState,
+    /// The last line of progress sent about this server, kept for a front end that greets later.
+    last: Option<String>,
     supervised: Supervised,
 }
 
@@ -402,6 +404,19 @@ fn accept_loop(listener: UnixListener, inbox: Sender<Msg>) {
             let _ = inbox.send(Msg::Gone(id));
         });
     }
+}
+
+/// How a model server is named to the person.
+fn what_of(name: &str) -> &str {
+    match name {
+        "chat" => "language model",
+        "embedding" => "embedding model",
+        other => other,
+    }
+}
+
+fn down_message(what: &str) -> String {
+    format!("The {what} stopped twice and stays stopped. `assistant stop`, then `assistant`, starts it again.")
 }
 
 impl Service {
@@ -580,6 +595,9 @@ impl Service {
                 }
                 let ready = self.ready();
                 self.send(client, &Event::Welcome { protocol, ready });
+                if !ready {
+                    self.replay_servers(client);
+                }
             }
             _ if !greeted => {
                 let message = format!("This service speaks protocol {PROTOCOL}, after a greeting.");
@@ -675,16 +693,36 @@ impl Service {
         }
     }
 
+    /// What a front end that greets while the servers are not all ready missed: the last line of
+    /// progress of each server, and for a server that stays down the error itself. Sent right
+    /// after `welcome`, so a late front end learns at once, as the ones connected then did.
+    fn replay_servers(&mut self, client: u64) {
+        let events: Vec<Event> = self
+            .servers
+            .iter()
+            .filter_map(|s| match (s.state, &s.last) {
+                (ServerState::Failed, _) => Some(Event::Error {
+                    code: ErrorCode::ServerDown,
+                    message: down_message(what_of(&s.spec.name)),
+                    reply_to: None,
+                }),
+                (_, Some(text)) => Some(Event::Progress {
+                    text: text.clone(),
+                    ready: false,
+                }),
+                _ => None,
+            })
+            .collect();
+        for event in events {
+            self.send(client, &event);
+        }
+    }
+
     fn server(&mut self, index: usize, change: Change) {
         let Some(server) = self.servers.get_mut(index) else {
             return;
         };
-        let what = match server.spec.name.as_str() {
-            "chat" => "language model",
-            "embedding" => "embedding model",
-            other => other,
-        }
-        .to_string();
+        let what = what_of(&server.spec.name).to_string();
         eprintln!("service: {}: {change:?}", server.spec.name);
         // only front ends that were greeted: the answer to a greeting is always the first event
         let everyone: Vec<u64> = self
@@ -704,9 +742,7 @@ impl Service {
             Change::Failed(_) => {
                 server.state = ServerState::Failed;
                 // the reason is in the service's log; the front ends get words of our own
-                let message = format!(
-                    "The {what} stopped twice and stays stopped. `assistant stop`, then `assistant`, starts it again."
-                );
+                let message = down_message(&what);
                 for client in everyone {
                     self.refuse(client, ErrorCode::ServerDown, &message, None);
                 }
@@ -717,6 +753,7 @@ impl Service {
         if state == ServerState::Stopped {
             return;
         }
+        server.last = Some(text.clone());
         let ready = self.ready();
         self.send_all(everyone.clone(), &Event::Progress { text, ready });
         if ready {
@@ -785,6 +822,7 @@ pub fn run(
         service.servers.push(Running {
             spec,
             state: ServerState::Starting,
+            last: None,
             supervised,
         });
     }
