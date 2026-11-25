@@ -339,3 +339,31 @@ fn a_modal_question_is_no_change() {
     );
 }
 
+
+/// A unit after a number says a size; the argument that carries the number must be one.
+#[test]
+fn a_unit_word_word_does_not_turn_a_size_into_an_index() {
+    check(
+        &partition_delete(),
+        &[
+            "delete the 1 gb partition on /dev/sda",
+            "delete the 1 mb partition on /dev/sda",
+            "delete the 1 tb partition on /dev/sda",
+            "delete partition 1 percent on /dev/sda",
+            "delete the 1gib partition on /dev/sda",
+        ],
+        &["delete partition 1 on /dev/sda"],
+    );
+    let create = Case {
+        module: "disks",
+        answer: json!({"action": "partition_create", "device": "/dev/sda", "start_mib": 1, "end_mib": 2000}),
+        ranking: vec!["partition_create"],
+        local: false,
+    };
+    check(
+        &create,
+        &["create a partition on /dev/sda from 1 mib to 2000 gb"],
+        &["create a partition on /dev/sda from 1 mib to 2000 mib", "create a partition on /dev/sda from 1 to 2000 mebibytes"],
+    );
+}
+

@@ -5,7 +5,7 @@
   "courtesy_words": ["please", "pls", "plz", "kindly", "thanks", "thank", "thankyou", "thx", "ty", "cheers", "ok", "okay", "hi", "hey", "now", "you", "your", "me", "my", "the", "a", "an", "this", "for", "and"],
   "modal_words": ["can", "could", "would", "will", "should", "may", "might", "shall"],
   "preposition_words": ["with", "on", "in", "into", "onto", "to", "from", "of", "at", "by", "via", "using", "under", "as", "named", "called"],
-  "unit_words": ["b", "byte", "bytes", "k", "kb", "kib", "m", "mb", "mib", "megabytes", "mebibytes", "g", "gb", "gib", "gigabytes", "gibibytes", "t", "tb", "tib", "percent"],
+  "unit_families": [["b", "byte", "bytes"], ["k", "kb", "kib", "kilobytes", "kibibytes"], ["m", "mb", "mib", "megabytes", "mebibytes"], ["g", "gb", "gib", "gigabytes", "gibibytes"], ["t", "tb", "tib", "terabytes", "tebibytes"], ["percent"]],
   "politeness_words": ["thanks", "thank", "thx", "ty", "please", "pls", "plz", "ok", "okay", "cheers", "kindly", "ta", "thankyou", "hi", "hey"],
   "series_words": ["the", "a", "an", "also", "then", "as", "please", "another", "other", "one", "more", "both", "well", "along", "with"],
   "filler_words": ["also", "then", "too", "next", "could", "would", "can", "will", "shall", "should", "may", "might", "want", "wanna", "need", "like", "wish", "i", "we", "us", "you", "let", "lets", "go", "ahead", "help", "make", "sure", "just", "now", "right", "again", "really", "actually", "so", "if", "it", "its", "them", "they", "he", "she", "this", "that", "these", "those", "there", "here", "up", "down", "out", "off", "over", "back", "immediately", "quickly", "currently", "our", "his", "her", "their", "am", "was", "were", "been", "being", "has", "have", "had", "does", "did", "when", "once", "ready", "able"],

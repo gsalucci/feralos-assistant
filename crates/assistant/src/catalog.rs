@@ -229,8 +229,10 @@ pub struct Catalog {
     /// Prepositions (`with`, `on`, `to`): the accounting rule lets one through when it attaches a
     /// word the candidate accounts for (`on /dev/sda`, `with nix`).
     pub preposition_words: BTreeSet<String>,
-    /// Units of a number (`MiB`, `GB`): after a carried number the accounting rule lets one through.
-    pub unit_words: BTreeSet<String>,
+    /// Units of a size, one set per kind (`MiB`, `mebibytes`, `mb`): a unit after a carried number is
+    /// accounted for only when the argument that carries the number is named by a unit of the same
+    /// set (`start_mib`), never for an index, a count or an identifier.
+    pub unit_families: Vec<BTreeSet<String>>,
     /// Words of courtesy (`thanks`, `please`): they name no object.
     pub politeness_words: BTreeSet<String>,
     /// Function words of an ordinary request (`could`, `want`, `just`): they name no object.
@@ -304,7 +306,7 @@ struct LangFile {
     #[serde(default)]
     preposition_words: Vec<String>,
     #[serde(default)]
-    unit_words: Vec<String>,
+    unit_families: Vec<Vec<String>>,
     #[serde(default)]
     politeness_words: Vec<String>,
     #[serde(default)]
@@ -731,7 +733,11 @@ impl Catalog {
             question_words: lang.question_words.iter().map(|w| w.to_lowercase()).collect(),
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
-            unit_words: lang.unit_words.iter().map(|w| w.to_lowercase()).collect(),
+            unit_families: lang
+                .unit_families
+                .iter()
+                .map(|f| f.iter().map(|w| w.to_lowercase()).collect())
+                .collect(),
             preposition_words: lang
                 .preposition_words
                 .iter()

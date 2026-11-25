@@ -1607,7 +1607,7 @@ plural rule of the old value check. A word is accounted for by:
 - a word of its module's name, label or description line (`data/prompts/step1.txt`), unless it is
   a verb of another change of the module or a cue of a choice the candidate does not carry;
 - a value the candidate carries, whole or a word of it, and a unit right after a carried number
-  (`unit_words`);
+  (`unit_families`);
 - a word of courtesy, an article or a pronoun of a request (`courtesy_words`: please, now, could,
   can, you, my, the, this, for, and ...; not `i`, `it`, `is`, `should`);
 - a preposition or naming word (`preposition_words`) that attaches a word accounted for.
@@ -1824,3 +1824,9 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    become the system default printer` (word `should`), and, with the untrained model, `is bluetooth
    on?` and `what time zone am I in` (a question that had been read as a change: fill in to choice,
    words `is`, `what` and the question mark).
+3. **A unit accounts for a number only when the number is a size.** `unit_words` became
+   `unit_families` (b, k, m, g, t, percent, each with its spellings). A unit after a carried number is
+   accounted for only when the argument that carries the number is named by a unit of the same
+   family (`start_mib`, `end_mib`: `from 1 to 2000 mebibytes`); for an index, a count or an
+   identifier it is not (`delete the 1 gb partition on /dev/sda` is a choice). Measured: no first
+   screen changed.

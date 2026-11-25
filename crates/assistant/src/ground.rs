@@ -1212,15 +1212,26 @@ fn unaccounted_by_change(
         t.contains(&hidden) || own_or_plural(t) || module.contains(t) || by_value(t)
             || cat.courtesy_words.contains(t)
     };
-    // a unit after a carried number (`2000 MiB`) is part of the value
-    let number = |t: &str| t.chars().all(|c| c.is_ascii_digit()) && by_value(t);
+    // a unit after a carried number (`2000 MiB`) is part of the value, when the argument that
+    // carries the number is a size in that unit (its name ends in the unit: `end_mib`); a number
+    // that is an index or a count (`partition 1`) has none (`the 1 gb partition`)
+    let unit_of = |num: &str, unit: &str| {
+        num.chars().all(|c| c.is_ascii_digit())
+            && carried.iter().any(|(name, v)| {
+                let kind = name.rsplit('_').next().unwrap_or("");
+                let mut own_texts = Vec::new();
+                value_texts(v, &mut own_texts);
+                own_texts.iter().any(|x| x == num)
+                    && cat.unit_families.iter().any(|f| f.contains(kind) && f.contains(unit))
+            })
+    };
     // a word of several parts (`root.20261101`, `100mib`) is accounted for when it is whole or
     // when every part is
     let token_ok = |t: &str| word_ok(t) || {
         let ps = plain_words(t);
         ps.len() > 1
             && ps.iter().enumerate().all(|(k, p)| {
-                word_ok(p) || (k > 0 && number(&ps[k - 1]) && cat.unit_words.contains(p))
+                word_ok(p) || (k > 0 && unit_of(&ps[k - 1], p))
             })
     };
     let toks: Vec<String> = line
@@ -1246,7 +1257,7 @@ fn unaccounted_by_change(
                 .iter()
                 .find(|n| !cat.courtesy_words.contains(*n))
                 .is_some_and(|n| !cat.preposition_words.contains(n) && token_ok(n));
-        let unit = i > 0 && number(&toks[i - 1]) && cat.unit_words.contains(t);
+        let unit = i > 0 && unit_of(&toks[i - 1], t);
         if !(attached || unit || modal_ok(i) || token_ok(t)) {
             out.push((i, t.clone()));
         }
