@@ -58,6 +58,10 @@ config +switch: module modules ursine daemon
 apparmor +switch: apparmor profile profiles mode enforce complain
 apparmor -back: back up
 packages_nix -back: back up
+# the clock or the time that is up to date is no package that is up to date
+packages_apk -update: time, clock
+packages_flatpak -update: time, clock
+packages_nix -update: time, clock
 apparmor +any: apparmor profile profiles
 booster +build: initrd initramfs boot image kernel ramdisk
 booster +fix: initrd initramfs boot image kernel

@@ -324,27 +324,39 @@ fn docs(tools: &ToolList, descs: &[(String, String)], text: Text) -> Vec<(String
 /// an interface name, a device path, a snapshot name, a log file) adds the word of its module that
 /// the data file names (`~shape` lines of `data/router-synonyms.txt`).
 fn query(request: &str) -> Vec<String> {
-    let mut words = terms(
+    // the phrases are matched on the words as typed, stop words included: `up to date`, not `up the date`
+    let mut tokens = tokens(
         &raw_words(request)
             .filter(|w| !is_device_address(w))
             .collect::<Vec<_>>()
             .join(" "),
     );
-    rewrite_phrases(&mut words);
+    rewrite_phrases(&mut tokens);
+    let mut words = terms(&tokens.join(" "));
     let extra = shape_terms(request, &words);
     words.extend(extra);
     words
 }
 
+/// The lowercase words of a text as typed: not stemmed, no stop word left out.
+fn tokens(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 /// `~phrase up to date: update` lines of the data file: a phrase of the request that means one
-/// word (`is it up to date` asks about updates) is replaced by that word, as terms.
+/// word (`is it up to date` asks about updates) is replaced by that word. The phrase must stand in
+/// the request word for word: a stop word between its words (`up the date`) makes it another phrase.
 fn rewrite_phrases(words: &mut Vec<String>) {
     for (phrase, with) in SYNONYMS
         .lines()
         .filter_map(|l| l.strip_prefix("~phrase "))
         .filter_map(|l| l.split_once(": "))
     {
-        let (phrase, with) = (terms(phrase), terms(with));
+        let (phrase, with) = (tokens(phrase), tokens(with));
         if phrase.is_empty() {
             continue;
         }
@@ -1452,5 +1464,26 @@ mod tests {
             score("is my system up to date", "packages_nix"),
             score("is my system update", "packages_nix")
         );
+    }
+
+    /// Words of the phrase with a stop word between them are not the phrase (`back up the date
+    /// folder`), and a clock or the time that is up to date is no update of a package.
+    #[test]
+    fn a_phrase_needs_its_words_side_by_side() {
+        for r in [
+            "back up the date folder",
+            "look up the date of the oldest one",
+        ] {
+            assert_eq!(
+                score(r, "packages_apk"),
+                score(&r.replace("up the date", "the date"), "packages_apk"),
+                "{r}"
+            );
+            assert!(!matches!(route(r), Route::AskModule(_)), "{r}");
+        }
+        for r in ["is the time up to date", "is my clock up to date"] {
+            assert!(!matches!(route(r), Route::AskModule(_)), "{r}");
+        }
+        assert!(score("is my system up to date", "packages_nix") > 0.0);
     }
 }
