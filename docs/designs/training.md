@@ -663,6 +663,27 @@ action preview_apk_install: "=what would installing {package} download[?|]"
 action apparmor_profile_get: "=rules in {path}[?|]"
 ```
 
+**Frames that gave an example until the identifier shapes (16).** An identifier, a device path or a snapshot name now scores for its module (`~shape` lines of `data/router-synonyms.txt`), the router sends the values the generator draws a little differently, and 16 frames that gave an example before give none at seed 1 while 46 others now give one: 171 of the 5,091 frames of round four give no example, 30 fewer than the 201 above. The causes are those above (the router sends it nowhere, or the overlap guards cut every line).
+
+```text
+action add_firewall_service: "+let {service} in from outside"
+action add_firewall_service: "=alow {service} in {zone}"
+action apparmor_decode: "name={hex} in the audit line, what does it say"
+action apparmor_remove_unknown: "=remove unkown profiles"
+action apparmor_set_mode: "=put {path} in {mode}"
+action apparmor_set_mode: {"t":"+put {path} in complain mdoe","plus":{"mode":"complain"}}
+action cancel_printer_jobs: "=clear queue {printer}"
+action list_disks: "=show disks"
+action log_list: "=which logs are there, just the names"
+action service_action: {"t":"+have {name} come up by itself when the machine boots","plus":{"op":"enable"}}
+action service_action: {"t":"+unregister {name} from boot","plus":{"op":"disable"}}
+action service_action: {"t":"={name} on boot pls","plus":{"op":"enable"}}
+action set_groups: "=edit {name}'s groups"
+unserved apparmor: "+email me the profile {path}"
+unserved apparmor: "+run {binary} under the profile {path} with aa-exec"
+unserved firewall: "+open {port} only for the address 192.168.1.10"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

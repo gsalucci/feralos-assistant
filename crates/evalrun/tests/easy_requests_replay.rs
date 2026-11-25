@@ -40,13 +40,13 @@ fn direct(v: &serde_json::Value) -> i64 {
 }
 
 /// Trained model: 94 of the 131 easy requests opened with their answer before the rules of
-/// 2026-11-24, 113 do now (105 reads run, 5 confirmations, 3 questions), and no candidate shown as
-/// certain is wrong, so each of the 113 is the action the request means.
+/// 2026-11-24, 114 do now (105 reads run, 6 confirmations, 3 questions; the sixth since a device path scores for the disks), and no candidate shown as
+/// certain is wrong, so each of the 114 is the action the request means.
 #[test]
 fn the_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft3");
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 113, "{v}");
+    assert_eq!(direct(&v), 114, "{v}");
     assert_eq!(v["states"]["RunRead"], 105, "{v}");
     for k in [
         "wrong_read",

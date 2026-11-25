@@ -61,3 +61,12 @@ apparmor +any: apparmor profile profiles
 # Words that ask to see something and name nothing: the easy case of the router reads a request without
 # them (`list users` is `users`). `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
 ~asking: list get see display view tell give which
+# The shape of an identifier says which module owns it: the word after the colon is added to the request when one of its
+# words has the shape (a `~shape` line, the shapes are recognised in crates/assistant/src/router.rs). A shape that
+# belongs to a member of a group (data/router-groups.txt) scores only when no other member is named by a word.
+~shape flatpak-id: flatpak
+~shape interface: interface
+~shape block-device: disk
+~shape snapshot-name: snapshot
+~shape log-file: log
+~shape device-address: bluetooth

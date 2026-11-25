@@ -1097,3 +1097,18 @@
 {"module":"users","request":"add user maria","answer":"{\"action\": \"create_user\", \"ask\": \"fullname\", \"name\": \"maria\"}"}
 {"module":"users","request":"delete user tom","answer":"{\"action\": \"delete_user\", \"name\": \"tom\"}"}
 {"module":"users","request":"change the password of anna","answer":"{\"action\": \"set_password\", \"ask\": \"new_password\", \"name\": \"anna\"}"}
+{"module":"disks","request":"check the filesystem on /dev/sdb1 for errors","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"The old backup stick at /dev/sdb1 should be blank and usable by Linux again as ext4, and yes, I am sure it is /dev/sdb1.","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb1\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb1\"}"}
+{"module":"disks","request":"I want to pull the stick out, so release /dev/sdc1 safely first.","answer":"{\"action\": \"unmount_disk\", \"device\": \"/dev/sdc1\"}"}
+{"module":"disks","request":"Move my snapshots to an external drive on /dev/sdb1.","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"bring up enp3s0","answer":"{\"action\": \"connect_network\", \"device\": \"enp3s0\"}"}
+{"module":"network","request":"wlan0 down","answer":"{\"action\": \"disconnect_network\", \"device\": \"wlan0\"}"}
+{"module":"packages_flatpak","request":"update org.blender.Blender only, for my account","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"org.blender.Blender\", \"system\": false}"}
+{"module":"packages_flatpak","request":"remove org.mozilla.firefox for every user of this machine","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.mozilla.firefox\", \"system\": true}"}
+{"module":"packages_flatpak","request":"bring org.krita.Krita up to date, only for me","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"org.krita.Krita\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Everyone who logs in here should be able to browse with the fox browser, org.mozilla.firefox, taken from flathub.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Before I add the media player org.videolan.VLC for the whole machine I want to know how much it would download and take on disk.","answer":"{\"action\": \"get_flatpak_info\", \"app_id\": \"org.videolan.VLC\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Remove org.gimp.GIMP from the machine for all users.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.gimp.GIMP\", \"system\": true}"}
+{"module":"packages_flatpak","request":"newer com.valvesoftware.Steam for all users","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\", \"system\": true}"}
+{"module":"packages_flatpak","request":"The game launcher com.valvesoftware.Steam that everyone here uses wants a newer build, refresh only that one.","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\"}"}
+{"module":"snapshots","request":"The old copy home.20261001T0300 is taking space and I no longer need it, so throw it away.","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"old copy home.20261001T0300\"}"}

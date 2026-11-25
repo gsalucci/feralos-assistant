@@ -22,4 +22,4 @@
 | no action serves: out of scope | n/a |
 | first state | Choose 20, Confirm 7, FillIn 6, RunRead 98 |
 
-answers asked from the server in this run: 131, failed: 0, missing from the file (no server): 0
+answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

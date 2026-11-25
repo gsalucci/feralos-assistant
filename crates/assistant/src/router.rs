@@ -320,14 +320,86 @@ fn docs(tools: &ToolList, descs: &[(String, String)], text: Text) -> Vec<(String
 }
 
 /// The words of a request that the router scores. The pairs of a hardware address are not words:
-/// `AA` would count for the `aa` of AppArmor.
+/// `AA` would count for the `aa` of AppArmor. A word of a known shape (an application identifier,
+/// an interface name, a device path, a snapshot name, a log file) adds the word of its module that
+/// the data file names (`~shape` lines of `data/router-synonyms.txt`).
 fn query(request: &str) -> Vec<String> {
-    terms(
+    let mut words = terms(
         &raw_words(request)
             .filter(|w| !is_device_address(w))
             .collect::<Vec<_>>()
             .join(" "),
-    )
+    );
+    let extra = shape_terms(request, &words);
+    words.extend(extra);
+    words
+}
+
+/// Does `word` (as `raw_words` gives it, leading slashes cut) have the shape called `shape`?
+fn has_shape(shape: &str, word: &str) -> bool {
+    let lower = word.to_ascii_lowercase();
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    match shape {
+        "flatpak-id" => is_flatpak_id(word),
+        "device-address" => is_device_address(word),
+        "interface" => {
+            ["wlan", "wlp", "wlo", "eth", "enp", "eno", "ens", "wwan"]
+                .iter()
+                .any(|p| {
+                    lower
+                        .strip_prefix(p)
+                        .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+                })
+                && lower.chars().all(|c| c.is_ascii_alphanumeric())
+        }
+        "block-device" => lower.strip_prefix("dev/").is_some_and(|r| {
+            ["sd", "nvme", "vd", "mmcblk"]
+                .iter()
+                .any(|p| r.starts_with(p))
+        }),
+        // `home.20261120T0300`: a name, a dot, the date and the time (a btrbk snapshot)
+        "snapshot-name" => lower.rsplit_once('.').is_some_and(|(name, stamp)| {
+            stamp.len() == 13
+                && !name.is_empty()
+                && digits(&stamp[..8.min(stamp.len())])
+                && stamp.as_bytes()[8] == b't'
+                && digits(&stamp[9..])
+        }),
+        "log-file" => {
+            (lower.len() > 4 && lower.ends_with(".log")) || lower.starts_with("var/log/")
+        }
+        _ => false,
+    }
+}
+
+/// The extra words that the shapes in a request score (`~shape name: word` lines). A shape that
+/// belongs to a member of a group of alternatives scores only when the request names no other
+/// member of that group by a word: a hardware address is Bluetooth unless `wifi` is in the request.
+fn shape_terms(request: &str, words: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (shape, term) in SYNONYMS
+        .lines()
+        .filter_map(|l| l.strip_prefix("~shape "))
+        .filter_map(|l| l.split_once(": "))
+    {
+        if !raw_words(request).any(|w| has_shape(shape, w)) {
+            continue;
+        }
+        let owner = |m: &Member| match shape {
+            "flatpak-id" => m.reverse_domain,
+            "device-address" => m.device_address,
+            _ => false,
+        };
+        let other_named = groups().iter().any(|g| {
+            g.iter().any(owner)
+                && g.iter()
+                    .any(|m| !owner(m) && m.words.iter().any(|w| words.contains(w)))
+        });
+        if !other_named {
+            out.extend(terms(term));
+        }
+    }
+    out
 }
 
 /// The modules (not `none`), best first, with their BM25 scores (k1 1.2, b 0.75). Equal scores
@@ -459,6 +531,17 @@ fn is_reverse_domain(word: &str) -> bool {
                 && p.chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
         })
+}
+
+/// A reverse-domain identifier that names an application and not a host: the first label is a
+/// usual top-level label (`org`, `com`, `io`, `net`, `dev`, `app`) or the last label has a capital
+/// letter, and the last label is not itself a top-level label (`app.example.com` is a host).
+fn is_flatpak_id(word: &str) -> bool {
+    let last = word.rsplit('.').next().unwrap_or("");
+    is_reverse_domain(word)
+        && !["com", "org", "net", "io", "dev", "app", "edu", "gov"].contains(&last)
+        && (["org", "com", "io", "net", "dev", "app"].contains(&word.split('.').next().unwrap_or(""))
+            || last.chars().any(|c| c.is_ascii_uppercase()))
 }
 
 /// `AA:BB:CC:00:11:22`: the hardware address of a Bluetooth device, six pairs of hexadecimal digits separated by colons.
@@ -916,13 +999,41 @@ mod tests {
         }
     }
 
-    /// The pairs of a hardware address are not words of the request.
+    /// The shape of an identifier scores as a word of the module that owns it (invented wordings).
+    #[test]
+    fn identifier_shapes_score_for_their_module() {
+        let routes_to = |request: &str, module: &str| {
+            assert!(
+                matches!(route(request), Route::Module(ref m, s) if m == module && s >= 4.5),
+                "{request}: {:?}",
+                route(request)
+            );
+        };
+        routes_to("update org.example.Notepad", "packages_flatpak");
+        routes_to("disconnect wlan3", "network");
+        assert!(super::query("block mail.example.com").iter().all(|w| w != "flatpak"));
+        assert!(super::query("update org.example.Notepad").contains(&"flatpak".to_string()));
+        let bt = |r: &str| super::query(r).contains(&"bluetooth".to_string());
+        assert!(bt("remove AA:BB:CC:00:11:22"));
+        assert!(!bt("set the mac address of eth0 to AA:BB:CC:00:11:22 on the wifi"));
+        assert!(!bt("pair AA:BB:CC:00:11:22 over wifi"));
+        let has = |r: &str, w: &str| super::query(r).contains(&w.to_string());
+        assert!(has("unmount /dev/sdz9", "disk"));
+        assert!(has("restore home.20261120T0300", "snapshot"));
+        assert!(!has("install version 2.0.20261120", "snapshot"));
+        assert!(has("search /var/log/example.log", "log"));
+        assert!(has("search the example.log", "log"));
+        assert!(!has("open example.logic", "log"));
+        assert!(!has("check ethical", "interface"));
+    }
+
+    /// The pairs of a hardware address are not words of the request; the address as a whole is `bluetooth`.
     #[test]
     fn a_device_address_scores_nothing() {
         let tools = crate::catalog::builtin_tools();
         let descs = super::descriptions(STEP1, &tools);
         let with = rank(&tools, &descs, "pair with AA:BB:CC:DD:EE:FF", Text::Full);
-        let without = rank(&tools, &descs, "pair with", Text::Full);
+        let without = rank(&tools, &descs, "pair with bluetooth", Text::Full);
         assert_eq!(with, without);
         assert_eq!(with[0].0, "bluetooth");
     }
