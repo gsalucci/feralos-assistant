@@ -511,3 +511,22 @@ fn a_status_question_runs_the_status_read() {
 fn a_question_about_a_module_without_a_status_read_is_unchanged() {
     assert!(assistant::router::status_question(&builtin_tools(), "are the users enabled").is_none());
 }
+
+/// A plural noun is the same word as its singular for the code reading: "delete old snapshots"
+/// matches `delete_snapshot` as well as `delete_snapshots`, so nothing stands in for the embedding
+/// and the destructive delete-all is not shown as the single candidate.
+#[test]
+fn a_plural_noun_does_not_tell_one_delete_from_delete_all() {
+    let ranking = [
+        "list_snapshots",
+        "delete_snapshot",
+        "delete_snapshots",
+        "create_snapshot",
+    ];
+    let r = first(
+        "delete old snapshots",
+        json!({"action": "delete_snapshots"}),
+        &ranking,
+    );
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+}

@@ -175,21 +175,32 @@ impl Scorer {
         req: &BTreeSet<String>,
         gap: usize,
     ) -> bool {
-        let count = |j: usize| {
-            self.words[j].intersection(req).count()
+        // for a destructive action a rival counts a plural noun as its singular ("snapshots" names
+        // `delete_snapshot` as it names the plural, so "delete old snapshots" is no delete-all); the
+        // action itself counts only the word it has, so the folding can take the reading away, never give it
+        let folded: BTreeSet<&str> = req.iter().map(|w| singular(w)).collect();
+        let count = |j: usize, fold: bool| {
+            let has = |w: &String| {
+                if fold {
+                    folded.contains(singular(w))
+                } else {
+                    req.contains(w)
+                }
+            };
+            self.words[j].iter().filter(|w| has(w)).count()
                 + cat.actions()[j]
                     .verb_family
                     .iter()
-                    .filter(|w| req.contains(*w) && !self.words[j].contains(*w))
+                    .filter(|w| has(w) && !self.words[j].contains(*w))
                     .count()
         };
-        let mine = count(i);
+        let mine = count(i, false);
         mine >= 2
             && 2 * mine >= req.len()
             && cat.actions()[i].module == module
             && (0..cat.actions().len())
                 .filter(|&j| j != i && cat.actions()[j].module == module)
-                .all(|j| count(j) + gap <= mine)
+                .all(|j| count(j, cat.actions()[i].destructive) + gap <= mine)
     }
 
     /// The partner `p` of a similar pair is settled against `i` by what the request itself says,
@@ -276,5 +287,13 @@ impl Scorer {
                 .filter(|w| !w.is_empty())
                 .take(2)
                 .any(|w| self.verbs.contains(&w.to_lowercase()))
+    }
+}
+
+/// A word without its plural ending (`snapshots` is `snapshot`, `ss` and short words stay).
+fn singular(w: &str) -> &str {
+    match w.strip_suffix('s') {
+        Some(s) if s.len() >= 3 && !s.ends_with('s') => s,
+        _ => w,
     }
 }
