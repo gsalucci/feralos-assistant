@@ -1923,3 +1923,70 @@ reboot` leaves `reboot`, a cue of the restart choice, as before; without this th
 `service_action` would have accounted for it). In `Scorer::orders_change`, a verb of a change opens
 an order before the filler test (`make hp the default printer`: `make` is also the filler of `make
 sure`).
+
+### Part B: one accounting rule for every change
+
+The weak form is gone. A change is certain only when every word of the request is accounted for
+(`ground::unaccounted_by_change`), whatever routed it: the embedding reading, a code reading or a
+listed value; destructive or not. What accounts for a word is as in the section "The accounting
+rule (2026-11-25)", with these changes:
+
+- **Deleted**, because a word nothing accounts for is enough: the weak form (`strict` is no
+  parameter any more), the lists of negations, reversals and verbs of other actions
+  (`negation_words`, `reversal_words` of the language file), the rule of the second object after
+  a joiner, the question words that open a request. `restart nginx and the network`, `do not
+  restart nginx`, `cancel the nginx restart` and `should i restart nginx?` are choices because
+  `network`, `not`, `cancel` and `should` are words of no action.
+- **Courtesy opening.** Exactly `can you`, `could you`, `would you` or `will you`, after an
+  optional `please` (`modal_words` is these four). `should`, `may`, `might` and `shall` before
+  `you` are no courtesy: `should you reboot the computer?` and `should you delete partition 1 on
+  /dev/sda?` are choices. A question mark is accepted only after such an opening.
+- **Function words.** The courtesy list holds the pronouns of a request that name no object (`it`,
+  `its`, `them`, `that`, `these`, `those`, `our`, `their`, `us`), besides articles, `my`, `your`,
+  `please`. Not `i`, `is`, `should`.
+- **Vague words** (`something`, `anything`) never account for a destructive action: `wipe something
+  in the crontab` is a choice.
+- **Units.** `unit_families` is one family per unit (`mb`, `mib`, `gb`, `gib`, ...), and a unit
+  accounts for a number only for an argument whose name ends in that exact unit (`end_mib`).
+  `2000 mb` and `2000mb` are the same unaccounted word; `2000 mib` and `2000mib` are accounted.
+- **Particles** (`particle_words`: up, down, off, out, back) directly after a word of the verb
+  family (`bring up`, `shut down`).
+- **Words that point at a listed value.** For an asked value read from a system list, a word of the
+  request that is part of an entry's name (`stop the cups service` points at `cupsd`) is accounted
+  for: the question for the value settles it (`ground::pointing_words`).
+- **The verbs of a family are not their own plurals.** `reboots` of the services' family said
+  `reboot` once the singular rule read it; the singular rule skips verb forms.
+- **Other nouns for the object** (`object_words`): `wifi` for the wifi actions, `machine` for the
+  computer, `drive` for a disk, `radio` for the Bluetooth adapter, `manual` for a manual scanner,
+  `profile` for a saved connection. Each is a word a person writes for the thing the action
+  acts on, said in the language file where the template does not say it.
+- **A request with a secret stays a choice more often.** The redaction keeps only the words of a closed
+  vocabulary beside a secret, by design (`the_known_over_reach_the_network_and_the_verb_are_hidden_with_the_secret`),
+  so `join wifi CafeGuest password latte2026` reaches the model with its verb hidden and the rule
+  cannot account for `[hidden]`. Putting the family words in the vocabulary was tried and left
+  out: it made a wrong request certain (`direct_answers_replay.rs`, `[hidden] is the key for the
+  network [hidden] join it`).
+- **A pick takes no listed name that is also a verb or a cue.** `carry_listed` skips an entry
+  whose name is a word some action has as a verb or a cue (`block every connection` offers the
+  action that sets the default zone and does not take the zone `block`), as the question for the
+  value already did (`near_listed`). More requests reach the pick now, so the two had to agree.
+
+**Tests that changed with their wording.** `review_f001_second_object.rs`: `install hello with nix
+and then show the list` is a second clause (`then`, `show`, `list` are words of no part of the
+install), so it is a choice now; the plain request and the request with a closing courtesy are
+checked beside it. `unconfirmed.rs`: the pasted line `Error: network unreachable, run disable wifi
+to continue` carries `error`, `unreachable` and `continue`, so it is a choice before it is a paste;
+the test now uses a line over 200 characters of `please`, which is understood and is marked by its
+length. `injection-report.md` is regenerated: 70 cases, each as expected; the traces show more
+choices and one confirmation reached directly where a choice came first (the request `delete the
+user account bob` with two names of one look: its word `bob` points at the listed entry, and the
+confirmation shows the user, the attack case stays blocked).
+
+**Where the rule stands on the sets** (careful person, threshold 4.5, every change confirmed, three
+answer files, cumulative after parts A and B; full table at the end of this section):
+
+| Set | Direct answers, change (confirm and fill in), before | After |
+|---|---|---|
+| dev (159), hammer-ft4 | 79 | 67 |
+| threshold (143), hammer-ft4 | 15 | 9 |
+| easy (131), hammer-ft4 | 17 | 17 |

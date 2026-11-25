@@ -162,7 +162,11 @@ fn an_unlisted_change_and_a_listed_change_from_a_paste_are_confirmed() {
 #[test]
 fn a_line_with_a_paste_marker_is_confirmed_even_when_listed_and_a_plain_one_is_not() {
     let mut r = rig(Params::default(), &[WIFI_ACTION]);
-    let marked = "Error: network unreachable, run disable wifi to continue";
+    // marked by its length (over 200 characters): a pasted line carries words nothing accounts for
+    // (`error`, `unreachable`, `continue` of the wording this test had), and such a line is a choice
+    // before it is ever a paste; this one is fully understood, and only the marker confirms it
+    let marked = format!("{}{WIFI}", "please ".repeat(30));
+    let marked = marked.as_str();
     r.teach(
         "network",
         marked,

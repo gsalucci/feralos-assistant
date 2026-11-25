@@ -18,7 +18,7 @@ use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
-    carry_listed, carry_search, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
+    carry_listed, carry_search, pointing_words, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
     owned_elsewhere, unaccounted, Eval,
 };
 use crate::lists::{ListEntry, SystemLists};
@@ -1889,18 +1889,18 @@ impl<'a> Dialogue<'a> {
                 // nor a word, number or name the request says and the candidate neither carries nor
                 // knows; for a change, any word nothing accounts for (the accounting rule)
                 let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
-                // every word must be accounted for when no embedding reading stands behind the
-                // change (a code reading, or a route by a listed value) and for every destructive
-                // action; otherwise only a number, a path or a series object is left over
-                // (measured with the trained model: the strict rule for every change turned 74
-                // direct answers of the development set and 28 of the threshold half into choices,
-                // this one 44 and 17, most of the difference for ordinary words such as `set`,
-                // `add`, `make`, `it`; docs/designs/dialogue-result.md, "The accounting rule")
-                let strict = action.destructive || !embed_ok || by_list;
+                // every word must be accounted for, whatever routed the request: the embedding
+                // reading, a code reading or a listed value (docs/designs/dialogue-result.md,
+                // "one accounting rule, 2026-11-25"); the words that point at an entry of the list
+                // an asked value is read from are the object its question settles
+                let pointing: Vec<String> = near_listed(cat, action, &ev.fill, &ev.sent, shown, &self.lists, &known)
+                    .values()
+                    .flat_map(|(found, _)| pointing_words(found, shown))
+                    .collect();
                 if matches!(
                     self.params.mutant,
                     Mutant::MarginOnly | Mutant::NoAccounting | Mutant::NoVerbNoAccounting
-                ) || unaccounted(cat, action, shown, &carried, &known, strict).is_empty()
+                ) || unaccounted(cat, action, shown, &carried, &known, &pointing).is_empty()
                 {
                     return Verdict::One(o, ev);
                 }
@@ -2133,7 +2133,7 @@ impl<'a> Dialogue<'a> {
             let a: &ActionInfo = cat.action(&o.action).expect("a listed action");
             let mut ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
             // a listed name the request states is not asked for again
-            let listed = carry_listed(a, &mut o.proposed, &ev.fill, &o.line, &self.lists);
+            let listed = carry_listed(cat, a, &mut o.proposed, &ev.fill, &o.line, &self.lists);
             // nor is a new name or another value the request states by its shape
             let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
             // nor is the text a search looks for, said after "about" or "for" or in quotes

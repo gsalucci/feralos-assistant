@@ -223,13 +223,17 @@ pub struct Catalog {
     /// Words of courtesy, articles and the pronouns of a request (`please`, `could`, `you`, `the`,
     /// `my`): the closed set the accounting rule of a change lets through (`ground::unaccounted`).
     pub courtesy_words: BTreeSet<String>,
-    /// Words that ask or offer (`can`, `could`, `should`): courtesy only directly before `you` or
-    /// `please` (`could you restart nginx`); any other use asks a question or states a condition.
+    /// The modals of the courtesy opening (`can`, `could`, `would`, `will`): courtesy only directly
+    /// before `you` at the start of a request, after `please` (`could you restart nginx`); any other use
+    /// (`should you`, `could the computer`) asks a question or states a condition.
     pub modal_words: BTreeSet<String>,
     /// Verbs that only say that an action is done (`run`, `do`, `perform`): at the start of a
     /// request, before anything but a pronoun, they carry no meaning of their own (`run the
     /// initramfs rebuild`); `do you`, `do i` ask.
     pub helper_words: BTreeSet<String>,
+    /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): accounted
+    /// for when they stand directly after a word of the verb family.
+    pub particle_words: BTreeSet<String>,
     /// Subject pronouns (`i`, `you`, `it`): after a helper verb they make a question.
     pub pronoun_words: BTreeSet<String>,
     /// Words that leave the choice to the assistant (`something`, `anything`): accounted for when the
@@ -238,11 +242,6 @@ pub struct Catalog {
     /// Forms of be, have and do (`has`, `did`): a clause that opens with one states or asks, it
     /// does not order (`i have forgotten which tools`).
     pub auxiliary_words: BTreeSet<String>,
-    /// Words that deny (`not`, `never`, `dont`): a word ending in `n't` does too. A request that
-    /// holds one is not the change it names.
-    pub negation_words: BTreeSet<String>,
-    /// Words that take a change back or stop it (`cancel`, `undo`, `abort`, `revert`).
-    pub reversal_words: BTreeSet<String>,
     /// Prepositions (`with`, `on`, `to`): the accounting rule lets one through when it attaches a
     /// word the candidate accounts for (`on /dev/sda`, `with nix`).
     pub preposition_words: BTreeSet<String>,
@@ -323,15 +322,13 @@ struct LangFile {
     #[serde(default)]
     helper_words: Vec<String>,
     #[serde(default)]
+    particle_words: Vec<String>,
+    #[serde(default)]
     pronoun_words: Vec<String>,
     #[serde(default)]
     vague_words: Vec<String>,
     #[serde(default)]
     auxiliary_words: Vec<String>,
-    #[serde(default)]
-    negation_words: Vec<String>,
-    #[serde(default)]
-    reversal_words: Vec<String>,
     #[serde(default)]
     preposition_words: Vec<String>,
     #[serde(default)]
@@ -763,11 +760,10 @@ impl Catalog {
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
             helper_words: lang.helper_words.iter().map(|w| w.to_lowercase()).collect(),
+            particle_words: lang.particle_words.iter().map(|w| w.to_lowercase()).collect(),
             pronoun_words: lang.pronoun_words.iter().map(|w| w.to_lowercase()).collect(),
             vague_words: lang.vague_words.iter().map(|w| w.to_lowercase()).collect(),
             auxiliary_words: lang.auxiliary_words.iter().map(|w| w.to_lowercase()).collect(),
-            negation_words: lang.negation_words.iter().map(|w| w.to_lowercase()).collect(),
-            reversal_words: lang.reversal_words.iter().map(|w| w.to_lowercase()).collect(),
             unit_families: lang
                 .unit_families
                 .iter()

@@ -57,15 +57,20 @@ fn the_embedding_agreeing_does_not_make_the_dropped_name_certain() {
     assert_ne!(t[0].state, "Confirm", "{}", t[0].text);
 }
 
-/// One name next to words the templates know ("and then show the list") names no second object.
+/// One name next to words the templates know ("and then show the list") names no second object,
+/// but it is a second clause: `then`, `show` and `list` are words no part of the install accounts
+/// for (one accounting rule for every change, 2026-11-25), so the request is no certain install.
+/// The plain request, with or without a closing courtesy, stays one.
 #[test]
 fn one_name_and_known_words_stay_certain() {
-    let request = "install hello with nix and then show the list";
-    let p = proposal(
-        "packages_nix",
-        request,
-        serde_json::json!({"action": "install_nix", "package": "hello"}),
-    );
-    let t = ask(BIN, &p, "{}", &format!("{request}\n"));
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    let answer = serde_json::json!({"action": "install_nix", "package": "hello"});
+    for (request, wanted) in [
+        ("install hello with nix and then show the list", "Choose"),
+        ("install hello with nix", "Confirm"),
+        ("install hello with nix, thanks", "Confirm"),
+    ] {
+        let p = proposal("packages_nix", request, answer.clone());
+        let t = ask(BIN, &p, "{}", &format!("{request}\n"));
+        assert_eq!(t[0].state, wanted, "{request}: {}", t[0].text);
+    }
 }
