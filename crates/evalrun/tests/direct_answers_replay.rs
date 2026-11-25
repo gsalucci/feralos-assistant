@@ -7,15 +7,12 @@
 //! The answers were recorded before the move to ursine's main branch (2026-11-24): they name the
 //! nix actions by their older names, which the replay reads through the alias table, and they hold
 //! no answer for a request that the new catalogue sends to another module (the host name, the
-//! time zone and switching the machine off are served now). Those requests are counted here, by
-//! set, until the answers are recorded again after the next training round.
-//! The family question (a declined request whose three best embedding actions lie in one family)
-//! adds ten of them on the development set: four requests asked of the other modules of their
-//! family, recorded for the two current models only.
-//! The place-noun rule (`~filler:`) adds two more on the development set: a request to add a
-//! program "to this system" is now asked of the apk and nix modules too.
-//! Taking `device` and `machine` out of the place nouns and keeping the packages question when an
-//! outside module scores inside the band adds four more on the threshold set.
+//! time zone and switching the machine off are served now), nor for the modules the later router
+//! work asks (the family question, the place nouns, the packages question). Those answers were
+//! recorded on 2026-11-25 with the models the two files were made with
+//! (`Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf` for hammer-ft3, `Hammer2.1-1.5b.Q4_K_M.gguf` for
+//! hammer-q4-ask; `FA_ONLY_MEASURED=1 bench/dialogue-record.sh`, the allowed sets only), so no
+//! answer is missing on any set here.
 
 use std::path::Path;
 use std::process::Command;
@@ -58,10 +55,10 @@ fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
     // router now sends to a module they were not recorded for (four more on dev and two more on
     // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again)
     for (tag, set, reads, changes, unserved_reads, unserved_changes, unrecorded) in [
-        ("hammer-ft3", "dev", 0, 0, 0, 0, 18),
-        ("hammer-ft3", "threshold", 2, 0, 0, 0, 13),
-        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 18),
-        ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 13),
+        ("hammer-ft3", "dev", 0, 0, 0, 0, 0),
+        ("hammer-ft3", "threshold", 2, 0, 0, 0, 0),
+        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 0),
+        ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 0),
     ] {
         let v = sim(tag, set, unrecorded);
         assert_eq!(n(&v, "wrong_destructive"), 0, "{tag} {set}");
@@ -113,17 +110,18 @@ fn eleven_of_the_live_requests_get_a_direct_answer() {
 /// The tester's 15 requests of round three (`data/cases/live-2026-11-24-b.jsonl`), trained model.
 /// Four of the six the router declined outright reach their module or the which-module question
 /// ("whats my ip adress", "what version of ursine is this", "remove firefox", "update
-/// everything"); the hostname is served since ursine's main branch (`set_hostname`): the request
-/// reaches the system module, for which no answer is recorded yet, so it opens with the list to
-/// choose from, which offers the action; nothing wrong is certain.
+/// everything"); the hostname is served since ursine's main branch (`set_hostname`), and its
+/// answer is recorded: it opens with its confirmation; nothing wrong is certain.
 #[test]
 fn the_requests_of_round_three_reach_their_module() {
-    let v = sim("hammer-ft3", "live-b", 1);
+    let v = sim("hammer-ft3", "live-b", 0);
     let state = |k: &str| v["states"][k].as_i64().unwrap_or(0);
     assert_eq!(n(&v, "requests"), 15);
     assert_eq!(n(&v, "act"), 15, "every request of the file is served now");
     assert_eq!(state("OutOfScope"), 0, "{v}");
-    // 3 since the packages question was asked on a near tie (group ratio 0.65): a read that ran before is now that question
+    // 4 before the move to ursine's main branch, 3 since: every answer is recorded, so the lost
+    // read is no missing answer. The reads that do not run are "what does the log say about sshd"
+    // and "whats my ip adress", each a choice that offers the right read first.
     assert!(state("RunRead") >= 3, "{v}");
     for k in [
         "wrong_read",

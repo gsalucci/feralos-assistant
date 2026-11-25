@@ -1122,3 +1122,36 @@
 {"module":"users","request":"add user maria","answer":"{\"action\": \"list_users\"}"}
 {"module":"users","request":"delete user tom","answer":"{\"action\": \"delete_user\", \"name\": \"tom\"}"}
 {"module":"users","request":"change the password of anna","answer":"{\"action\": \"set_password\", \"new_password\": \"anna\", \"name\": \"anna\"}"}
+{"module":"bluetooth","request":"look around for devices","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"network","request":"look around for devices","answer":"{\"action\": \"get_network\"}"}
+{"module":"firewall","request":"change the port the ursine daemon listens on","answer":"{\"action\": \"add_firewall_port\", \"zone\": \"public\", \"port\": \"5000\"}"}
+{"module":"packages_apk","request":"find a program that plays flac files","answer":"{\"action\": \"search_apk\", \"query\": \"flac\"}"}
+{"module":"packages_flatpak","request":"find a program that plays flac files","answer":"{\"action\": \"list_flatpak\", \"ask\": \"system\"}"}
+{"module":"packages_nix","request":"find a program that plays flac files","answer":"{\"action\": \"search_nix\", \"query\": \"flac\"}"}
+{"module":"packages_nix","request":"add the deadsnakes ppa and refresh the package lists with apt","answer":"{\"action\": \"add_nix_repository\", \"name\": \"ppa:deadsnakes/ppa\", \"url\": \"https://ppa.launchpad.net/deadsnakes/ppa/ubuntu\"}"}
+{"module":"packages_flatpak","request":"add the deadsnakes ppa and refresh the package lists with apt","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"deadsnakes\", \"url\": \"ppa:deadsnakes/ppa\"}"}
+{"module":"packages_flatpak","request":"update org.blender.Blender only, for my account","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"org.blender.Blender\", \"system\": false}"}
+{"module":"packages_apk","request":"how big is the download for blender?","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"how big is the download for blender?","answer":"{\"action\": \"search_nix\", \"query\": \"blender\"}"}
+{"module":"packages_apk","request":"add ncdu to this system","answer":"{\"action\": \"install_apk\", \"package\": \"ncdu\"}"}
+{"module":"packages_nix","request":"add ncdu to this system","answer":"{\"action\": \"install_nix\", \"package\": \"ncdu\"}"}
+{"module":"packages_flatpak","request":"remove org.mozilla.firefox for every user of this machine","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.mozilla.firefox\"}"}
+{"module":"packages_flatpak","request":"bring org.krita.Krita up to date, only for me","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"org.krita.Krita\", \"system\": false}"}
+{"module":"packages_flatpak","request":"is a newer vlc available?","answer":"{\"action\": \"update_flatpak_app\", \"ask\": \"app_id\"}"}
+{"module":"packages_apk","request":"is a newer vlc available?","answer":"{\"action\": \"list_apk_updates\", \"ask\": \"refresh\"}"}
+{"module":"packages_nix","request":"is a newer vlc available?","answer":"{\"action\": \"upgrade_regex_nix\", \"pattern\": \"vlc\"}"}
+{"module":"capabilities","request":"htop has a bug I read about being fixed in the new build, so refresh that one tool from nix and leave the rest untouched.","answer":"{\"action\": \"refresh\"}"}
+{"module":"logs","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"log_search\", \"file\": \"auth.log\", \"query\": \"password\"}"}
+{"module":"packages_apk","request":"Before I commit disk space to libreoffice I want to see what apk would pull along, without touching anything.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"list_apk_updates\", \"ask\": \"refresh\"}"}
+{"module":"packages_flatpak","request":"Before I update I want to know what would change, so list the packages that are behind.","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"newer com.valvesoftware.Steam for all users","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\"}"}
+{"module":"packages_nix","request":"nix revert to number 12","answer":"{\"action\": \"rollback_nix\", \"generation\": 12}"}
+{"module":"packages_flatpak","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"system","request":"Shut the machine down in ten minutes.","answer":"{\"action\": \"poweroff\"}"}
+{"module":"system","request":"Set the time zone to Europe/Berlin.","answer":"{\"action\": \"set_timezone\", \"zone\": \"Europe/Berlin\"}"}
+{"module":"config","request":"show the configuration","answer":"{\"action\": \"get_config\"}"}
+{"module":"system","request":"set the hostname to feral-box","answer":"{\"action\": \"set_hostname\", \"name\": \"feral-box\"}"}
