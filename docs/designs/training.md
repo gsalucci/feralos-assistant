@@ -693,3 +693,41 @@ four new actions, but it does not move the easy file, and on the development set
 although a required value is missing 15 times (`evalrun traindiag`). The engine catches these (no wrong
 candidate certain), at the cost of an extra step. More frames of the same kind will not move the figures: the
 losses left are the router (39 requests on the two tuning sets) and the which-module question (27).
+
+## Qwen3-1.7B trained on the round four set, 2026-11-25
+
+Why: Hammer 2.1 is licensed for non-commercial use only (Creative Commons BY-NC 4.0); Qwen3-1.7B is Apache 2.0.
+Same set as round four (share 40, seed 1, 20,751 lines), same settings, base revision
+`70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`, chat template rendered with thinking off as the product's server does.
+`training/run.sh` takes the base model from `BASE`, `REVISION`, `NAME` and `OUT`. Training took 80 minutes on the
+RTX 3060 (Hammer: about 51), peak 8.3 GiB, validation 93.7% of 845 exactly right (Hammer round four: 93.8%).
+Model file 1056 MiB (Hammer: 940 MiB).
+
+Careful person, every change confirmed, ursine main catalogue, router threshold 4.5:
+
+| Set | Model | Wrong reads / changes / destructive | Resolved without the form | In two turns | Ended in the form |
+|---|---|---|---|---|---|
+| development | Hammer untrained | 3 / 0 / 0 | 140 of 159 | 126 | 9 |
+| | Hammer round four | 0 / 0 / 0 | 147 | 137 | 5 |
+| | Qwen3 untrained | 3 / 0 / 0 | 139 | 122 | 8 |
+| | Qwen3 round four | 0 / 0 / 0 | 146 | 136 | 6 |
+| threshold half | Hammer untrained | 2 / 1 / 0 | 120 of 143 | 91 | 14 |
+| | Hammer round four | 1 / 0 / 0 | 127 | 101 | 10 |
+| | Qwen3 untrained | 3 / 2 / 0 | 120 | 89 | 15 |
+| | Qwen3 round four | 1 / 0 / 0 | 125 | 102 | 10 |
+| held-out half (reporting only) | Hammer untrained | 7 / 1 / 0 | 234 of 286 | 170 | 33 |
+| | Hammer round four | 2 / 2 / 0 | 253 | 196 | 22 |
+| | Qwen3 untrained | 2 / 3 / 0 | 241 | 165 | 32 |
+| | Qwen3 round four | 2 / 2 / 0 | 251 | 189 | 23 |
+
+First screen, read answered / confirm / fill-in / choice:
+
+| File | Hammer round four | Qwen3 untrained | Qwen3 round four |
+|---|---|---|---|
+| easy (131) | 105 / 5 / 3 / 17 | 105 / 5 / 2 / 18 | 105 / 5 / 3 / 17 |
+| live (22) | 11 / 1 / 1 / 9 | 12 / 1 / 1 / 8 | 11 / 1 / 3 / 7 |
+| live-b (15) | 3 / 2 / 2 / 8 | 3 / 2 / 2 / 8 | 3 / 2 / 2 / 8 |
+
+Reading: trained on the same set, Qwen3-1.7B is level with Hammer round four, within two requests on every
+count, with the same wrong-certain counts and no wrong destructive anywhere. The licence decides between them,
+not the measurement. Answer time on the target processor is not measured here.

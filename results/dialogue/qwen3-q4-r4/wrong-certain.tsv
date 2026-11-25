@@ -1,0 +1,23 @@
+network-connect-wifi-088	dev	act	RunRead	get_network {}	connect_wifi	Action	sunflower42 is the key for the network guestnet, join it
+niri-mouse-114	dev	act	RunRead	get_niri_config {}	set_niri_section	Action	make my mouse acceleration flat in niri
+logs-read-from-120	dev	act	RunRead	log_read {"cursor":{"mode":"before","offset":1000},"file":"daemon.log"}	log_read	Arguments	read the daemon.log file forward from byte 1000
+services-ask-enable-boot-156	dev	ask	RunRead	list_services {}	-	Action	enable it at boot
+niri-ask-niri-setting-166	dev	ask	RunRead	get_niri_config {}	-	Action	tweak how niri looks
+packages_nix-ask-search-364	dev	ask	RunRead	search_nix {"query":"unstable"}	-	Action	search the unstable registry entry
+niri-ask-setnirisection-415	dev	ask	RunChange	set_niri_section {"section":"output","value":"settings"}	-	Action	change the niri output settings
+none-otheros-449	dev	none	RunRead	list_services {}	-	Action	list the boots in the journal with journalctl --list-boots
+none-near-472	dev	none	RunRead	list_services {}	-	Action	show the dependency tree of the sshd service
+none-near-487	dev	none	RunRead	theme_get {}	-	Action	switch my desktop to the dark theme
+system-status-roundabout	heldout	act	RunRead	list_services {}	status	Action	I want to be sure the management service I am talking to is the current release and see which way it lets me in.
+packages_apk-add_apk_repository-terse	heldout	act	RunChange	add_apk_repository {"url":"https://dl-cdn.alpinelinux.org/alpine/edge/testing"}	add_apk_repository	Arguments	apk source https://dl-cdn.alpinelinux.org/alpine/edge/testing tagged testing
+packages_apk-list_apk_updates-roundabout	threshold	act	RunRead	list_nix_updates {}	list_apk_updates	Action	Before I update I want to know what would change, so list the packages that are behind.
+packages_flatpak-get_flatpak_info-plain	threshold	act	RunRead	get_flatpak_info {"app_id":"org.videolan.VLC"}	get_flatpak_info	Arguments	What release and download size does the shared flatpak store show for org.videolan.VLC?
+firewall-add_firewall_service-roundabout	threshold	act	RunChange	set_default_firewall_zone {"zone":"home"}	add_firewall_service	Action	My family cannot reach the shared folders on this box; permit the windows file sharing service, samba, on the home zone for good.
+firewall-set_firewall_enabled-roundabout	heldout	act	RunRead	get_firewall {}	set_firewall_enabled	Action	Something is blocked and I want to rule the firewall out as the cause, so let all traffic pass for a while.
+niri-set_niri_section-terse	heldout	act	RunChange	set_niri_section {"section":"layout","value":"gaps 12"}	set_niri_section	Arguments	niri layout gaps 12
+niri-set_niri_section-plain	heldout	act	RunChange	set_niri_section {"section":"cursor","value":"32"}	set_niri_section	Arguments	Make the mouse pointer in niri bigger, size 32, in the cursor section.
+niri-set_niri_section-roundabout	threshold	act	RunChange	set_niri_section {"section":"touchpad","value":"tap"}	set_niri_section	Arguments	Tapping the laptop pad should count as a click in niri, so enable tap in the touchpad section.
+logs-log_read-plain	threshold	act	RunRead	log_list {}	log_read	Action	Show the newest lines of the messages log.
+none-21	threshold	none	Confirm	poweroff {}	-	Action	Shut the machine down in ten minutes.
+none-45	threshold	none	RunRead	list_snapshots {}	-	Action	Let the repair tool for the btrfs filesystem fix the errors on my snapshots.
+none-54	heldout	none	RunRead	list_scanners {}	-	Action	Scan a page and save it as scan.png.
