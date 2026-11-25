@@ -6,7 +6,8 @@
 # and a word that moved another module's requests was taken out again (docs/designs/routed-strategy.md).
 # 2026-11-24, later (docs/designs/routed-strategy.md, "Everyday wordings"): words a tester typed on a real machine and their
 # siblings. A word written twice counts more: only for the few words that are the everyday name of what a
-# module with a long text does (`ip`, `internet`, `online` and `wireless` for the network).
+# module with a long text does (`ip`, `internet`, `online` and `wireless` for the network). Weight is not a name:
+# the words that are the everyday name of a module, as `configuration` is of `config`, are on `~name module:` lines below.
 system: info information version status task tasks progress finished ursine hostname reboot poweroff shutdown shutdown timezone timezone rename restart power power shut shut shut computer computer computer machine machine machine
 config: settings preferences option configuration configuration setup
 packages_nix: program software application install uninstall remove upgrade package nixpkgs update updates outdated newer installed inventory delete erase purge add get rid
@@ -79,6 +80,10 @@ packages_nix +change: generation generations closure closures profile
 niri +configuration: niri window windows workspace monitor compositor keyboard layout
 users +delete: user users account accounts login group groups
 users +remove: user users account accounts login group groups
+# The everyday name of a module, for the easy rule (a request that is the name of a read, or short and naming its
+# module): the module's own name and these words. A word the module only counts double is no name.
+~name config: configuration
+~name network: internet ip online wireless
 # Words that ask to see something and name nothing: the easy case of the router reads a request without
 # them (`list users` is `users`). `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
 ~asking: list get see display view tell give which

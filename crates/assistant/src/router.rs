@@ -497,17 +497,28 @@ pub fn rank(
     request: &str,
     text: Text,
 ) -> Vec<(String, f64)> {
+    plain_wins(tools, descs, request, text)
+        .unwrap_or_else(|| rank_words(tools, descs, request, true, text))
+}
+
+/// The ranking of the request without the device words, when the request names a block device and
+/// another module than disks scores at least [`DEVICE_YIELDS`] on it; `None` when the device words
+/// count.
+fn plain_wins(
+    tools: &ToolList,
+    descs: &[(String, String)],
+    request: &str,
+    text: Text,
+) -> Option<Vec<(String, f64)>> {
     let plain = query_by(request, false, &|_, _, _| false);
-    if plain != query(request) {
-        let first = rank_words(tools, descs, request, false, text);
-        if first
-            .first()
-            .is_some_and(|(m, s)| m != "disks" && *s >= DEVICE_YIELDS)
-        {
-            return first;
-        }
+    if plain == query(request) {
+        return None;
     }
-    rank_words(tools, descs, request, true, text)
+    let first = rank_words(tools, descs, request, false, text);
+    let wins = first
+        .first()
+        .is_some_and(|(m, s)| m != "disks" && *s >= DEVICE_YIELDS);
+    wins.then_some(first)
 }
 
 /// The score from which another module than disks keeps a request that names a block device.
@@ -1010,10 +1021,17 @@ fn asking() -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The words of a request that say what it is about: its scored words less the asking words.
-fn content(request: &str) -> Vec<String> {
+/// The words of a request that say what it is about: its scored words less the asking words. A
+/// block device path stands for its two nouns only when the router counts them too ([`rank`]): a
+/// short request about the logs or the snapshots of a device is about those, not about the disks.
+fn content(tools: &ToolList, request: &str) -> Vec<String> {
+    let descs = descriptions(STEP1, tools);
+    content_of(request, plain_wins(tools, &descs, request, Text::Full).is_none())
+}
+
+fn content_of(request: &str, devices: bool) -> Vec<String> {
     let asking = asking();
-    let mut words = query(request);
+    let mut words = query_by(request, devices, &|_, _, _| false);
     words.retain(|w| !asking.contains(w));
     words
 }
@@ -1026,7 +1044,7 @@ fn content(request: &str) -> Vec<String> {
 /// when no such read or more than one fits.
 pub fn named_read<'a>(tools: &'a ToolList, request: &str) -> Option<&'a toolgen::Tool> {
     let asking = asking();
-    let words = content(request);
+    let words = content(tools, request);
     if words.is_empty() {
         return None;
     }
@@ -1075,7 +1093,7 @@ pub fn status_question<'a>(tools: &'a ToolList, request: &str) -> Option<&'a too
     if !["is", "are", "does", "do", "which", "what"].contains(&first.as_str()) {
         return None;
     }
-    let words = content(request);
+    let words = content(tools, request);
     let state = state_words();
     let mut fits = tools.iter().filter(|t| {
         let reads = |m: &&toolgen::Tool| {
@@ -1101,22 +1119,20 @@ pub fn status_question<'a>(tools: &'a ToolList, request: &str) -> Option<&'a too
 /// The most content words a request may have to be routed by the name of its module.
 const NAMED_MODULE_WORDS: usize = 3;
 
-/// The words of a module that are its everyday name: its own name, and the words its line of the
-/// synonyms file writes twice (`configuration` is the name of `config`, as `users` is of `users`).
+/// The words of a module that are its everyday name: its own name, and the words its `~name
+/// module: word word` line of the synonyms file gives (`configuration` is the name of `config`, as
+/// `users` is of `users`). A word written twice on the module's line only weighs more in the score:
+/// `computer` and `shutdown` count double for the system module and are no names of it.
 fn name_words(module: &str) -> Vec<String> {
     let mut out = terms(module);
-    let line = SYNONYMS
-        .lines()
-        .find_map(|l| l.strip_prefix(module).and_then(|r| r.strip_prefix(": ")));
-    if let Some(line) = line {
-        let written: Vec<&str> = line.split_whitespace().collect();
-        for raw in &written {
-            let twice = written.iter().filter(|x| x == &raw).count() >= 2;
-            for w in terms(raw) {
-                if twice && !out.contains(&w) {
-                    out.push(w);
-                }
-            }
+    let line = SYNONYMS.lines().find_map(|l| {
+        l.strip_prefix("~name ")
+            .and_then(|r| r.strip_prefix(module))
+            .and_then(|r| r.strip_prefix(": "))
+    });
+    for w in line.map(terms).unwrap_or_default() {
+        if !out.contains(&w) {
+            out.push(w);
         }
     }
     out
@@ -1126,7 +1142,7 @@ fn name_words(module: &str) -> Vec<String> {
 /// the name of exactly one module (`users`, `nix` of `packages_nix`; `packages` names three
 /// modules and so none). `None` when no module or more than one is named.
 fn named_module(tools: &ToolList, request: &str) -> Option<String> {
-    let words = content(request);
+    let words = content(tools, request);
     if words.is_empty() || words.len() > NAMED_MODULE_WORDS {
         return None;
     }
@@ -1178,7 +1194,7 @@ pub fn named_by_list(
     module: &str,
     request: &str,
 ) -> bool {
-    let n = content(request).len();
+    let n = content_of(request, true).len();
     if n == 0 || n > NAMED_MODULE_WORDS {
         return false;
     }
@@ -2042,6 +2058,40 @@ mod tests {
         for request in ["book an alpine hut for the weekend"] {
             assert!(score(request, "packages_apk") < super::OUT_OF_SCOPE_FLOOR);
             assert!(matches!(route(request), Route::Decline(_)), "{request}");
+        }
+    }
+
+    /// The words a module only counts double on its synonym line are no names of it (`computer` of
+    /// the system module), and `show the snapshots of /dev/sda` still names the snapshots.
+    #[test]
+    fn a_word_counted_double_is_no_name_and_a_device_does_not_name_two_modules() {
+        let tools = crate::catalog::builtin_tools();
+        for w in ["computer", "machine", "shutdown", "power", "shut", "timezone"] {
+            assert!(!super::name_words("system").contains(&super::terms(w)[0]), "{w}");
+        }
+        for w in ["ip", "internet", "online", "wireless"] {
+            assert!(super::name_words("network").contains(&super::terms(w)[0]), "{w}");
+        }
+        assert!(super::name_words("config").contains(&super::terms("configuration")[0]));
+        for request in ["is the computer shutting down", "is the machine powered on"] {
+            assert!(super::status_question(&tools, request).is_none(), "{request}");
+        }
+        // a short request about a module that also says a device or this computer stays easy
+        for (request, module) in [
+            ("show the snapshots of /dev/sda", "snapshots"),
+            ("logs for /dev/sdb1", "logs"),
+            ("which users are on this computer", "users"),
+            ("users on this computer", "users"),
+        ] {
+            assert_eq!(
+                super::named_module(&tools, request).as_deref(),
+                Some(module),
+                "{request}"
+            );
+        }
+        // the device still names the disks when it is the subject
+        for request in ["/dev/sda", "unmount /dev/sdb1"] {
+            assert_eq!(super::named_module(&tools, request).as_deref(), Some("disks"), "{request}");
         }
     }
 

@@ -740,7 +740,7 @@ pub fn dropped_listed(
     line: &str,
     lists: &dyn SystemLists,
 ) -> bool {
-    let words = crate::router::tokens(line);
+    let words = crate::router::request_words(line);
     let keys = action.args.iter().filter(|a| sent.contains_key(&a.name));
     keys.filter_map(|a| a.list.as_ref()).any(|key| {
         lists.entries(key).unwrap_or_default().iter().any(|e| {

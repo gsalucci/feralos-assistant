@@ -645,3 +645,15 @@ fn a_listed_name_the_answer_drops_keeps_the_change_a_choice() {
     );
     assert_eq!(r.tag, Tag::Confirm, "control: {}", r.text);
 }
+
+/// A word the system module only counts double (`computer`, `shutdown`, `power`) is no name of it:
+/// a yes or no question about power is no question for the version read `status`. The embedding
+/// reading stays, so the request is a choice between the power actions and the daemon.
+#[test]
+fn a_question_about_power_is_no_state_question_for_the_status_read() {
+    let ranking = ["poweroff", "reboot"];
+    for request in ["is the computer shutting down", "is the machine powered on"] {
+        let r = first(request, json!({"action": "status"}), &ranking);
+        assert_ne!(r.tag, Tag::RunRead, "{request}: {}", r.text);
+    }
+}
