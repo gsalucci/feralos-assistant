@@ -1033,6 +1033,28 @@ is named `hidden`, so the parser reads `[name]` in a slot's place as "no value";
 "Rendering is code" includes options with unfilled slots. A pick of such an option goes to "Fill in" for each
 unfilled slot (see "Picking is not confirming").
 
+6. **Every word of the request is accounted for (2026-11-25, `docs/designs/dialogue-result.md`, "One accounting rule").** A
+   candidate that does not understand the whole request is not certain, whatever routed it: the embedding reading, a
+   code reading or a listed value, and whether or not the action is destructive. There is no weaker form.
+   - **A change** is certain only when every content word of the request is accounted for by the action (its sentence,
+     its verb family, the lead, noun and cues of an argument it carries or asks, the label of the carried choice), by
+     its module's name (the description and label of the module account only for a change that is not destructive and
+     carries a value; never for a destructive action), by a value it carries, by a unit that the argument carrying the
+     number is named by (`end_mib`: `mib`, `mebibytes`; not `mb`), by a closed function word (an article, a pronoun
+     that names no object, `please`), by the courtesy opening `can you`, `could you`, `would you` or `will you` after
+     an optional `please` (not `should`, `may`, `might`, `shall`), by a preposition that attaches a word accounted for, or
+     by a particle of a phrasal verb of the action. A question mark is accepted only after the courtesy opening.
+     `something` and `anything` never account for a destructive action. Every action that changes something has a verb
+     family (a data rule); a word of no action's family, no module, no value and no function list is a meaning the
+     candidate does not carry (a time, a condition, a question, a refusal, an undo, a second object, another verb).
+   - **A read** is certain only for a plain look: no clause of the request opens with a verb form of a change of the
+     read's module that the read does not use itself (also after a colon, or after `be` behind an obligation), and no
+     word of the request is one that nothing in the system knows (no template, module line, label, function word or
+     word of the read itself).
+   Words that name the same thing in the language file (`object_words`: `wifi`, `machine`, `drive`) and the neutral
+   words of a question (`filler_words`) are the only way a word is added; a word that is an object or an operation
+   is never added to make a request pass. The cost in direct answers is measured in the dialogue result document.
+
 ## Rendering is code, not the model
 
 The data file holds one sentence template for each of the 143 actions, with a slot for every argument, for example

@@ -2085,3 +2085,97 @@ had only the test of the destructive case; their tests are added in `one_rule.rs
 | a possessive (what's) is its owner in a read | `a_plain_look_runs_the_read` |
 | the other words for what a read shows count for the order test | `a_plain_look_runs_the_read` |
 | the words of the modules are known to a read | `a_plain_look_runs_the_read` |
+
+### Part E: the cost, and every request that lost its direct answer
+
+The words of every request below come from a trace of `unaccounted` (a temporary print, removed before the
+commit), not from a guess. A word was added to a family, to `object_words` or to the neutral words only when it
+names what the action works on or says nothing (`wifi`, `machine`, `drive`, `radio`, `manual`, `profile`, `queue`,
+`valid`, `use`, `see`); the rest stays a choice. Nothing was added for a request that the rule was right to stop
+(`mount my google drive`, `tell ursine to check for updates by itself`, `make a new admin account for Giulia
+Bianchi`, where the answer dropped the full name).
+
+**Direct answers lost against `6a4d5b2` with `hammer-ft4`** (the first column after the set is what the first screen
+showed before):
+
+| Set | Showed | Action | Request | Unaccounted word |
+|---|---|---|---|---|
+| dev | FillIn | forget_network | drop the connection on wlan1 | no unknown word: the pair rule, the model's own answer or the redaction of a secret decides |
+| dev | FillIn | create_user | create the administrator ines with the full name Ines Moretti | administrator |
+| dev | FillIn | job_output | has my upgrade job finished yet? | finished |
+| dev | FillIn | set_scanner_device | add a manual scanner device called hallscan using eSCL | device |
+| dev | FillIn | mount_disk | mount the usb drive | usb |
+| dev | FillIn | connect_wifi | get me online on the wifi, passphrase sunflower42 | no unknown word: the pair rule, the model's own answer or the redaction of a secret decides |
+| dev | FillIn | mount_disk | mount my google drive | google |
+| dev | Confirm | init | generate a fresh ursine config for this machine | fresh |
+| dev | RunRead | diff_closures_nix | show the closure difference between the last two nix generations | two |
+| dev | RunRead | theme_detect | which shell is the theme source here | shell |
+| dev | FillIn | job_output | how far along is the update job, show its log | far |
+| dev | FillIn | set_update_auto | tell ursine to check for updates by itself | tell, by, itself |
+| dev | FillIn | set_default_printer | make duplex the default on my printer | duplex |
+| dev | FillIn | service_action | do something about the clamd service, it is acting up | about, is, acting, up |
+| dev | FillIn | bluetooth_action | stop trusting the tv remote over bluetooth | tv, remote, over |
+| dev | FillIn | create_user | make a new admin account for Giulia Bianchi | new, account, giulia, bianchi |
+| dev | FillIn | set_niri_section | change my niri animation settings | animation, settings |
+| dev | FillIn | set_niri_section | change the niri output settings | output, settings |
+| dev | FillIn | log_search | search a log for the word timeout and give me 20 hits | word, hits |
+| dev | FillIn | apparmor_autodep | add dependencies to a profile with autodep | dependencies, with, autodep |
+| dev | FillIn | apparmor_easyprof_list | list the aa-easyprof things | aa-easyprof, things |
+| dev | Confirm | connect_network | plug the ethernet device eth3 back in | plug, ethernet, back, in |
+| threshold | RunRead | list_installed_nix | I have forgotten which tools I pulled in with nix over the months; give me the inventory. | forgotten, tools, pulled, months |
+| threshold | RunRead | list_nix_updates | Check whether any of my nix programs have newer builds waiting. | builds, waiting |
+| threshold | RunRead | generations_nix | I broke something after a nix change and want to see the list of past profile states I could go back | broke, past |
+| threshold | RunRead | get_flatpak_info | What release and download size does the shared flatpak store show for org.videolan.VLC? | no unknown word: the pair rule, the model's own answer or the redaction of a secret decides |
+| threshold | RunRead | list_printers | I am about to print a contract and need to know what the machine sees and which one it will pick. | contract, sees, pick |
+| threshold | FillIn | add_printer | Set up the printer office-laser at ipp://192.168.1.50/ipp/print, described as Office laser and locat | set, up |
+| threshold | Confirm | set_default_printer | Make HP_LaserJet the printer that is chosen automatically. | is, automatically |
+| threshold | Confirm | set_default_firewall_zone | Make home the zone that new connections fall into. | new, connections, fall, into |
+| threshold | FillIn | create_firewall_service | Define a custom firewall service called minecraft that uses 25565/tcp. | custom, uses |
+| threshold | FillIn | connect_wifi | join wifi CafeGuest password latte2026 | no unknown word: the pair rule, the model's own answer or the redaction of a secret decides |
+| threshold | RunRead | theme_detect | which theme source wins | wins |
+| threshold | RunRead | booster_config_get | I want to know how my early boot image is built before I touch it. | early, built, before, touch |
+| threshold | Confirm | apparmor_reload_all | Refresh all the confinement rules from /etc/apparmor.d. | all, confinement, rules |
+| threshold | RunRead | apparmor_unconfined | I want to find the processes that nothing is restricting yet. | restricting |
+| easy | RunRead | theme_detect | which shell does the theme come from | shell |
+| live | RunRead | list_disks | how much space is left on my disk | space |
+| live | FillIn | set_niri_section | whats my keyboard layout in niri | no unknown word: the pair rule, the model's own answer or the redaction of a secret decides |
+| live | RunRead | list_scanners | any scanners conected? | conected |
+
+**Direct answers gained** (a request that was a choice and is now a question for its value, because a verb family
+says the verb):
+
+| Set | Shows now | Action | Request |
+|---|---|---|---|
+| dev | FillIn | service_action | enable it at boot |
+| dev | FillIn | add_nix_repository | register github:NixOS/nixpkgs/release-25.05 as a nix repository |
+| dev | FillIn | connect_wifi | join the wifi network labnet |
+| dev | FillIn | apparmor_profile_set | save my edited apparmor profile |
+
+The other two answer files lose the same requests and a few of their own, with the same kind of words (`plugged`,
+`document`, `journalctl`, `openrc`, `python`), and gain the same ones.
+
+**Cumulative result, careful person, threshold 4.5, every change confirmed** (`6a4d5b2` to this branch):
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 148/159 to 149/159 | 132 to 133 | 4 to 3 | 47 / 29 / 50 / 222 to 45 / 27 / 36 / 240 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 102 to 101 | 9 to 9 | 28 / 11 / 4 / 116 to 20 / 8 / 1 / 130 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 109 / 14 / 3 / 5 to 108 / 14 / 3 / 6 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 18/21 to 19/21 | 18 to 19 | 2 to 1 | 11 / 1 / 2 / 8 to 9 / 1 / 1 / 11 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 8/15 to 8/15 | 8 to 8 | 2 to 2 | 3 / 2 / 3 / 7 to 3 / 2 / 3 / 7 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 141/159 to 143/159 | 121 to 123 | 8 to 8 | 48 / 25 / 46 / 229 to 43 / 23 / 37 / 245 | 2/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 119/143 to 120/143 | 92 to 92 | 15 to 16 | 26 / 10 / 5 / 118 to 18 / 7 / 3 / 131 | 2/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 102 / 13 / 3 / 13 to 101 / 13 / 3 / 14 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 18/21 to 18/21 | 17 to 17 | 2 to 2 | 9 / 1 / 2 / 10 to 7 / 1 / 2 / 12 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 8/15 to 8/15 | 6 to 6 | 2 to 2 | 3 / 2 / 3 / 7 to 3 / 2 / 3 / 7 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 147/159 to 148/159 | 131 to 132 | 5 to 4 | 46 / 29 / 46 / 227 to 44 / 27 / 35 / 242 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 102 to 101 | 10 to 11 | 27 / 11 / 5 / 116 to 20 / 8 / 1 / 130 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 109 / 14 / 2 / 6 to 108 / 14 / 3 / 6 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 17/21 to 18/21 | 17 to 18 | 3 to 2 | 11 / 1 / 3 / 7 to 9 / 1 / 2 / 10 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 8/15 to 8/15 | 8 to 8 | 2 to 2 | 3 / 2 / 3 / 7 to 3 / 2 / 3 / 7 | 0/0/0 to 0/0/0 |
+
+No count of a wrong candidate shown as certain rose on any set with any answer file; the untrained model
+`hammer-q4-r4` lost its two wrong certain reads on the development set and on the threshold half. The direct
+answers for changes (confirm and fill in) of `hammer-ft4` fell from 79 to 63 on the development set, from 15 to 9 on
+the threshold half and stayed 17 on the easy file. The requests resolved without the guided form did not fall (149
+of 159 and 130 of 143), because the person picks from a choice in two turns.
