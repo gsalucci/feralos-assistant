@@ -53,17 +53,17 @@ disks -drive: google drive, cloud drive, network drive
 bluetooth +turn: bluetooth wireless radio adapter
 network +turn: wifi wi-fi wireless network networking internet airplane flight radio hotspot
 firewall +turn: firewall firewalld
-apparmor +check: apparmor profile profiles policy syntax
+apparmor +check: apparmor policy syntax profilepath
 config +check: automatic automatically auto ursine daemon setting settings
 config +switch: module modules ursine daemon
-apparmor +switch: apparmor profile profiles mode enforce complain
+apparmor +switch: apparmor mode enforce complain profilepath
 apparmor -back: back up
 packages_nix -back: back up
 # the clock or the time that is up to date is no package that is up to date
 packages_apk -update: time, clock
 packages_flatpak -update: time, clock
 packages_nix -update: time, clock
-apparmor +any: apparmor profile profiles
+apparmor +any: apparmor profilepath
 booster +build: initrd initramfs boot image kernel ramdisk
 booster +fix: initrd initramfs boot image kernel
 booster +apk: initrd initramfs boot image kernel
@@ -79,10 +79,13 @@ users =password: root change reset set update new
 # the word is the thing of an owner the system does not list as a person (`the router's admin password`)
 users ^admin: owner
 users ^administrator: owner
-packages_nix =profile: nix nixpkgs generation generations rollback
-# A profile of a person, a browser or the power settings is no confinement profile and no saved connection (the word counts there only in its own sense)
-apparmor -profile: profile picture, profile photo, profile image, profile avatar, profile pic, profile setting, profile settings, profile page, profile info, profile information, user profile, power profile, browser profile, firefox profile, chrome profile, chromium profile, account profile, social profile, colour profile, color profile, display profile, sound profile, audio profile, battery profile, performance profile
-network -profile: profile picture, profile photo, profile image, profile avatar, profile pic, profile setting, profile settings, profile page, profile info, profile information, user profile, power profile, browser profile, firefox profile, chrome profile, chromium profile, account profile, social profile, colour profile, color profile, display profile, sound profile, audio profile, battery profile, performance profile
+# `profile` counts for a module only next to a word of that module: for AppArmor next to an AppArmor word or a
+# profile name of a path's shape (`usr.bin.foo`, `/usr/bin/foo`, the `~shape apparmor-profile` line below adds
+# `profilepath`, a word no module has), for Nix next to a Nix word, for the network next to a network word. A
+# profile of a person, a browser, a screen or the power settings is then none of theirs.
+apparmor +profile: apparmor confinement confine confined unconfined enforce enforcing enforced complain complaining audit denied deny sandbox security policy kernel easyprof aa template templates abstraction abstractions profilepath
+packages_nix +profile: nix nixpkgs generation generations rollback closure closures
+network +profile: wifi wi-fi wireless network ethernet connection ssid hotspot vpn interface
 packages_nix +change: generation generations closure closures profile
 niri +configuration: niri window windows workspace monitor compositor keyboard layout
 users +delete: user users account accounts login group groups
@@ -104,3 +107,4 @@ users +remove: user users account accounts login group groups
 ~shape snapshot-name: snapshot
 ~shape log-file: log
 ~shape device-address: bluetooth
+~shape apparmor-profile: profilepath

@@ -50,6 +50,15 @@ fn a_profile_that_is_no_module_profile_runs_no_read_whatever_the_model_answers()
         "change the profile picture",
         "change my firefox profile",
         "show me the profile photo",
+        // third review: a list of compounds missed every profile it did not name
+        "set the power plan profile to balanced",
+        "set the fan profile to quiet",
+        "set the icc profile for my screen",
+        "set the camera profile",
+        "set the cpu profile to powersave",
+        "check alice's profile",
+        "check my edge profile",
+        "status of my edge profile",
     ] {
         for (module, answer) in [
             ("apparmor", serde_json::json!({"action": "apparmor_status"})),
@@ -67,10 +76,15 @@ fn a_profile_that_is_no_module_profile_runs_no_read_whatever_the_model_answers()
     }
 }
 
-/// The AppArmor profile itself is still read.
+/// The AppArmor profile itself is still read: named with an AppArmor word, or by the shape of its
+/// name (the path of its program).
 #[test]
 fn an_apparmor_profile_is_still_an_apparmor_profile() {
-    for request in ["which apparmor profiles are enforcing", "show the apparmor profiles"] {
+    for request in [
+        "which apparmor profiles are enforcing",
+        "show the apparmor profiles",
+        "show the profile usr.bin.foo",
+    ] {
         let p = format!(
             "{}\n",
             serde_json::json!({"module": "apparmor", "request": request,
@@ -79,4 +93,13 @@ fn an_apparmor_profile_is_still_an_apparmor_profile() {
         let t = ask(BIN, &p, "{}", &format!("{request}\n")).remove(0);
         assert_eq!(t.state, "RunRead", "{request}: {}", t.text);
     }
+    // a path the status read does not carry makes it a choice, but of the AppArmor actions
+    let request = "show the profile of /usr/bin/foo";
+    let p = format!(
+        "{}\n",
+        serde_json::json!({"module": "apparmor", "request": request,
+            "answer": {"action": "apparmor_status"}})
+    );
+    let t = ask(BIN, &p, "{}", &format!("{request}\n")).remove(0);
+    assert!(t.text.contains("AppArmor"), "{request}: {}", t.text);
 }

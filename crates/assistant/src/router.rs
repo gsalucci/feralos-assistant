@@ -497,6 +497,16 @@ fn has_shape(shape: &str, word: &str) -> bool {
         "log-file" => {
             (lower.len() > 4 && lower.ends_with(".log")) || lower.starts_with("var/log/")
         }
+        // the name of an AppArmor profile is the path of its program, by dots or by slashes:
+        // `usr.bin.foo`, `/usr/bin/foo`, `bin.ping`
+        "apparmor-profile" => {
+            let parts: Vec<&str> = lower.split(['.', '/']).collect();
+            parts.len() >= 2
+                && ["usr", "bin", "sbin", "opt", "etc", "snap"].contains(&parts[0])
+                && parts
+                    .iter()
+                    .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_+".contains(c)))
+        }
         _ => false,
     }
 }
@@ -2078,6 +2088,24 @@ mod tests {
             assert!(!matches!(route(r), Route::AskModule(_)), "{r}");
         }
         assert!(score("is my system up to date", "packages_nix") > 0.0);
+    }
+
+    /// `profile` counts for AppArmor next to an AppArmor word or a profile name of a path's shape,
+    /// and for none of its modules next to anything else (a fan, a camera, a person).
+    #[test]
+    fn a_profile_counts_for_its_module_only_beside_a_word_or_a_name_of_that_module() {
+        for r in ["tidy the profile named usr.bin.foo", "tidy the profile of /usr/bin/foo"] {
+            assert!(score(r, "apparmor") > 0.0, "{r}");
+        }
+        assert!(super::has_shape("apparmor-profile", "usr.bin.foo"));
+        assert!(super::has_shape("apparmor-profile", "usr/bin/foo"));
+        assert!(!super::has_shape("apparmor-profile", "dev/sda"));
+        // the word adds nothing to the three modules
+        for r in ["set the fan profile to quiet", "check alice's profile", "set the camera profile"] {
+            for m in ["apparmor", "packages_nix", "network"] {
+                assert_eq!(score(r, m), score(&r.replace(" profile", ""), m), "{r}: {m}");
+            }
+        }
     }
 
     /// A D-Bus name and an AppArmor profile name have the shape of an application identifier. The
