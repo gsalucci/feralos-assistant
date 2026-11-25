@@ -39,14 +39,14 @@ fn direct(v: &serde_json::Value) -> i64 {
         .sum()
 }
 
-/// Trained model (126 since a state question names the status read): 94 of the 131 easy requests opened with their answer before the rules of
+/// Trained model (125 since all must account for every word (upgrade all apk packages is a choice again), 126 since a state question names the status read): 94 of the 131 easy requests opened with their answer before the rules of
 /// 2026-11-24, 113 did after them and 118 did once a similar pair was settled by what the request says, and 122 do now that the code reading stands in for the embedding reading where the router chose the module (106 reads run), and no candidate shown as
 /// certain is wrong, so each of the 113 is the action the request means.
 #[test]
 fn the_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft3", 1);
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 126, "{v}");
+    assert_eq!(direct(&v), 125, "{v}");
     assert_eq!(v["states"]["RunRead"], 108, "{v}");
     for k in [
         "wrong_read",
@@ -79,14 +79,14 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     }
 }
 
-/// Round four, trained model (127 since a state question names the status read, 123 since the code reading, 119 since 2026-11-25 once a block device and the everyday name of a module are read, 116 before), after a similar pair is settled by what the request itself says
+/// Round four, trained model (126 since all must account for every word, 127 since a state question names the status read, 123 since the code reading, 119 since 2026-11-25 once a block device and the everyday name of a module are read, 116 before), after a similar pair is settled by what the request itself says
 /// (2026-11-25):  119 of the 131 open with their answer (106 reads run, 9 confirmations, 4
 /// questions; 116 before the block device and everyday name changes), and nothing shown as certain is wrong.
 #[test]
 fn round_four_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft4", 0);
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 127, "{v}");
+    assert_eq!(direct(&v), 126, "{v}");
     assert_eq!(v["states"]["RunRead"], 109, "{v}");
     for k in [
         "wrong_read",
@@ -99,14 +99,14 @@ fn round_four_easy_requests_open_with_their_answer() {
     }
 }
 
-/// Round four, untrained model (119 since a state question names the status read, 115 since the code reading, 111 since 2026-11-25, 108 before): 111 open with their answer (96 reads, 7 confirmations, 5
+/// Round four, untrained model (118 since all must account for every word, 119 since a state question names the status read, 115 since the code reading, 111 since 2026-11-25, 108 before): 111 open with their answer (96 reads, 7 confirmations, 5
 /// questions; 107 before). The wrong read of `add user maria` is gone: a read does not pass
 /// behind a change of its module for an order.
 #[test]
 fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     let v = sim("hammer-q4-r4", 0);
     assert_eq!(n(&v, "requests"), 131);
-    assert_eq!(direct(&v), 119, "{v}");
+    assert_eq!(direct(&v), 118, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
