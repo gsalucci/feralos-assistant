@@ -643,6 +643,16 @@ action crontab_get: "=what cron jobs do i have[?|]"
 action remove_all_nix: "+uninstall everything that is in my nix profile"
 unserved apparmor: "+copy the profile {path} to my home folder"
 unserved firewall: "+open {port} only for the address 192.168.1.10"
+action apparmor_autodep: "+work out the hardlink dependencies and put them in {path}"
+action apparmor_check: "=check the profile {path} for errors"
+action apparmor_cleanprof: "=remove duplicate rules in {name}"
+action apparmor_decode: "the value is {hex}, turn it into text"
+action apparmor_load: "+relaod the profile {path}"
+action apparmor_load: "=reload the profile {path}"
+action apparmor_profile_get: "+show the content of {path}, not the list of profiles"
+action apparmor_profile_get: "=rules in {path}[?|]"
+action apparmor_set_mode: {"t":"+set the profile {path} so it never loads at boot, disable it","plus":{"mode":"disable"}}
+action theme_detect: "=detect theme"
 ```
 
 **One line equals an earlier one (1).** Every line this frame generates equals a line of another frame of its action.
@@ -745,6 +755,12 @@ action theme_get: "=show theme"
 action apparmor_load: "=reload the profile {path}"
 action apparmor_check: "=test {path}[ pls|]"
 action apparmor_cleanprof: "=tidy up the profile {name}"
+```
+
+**Every line equals an earlier one (1).** The generated wording is the same as a line of another frame of the action, so it adds no example.
+
+```text
+action set_password: "=reset password {name}"
 ```
 
 ### Round four measured, 2026-11-24
