@@ -611,3 +611,37 @@ fn a_question_or_a_refusal_is_never_a_certain_change_by_the_code() {
         assert!(!assistant::router::named_by_list(&cat, &lists, "services", request), "{request}");
     }
 }
+
+fn two_services() -> StaticLists {
+    let entry = |n: &str| assistant::lists::ListEntry {
+        name: n.into(),
+        value: json!(n),
+    };
+    StaticLists(std::collections::BTreeMap::from([(
+        "list_services.services".to_string(),
+        vec![entry("sshd"), entry("cupsd")],
+    )]))
+}
+
+/// A change that drops a service the person named is no certain action: `stop sshd and cupsd`
+/// answered by the stop of `sshd` alone is a choice, by either reading. The control names one.
+#[test]
+fn a_listed_name_the_answer_drops_keeps_the_change_a_choice() {
+    let says = json!({"action": "service_action", "name": "sshd", "op": "stop"});
+    for ranking in [
+        &["service_action", "list_services"][..],
+        &["list_services"][..],
+    ] {
+        for request in ["stop sshd and cupsd", "stop sshd cupsd"] {
+            let r = first_with(request, says.clone(), ranking, two_services());
+            assert_eq!(r.tag, Tag::Choose, "{request} {ranking:?}: {}", r.text);
+        }
+    }
+    let r = first_with(
+        "stop sshd",
+        says,
+        &["service_action", "list_services"],
+        two_services(),
+    );
+    assert_eq!(r.tag, Tag::Confirm, "control: {}", r.text);
+}

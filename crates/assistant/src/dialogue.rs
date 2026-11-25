@@ -18,7 +18,7 @@ use crate::choose::{self, build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
-    carry_listed, carry_search, carry_stated, evaluate, near_listed, own_user, suggestions,
+    carry_listed, carry_search, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
     unclaimed, Eval,
 };
 use crate::lists::{ListEntry, SystemLists};
@@ -1754,7 +1754,9 @@ impl<'a> Dialogue<'a> {
                 && pair_ok
                 && self.scorer.score(*i, &req) >= top.saturating_sub(self.params.margin)
                 && (embed_ok || coded() || listed())
-                && verb_ok;
+                && verb_ok
+                // a listed name the line says and the answer leaves out makes nothing certain
+                && !dropped_listed(action, &ev_of().sent, line, &self.lists);
             if passes {
                 let mut ev = ev_of().clone();
                 let o = o0.clone();

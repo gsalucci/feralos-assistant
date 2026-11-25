@@ -723,6 +723,33 @@ fn slot_value(e: &ListEntry, by_name: bool) -> Value {
     }
 }
 
+/// Does a sent value (or one of the values of a sent list) hold this entry?
+fn says(v: &Value, e: &ListEntry, name: &str) -> bool {
+    match v {
+        Value::Array(items) => items.iter().any(|x| says(x, e, name)),
+        _ => *v == e.value || v.as_str().is_some_and(|s| s.to_lowercase() == name),
+    }
+}
+
+/// A name the system lists for an argument of `action` that the answer sent, that the line says
+/// whole, and that the answer does not send: `stop sshd and cupsd` answered by the stop of `sshd`
+/// drops `cupsd`. No reading of the code makes such a change certain.
+pub fn dropped_listed(
+    action: &ActionInfo,
+    sent: &Args,
+    line: &str,
+    lists: &dyn SystemLists,
+) -> bool {
+    let words = crate::router::tokens(line);
+    let keys = action.args.iter().filter(|a| sent.contains_key(&a.name));
+    keys.filter_map(|a| a.list.as_ref()).any(|key| {
+        lists.entries(key).unwrap_or_default().iter().any(|e| {
+            let name = e.name.to_lowercase();
+            words.contains(&name) && !sent.values().any(|v| says(v, e, &name))
+        })
+    })
+}
+
 /// A value of a list as an asked argument takes it: the argument that is filled and the value.
 pub type Settled = (String, Value);
 
