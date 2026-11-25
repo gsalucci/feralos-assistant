@@ -747,6 +747,18 @@ action set_password: "=reset password {name}"
 action theme_detect: "=detect theme"
 ```
 
+**Seven more frames, from the second review of the manager name.** A package manager name now loses a request to a clearly better module outside the package group when that module holds the name in a word sense of its own (the daemon setting for automatic updates holds `apk`), or scores almost as well. The draws shift once more, and seven frames that gave an example give none at seed 1. None of them is a request of a case file.
+
+```text
+action remove_apk_repository: "+remove the repository {url} from apk, a repo not a package"
+action get_network: "=is {other_ssid} in range[?|]"
+action get_btrbk_config: "=btrbk configuration"
+action theme_get: "=show theme"
+action apparmor_load: "=reload the profile {path}"
+action apparmor_check: "=test {path}[ pls|]"
+action apparmor_cleanprof: "=tidy up the profile {name}"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card

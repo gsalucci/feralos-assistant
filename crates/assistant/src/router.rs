@@ -805,6 +805,10 @@ pub fn cued_member(rule: AskRule, ranked: &[(String, f64)], request: &str) -> Op
 /// scores less, as it cannot place a request the scores decline.
 pub const OUT_OF_SCOPE_FLOOR: f64 = 3.0;
 
+/// The share of the best score a package manager's name needs when the best module is outside the
+/// package group: the name then has to be nearly as good, not just about as good.
+const OUTSIDE_RATIO: f64 = 0.95;
+
 /// The one member of any group whose own name the request says (`alpine`, `nixpkgs`), when it scores
 /// at least [`OUT_OF_SCOPE_FLOOR`] and at least `ratio` times the best score: the name decides
 /// whatever other modules are close, unless the best module is outside the member's group and the
@@ -833,12 +837,17 @@ fn named_member(
             .any(|g| g.iter().any(|m| m.module == only.module) && g.iter().any(|m| m.module == *b))
     });
     let claimed = better.is_some_and(|b| {
+        // the best module holds the manager's name in a word sense of its own (`config +apk`)
+        senses().iter().any(|s| s.module == b && !s.blocks && only.names.contains(&s.word))
+            ||
         terms(b)
             .into_iter()
             .chain(terms(synonyms(b)))
             .any(|w| request_terms.contains(&w))
     });
-    (score >= OUT_OF_SCOPE_FLOOR && score >= ratio * best && !claimed).then(|| only.module.clone())
+    // a best module outside the group needs a much closer score to lose the request to the name
+    let needed = if better.is_some() { ratio.max(OUTSIDE_RATIO) } else { ratio };
+    (score >= OUT_OF_SCOPE_FLOOR && score >= needed * best && !claimed).then(|| only.module.clone())
 }
 
 /// Did the name of a package manager place this request (see [`named_member`])? The name skips the
@@ -1597,6 +1606,18 @@ mod tests {
         ] {
             assert!(
                 matches!(route(request), Route::Module(m, _) if m == module),
+                "{request}: {:?}",
+                route(request)
+            );
+        }
+        // the name is no better than the best module that holds it in a sense of its own, or that is nearly as good
+        for request in [
+            "turn on automatic apk updates",
+            "let the daemon check apk for updates by itself",
+            "should ursine look for flatpak updates on its own",
+        ] {
+            assert!(
+                matches!(route(request), Route::Module(m, _) if m == "config"),
                 "{request}: {:?}",
                 route(request)
             );
