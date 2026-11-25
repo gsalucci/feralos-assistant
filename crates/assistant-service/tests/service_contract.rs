@@ -42,16 +42,15 @@ fn service(name: &str, servers: Vec<(Spec, Probe)>) -> Service {
     let folder = std::env::temp_dir().join(format!("fa-{}-{name}", std::process::id()));
     let socket = folder.join("s.sock");
     assert!(socket.as_os_str().len() <= 107, "{}", socket.display());
-    let (listener, lock) = bind(&socket).unwrap_or_else(|e| panic!("{e}"));
+    let bound = bind(&socket).unwrap_or_else(|e| panic!("{e}"));
     let (started, handle) = channel();
     let ended = std::thread::spawn(move || {
-        let _lock = lock;
         let config = Config {
             idle: Some(Duration::from_secs(600)),
             servers,
             factory: FakeEngine::factory(),
         };
-        run(listener, config, |handle| started.send(handle).unwrap())
+        run(bound, config, |handle| started.send(handle).unwrap())
     });
     Service {
         _folder: Folder(folder),
@@ -337,6 +336,30 @@ fn a_model_server_that_ends_is_reported_started_again_once_and_then_reported_as_
         (ServerState::Failed, None)
     );
     s.handle.stop();
+    s.ended.join().unwrap();
+}
+
+#[test]
+fn the_end_of_the_connection_after_a_stop_means_the_service_is_stopped() {
+    let (healthy, gate) = channel();
+    let s = service("stopped", vec![stand_in_server(gate)]);
+    let mut c = connect(&s, ClientKind::Control);
+    healthy.send(()).unwrap();
+    until(&mut c, |e| matches!(e, Event::Progress { ready: true, .. }));
+    c.send(&Request::Status).unwrap();
+    let Event::Status(status) = until(&mut c, |e| matches!(e, Event::Status(_))) else {
+        unreachable!()
+    };
+    let pid = status.servers[0].pid.expect("a running server has a process");
+    c.send(&Request::Stop).unwrap();
+    while c.event().is_ok_and(|e| e.is_some()) {}
+    // nothing is waited for past the end of the connection: each of these already holds
+    assert!(!s.socket.exists(), "the socket file outlives the connection");
+    assert!(
+        !std::path::Path::new(&format!("/proc/{pid}")).exists(),
+        "the model server outlives the connection"
+    );
+    assert!(bind(&s.socket).is_ok(), "the lock outlives the connection");
     s.ended.join().unwrap();
 }
 

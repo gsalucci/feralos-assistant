@@ -314,6 +314,9 @@ struct Service {
     clients: BTreeMap<u64, Client>,
     conversations: BTreeMap<String, Conversation>,
     servers: Vec<Running>,
+    /// The socket file and the lock of `bind`, both let go when the service ends.
+    socket: Option<PathBuf>,
+    lock: Option<std::fs::File>,
 }
 
 /// The folder and the socket of the service belong to the user alone; a second service on the
@@ -708,18 +711,32 @@ impl Service {
     fn end(mut self, reason: ByeReason) -> ByeReason {
         let everyone: Vec<u64> = self.clients.keys().copied().collect();
         self.send_all(everyone.clone(), &Event::Bye { reason });
-        everyone.into_iter().for_each(|c| self.gone(c));
-        // the engines end with their conversations; the servers are stopped and waited for
+        // Everything is let go before the front ends are, so the end of a connection means the
+        // service is stopped: no socket file, no lock (a new service can start at once), no
+        // conversation, and the servers stopped and waited for.
+        if let Some(socket) = self.socket.take() {
+            let _ = std::fs::remove_file(socket);
+        }
+        drop(self.lock.take());
         self.conversations.clear();
         self.servers.iter_mut().for_each(|s| s.supervised.stop());
+        everyone.into_iter().for_each(|c| self.gone(c));
         reason
     }
 }
 
-/// Runs the service on `listener` until it is stopped or idle; returns why it ended. `started`
-/// receives the handle once the service takes connections.
-pub fn run(listener: UnixListener, config: Config, started: impl FnOnce(Handle)) -> ByeReason {
+/// Runs the service on the socket `bind` returned until it is stopped or idle; returns why it
+/// ended. `started` receives the handle once the service takes connections.
+pub fn run(
+    (listener, lock): (UnixListener, std::fs::File),
+    config: Config,
+    started: impl FnOnce(Handle),
+) -> ByeReason {
     let (inbox, messages) = std::sync::mpsc::channel();
+    let socket = listener
+        .local_addr()
+        .ok()
+        .and_then(|a| a.as_pathname().map(Path::to_path_buf));
     let mut service = Service {
         config_idle: config.idle,
         factory: config.factory,
@@ -727,6 +744,8 @@ pub fn run(listener: UnixListener, config: Config, started: impl FnOnce(Handle))
         clients: BTreeMap::new(),
         conversations: BTreeMap::new(),
         servers: Vec::new(),
+        socket,
+        lock: Some(lock),
     };
     for (index, (spec, probe)) in config.servers.into_iter().enumerate() {
         let report = inbox.clone();

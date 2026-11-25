@@ -156,19 +156,19 @@ fn serve(args: &[String], factory: Factory) -> Result<i32, String> {
             servers.push((spec, health_probe(port)));
         }
     }
-    let (listener, _lock) = bind(&o.socket)?;
+    let bound = bind(&o.socket)?;
     let config = Config {
         idle: (idle_seconds > 0).then(|| Duration::from_secs(idle_seconds)),
         servers,
         factory,
     };
     eprintln!("service: starts on {}", o.socket.display());
-    run(listener, config, |_| {
+    // the service removes its socket file itself, before it lets the front ends go
+    run(bound, config, |_| {
         // tells `assistant start` that connections are taken; nothing else is ever written here
         let mut out = std::io::stdout();
         let _ = writeln!(out, "{LISTENING}").and_then(|()| out.flush());
     });
-    let _ = std::fs::remove_file(&o.socket);
     Ok(0)
 }
 
@@ -262,7 +262,8 @@ fn stop(args: &[String]) -> Result<i32, String> {
         return Ok(0);
     };
     client.send(&Request::Stop)?;
-    // the service closes the connection once the model servers are gone
+    // the service closes the connection only after its socket file and lock are gone and its
+    // model servers have ended, so the end of the connection means it is stopped
     while client.event().is_ok_and(|e| e.is_some()) {}
     println!("The assistant is stopped.");
     Ok(0)
