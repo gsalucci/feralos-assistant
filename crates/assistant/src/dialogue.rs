@@ -1735,7 +1735,8 @@ impl<'a> Dialogue<'a> {
                 .is_some_and(|w| {
                     [
                         "is", "are", "was", "were", "which", "what", "who", "whose", "when",
-                        "where",
+                        "where", "check", "show", "list", "tell", "display", "see", "view", "find",
+                        "does",
                     ]
                     .contains(&w.to_lowercase().as_str())
                 })

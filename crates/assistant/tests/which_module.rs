@@ -194,11 +194,18 @@ fn a_kept_line_is_the_change_the_request_names() {
     assert!(t.iter().all(|x| x.calls.is_empty()));
 }
 
-/// A question about a state keeps the read: "on" in "is the wireless on" is the state asked about,
+/// A question about a state, or a request to show or check one, keeps the read: "on" in "is the wireless on" is the state asked about,
 /// not the value of a power change.
 #[test]
 fn a_question_about_a_state_keeps_the_read() {
-    for request in ["is the wireless on", "which wireless devices are on"] {
+    for request in [
+        "is the wireless on",
+        "which wireless devices are on",
+        "check whether the wireless is on",
+        "show what is on the wireless",
+        "list the wireless devices on",
+        "show the wireless connections on",
+    ] {
         let p = format!(
             r#"{{"module":"network","request":"{request}","answer":{{"action":"get_network"}}}}
 {{"module":"bluetooth","request":"{request}","answer":{{"action":"get_bluetooth"}}}}
