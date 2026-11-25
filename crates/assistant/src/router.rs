@@ -1326,10 +1326,10 @@ mod tests {
             decide(&ranked, "bring every package up to date", 4.5, rule),
             packages()
         );
-        // an outside module as good as the group's own still means no group question
+        // an outside module above the group's best member keeps the request (the rule of the group's own scores)
         let ranked = vec![
+            ("system".to_string(), 5.3),
             ("packages_nix".to_string(), 5.13),
-            ("system".to_string(), 5.0),
             ("packages_apk".to_string(), 4.9),
         ];
         assert!(!matches!(
@@ -1452,6 +1452,7 @@ mod tests {
         let rule = AskRule::Group {
             ratio: 0.7,
             floor: 1.0,
+            members: 0.65,
         };
         let vote = |emb: &[&str], req: &str| family_vote(rule, &r, emb, req);
         let fam = ["packages_flatpak"; 3];
