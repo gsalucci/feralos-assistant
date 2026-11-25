@@ -145,6 +145,17 @@ fn lower_words(s: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// A request that asks or denies, so that it asks for no change: a question, or one with a word of
+/// refusal (`do not restart sshd`, `never stop nginx`).
+pub fn asks_no_change(cat: &Catalog, line: &str) -> bool {
+    asks(cat, line)
+        || line
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| DENIALS.contains(&w.to_lowercase().as_str()))
+}
+
+const DENIALS: [&str; 7] = ["not", "no", "never", "don", "dont", "without", "cannot"];
+
 /// A question: it ends with a question mark or opens with a word of the closed list of the language
 /// file (`is`, `which`, `how`).
 fn asks(cat: &Catalog, line: &str) -> bool {
@@ -249,7 +260,7 @@ impl Scorer {
                 .flat_map(|c| &c.cues)
                 .collect();
             raw.iter().all(|w| {
-                cat.stopwords.contains(w) || wi.contains(w) || said.contains(w) || cues.contains(w)
+                cat.stopwords.contains(w) || cat.all_words.contains(w) || wi.contains(w) || said.contains(w) || cues.contains(w)
             })
         };
         let word_of_i = wi.difference(&wp).any(|w| raw.contains(w)) && accounted();
@@ -266,6 +277,7 @@ impl Scorer {
         };
         let all_of_it = || {
             raw.iter().any(|w| cat.all_words.contains(w))
+                && accounted()
                 && !ev
                     .fill
                     .iter()

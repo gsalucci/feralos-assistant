@@ -77,8 +77,8 @@ network +password: wifi wi-fi wireless network ssid hotspot connect
 users -password: password policy, email password, e-mail password, gmail password, bank password, website password, keep my password, store my password, save my password, remember my password
 packages_nix +change: generation generations closure closures profile
 niri +configuration: niri window windows workspace monitor compositor keyboard layout
-users +delete: user users account accounts login
-users +remove: user users account accounts login
+users +delete: user users account accounts login group groups
+users +remove: user users account accounts login group groups
 # Words that ask to see something and name nothing: the easy case of the router reads a request without
 # them (`list users` is `users`). `show`, `what`, `is`, `are`, `do` and `have` are stop words already.
 ~asking: list get see display view tell give which

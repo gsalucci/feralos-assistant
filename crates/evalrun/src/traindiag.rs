@@ -107,7 +107,7 @@ impl Diagnosis {
         let ranked = router::rank(&self.tools, &self.descs, line, params.text);
         // the same path as `assistant::dialogue` analyze: scores, the easy case, then the vote
         let route = router::decide(&ranked, line, params.router_threshold, params.ask);
-        let route = router::easy(route, &ranked, &self.tools, line);
+        let route = router::easy(route, &ranked, &self.tools, line, |_| false);
         let mut by_vote = false;
         let route = if matches!(route, Route::Decline(_)) && !shown.trim().is_empty() {
             let modules: Vec<&str> = self

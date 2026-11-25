@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use toolgen::ToolList;
 
 use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
-use crate::choose::{build_list, Scorer, LIST_LEN};
+use crate::choose::{self, build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
@@ -1716,7 +1716,11 @@ impl<'a> Dialogue<'a> {
                     && !emb.is_empty()
                     && !declined_by_router
                     && !easy
-                    && (!action.read_only || self.scorer.no_command(cat, line))
+                    && (if action.read_only {
+                        self.scorer.no_command(cat, line)
+                    } else {
+                        !choose::asks_no_change(cat, line)
+                    })
                     && self.scorer.names(cat, m, *i, &req, 1)
                     && ev_of()
                         .sent
@@ -1728,11 +1732,12 @@ impl<'a> Dialogue<'a> {
             // system list and a choice argument by its cue. Never for a destructive action and
             // never for a vote route; the route is the router's own (its score, or this clause)
             let listed = || {
-                let words = router::tokens(line);
+                let words = router::request_words(line);
                 !emb.is_empty()
                     && !declined_by_router
                     && (!easy || by_list)
                     && !action.destructive
+                    && (action.read_only || !choose::asks_no_change(cat, line))
                     && ev_of().fill.is_empty()
                     && action
                         .args

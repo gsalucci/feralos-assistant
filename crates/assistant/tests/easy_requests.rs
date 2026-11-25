@@ -548,3 +548,66 @@ fn a_password_policy_is_no_request_to_set_a_password() {
     let r = first("change my password", says, &ranking);
     assert_eq!(r.tag, Tag::FillIn, "control: {}", r.text);
 }
+
+/// The sign "all" settles a similar pair only when every word of the request is accounted for: a
+/// qualifier after it (`except firefox`, `but keep`, `but not`) turns "all" into "some".
+#[test]
+fn a_qualifier_after_all_keeps_a_destructive_pair_a_choice() {
+    let nix = ["remove_all_nix", "remove_nix", "list_installed_nix", "search_nix"];
+    let says = json!({"action": "remove_all_nix"});
+    for request in [
+        "remove all nix packages except firefox",
+        "remove all my nix packages but keep firefox",
+    ] {
+        let r = first(request, says.clone(), &nix);
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
+    }
+    let apk = ["upgrade_apk", "upgrade_apk_package", "list_apk_updates"];
+    let says = json!({"action": "upgrade_apk"});
+    for request in [
+        "upgrade all apk packages except linux-lts",
+        "upgrade all apk packages but not the kernel",
+    ] {
+        let r = first(request, says.clone(), &apk);
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
+    }
+}
+
+/// A question or a refusal asks for no change: the code reading and the list reading do not make
+/// a change certain for it.
+#[test]
+fn a_question_or_a_refusal_is_never_a_certain_change_by_the_code() {
+    let ranking = [
+        "list_installed_nix",
+        "search_nix",
+        "list_nix_repositories",
+        "add_nix_repository",
+        "remove_nix_repository",
+        "list_nix_updates",
+        "install_nix",
+    ];
+    let says = json!({"action": "install_nix", "package": "ripgrep"});
+    for request in [
+        "can i install ripgrep with nix?",
+        "did i install ripgrep with nix",
+        "do not install ripgrep with nix",
+    ] {
+        let r = first(request, says.clone(), &ranking);
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
+    }
+    let ranking = ["list_services", "reload_firewall", "set_firewall_enabled"];
+    for (request, op) in [
+        ("why did zorbd restart", "restart"),
+        ("do not restart zorbd", "restart"),
+        ("never stop zorbd", "stop"),
+    ] {
+        let says = json!({"action": "service_action", "name": "zorbd", "op": op});
+        let r = first_with(request, says, &ranking, zorb_lists());
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
+    }
+    let cat = Catalog::builtin().unwrap();
+    let lists = zorb_lists();
+    for request in ["why did zorbd restart", "do not restart zorbd", "never stop zorbd"] {
+        assert!(!assistant::router::named_by_list(&cat, &lists, "services", request), "{request}");
+    }
+}

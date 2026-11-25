@@ -335,19 +335,19 @@ fn docs(tools: &ToolList, descs: &[(String, String)], text: Text) -> Vec<(String
 /// an interface name, a device path, a snapshot name, a log file) adds the word of its module that
 /// the data file names (`~shape` lines of `data/router-synonyms.txt`).
 fn query(request: &str) -> Vec<String> {
-    query_by(request, &|_, _, _| false)
+    query_by(request, true, &|_, _, _| false)
 }
 
-/// [`query`], where `elsewhere(rest, words, modules)` says that the words `rest` of the request (the
+/// [`query`], where a block device path stands for its two nouns (`disk partition`) only when `devices` is true (the router asks for it only when no other module has a real claim on the request, see [`rank`]), and `elsewhere(rest, words, modules)` says that the words `rest` of the request (the
 /// identifiers left out) hold a word of a module outside `modules` and no synonym of those inside (the ranking
 /// knows the words of every module): a shape of a group then does not score.
-fn query_by(request: &str, elsewhere: &dyn Fn(&[String], &[String], &[String]) -> bool) -> Vec<String> {
+fn query_by(request: &str, devices: bool, elsewhere: &dyn Fn(&[String], &[String], &[String]) -> bool) -> Vec<String> {
     // the phrases are matched on the words as typed, stop words included: `up to date`, not `up the date`
     let mut tokens = tokens(
         &raw_words(request)
             .filter(|w| !is_device_address(w))
             .map(|w| {
-                if is_block_device(w) {
+                if devices && is_block_device(w) {
                     "disk partition"
                 } else {
                     w
@@ -487,17 +487,44 @@ fn shape_terms(
 
 /// The modules (not `none`), best first, with their BM25 scores (k1 1.2, b 0.75). Equal scores
 /// keep the module order of the tool list.
+///
+/// A block device path counts as the words `disk partition` unless another module than disks
+/// scores at least [`DEVICE_YIELDS`] on the request without them: `search the logs for /dev/sdb1`
+/// is about the logs, the device only names what they are about.
 pub fn rank(
     tools: &ToolList,
     descs: &[(String, String)],
     request: &str,
     text: Text,
 ) -> Vec<(String, f64)> {
+    let plain = query_by(request, false, &|_, _, _| false);
+    if plain != query(request) {
+        let first = rank_words(tools, descs, request, false, text);
+        if first
+            .first()
+            .is_some_and(|(m, s)| m != "disks" && *s >= DEVICE_YIELDS)
+        {
+            return first;
+        }
+    }
+    rank_words(tools, descs, request, true, text)
+}
+
+/// The score from which another module than disks keeps a request that names a block device.
+const DEVICE_YIELDS: f64 = 3.0;
+
+fn rank_words(
+    tools: &ToolList,
+    descs: &[(String, String)],
+    request: &str,
+    devices: bool,
+    text: Text,
+) -> Vec<(String, f64)> {
     let docs = docs(tools, descs, text);
     let n = docs.len() as f64;
     let avg = docs.iter().map(|d| d.1.len()).sum::<usize>() as f64 / n;
     let senses = senses();
-    let query = query_by(request, &|rest, words, group| {
+    let query = query_by(request, devices, &|rest, words, group| {
         // a word of the group is one of its synonyms (`install`, `remove`, `newer`); a word of
         // another module is one of its words in the sense the request uses it in
         let of_group = |w: &String| group.iter().any(|m| terms(synonyms(m)).contains(w));
@@ -1120,7 +1147,7 @@ fn named_module(tools: &ToolList, request: &str) -> Option<String> {
 }
 
 /// The lowercase words of a request as it was typed, trimmed of punctuation.
-pub fn tokens(request: &str) -> Vec<String> {
+pub fn request_words(request: &str) -> Vec<String> {
     request
         .to_lowercase()
         .split_whitespace()
@@ -1155,10 +1182,12 @@ pub fn named_by_list(
     if n == 0 || n > NAMED_MODULE_WORDS {
         return false;
     }
-    let words = tokens(request);
+    let no_change = crate::choose::asks_no_change(cat, request);
+    let words = request_words(request);
     cat.actions()
         .iter()
         .filter(|a| a.module == module && !a.destructive)
+        .filter(|a| a.read_only || !no_change)
         .filter(|a| {
             a.args.iter().any(|x| match &x.kind {
                 crate::catalog::Kind::Choice(cs) => {
@@ -1395,6 +1424,39 @@ mod tests {
     /// `zone` is a word of the firewall, `time zone` is not a firewall matter; `mode` is a word of
     /// AppArmor, `dark mode` is the theme. A tester asked for the time zone and was offered five
     /// firewall actions.
+    /// A device path names what a request is about; it does not outweigh the real subject of the
+    /// request (the logs, the snapshots) with the two nouns it stands for.
+    #[test]
+    fn a_device_path_does_not_outweigh_the_subject_of_the_request() {
+        for r in [
+            "search the logs for /dev/sdb1",
+            "show kernel errors about /dev/sda",
+            "show dmesg messages for /dev/nvme0n1",
+        ] {
+            assert!(matches!(route(r), Route::Module(m, _) if m == "logs"), "{r}");
+        }
+        for r in ["back up /dev/sda to a snapshot", "snapshot the volume on /dev/sdb1"] {
+            assert!(!matches!(route(r), Route::Module(m, _) if m == "disks"), "{r}");
+        }
+        for r in ["unmount /dev/sdb1", "format /dev/sdb1"] {
+            assert!(matches!(route(r), Route::Module(m, _) if m == "disks"), "{r}");
+        }
+    }
+
+    /// `remove` and `delete` count for the users module next to a group too.
+    #[test]
+    fn removing_a_group_is_a_matter_of_the_users_module() {
+        for r in [
+            "remove bob from the docker group",
+            "remove group docker",
+            "delete group docker",
+            "remove the group developers",
+            "delete group staff",
+        ] {
+            assert!(matches!(route(r), Route::Module(m, _) if m == "users"), "{r}");
+        }
+    }
+
     #[test]
     fn a_word_inside_a_phrase_of_another_sense_scores_nothing() {
         assert_eq!(score("what time zone am I in", "firewall"), 0.0);
