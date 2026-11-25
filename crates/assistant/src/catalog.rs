@@ -226,6 +226,11 @@ pub struct Catalog {
     /// Words that ask or offer (`can`, `could`, `should`): courtesy only directly before `you` or
     /// `please` (`could you restart nginx`); any other use asks a question or states a condition.
     pub modal_words: BTreeSet<String>,
+    /// Words that deny (`not`, `never`, `dont`): a word ending in `n't` does too. A request that
+    /// holds one is not the change it names.
+    pub negation_words: BTreeSet<String>,
+    /// Words that take a change back or stop it (`cancel`, `undo`, `abort`, `revert`).
+    pub reversal_words: BTreeSet<String>,
     /// Prepositions (`with`, `on`, `to`): the accounting rule lets one through when it attaches a
     /// word the candidate accounts for (`on /dev/sda`, `with nix`).
     pub preposition_words: BTreeSet<String>,
@@ -303,6 +308,10 @@ struct LangFile {
     courtesy_words: Vec<String>,
     #[serde(default)]
     modal_words: Vec<String>,
+    #[serde(default)]
+    negation_words: Vec<String>,
+    #[serde(default)]
+    reversal_words: Vec<String>,
     #[serde(default)]
     preposition_words: Vec<String>,
     #[serde(default)]
@@ -733,6 +742,8 @@ impl Catalog {
             question_words: lang.question_words.iter().map(|w| w.to_lowercase()).collect(),
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
+            negation_words: lang.negation_words.iter().map(|w| w.to_lowercase()).collect(),
+            reversal_words: lang.reversal_words.iter().map(|w| w.to_lowercase()).collect(),
             unit_families: lang
                 .unit_families
                 .iter()

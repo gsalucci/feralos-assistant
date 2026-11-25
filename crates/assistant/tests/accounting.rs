@@ -367,3 +367,47 @@ fn a_unit_word_word_does_not_turn_a_size_into_an_index() {
     );
 }
 
+
+/// The weak form (the embedding reading agrees) keeps the words that change the meaning.
+#[test]
+fn the_weak_form_form_keeps_negations_questions_reversals_and_second_objects() {
+    let restart = Case { ranking: vec!["service_action"], ..restart() };
+    check(
+        &restart,
+        &[
+            "do not restart nginx",
+            "don't restart nginx",
+            "dont restart nginx",
+            "never restart nginx",
+            "no restart nginx",
+            "should i restart nginx?",
+            "restart nginx?",
+            "cancel the nginx restart",
+            "undo the nginx restart",
+            "abort restarting nginx",
+            "restart nginx and the network",
+            "restart nginx and reboot",
+            "restart nginx and sshd",
+        ],
+        &["restart nginx", "please restart nginx", "could you restart nginx?", "restart nginx, thanks"],
+    );
+    let zone = Case {
+        module: "system",
+        answer: json!({"action": "set_timezone", "zone": "Europe/Rome"}),
+        ranking: vec!["set_timezone"],
+        local: false,
+    };
+    check(
+        &zone,
+        &["should the time zone be Europe/Rome?"],
+        &["set the time zone to Europe/Rome"],
+    );
+    let wifi = Case {
+        module: "network",
+        answer: json!({"action": "set_wifi_enabled", "enabled": false}),
+        ranking: vec!["set_wifi_enabled"],
+        local: false,
+    };
+    check(&wifi, &["do not turn wifi off", "never turn the wifi off"], &["turn the wifi off"]);
+}
+

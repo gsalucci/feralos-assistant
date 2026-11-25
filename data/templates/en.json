@@ -4,6 +4,8 @@
   "question_words": ["is", "are", "am", "was", "were", "does", "do", "did", "why", "which", "what", "how", "whether"],
   "courtesy_words": ["please", "pls", "plz", "kindly", "thanks", "thank", "thankyou", "thx", "ty", "cheers", "ok", "okay", "hi", "hey", "now", "you", "your", "me", "my", "the", "a", "an", "this", "for", "and"],
   "modal_words": ["can", "could", "would", "will", "should", "may", "might", "shall"],
+  "negation_words": ["not", "no", "never", "nothing", "without", "neither", "nor", "dont", "doesnt", "didnt", "cant", "cannot", "wont", "wouldnt", "shouldnt", "couldnt", "isnt", "arent"],
+  "reversal_words": ["cancel", "canceled", "cancelled", "undo", "undone", "abort", "aborted", "revert", "reverted", "reverse", "reversed", "rollback"],
   "preposition_words": ["with", "on", "in", "into", "onto", "to", "from", "of", "at", "by", "via", "using", "under", "as", "named", "called"],
   "unit_families": [["b", "byte", "bytes"], ["k", "kb", "kib", "kilobytes", "kibibytes"], ["m", "mb", "mib", "megabytes", "mebibytes"], ["g", "gb", "gib", "gigabytes", "gibibytes"], ["t", "tb", "tib", "terabytes", "tebibytes"], ["percent"]],
   "politeness_words": ["thanks", "thank", "thx", "ty", "please", "pls", "plz", "ok", "okay", "cheers", "kindly", "ta", "thankyou", "hi", "hey"],

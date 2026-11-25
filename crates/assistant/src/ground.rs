@@ -1336,6 +1336,42 @@ fn unaccounted_by_change(
             out.push(t.clone());
         }
     }
+    // a negation, a word that takes the change back, the verb of another action (`reboot` beside
+    // `restart`) and a second object after a joiner (`and the network`) are meanings the
+    // candidate does not carry, in the weak form too
+    // (the verb that names the other action: a word of its name that is also of its verb family,
+    // `reboot` of `reboot`; not `add` or `make`, nor `set` or `create`, which name several)
+    let named: Vec<(&str, &str)> = cat
+        .actions()
+        .iter()
+        .filter(|a| !a.read_only)
+        .flat_map(|a| a.name.split('_').filter(|w| a.verb_family.contains(*w)).map(move |w| (a.name.as_str(), w)))
+        .collect();
+    let other_verbs: BTreeSet<&str> = named
+        .iter()
+        .filter(|(n, w)| *n != action.name && named.iter().filter(|(_, v)| v == w).count() == 1)
+        .map(|(_, w)| *w)
+        .collect();
+    for (i, t) in toks.iter().enumerate() {
+        let negation = cat.negation_words.contains(t) || t.ends_with("n't") || t.ends_with("n\u{2019}t");
+        let other = other_verbs.contains(t.as_str())
+            && !cat.courtesy_words.contains(t)
+            && !cat.preposition_words.contains(t);
+        // (`and then show the list` opens another clause: the word that opens it is no object)
+        let second = !cat.series_words.contains(t)
+            && toks[..i]
+            .iter()
+            .rev()
+            .find(|p| !cat.courtesy_words.contains(*p) || JOINERS.contains(&p.as_str()))
+            .is_some_and(|p| JOINERS.contains(&p.as_str()));
+        if (negation || cat.reversal_words.contains(t) || other || second)
+            && !said(t)
+            && !cat.courtesy_words.contains(t)
+            && !out.contains(t)
+        {
+            out.push(t.clone());
+        }
+    }
     if line.contains('?') && !(0..toks.len()).any(modal_ok) {
         out.push("?".to_string());
     }

@@ -1830,3 +1830,21 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    family (`start_mib`, `end_mib`: `from 1 to 2000 mebibytes`); for an index, a count or an
    identifier it is not (`delete the 1 gb partition on /dev/sda` is a choice). Measured: no first
    screen changed.
+4. **The weak form keeps the words that change the meaning.** For a change the embedding reading
+   also placed, what is left over used to count only as a number, a path or a series object. It now
+   also counts, from closed classes of the language file: a negation (`negation_words`, and any word
+   ending in `n't`), a word that takes a change back (`reversal_words`: cancel, undo, abort, revert),
+   the verb that names another action (a word of that action's name that is also in its verb family
+   and in no other action's, so `reboot` beside `restart`, not `set`, `create` or `add`), a second
+   object after a joiner (`and the network`, `or resume`), and the modals and questions of rule 2.
+   Each is accounted for when a word of the action itself or of a carried value. Cases added to
+   `accounting.rs` (embedding agreeing, so the weak form decides): `do not restart nginx`, `should i
+   restart nginx?`, `cancel the nginx restart`, `restart nginx and the network`, `restart nginx and
+   reboot`, `should the time zone be Europe/Rome?`, `do not turn wifi off`. A first version that
+   counted the verb family of every other action turned 40 more first screens into choices for
+   ordinary words (`set`, `add`, `activate`, `generate`); the name rule cost three, each a real
+   second meaning. Measured first screens that changed: `pause or resume the printer labjet` (fill
+   in to choice, word `resume` after `or`), `This box never got an ursine setup, so please produce a
+   starting settings file ...` (confirm to choice, word `never`), `Create an account named marta
+   for Marta Rossi, without administrator rights.` (fill in to choice, word `without`); the same
+   three with both answer files; the easy file did not change.
