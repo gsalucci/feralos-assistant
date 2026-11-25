@@ -19,7 +19,10 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health
   [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || { echo "server died"; exit 1; }
   sleep 0.5 # readiness poll interval
 done
+# FA_ONLY_MEASURED=1 asks only the allowed measured sets below (no dev+unseen run): for a router change that
+# leaves a few answers missing, when the held-out requests must not be run
 mkdir -p "$ROOT/results/dialogue"
+if [ "${FA_ONLY_MEASURED:-0}" != 1 ]; then
 "$ROOT/target/release/evalrun" dialogue sim --set dev+unseen --threshold 0 --person careful \
   --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
   > "$ROOT/results/dialogue/$tag-record.log"
@@ -36,6 +39,7 @@ mkdir -p "$ROOT/results/dialogue"
 "$ROOT/target/release/evalrun" dialogue sim --set easy --threshold 0 --person careful \
   --answers "$ROOT/results/dialogue/$tag-answers.jsonl" --server "http://127.0.0.1:$port" --model "$file" \
   > "$ROOT/results/dialogue/$tag-record-easy.log"
+fi
 # the requests the router declines at the measured threshold are answered by modules the threshold-0
 # run never asked (a family question asks every module of the family): ask those too
 for set in dev threshold easy live live-b; do

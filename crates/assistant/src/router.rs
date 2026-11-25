@@ -232,6 +232,9 @@ enum Kind {
     Needs,
     /// `=`: the words next to the word must be known to the module.
     Beside,
+    /// `^`: the word is not counted when it is a thing of an owner the system does not list as a
+    /// person and the module does not know (`the router's admin password`).
+    Owned,
 }
 
 fn senses() -> Vec<Sense> {
@@ -245,9 +248,10 @@ fn senses() -> Vec<Sense> {
                 '-' => Kind::Blocks,
                 '+' => Kind::Needs,
                 '=' => Kind::Beside,
+                '^' => Kind::Owned,
                 _ => return None,
             };
-            let word = terms(word.strip_prefix(['-', '+', '='])?).pop()?;
+            let word = terms(word.strip_prefix(['-', '+', '=', '^'])?).pop()?;
             let phrases = if kind == Kind::Blocks {
                 rest.split(',').map(terms).collect()
             } else {
@@ -272,6 +276,7 @@ fn other_sense(
     query: &[String],
     raw: &[String],
     own: &[String],
+    person: &dyn Fn(&str) -> bool,
 ) -> bool {
     senses
         .iter()
@@ -292,15 +297,29 @@ fn other_sense(
             match s.kind {
                 Kind::Blocks => held(s),
                 Kind::Needs => !held(s),
+                Kind::Owned => raw.iter().enumerate().any(|(i, r)| {
+                    // `<owner> s <word>` or `<owner> s <another word> <word>`
+                    terms(r) == [s.word.clone()]
+                        && [1, 2].iter().any(|back| {
+                            i >= back + 1
+                                && raw[i - back] == "s"
+                                && !known(&raw[i - back - 1])
+                                && !person(&raw[i - back - 1])
+                        })
+                }),
                 Kind::Beside => raw.iter().enumerate().any(|(i, r)| {
                     terms(r) == [s.word.clone()]
                         && raw[i.saturating_sub(2)..(i + 2).min(raw.len())]
                             .iter()
                             .enumerate()
-                            // `alice's password`: the owner of a possessive is a person to ask for, not another thing
+                            // `alice's password`: the owner of a possessive is a person to ask for when the
+                            // system lists that name; `github's password` is the password of another thing
                             .any(|(j, n)| {
                                 let at = i.saturating_sub(2) + j;
-                                at != i && raw.get(at + 1).is_none_or(|x| x != "s") && !known(n)
+                                let owner = raw.get(at + 1).is_some_and(|x| x == "s");
+                                // the owner of `mysql's root password` stands before the window
+                                let owner_of_s = n == "s" && at > 0 && !known(&raw[at - 1]) && !person(&raw[at - 1]);
+                                at != i && (owner_of_s || !(known(n) || (owner && person(n))))
                             })
                 }),
             }
@@ -544,8 +563,21 @@ pub fn rank(
     request: &str,
     text: Text,
 ) -> Vec<(String, f64)> {
-    plain_wins(tools, descs, request, text)
-        .unwrap_or_else(|| rank_words(tools, descs, request, true, text))
+    rank_for(tools, descs, request, text, &|_| false)
+}
+
+/// [`rank`] with the people of the system: `person` says whether a word is the name of one, so that
+/// `alice's password` is the password of a person (the users module) and `github's password` is
+/// not. [`rank`] knows no person.
+pub fn rank_for(
+    tools: &ToolList,
+    descs: &[(String, String)],
+    request: &str,
+    text: Text,
+    person: &dyn Fn(&str) -> bool,
+) -> Vec<(String, f64)> {
+    plain_wins(tools, descs, request, text, person)
+        .unwrap_or_else(|| rank_words(tools, descs, request, true, text, person))
 }
 
 /// The ranking of the request without the device words, when the request names a block device and
@@ -556,12 +588,13 @@ fn plain_wins(
     descs: &[(String, String)],
     request: &str,
     text: Text,
+    person: &dyn Fn(&str) -> bool,
 ) -> Option<Vec<(String, f64)>> {
     let plain = query_by(request, false, &|_, _, _| false);
     if plain == query(request) {
         return None;
     }
-    let first = rank_words(tools, descs, request, false, text);
+    let first = rank_words(tools, descs, request, false, text, person);
     let wins = first
         .first()
         .is_some_and(|(m, s)| m != "disks" && *s >= DEVICE_YIELDS);
@@ -577,6 +610,7 @@ fn rank_words(
     request: &str,
     devices: bool,
     text: Text,
+    person: &dyn Fn(&str) -> bool,
 ) -> Vec<(String, f64)> {
     // the words as typed, stop words too: what stands right next to a word
     let raw: Vec<String> = request
@@ -595,7 +629,7 @@ fn rank_words(
         let of_group = |w: &String| group.iter().any(|m| terms(synonyms(m)).contains(w));
         let of_other = |w: &String| {
             docs.iter().any(|(m, d)| {
-                !group.contains(m) && d.contains(w) && !other_sense(&senses, m, w, words, &raw, d)
+                !group.contains(m) && d.contains(w) && !other_sense(&senses, m, w, words, &raw, d, person)
             })
         };
         rest.iter().any(of_other) && !rest.iter().any(of_group)
@@ -609,7 +643,7 @@ fn rank_words(
         seen.sort_unstable();
         seen.dedup();
         for t in seen {
-            if !other_sense(&senses, m, t, &query, &raw, d) {
+            if !other_sense(&senses, m, t, &query, &raw, d, person) {
                 *df.entry(t).or_default() += 1.0;
             }
         }
@@ -623,7 +657,7 @@ fn rank_words(
         let rest = rest.into_iter().filter(|q| !filler.contains(q));
         let named = |q: &&String| {
             docs.iter()
-                .any(|(m, d)| d.contains(*q) && !other_sense(&senses, m, q, &query, &raw, d))
+                .any(|(m, d)| d.contains(*q) && !other_sense(&senses, m, q, &query, &raw, d, person))
         };
         (!alone.is_empty() && !rest.into_iter().any(|q| named(&q))).then_some(members)
     });
@@ -632,7 +666,7 @@ fn rank_words(
         .map(|(m, d)| {
             let score = query
                 .iter()
-                .filter(|q| !other_sense(&senses, m, q, &query, &raw, d))
+                .filter(|q| !other_sense(&senses, m, q, &query, &raw, d, person))
                 .filter(|q| only.is_none() || !filler.contains(q))
                 .filter(|_| only.as_ref().is_none_or(|ms| ms.contains(&m.as_str())))
                 .map(|q| {
@@ -1080,7 +1114,7 @@ fn asking() -> Vec<String> {
 /// short request about the logs or the snapshots of a device is about those, not about the disks.
 fn content(tools: &ToolList, request: &str) -> Vec<String> {
     let descs = descriptions(STEP1, tools);
-    content_of(request, plain_wins(tools, &descs, request, Text::Full).is_none())
+    content_of(request, plain_wins(tools, &descs, request, Text::Full, &|_| false).is_none())
 }
 
 fn content_of(request: &str, devices: bool) -> Vec<String> {

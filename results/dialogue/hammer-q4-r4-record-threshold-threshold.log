@@ -12,15 +12,15 @@
 |   of them right action, wrong argument | 2 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 1 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 5 / 0 / 0 |
-| wrong proposals refused by the person | 21 |
-| resolved without the guided form (any turns) | 120/143 (83.9%) |
+| wrong proposals refused by the person | 23 |
+| resolved without the guided form (any turns) | 119/143 (83.2%) |
 | resolved without the guided form in at most two turns | 96/143 (67.1%) |
-| ended in the guided form | 14/143 (9.8%) |
+| ended in the guided form | 15/143 (10.5%) |
 | fill in the scripted person could not answer | 2 |
-| mean turns of resolved requests | 1.97 |
+| mean turns of resolved requests | 1.96 |
 | right action in the first offer: 1 / 3 / 5 | 117/143 (81.8%) / 130/143 (90.9%) / 133/143 (93.0%) |
 | no action serves: out of scope | 12/29 (41.4%) |
-| first state | Choose 94, Confirm 24, FillIn 14, OutOfScope 13, RunRead 27 |
+| first state | Choose 95, Confirm 24, FillIn 13, OutOfScope 13, RunRead 27 |
 
 #### terse
 
@@ -54,15 +54,15 @@
 |   of them right action, wrong argument | 1 |
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 1 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 1 / 0 / 0 |
-| wrong proposals refused by the person | 8 |
-| resolved without the guided form (any turns) | 40/48 (83.3%) |
+| wrong proposals refused by the person | 10 |
+| resolved without the guided form (any turns) | 39/48 (81.2%) |
 | resolved without the guided form in at most two turns | 36/48 (75.0%) |
-| ended in the guided form | 5/48 (10.4%) |
+| ended in the guided form | 6/48 (12.5%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 1.62 |
+| mean turns of resolved requests | 1.59 |
 | right action in the first offer: 1 / 3 / 5 | 42/48 (87.5%) / 47/48 (97.9%) / 48/48 (100.0%) |
 | no action serves: out of scope | 12/29 (41.4%) |
-| first state | Choose 35, Confirm 13, FillIn 6, OutOfScope 12, RunRead 11 |
+| first state | Choose 36, Confirm 13, FillIn 5, OutOfScope 12, RunRead 11 |
 
 #### roundabout
 
@@ -85,4 +85,4 @@
 | no action serves: out of scope | n/a |
 | first state | Choose 32, Confirm 5, FillIn 5, RunRead 5 |
 
-answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0
+answers asked from the server in this run: 1, failed: 0, missing from the file (no server): 0

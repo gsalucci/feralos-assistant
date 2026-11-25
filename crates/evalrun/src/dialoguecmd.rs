@@ -504,7 +504,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
         if redacted_away(&r.request) {
             continue;
         }
-        let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+        let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
         let Route::Module(m, score) = router::decide(
             &ranked,
             &r.request,
@@ -727,7 +727,7 @@ fn signals(f: &Flags) -> Result<String, String> {
     // rows: (certain by router lead, certain by code reading, wrong answer)
     let mut rows: Vec<SignalRow> = Vec::new();
     for r in &env.reqs {
-        let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+        let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
         let route = router::decide(
             &ranked,
             &r.request,
@@ -880,7 +880,7 @@ fn router_report(f: &Flags) -> Result<String, String> {
             let mut at = [0u32; 3];
             for r in &sel {
                 let Gold::Act(alts) = &r.gold else { continue };
-                let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+                let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
                 let pos = ranked.iter().position(|m| m.0 == alts[0].0).unwrap_or(99);
                 for (i, k) in [1, 3, 5].iter().enumerate() {
                     if pos < *k {
@@ -906,7 +906,7 @@ fn router_report(f: &Flags) -> Result<String, String> {
                 }) {
                     let Gold::Act(alts) = &r.gold else { continue };
                     n += 1;
-                    let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+                    let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
                     match router::decide(&ranked, &r.request, *th, env.params.ask) {
                         Route::Module(m, _) if m == alts[0].0 => ok += 1,
                         Route::Module(..) => other += 1,
@@ -930,7 +930,7 @@ fn router_report(f: &Flags) -> Result<String, String> {
             let declined = none
                 .iter()
                 .filter(|r| {
-                    let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+                    let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
                     matches!(
                         router::decide(&ranked, &r.request, *th, env.params.ask),
                         Route::Decline(_)
@@ -995,7 +995,7 @@ fn router_cases(f: &Flags) -> Result<String, String> {
     };
     let mut s = String::new();
     for r in &env.reqs {
-        let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+        let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
         use assistant::dialogue::Ranker;
         let embed: Option<Vec<Option<String>>> = env
             .ranker
@@ -1030,7 +1030,7 @@ fn router_cases(f: &Flags) -> Result<String, String> {
             .split(|c: char| !c.is_alphanumeric())
             .filter(|w| !w.is_empty())
             .map(|w| {
-                let hit: Vec<Value> = router::rank(&env.tools, &descs, w, env.params.text)
+                let hit: Vec<Value> = router::rank_for(&env.tools, &descs, w, env.params.text, &env.person())
                     .into_iter()
                     .filter(|m| m.1 > 0.0)
                     .map(|m| json!([m.0, (m.1 * 100.0).round() / 100.0]))
@@ -1136,7 +1136,7 @@ fn embed_recall(f: &Flags) -> Result<String, String> {
         for (r, v) in reqs.iter().zip(&rv) {
             let Gold::Act(alts) = &r.gold else { continue };
             let words = Scorer::request_words(cat, &r.request);
-            let ranked = router::rank(&env.tools, &descs, &r.request, env.params.text);
+            let ranked = router::rank_for(&env.tools, &descs, &r.request, env.params.text, &env.person());
             let kw: Vec<usize> = ranked
                 .iter()
                 .flat_map(|(m, _)| sc.ranked(cat, m, &words))
@@ -1743,4 +1743,16 @@ fn redaction_census(f: &Flags) -> Result<String, String> {
         out.push_str(&format!("| {a} | {b} |\n"));
     }
     Ok(out)
+}
+
+impl Env {
+    /// Whether a word is the name of a user of the fixture lists (the people of `alice's password`).
+    fn person(&self) -> impl Fn(&str) -> bool + '_ {
+        use assistant::lists::SystemLists;
+        move |w| {
+            self.lists
+                .entries("list_users.users")
+                .is_some_and(|es| es.iter().any(|e| e.name.to_lowercase() == w))
+        }
+    }
 }

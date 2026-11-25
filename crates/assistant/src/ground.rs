@@ -842,7 +842,7 @@ pub fn near_listed(
 
 /// "my", "me", "mine": the user an action asks for is the person who is logged in.
 const SELF_WORDS: &[&str] = &["my", "me", "mine", "myself"];
-const USERS_LIST: &str = "list_users.users";
+pub(crate) const USERS_LIST: &str = "list_users.users";
 
 /// The asked user argument and what it is filled with when the line says "my", "me" or "mine"
 /// and names nobody else: the login user of the conversation, as the user list of the system

@@ -561,7 +561,10 @@ impl<'a> Dialogue<'a> {
     fn lists_of_request(&self, lines: &[String]) -> BTreeSet<String> {
         let mut modules: BTreeSet<String> = BTreeSet::new();
         for line in lines {
-            let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
+            // any possessive owner may be a person here: this only decides which lists are read, the users
+            // list among them
+            let ranked =
+                router::rank_for(&self.tools, &self.descs, line, self.params.text, &|_| true);
             let route =
                 router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
             // no list is read here: this decides which lists will be
@@ -1430,10 +1433,20 @@ impl<'a> Dialogue<'a> {
         evaluate(self.cat, &unlisted, &o.proposed, &o.line, &none).sent
     }
 
+    /// Whether a word is the name of a user the system lists: the owner of `alice's password` is a
+    /// person only then (the router reads this lazily, only for a possessive before a word it counts).
+    fn person(&self) -> impl Fn(&str) -> bool + '_ {
+        move |w| {
+            self.lists
+                .entries(crate::ground::USERS_LIST)
+                .is_some_and(|es| es.iter().any(|e| e.name.to_lowercase() == w))
+        }
+    }
+
     /// The modules a request nobody can serve is nearest to: at most three, and only those whose
     /// score reaches the floor under which a request is out of scope.
     fn nearest(&self, line: &str) -> Vec<String> {
-        router::rank(&self.tools, &self.descs, line, self.params.text)
+        router::rank_for(&self.tools, &self.descs, line, self.params.text, &self.person())
             .into_iter()
             .filter(|r| r.1 >= self.params.oos_floor)
             .take(3)
@@ -1464,7 +1477,8 @@ impl<'a> Dialogue<'a> {
     /// ever hold.
     fn analyze(&mut self, line: &str, shown: &str, line_no: Option<usize>) -> Verdict {
         let cat = self.cat;
-        let ranked = router::rank(&self.tools, &self.descs, line, self.params.text);
+        let ranked =
+            router::rank_for(&self.tools, &self.descs, line, self.params.text, &self.person());
         let route = router::decide(&ranked, line, self.params.router_threshold, self.params.ask);
         // a declined request the second reading places in the router's best module goes there, and
         // is then certain for a read at most: the embedding reading has given its vote to the

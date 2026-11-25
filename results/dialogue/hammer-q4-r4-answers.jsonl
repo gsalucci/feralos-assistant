@@ -1148,3 +1148,4 @@
 {"module":"logs","request":"i [hidden] is [hidden] on this [hidden] through auth log for [hidden] password","answer":"{\"action\": \"log_search\", \"file\": \"auth.log\", \"query\": \"password\"}"}
 {"module":"snapshots","request":"I deleted some files last weekend; before I roll /home back to home.20261120T0300 I need to see the plan, without changing anything.","answer":"{\"action\": \"stats\"}"}
 {"module":"system","request":"[hidden] me [hidden] the password of my [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"logs","request":"i [hidden] is [hidden] on this [hidden] through [hidden] log for [hidden] password","answer":"{\"action\": \"log_search\", \"file\": \"hidden\", \"query\": \"hidden\", \"limit\": 10}"}
