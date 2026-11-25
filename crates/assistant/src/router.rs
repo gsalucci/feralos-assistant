@@ -1174,6 +1174,14 @@ mod tests {
         ])
     }
 
+    fn packages_list() -> Vec<String> {
+        vec![
+            "packages_apk".into(),
+            "packages_flatpak".into(),
+            "packages_nix".into(),
+        ]
+    }
+
     /// A noun that says where (`system`, `computer`) is not the thing: next to an alone verb and a
     /// name no module holds the request is still about a package; next to a verb that is not alone
     /// the noun reaches its module as before.
@@ -1188,6 +1196,32 @@ mod tests {
             assert_eq!(score(request, "printers"), 0.0, "{request}");
         }
         assert!(matches!(route("restart the computer"), Route::Module(m, _) if m == "system"));
+    }
+
+    /// `device` and `machine` say what, not where: bluetooth devices, scanners, disks. Next to a verb
+    /// that stands alone they are still words of those modules, so the request is not a package
+    /// request and not under the out-of-scope floor.
+    #[test]
+    fn device_and_machine_are_not_place_nouns() {
+        for request in [
+            "remove this device",
+            "delete the device",
+            "check the device",
+            "check the machine",
+        ] {
+            assert!(
+                !matches!(route(request), Route::AskModule(m) if m == packages_list()),
+                "{request}"
+            );
+            let best = rank(
+                &crate::catalog::builtin_tools(),
+                &super::descriptions(STEP1, &crate::catalog::builtin_tools()),
+                request,
+                Text::Full,
+            )[0]
+            .1;
+            assert!(best >= 3.0, "{request}: {best}");
+        }
     }
 
     /// `zone` is a word of the firewall, `time zone` is not a firewall matter; `mode` is a word of
@@ -1275,6 +1309,33 @@ mod tests {
             decide(&ranked, "show the available updates", 4.5, rule),
             packages()
         );
+    }
+
+    /// A module of another group scoring just inside the band does not hide the packages question:
+    /// the lower ratio asks everything the higher one asked.
+    #[test]
+    fn an_outside_module_in_the_band_does_not_hide_the_group() {
+        let ranked = vec![
+            ("packages_nix".to_string(), 5.13),
+            ("packages_apk".to_string(), 4.9),
+            ("packages_flatpak".to_string(), 4.0),
+            ("system".to_string(), 3.4),
+        ];
+        let rule = crate::dialogue::Params::default().ask;
+        assert_eq!(
+            decide(&ranked, "bring every package up to date", 4.5, rule),
+            packages()
+        );
+        // an outside module as good as the group's own still means no group question
+        let ranked = vec![
+            ("packages_nix".to_string(), 5.13),
+            ("system".to_string(), 5.0),
+            ("packages_apk".to_string(), 4.9),
+        ];
+        assert!(!matches!(
+            decide(&ranked, "bring every package up to date", 4.5, rule),
+            Route::AskModule(_)
+        ));
     }
 
     /// Everyday wordings a tester typed on a real machine and saw declined.

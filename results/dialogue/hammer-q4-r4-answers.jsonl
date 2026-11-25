@@ -1142,3 +1142,7 @@
 {"module":"packages_apk","request":"add ncdu to this system","answer":"{\"action\": \"install_apk\", \"package\": \"ncdu\"}"}
 {"module":"packages_nix","request":"add ncdu to this system","answer":"{\"action\": \"install_nix\", \"package\": \"ncdu\"}"}
 {"module":"packages_flatpak","request":"I only use vim, so get the nano editor off this machine.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"nano\"}"}
+{"module":"packages_flatpak","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_apk","request":"I need an inventory of everything the base system package manager has put on this machine.","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}

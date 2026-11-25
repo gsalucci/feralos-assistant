@@ -14,6 +14,8 @@
 //! family, recorded for the two current models only.
 //! The place-noun rule (`~filler:`) adds two more on the development set: a request to add a
 //! program "to this system" is now asked of the apk and nix modules too.
+//! Taking `device` and `machine` out of the place nouns and keeping the packages question when an
+//! outside module scores inside the band adds four more on the threshold set.
 
 use std::path::Path;
 use std::process::Command;
