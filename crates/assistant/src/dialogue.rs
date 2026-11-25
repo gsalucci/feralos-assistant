@@ -204,6 +204,12 @@ pub enum Mutant {
     /// The shipped build without the verb condition of a destructive action (the control that
     /// the condition is not vacuous); never built by the shipped program.
     NoVerbTest,
+    /// The shipped build without the accounting rule of a change (every word accounted for); the
+    /// control that shows what the verb condition alone stops; never built by the shipped program.
+    NoAccounting,
+    /// Neither the verb condition nor the accounting rule: the pair to `NoAccounting` that shows the
+    /// verb condition is not vacuous; never built by the shipped program.
+    NoVerbNoAccounting,
     /// The margin control: neither the verb condition nor the converse of grounding (a stated
     /// value no argument carries), so that the replay differs from the computed counts by the
     /// margin alone; never built by the shipped program.
@@ -1763,7 +1769,10 @@ impl<'a> Dialogue<'a> {
             // condition 5: a destructive action is certain only when the request holds a word of
             // its verb family
             let verb_ok = !action.destructive
-                || matches!(self.params.mutant, Mutant::NoVerbTest | Mutant::MarginOnly)
+                || matches!(
+                    self.params.mutant,
+                    Mutant::NoVerbTest | Mutant::MarginOnly | Mutant::NoVerbNoAccounting
+                )
                 || action.verb_in(&self.verb_lines);
             // the similar-pair rule: a request that lands on one of a pair is a choice between
             // them. Two reads pass it: the read the request is the name of, and a read whose
@@ -1888,8 +1897,10 @@ impl<'a> Dialogue<'a> {
                 // this one 44 and 17, most of the difference for ordinary words such as `set`,
                 // `add`, `make`, `it`; docs/designs/dialogue-result.md, "The accounting rule")
                 let strict = action.destructive || !embed_ok || by_list;
-                if self.params.mutant == Mutant::MarginOnly
-                    || unaccounted(cat, action, shown, &carried, &known, strict).is_empty()
+                if matches!(
+                    self.params.mutant,
+                    Mutant::MarginOnly | Mutant::NoAccounting | Mutant::NoVerbNoAccounting
+                ) || unaccounted(cat, action, shown, &carried, &known, strict).is_empty()
                 {
                     return Verdict::One(o, ev);
                 }

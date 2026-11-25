@@ -1862,3 +1862,8 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    audit log into text.` (read to choice, word `turn`, a verb of the module's mode change) with both
    answer files, and with the untrained model `print three copies of my cv` (fill in to choice,
    word `print`, then `cv`); no wrong count moved.
+7. **The control of the verb condition is back.** Since the accounting rule, `--mutant no-verb-test`
+   shows no wrong destructive candidate either, so the replay no longer proved the condition. Two
+   mutants take the accounting rule away: `no-accounting` (the condition stays) and
+   `no-verb-no-accounting` (neither). `destructive_verb_replay.rs` asserts none with the first and,
+   with the second, `none-near-488` for the hammer model (none for `q17`), as before the rule.

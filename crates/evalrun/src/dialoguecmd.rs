@@ -181,10 +181,12 @@ fn load_env(f: &Flags, sets: &str) -> Result<Env, String> {
         None => {}
         Some("first") => params.mutant = Mutant::FirstIsCertain,
         Some("no-verb-test") => params.mutant = Mutant::NoVerbTest,
+        Some("no-accounting") => params.mutant = Mutant::NoAccounting,
+        Some("no-verb-no-accounting") => params.mutant = Mutant::NoVerbNoAccounting,
         Some("no-code-reading") => params.mutant = Mutant::NoCodeReading,
         Some(o) => {
             return Err(format!(
-                "--mutant: first, no-verb-test or no-code-reading, not {o}"
+                "--mutant: first, no-verb-test, no-accounting, no-verb-no-accounting or no-code-reading, not {o}"
             ))
         }
     }
