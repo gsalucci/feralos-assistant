@@ -1727,6 +1727,22 @@ impl<'a> Dialogue<'a> {
     /// The one action of `module` that changes something without destroying, and that has an on or
     /// off argument of which the request says the label ("on", "off"), a whole word as typed. `None` for none or for several: the request does not name one change.
     fn named_change(&self, cat: &Catalog, module: &str) -> Option<usize> {
+        // a question about a state ("is the wireless on", "which devices are off") asks for a read:
+        // `on` there is a preposition or a state, not the value of a change
+        let question = self.verb_lines.iter().any(|l| {
+            l.split(|c: char| !c.is_alphanumeric())
+                .find(|w| !w.is_empty())
+                .is_some_and(|w| {
+                    [
+                        "is", "are", "was", "were", "which", "what", "who", "whose", "when",
+                        "where",
+                    ]
+                    .contains(&w.to_lowercase().as_str())
+                })
+        });
+        if question {
+            return None;
+        }
         let said: BTreeSet<String> = self
             .verb_lines
             .iter()
