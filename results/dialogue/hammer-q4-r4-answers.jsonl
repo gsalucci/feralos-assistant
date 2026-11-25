@@ -1127,3 +1127,4 @@
 {"module":"capabilities","request":"The graphics stack needs fixing: bring everything named mesa-something (pattern ^mesa) to the newest build, not just a preview.","answer":"{\"action\": \"refresh\"}"}
 {"module":"theming","request":"Update openssh to the latest build available.","answer":"{\"action\": \"theme_detect\"}"}
 {"module":"system","request":"ursine build info","answer":"{\"action\": \"status\"}"}
+{"module":"capabilities","request":"htop has a bug I read about being fixed in the new build, so refresh that one tool from nix and leave the rest untouched.","answer":"{\"action\": \"refresh\"}"}

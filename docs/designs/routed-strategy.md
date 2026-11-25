@@ -746,3 +746,41 @@ Tests: `router.rs` (`a_request_that_is_the_name_of_a_read_names_it`, `the_name_o
 ### The package managers are asked among by their own scores, 2026-11-25
 
 The rule `group:<ratio>:<floor>:<member ratio>` asks among a group (the package managers, the wireless pair) by the group's own scores. The best member sets the scale: a module outside the group stops the question only when it scores above that member, and the members scoring at least the member ratio times it (two or more, no member with a cue, the best member at least the floor) make the question. The first ratio still serves the cue and name picks. Default `group:0.7:1.0:0.65` (`Params` in `dialogue.rs`, `ROUTED_ASK` in `cli.rs`). Measured with the round four answers, careful person, every change confirmed: member ratio 0.7 changes nothing, 0.65 gives the figures of the commit message, 0.6 and 0.5 also ask for a plain out-of-scope request and lose its refusal (dev 38 refused to 37), 0.5 also turns two network requests that named an address into questions.
+
+## Router fixes, 2026-11-25
+
+Every change below is a general rule of the router or of the data files, justified by what an action's own description says or by how a word is used. No rule copies a wording of a case file. Measured by replay of the recorded answers of the round four trained model and of the untrained model, careful person, every change confirmed, threshold 4.5.
+
+### What changed and why
+
+- **Words that are incidental in short modules count only in their own sense.** Build, fix, apk, preview, point, start, end and number counted for modules with a short description and pulled unrelated requests into them. They now count only next to a word of the same module (a ramdisk word, a setting word, a package word, a restore word, a partition word). A new data line kind `~phrase` rewrites a phrase into one word before scoring (up to date asks about updates).
+- **A phrase of the synonyms file matches only when its words stand side by side.** Before, the stop words were removed first, so "back up the date folder" matched the phrase "up to date". The word update is also not counted for the package modules when the request says time or clock.
+- **The shape of an identifier scores as a word of the module that owns it.** An application identifier, a network interface name, a block device path, a snapshot name and a log file name each add one word of their module. Where the shape belongs to a member of a group of alternatives, it counts only when no other member is named (a hardware address is Bluetooth unless a Wi-Fi word, a network interface or ip is in the request). An identifier asked about in another module (a bus name, a security profile name) is no Flatpak application.
+- **The package managers are asked among by the group's own scores.** The best member sets the scale; a module outside the group stops the question only when it scores above that member, and the members scoring at least 0.65 times the best are asked among.
+- **A manager's own name picks its member.** A request that says exactly one manager name (apk, alpine, flatpak, flathub, nix, nixpkgs, nixos) goes to that member, with three limits found by review: the request must score at least the out-of-scope floor; the best module outside the group keeps the request when it holds the name in a sense of its own, or when it says its own name or synonym, or when it is nearly as good (the name needs 0.95 of the best score then); and a request that only the name placed under the threshold is never certain for a change.
+- **Smaller fixes.** The daemon status gets the everyday words info and version through its own description (a copied word was removed again). A word with multi-byte letters no longer crashes the shape test. The training set generator no longer puts a typo into a stated value. The training diagnosis follows the real routing path, so the router class counts only requests the pipeline really misroutes.
+
+### Measured: before and after
+
+Resolved without the form, of the requests that need an action / resolved in two turns / ended in the form. Wrong executed: reads / changes / destructive.
+
+| Model and set | Before | After | Wrong executed before | Wrong executed after |
+|---|---|---|---|---|
+| trained, dev | 147 of 159 / 137 / 5 | 149 of 159 / 136 / 3 | 1/0/0 | 1/0/0 |
+| trained, threshold | 127 of 143 / 101 / 10 | 128 of 143 / 105 / 10 | 3/0/0 | 2/0/0 |
+| trained, easy | 127 of 131 / 124 / 1 | 127 of 131 / 124 / 1 | 0/0/0 | 0/0/0 |
+| trained, live | 18 of 21 / 18 / 2 | 18 of 21 / 18 / 2 | 0/0/0 | 0/0/0 |
+| trained, live-b | 8 of 15 / 8 / 2 | 8 of 15 / 8 / 2 | 0/0/0 | 0/0/0 |
+| untrained, dev | 140 of 159 / 126 / 9 | 141 of 159 / 125 / 8 | 6/0/0 | 6/0/0 |
+| untrained, threshold | 120 of 143 / 91 / 12 | 120 of 143 / 95 / 14 | 5/0/0 | 5/0/0 |
+| untrained, easy | 127 of 131 / 124 / 1 | 127 of 131 / 124 / 1 | 1/0/0 | 1/0/0 |
+| untrained, live | 17 of 21 / 16 / 3 | 17 of 21 / 16 / 3 | 0/0/0 | 0/0/0 |
+| untrained, live-b | 8 of 15 / 6 / 2 | 8 of 15 / 6 / 2 | 0/0/0 | 0/0/0 |
+
+Other figures, trained model: out-of-scope requests refused on dev 38 of 100 (unchanged); easy first screen read, confirm, fill-in, choice 105/6/3/16 plus 1 out of scope (before 105/5/3/17); live 11 direct reads, live-b 3 direct (unchanged). Wrong candidates shown as certain: zero on the trained model on every set; destructive stays 0 everywhere. The untrained model shows 3 wrong reads as certain on dev, 2 reads and 1 change on threshold, 1 read on easy (the trained model has none).
+
+Training diagnosis, requests the router misroutes (class "the router sent it to another module or declined"): development 14 to 5, threshold half 25 to 10.
+
+The untrained model on threshold ends in the form 14 times; the earlier figure of 12 was not printed for all groups and may not be comparable.
+
+Answers recorded in this work: for each model the requests that now reach modules whose answer was missing, the last one the capabilities module. All sets replay with no missing answer.
