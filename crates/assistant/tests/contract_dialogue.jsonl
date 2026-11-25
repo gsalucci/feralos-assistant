@@ -1,7 +1,7 @@
 {"front":{"type":"hello","protocol":1,"client":"terminal"}}
 {"service":{"type":"welcome","protocol":1,"ready":true}}
 {"front":{"type":"open","conversation":"main"}}
-{"service":{"type":"screen","conversation":"main","seq":1,"blocks":[],"input":{"kind":"line"}}}
+{"service":{"type":"screen","conversation":"main","seq":1,"blocks":[{"kind":"assistant","text":"Tell me what you want to do on this computer, in your own words. Say cancel at any question to drop it."}],"input":{"kind":"line"}}}
 {"front":{"type":"size","conversation":"main","lines":20,"columns":80}}
 {"front":{"type":"say","conversation":"main","reply_to":1,"text":"list the disks and partitions"}}
 {"service":{"type":"screen","conversation":"main","seq":2,"blocks":[{"kind":"person","text":"list the disks and partitions"}],"input":{"kind":"busy"}}}

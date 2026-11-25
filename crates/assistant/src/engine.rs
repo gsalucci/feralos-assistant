@@ -1,8 +1,8 @@
 //! The real conversation behind the service (`docs/designs/launcher-and-windows.md`, section 7,
 //! step 6): the dialogue of `assistant chat`, made inside the conversation's own thread by the
 //! factory, answering the service's messages with screens (`Turn`s) in place of text for a
-//! terminal. The login password and every secret of a request are asked of the front ends through
-//! `Host::hidden`; the waiting line goes to them through `Host::notice`.
+//! terminal. The login password is asked of the front ends through `Host::hidden`; the waiting line
+//! goes to them through a `Notifier` (`Host::notifier`).
 //!
 //! What the dialogue prints behind the gutter (`sanitize::GUTTER`) is text of the daemon, already
 //! escaped by the one sanitizer: it leaves here as an `untrusted` block and nothing else, so no
@@ -236,10 +236,13 @@ impl DialogueEngine {
 }
 
 impl Engine for DialogueEngine {
-    /// `assistant chat` shows nothing before the first line either.
+    /// What can be asked and how to drop a question: a screen with no words says nothing to
+    /// someone who opened it for the first time.
     fn opening(&mut self) -> Turn {
         Turn {
-            blocks: Vec::new(),
+            blocks: vec![Block::Assistant {
+                text: self.cat.say("opening", &[]),
+            }],
             input: Input::Line,
         }
     }
@@ -256,11 +259,13 @@ impl Engine for DialogueEngine {
         turn
     }
 
-    /// At a hidden prompt an empty line is what the dialogue takes for no value; at any other
-    /// question nothing is dropped here and the same question stands.
+    /// At a hidden prompt of the request the dialogue is given its own cancel word, which drops
+    /// the question at once: no value is sent (an empty one would be taken for a passphrase). At
+    /// any other question nothing is dropped here and the same question stands.
     fn cancel(&mut self, now: u64) -> Turn {
         if self.waiting_for == Input::Hidden {
-            return self.message("", now);
+            let cancel = self.cat.say("word_cancel", &[]);
+            return self.message(&cancel, now);
         }
         Turn {
             blocks: Vec::new(),

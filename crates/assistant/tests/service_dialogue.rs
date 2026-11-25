@@ -274,7 +274,9 @@ fn the_login_is_asked_at_a_hidden_prompt_and_the_value_is_in_no_screen_of_any_fr
     let first = settled(&mut typing, &mut seen);
     open(&mut watching);
     settled(&mut watching, &mut seen);
-    assert_eq!((&first.blocks, &first.input), (&Vec::new(), &Input::Line));
+    // the opening says what can be asked; it holds nothing of the daemon
+    assert!(matches!(first.blocks[..], [Block::Assistant { .. }]), "{first:?}");
+    assert_eq!(first.input, Input::Line);
 
     say(&mut typing, first.seq, READ);
     let prompt = settled(&mut typing, &mut seen);
@@ -452,6 +454,55 @@ fn a_destructive_confirmation_waits_for_its_word_and_a_cancel_there_drops_nothin
         .filter(|c| *c == "forget_network")
         .count();
     assert_eq!(forgets, 1);
+    r.handle.stop();
+    r.ended.join().unwrap();
+}
+
+#[test]
+fn cancel_at_the_hidden_passphrase_drops_the_question_in_one_step_and_sends_no_value() {
+    let r = rig(
+        "wifi-cancel",
+        &[("network", json!({"action": "connect_wifi", "ssid": "Cafe"}))],
+    );
+    let mut c = connect(&r, ClientKind::Terminal);
+    let mut seen = Vec::new();
+    open(&mut c);
+    let first = settled(&mut c, &mut seen);
+    say(&mut c, first.seq, CONNECT);
+    // the login password is answered when it is asked; the hidden question of the request is not
+    let passphrase = loop {
+        let screen = settled(&mut c, &mut seen);
+        assert_eq!(screen.input, Input::Hidden, "{screen:?}");
+        if texts(&screen).join("\n").starts_with("Password of tester") {
+            say(&mut c, screen.seq, PASSWORD);
+        } else {
+            break screen;
+        }
+    };
+    c.send(&Request::Cancel {
+        conversation: MAIN.into(),
+        reply_to: passphrase.seq,
+    })
+    .unwrap();
+    // one cancel: the request is dropped, nothing was typed, so nothing was moved on with
+    let after = settled(&mut c, &mut seen);
+    assert_eq!(after.input, Input::Line, "{after:?}");
+    assert_eq!(texts(&after), ["Cancelled. Nothing was run."], "{after:?}");
+    assert!(!r.daemon.calls().iter().any(|c| c == "connect_wifi"));
+    r.handle.stop();
+    r.ended.join().unwrap();
+}
+
+#[test]
+fn the_opening_screen_says_what_can_be_asked_and_how_to_cancel() {
+    let r = rig("opening", &[]);
+    let mut c = connect(&r, ClientKind::Terminal);
+    open(&mut c);
+    let first = settled(&mut c, &mut Vec::new());
+    let said = texts(&first).join("\n");
+    assert!(said.contains("in your own words"), "{first:?}");
+    assert!(said.contains("cancel"), "{first:?}");
+    assert_eq!(first.input, Input::Line);
     r.handle.stop();
     r.ended.join().unwrap();
 }

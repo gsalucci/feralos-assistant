@@ -117,6 +117,7 @@
   },
   "ui": {
     "word_cancel": "cancel",
+    "opening": "Tell me what you want to do on this computer, in your own words. Say cancel at any question to drop it.",
     "word_do_it": "do it",
     "word_not_this": "not this",
     "word_rephrase": "rephrase",
