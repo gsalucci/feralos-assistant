@@ -1557,3 +1557,37 @@ bench/dialogue-report.sh hammer 4.5                             # every table fr
 evalrun dialogue margin-control --answers /dev/null
 evalrun dialogue unconfirmed-list --answers results/dialogue/hammer-answers.jsonl --model-identity <id> [--write]
 ```
+
+## Which module and missing values, 2026-11-25
+
+What changed, in plain words, all general rules and none copied from a case:
+
+- The training diagnosis (`evalrun traindiag`) used to leave every request whose right answer is the which-module question undiagnosed. It now judges those, and the requests that miss a required value, by the screen the engine shows: a question over the right modules is right, a question over other modules is a router fault, an action menu shown where a value question belongs is "proposed although a required value is missing".
+- The router asks the packages question when two readings are close: the group ratio went from 0.70 to 0.65. A lower ratio never asks less than a higher one.
+- When both readings point at one family of modules, the family question is asked.
+- Device and machine names point at their modules again.
+- A word that stands alone as a verb is not blocked by a place noun beside it.
+- A value the request holds goes to the one argument whose strict shape it has.
+- A request to show, check or ask about a state of any wording keeps its read among the choices of the which-module question. A request for the on or off change lists the change, not a read.
+- New recorded answers for both models (the lines the changed routing asked for) are committed in `results/dialogue/`.
+
+Measured at this commit with `evalrun dialogue sim`, careful person, every change confirmed, threshold 4.5, round four model (`hammer-ft4`). "Resolved without the form" counts requests finished before the fill-in form. The sets are the full sets the command reads (the threshold set has 143 requests, the live set 21 now against 22 in the baseline note).
+
+| Set | Measure | Before | After |
+|---|---|---|---|
+| dev (159) | resolved without the form | 147 | 147 |
+| dev | in two turns | 137 | 137 |
+| dev | ended in the form | 5 | 5 |
+| dev | wrong read, change, destructive shown as certain | 0/0/0 | 0/0/0 |
+| threshold (143) | resolved without the form | 127 | 128 |
+| threshold | in two turns | 101 | 103 |
+| threshold | ended in the form | 10 | 10 |
+| threshold | wrong read, change, destructive shown as certain | 1/0/0 | 0/0/0 |
+| easy (131) | first screen read / confirm / fill-in / choice | 105/5/3/17 | 105/5/3/17 |
+| easy | wrong shown as certain | 0/0/0 | 0/0/0 |
+| live (21) | read directly on the first screen | 11 | 11 |
+| live-b (15) | read directly on the first screen | 3 | 3 |
+
+The same replay with the untrained model (`hammer-q4-r4`), after: dev 140 of 159, two turns 126, form 9, wrong 3/0/0; threshold 120 of 143, two turns 93, form 14, wrong 2/1/0; easy 127 of 131, 124, form 1, wrong 1/0/0; live 17 of 21; live-b 8 of 15. Destructive stayed 0 everywhere. No request on any allowed set shows a wrong action as certain with the round four model. The count of executed wrong reads (a read the simulated person confirmed after a wrong offer) is 1 on dev and 2 on threshold; it counts reads the person accepted from a menu, not reads shown as certain.
+
+The whole workspace test suite passes: 693 passed, 0 failed, 2 ignored.
