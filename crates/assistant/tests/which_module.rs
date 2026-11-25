@@ -205,6 +205,10 @@ fn a_question_about_a_state_keeps_the_read() {
         "show what is on the wireless",
         "list the wireless devices on",
         "show the wireless connections on",
+        "can you tell me if the wireless is on",
+        "wireless on?",
+        "i want to know if the wireless is on",
+        "please show me if the wireless is on",
     ] {
         let p = format!(
             r#"{{"module":"network","request":"{request}","answer":{{"action":"get_network"}}}}

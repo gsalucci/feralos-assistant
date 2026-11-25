@@ -1729,17 +1729,28 @@ impl<'a> Dialogue<'a> {
     fn named_change(&self, cat: &Catalog, module: &str) -> Option<usize> {
         // a question about a state ("is the wireless on", "which devices are off") asks for a read:
         // `on` there is a preposition or a state, not the value of a change
+        // The line is a question when it starts with a question or looking word, when it holds a
+        // word of state ("is", "are", "if", "whether"), or when it ends in a question mark and
+        // holds no word that switches ("can you turn the wifi on?" is still a request).
         let question = self.verb_lines.iter().any(|l| {
-            l.split(|c: char| !c.is_alphanumeric())
-                .find(|w| !w.is_empty())
-                .is_some_and(|w| {
-                    [
-                        "is", "are", "was", "were", "which", "what", "who", "whose", "when",
-                        "where", "check", "show", "list", "tell", "display", "see", "view", "find",
-                        "does",
-                    ]
-                    .contains(&w.to_lowercase().as_str())
-                })
+            let words: Vec<String> = l
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .map(str::to_lowercase)
+                .collect();
+            let has = |set: &[&str]| words.iter().any(|w| set.contains(&w.as_str()));
+            let first = words.first().map(String::as_str).unwrap_or("");
+            [
+                "is", "are", "was", "were", "which", "what", "who", "whose", "when", "where",
+                "check", "show", "list", "tell", "display", "see", "view", "find", "does",
+            ]
+            .contains(&first)
+                || has(&["is", "are", "if", "whether"])
+                || (l.trim_end().ends_with('?')
+                    && !has(&[
+                        "turn", "switch", "enable", "disable", "activate", "deactivate", "toggle",
+                        "flip", "power", "put", "set", "start", "stop",
+                    ]))
         });
         if question {
             return None;
