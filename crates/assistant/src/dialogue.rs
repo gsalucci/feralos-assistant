@@ -18,7 +18,7 @@ use crate::choose::{self, build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
-    carry_listed, carry_search, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
+    carry_listed, carry_search, carry_stated, dropped_joined, dropped_listed, evaluate, near_listed, own_user, suggestions,
     unclaimed, Eval,
 };
 use crate::lists::{ListEntry, SystemLists};
@@ -1783,14 +1783,16 @@ impl<'a> Dialogue<'a> {
                     let first = a.one_of.first().unwrap_or(&a.name);
                     ev.fill.contains(first)
                 };
-                let carried = ev.sent.values().chain(
-                    action
-                        .args
-                        .iter()
-                        .filter(asked)
-                        .filter_map(|a| o.proposed.get(&a.name)),
-                );
-                if self.params.mutant == Mutant::MarginOnly || unclaimed(shown, carried).is_empty()
+                let carried: Vec<&serde_json::Value> = ev
+                    .sent
+                    .values()
+                    .chain(action.args.iter().filter(asked).filter_map(|a| o.proposed.get(&a.name)))
+                    .collect();
+                // nor a name the request joins to a carried one and the candidate leaves out
+                let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
+                if self.params.mutant == Mutant::MarginOnly
+                    || (unclaimed(shown, carried.iter().copied()).is_empty()
+                        && !dropped_joined(shown, carried.iter().copied(), &known))
                 {
                     return Verdict::One(o, ev);
                 }

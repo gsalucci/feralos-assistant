@@ -931,3 +931,48 @@ pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], l
     }
     changed
 }
+
+/// The words that join two objects a request names (`install hello and ripgrep`).
+const JOINERS: [&str; 5] = ["and", "or", "plus", "&", ","];
+
+/// The converse of condition 3 for objects: a thing the person names beside one the answer carries,
+/// and the answer leaves out. Two objects the line joins (`hello and ripgrep`, `/dev/sda and
+/// /dev/sdb`, `1 and 2`) of which exactly one is in a carried value: the person asked for two and
+/// the candidate does one, so it is not certain, whatever the action. An object is a word that
+/// `known` does not know (the templates' own words, the stop words) or that a carried value holds.
+/// General: no action, argument or module is named here.
+pub fn dropped_joined<'v>(
+    line: &str,
+    values: impl Iterator<Item = &'v Value>,
+    known: &dyn Fn(&str) -> bool,
+) -> bool {
+    let mut texts = Vec::new();
+    values.for_each(|v| value_texts(v, &mut texts));
+    let carried: BTreeSet<String> = texts
+        .iter()
+        .flat_map(|t| plain_words(t).into_iter().chain([t.to_lowercase()]))
+        .collect();
+    // the words as typed, a comma after a word standing for a joiner of its own
+    let mut seq: Vec<String> = Vec::new();
+    for t in line.split_whitespace() {
+        let w = t.trim_matches(|c: char| ".;:!?\"'()".contains(c));
+        let (w, comma) = w.strip_suffix(',').map_or((w, false), |w| (w, true));
+        if !w.is_empty() {
+            seq.push(w.to_lowercase());
+        }
+        if comma {
+            seq.push(",".to_string());
+        }
+    }
+    let object = |w: &String| {
+        w.chars().any(char::is_alphabetic)
+            && !JOINERS.contains(&w.as_str())
+            && (carried.contains(w) || !known(w))
+    };
+    seq.windows(3).any(|t| {
+        JOINERS.contains(&t[1].as_str())
+            && object(&t[0])
+            && object(&t[2])
+            && carried.contains(&t[0]) != carried.contains(&t[2])
+    })
+}

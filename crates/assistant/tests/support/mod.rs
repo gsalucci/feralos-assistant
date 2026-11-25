@@ -434,13 +434,25 @@ pub struct Turn {
 /// (`proposals`, one JSON line each), system lists and the person's messages. The embedding
 /// ranking puts each scripted answer first. No model, clock or network.
 pub fn ask(bin: &str, proposals: &str, lists: &str, script: &str) -> Vec<Turn> {
+    ask_ranked(bin, proposals, None, lists, script)
+}
+
+/// [`ask`] with the embedding rankings given (`rankings`, one JSON line each: the request and the
+/// actions the embedding puts first), for a request whose second reading does not agree.
+pub fn ask_ranked(
+    bin: &str,
+    proposals: &str,
+    rankings: Option<&str>,
+    lists: &str,
+    script: &str,
+) -> Vec<Turn> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let dir = std::env::temp_dir().join(format!("assistant-turns-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let rankings: String = proposals
+    let rankings: String = rankings.map(str::to_string).unwrap_or_else(|| proposals
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
         .filter_map(|v| {
@@ -450,7 +462,7 @@ pub fn ask(bin: &str, proposals: &str, lists: &str, script: &str) -> Vec<Turn> {
                 json!({"request": v["request"], "ranking": [action]})
             ))
         })
-        .collect();
+        .collect());
     let file = |name: &str, text: &str| {
         let p = dir.join(name);
         std::fs::write(&p, text).unwrap();
