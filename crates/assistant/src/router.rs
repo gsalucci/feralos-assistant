@@ -324,6 +324,13 @@ fn docs(tools: &ToolList, descs: &[(String, String)], text: Text) -> Vec<(String
 /// an interface name, a device path, a snapshot name, a log file) adds the word of its module that
 /// the data file names (`~shape` lines of `data/router-synonyms.txt`).
 fn query(request: &str) -> Vec<String> {
+    query_by(request, &|_, _, _| false)
+}
+
+/// [`query`], where `elsewhere(rest, words, modules)` says that the words `rest` of the request (the
+/// identifiers left out) hold a word of a module outside `modules` and no synonym of those inside (the ranking
+/// knows the words of every module): a shape of a group then does not score.
+fn query_by(request: &str, elsewhere: &dyn Fn(&[String], &[String], &[String]) -> bool) -> Vec<String> {
     // the phrases are matched on the words as typed, stop words included: `up to date`, not `up the date`
     let mut tokens = tokens(
         &raw_words(request)
@@ -333,7 +340,7 @@ fn query(request: &str) -> Vec<String> {
     );
     rewrite_phrases(&mut tokens);
     let mut words = terms(&tokens.join(" "));
-    let extra = shape_terms(request, &words);
+    let extra = shape_terms(request, &words, elsewhere);
     words.extend(extra);
     words
 }
@@ -412,8 +419,15 @@ fn has_shape(shape: &str, word: &str) -> bool {
 
 /// The extra words that the shapes in a request score (`~shape name: word` lines). A shape that
 /// belongs to a member of a group of alternatives scores only when the request names no other
-/// member of that group by a word: a hardware address is Bluetooth unless `wifi` is in the request.
-fn shape_terms(request: &str, words: &[String]) -> Vec<String> {
+/// member of that group by a word, and not when the request says nothing of the group but the
+/// identifier and speaks of another module: a hardware address is Bluetooth unless `wifi` is in the
+/// request, and an identifier with a capital letter is a Flatpak application unless it is asked
+/// about as a service or an AppArmor profile.
+fn shape_terms(
+    request: &str,
+    words: &[String],
+    elsewhere: &dyn Fn(&[String], &[String], &[String]) -> bool,
+) -> Vec<String> {
     let mut out = Vec::new();
     for (shape, term) in SYNONYMS
         .lines()
@@ -428,10 +442,19 @@ fn shape_terms(request: &str, words: &[String]) -> Vec<String> {
             "device-address" => m.device_address,
             _ => false,
         };
+        // the words of the identifiers themselves say nothing about the request
+        let own: Vec<String> = raw_words(request)
+            .filter(|w| has_shape(shape, w))
+            .flat_map(terms)
+            .collect();
+        let rest: Vec<String> = words.iter().filter(|w| !own.contains(w)).cloned().collect();
         let other_named = groups().iter().any(|g| {
+            let modules: Vec<String> = g.iter().map(|m| m.module.clone()).collect();
             g.iter().any(owner)
-                && g.iter()
+                && (g
+                    .iter()
                     .any(|m| !owner(m) && m.words.iter().any(|w| words.contains(w)))
+                    || elsewhere(&rest, words, &modules))
         }) || (shape == "device-address"
             // the name of a network interface says the address is not Bluetooth, as a word does
             && raw_words(request).any(|w| has_shape("interface", w)));
@@ -453,8 +476,18 @@ pub fn rank(
     let docs = docs(tools, descs, text);
     let n = docs.len() as f64;
     let avg = docs.iter().map(|d| d.1.len()).sum::<usize>() as f64 / n;
-    let query = query(request);
     let senses = senses();
+    let query = query_by(request, &|rest, words, group| {
+        // a word of the group is one of its synonyms (`install`, `remove`, `newer`); a word of
+        // another module is one of its words in the sense the request uses it in
+        let of_group = |w: &String| group.iter().any(|m| terms(synonyms(m)).contains(w));
+        let of_other = |w: &String| {
+            docs.iter().any(|(m, d)| {
+                !group.contains(m) && d.contains(w) && !other_sense(&senses, m, w, words)
+            })
+        };
+        rest.iter().any(of_other) && !rest.iter().any(of_group)
+    });
     // In how many modules a word of the request is a word of the module. A module that holds the
     // word in another sense than this request uses it in is not counted, as it is not scored:
     // `zone` of the time zone does not make the `zone` of a firewall request a commoner word.
@@ -1485,5 +1518,32 @@ mod tests {
             assert!(!matches!(route(r), Route::AskModule(_)), "{r}");
         }
         assert!(score("is my system up to date", "packages_nix") > 0.0);
+    }
+
+    /// A D-Bus name and an AppArmor profile name have the shape of an application identifier. The
+    /// identifier is a Flatpak application unless the request says nothing of the packages but the
+    /// identifier and holds a word of another module.
+    #[test]
+    fn an_identifier_asked_about_in_another_module_is_no_flatpak_application() {
+        let top = |request: &str| {
+            let tools = crate::catalog::builtin_tools();
+            let descs = super::descriptions(STEP1, &tools);
+            rank(&tools, &descs, request, Text::Full)[0].0.clone()
+        };
+        assert!(matches!(
+            route("is org.freedesktop.NetworkManager running"),
+            Route::Decline(_)
+        ));
+        assert_eq!(top("allow org.mozilla.firefox through apparmor"), "apparmor");
+        // a word of the packages, or the identifier alone, keeps it an application
+        for r in [
+            "install org.mozilla.firefox",
+            "uninstall org.videolan.VLC",
+            "is org.mozilla.firefox installed",
+            "remove org.mozilla.firefox for every user of this machine",
+            "org.videolan.VLC",
+        ] {
+            assert_eq!(top(r), "packages_flatpak", "{r}");
+        }
     }
 }
