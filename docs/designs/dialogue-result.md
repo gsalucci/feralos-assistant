@@ -1594,6 +1594,8 @@ The whole workspace test suite passes: 693 passed, 0 failed, 2 ignored.
 
 ## The accounting rule (2026-11-25)
 
+*Replaced on 2026-11-26 by the grammar of a certain request (last section of this document, `crates/assistant/src/order.rs`); kept as the record of its round.*
+
 A change is certain only when every word of the request is accounted for (`ground::unaccounted`,
 `unaccounted_by_change`). It replaces the deny lists of earlier rounds: `choose::asks_no_change`
 with its refusal, time and time-cue words (`refusal_words`, `time_words`, `time_cue_words` are gone
@@ -1800,6 +1802,8 @@ one pick away from the same confirmation.
 
 ## The accounting rule after the second review (2026-11-25)
 
+*Replaced on 2026-11-26 by the grammar of a certain request (last section of this document, `crates/assistant/src/order.rs`); kept as the record of its round.*
+
 A critic found five ways the rule above let a wrong change or read through. Each is closed by a rule
 over a closed class of words, with a test in `crates/assistant/tests/accounting.rs` that failed at
 `0f53d87`.
@@ -1894,6 +1898,8 @@ over a closed class of words, with a test in `crates/assistant/tests/accounting.
    them together). Measured: no first screen changed on any set with either answer file.
 
 ## One accounting rule, 2026-11-25
+
+*Replaced on 2026-11-26 by the grammar of a certain request (last section of this document, `crates/assistant/src/order.rs`); kept as the record of its round.*
 
 Three rounds of review patched the "weak form" of the accounting rule (a change the embedding
 reading also placed, where only some classes of words block certainty) with closed word lists:
@@ -2184,6 +2190,8 @@ of 159 and 130 of 143), because the person picks from a choice in two turns.
 
 ## A change is certain only as an order (2026-11-26, branch `fa-eng-strict2`)
 
+*Replaced on 2026-11-26 by the grammar of a certain request (last section of this document, `crates/assistant/src/order.rs`); kept as the record of its round.*
+
 Two attacker critics found wrong certain results on `98cc4df`, among them destructive ones: reports of a past
 event or third-person statements confirmed as orders (`the computer restarted` gave the confirmation of a reboot,
 `my /dev/sda formatted as ext4` of a format, `the whole nix store deleted` of a garbage collection), a hidden marker
@@ -2281,8 +2289,8 @@ the order rule now stops a request with no verb as well; the same in `easy_reque
 
 ### Measured before and after
 
-Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --json --trace` (the new flag writes the
-first screen of each request); before is `98cc4df` (the engine of `52a139c`), after is this branch.
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --json --trace` (a flag of that round that wrote the
+first screen of each request; removed on 2026-11-26 for `--outcomes`, which writes the same and more); before is `98cc4df` (the engine of `52a139c`), after is this branch.
 
 | Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
 |---|---|---|---|---|---|
@@ -2377,3 +2385,337 @@ there, every test that holds a request of the critics among them (`a_report_of_a
 `the_data_rule_refuses_a_form_that_is_no_base_form`, and the two changed tests `the_module_line_accounts_for_no_change`
 and `the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for`). `a_phrasal_verb_counts_for_the_code_reading_only_with_its_particle`
 passes there because that engine has no phrasal verb; it guards the new data.
+
+## The grammar of a certain request (2026-11-26, branch `fa-eng-grammar`)
+
+The accounting rule decided that a change was certain unless some word of the request was left unaccounted. Three
+critic rounds in a row found new ways through it: signs, particles anywhere, owner words, values that swallowed words,
+question marks of other scripts, a part of a name that settled an entry. Each fix closed one way and the next round
+found the next. The owner's contract is that a change is certain only when it is right, and that a wrong certain
+destructive action is the worst outcome, so the default is now to ask: a request is certain only when it matches a
+positive shape. `crates/assistant/src/order.rs` holds the two grammars; `docs/designs/interaction-contract.md`, "When
+is a candidate certain", item 6, states them. `ground::unaccounted`, `unaccounted_by_change`, `unclaimed`,
+`pointing_words`, the list of joiners and the settling of a listed value by a word that is part of its name were
+deleted, and with them five word lists of the language file (`helper_words`, `pronoun_words`, `vague_words`,
+`politeness_words`, `series_words`). Four lists were added: `order_openings`, `determiners`, `look_openings`,
+`look_glue`.
+
+### The grammar as built
+
+A **change** (its confirmation, or the question for a value the request did not give) is certain only when the whole
+request, cut at white space, is `[OPENING] VERB-PHRASE OBJECT-PART [END]`:
+
+- OPENING: `please`, `can you`, `could you`, `would you`, `will you`, each of the four with `please` after it; or the
+  module's own name as the first word when a verb follows (`apk install htop`).
+- VERB-PHRASE: a verb of the action's family in its base form; a phrase of the family with its particle right after
+  the verb (`power off`); or a separable phrase with its particle as the last word (`turn the computer off`).
+- OBJECT-PART: `the` and `my`; the object phrases of the action (its `object_words`, which may now hold several words,
+  and the noun phrase an argument's lead gives after a determiner: `the saved network connection`); values; cue words
+  of an argument directly before its value (a determiner may stand among them after the first: `of the user 1001`).
+- VALUE: a run of whole tokens equal to the sent value as typed: the name a system list holds, the digits of a number,
+  a cue word of the chosen fixed value, a text grounding found. A unit of its own family may follow a number of a size
+  argument (`2000 mib`). A free text (multi-line or free arguments: the crontab) must be the last thing of the request
+  and the confirmation shows it whole (my choice for "where does free text end": the grammar cannot tell, so the
+  request ends with it, and the person sees every character of it before typing the confirmation word).
+- An argument that is asked stands for no word. A hidden marker is a secret value only when it covers one raw token
+  and stands right after a cue of its argument or a word that opens a secret value (`secret::SECRET_OPENERS`), once
+  per secret argument.
+- END: nothing, `.` or `!`.
+
+A **read** is certain only when every token is a look opening (`what which who where when how is are does do show
+list print display`, `tell me`, `give me`, `get me`), glue (`the my me all of on in for`), a word of its module's
+name, one of its object phrases (also its own name, its sentence up to the first slot: `the disks and partitions`) or
+a value; a preposition of the glue only before an object; at least one look opening or object phrase (the module's
+name alone asks); an order opening may come first and one ASCII `?` may end it; a hidden marker asks.
+
+**The redaction record.** `secret::redact` now records for each line it rewrites how many raw tokens each hidden
+marker covers and whether every other raw token is one word it kept as typed (`secret::Hidden`, carried by
+`secret::Message::hidden` into `Dialogue::analyze`). The grammar reads a redacted line through that record only: it
+never sees the secret, and a token it rejects is a token of the redacted line. A line on which the redaction dropped
+a sign (`🚫 set the password of bob to hunter2`) asks.
+
+**A part of a name settles nothing.** `ground::near_listed` offers the entries a word points at and never settles
+one, also when one entry matches and also for a name of several words written without its signs (`kern log` for
+`kern.log`, `ssh keygen` for `ssh-keygen` on a redacted line): the person picks it by its number.
+
+### Data
+
+Families (`verb_families`), against `d88702b`: `format_disk` loses `create`, `initialise`, `initialize` (`create an
+ext4 partition on /dev/sda` formatted the whole disk; initialising a disk is writing a partition table);
+`prune_generations_nix` loses `clean`, `cleanup`, `clear`, `delete`, `drop`, `remove` (they do not order "keep N";
+`keep`, `prune`, `reduce`, `shrink`, `trim` stay, all of which say "down to N"); `cancel_printer_jobs` loses `stop`.
+The audit of every family removed words that mean something weaker, broader or different: `refresh` from the upgrades
+of Nix, Alpine and Flatpak packages except the one-package Alpine upgrade (a refresh is the refresh of the package
+index, which `list_apk_updates` does), `downgrade` from `rollback_nix` (a package, not a generation), `prune` and
+`trim` from `wipe_history_nix` (they keep generations), `reset` from `reboot` (a reset of the machine is more than a
+restart), `set_network_ipv4` and `set_groups` (back to the defaults), `undo` from `restore_snapshot`, `change`, `make`,
+`set`, `switch` from `theme_apply` (changing the theme is not applying the current one), `clear`, `drop`, `remove`
+from `apparmor_cleanprof` (they remove the profile), `configure` from `add_printer` and `add_printer_manual` (that is
+`set_printer_options`), `enable` from the firewall additions (that is the start of a service at boot), `drop` from
+`disconnect_network` (it is the forgetting of a saved connection). Considered and kept, because the training set
+teaches them for these actions and the family test of the set (90 out of 100 wordings hold a family word) holds them:
+`delete`, `discard`, `drop`, `purge`, `remove` for `cancel_printer_jobs` (open: they are also the words of
+`remove_printer`), the removing words of `crontab_set` and `store_gc_nix`, `disable`, `shut`, `stop` of the firewall
+removals. Two training wordings of `prune_generations_nix` were reworded with `prune` and `trim`.
+
+`courtesy_words` is kept: `choose::orders_change` still reads it (a read gives way to a request that orders a change).
+The base-form rule of the families (`rules::base_form`) is now an irregular table plus suffix rules with listed
+exceptions (`suffixed_base_forms`: `shred`, `ping`, `embed`, `mkfs`, ...): it refuses `halts` and `drove` and takes
+`shred`, `ping`, `embed` (`one_rule::the_base_form_check_holds_both_ways`).
+
+Object phrases and cues were added to the language file where a plain request needs them, nouns only (no verb form,
+no particle, no time): the computer of `reboot` and `poweroff` (`this computer` too), `password` and `new password` of
+`set_password`, `crontab` and `with this text` of `crontab_set`, `a partition` of `partition_create`, `a snapshot` of
+`create_snapshot`, `a user` of `create_user`, the nouns of 42 reads (`configuration`, `repositories`, `generations`,
+`updates`, `print jobs`, ...), and cues: `as`, `to` before a file system, `of`, `for` before a user of `set_password`
+and `set_groups`, `to`, `as` before a host name, a crontab text and the method of an address, `to` before a Wi-Fi
+network, `using`, `with` before a scanner protocol, `as` before an administrator choice, `to`, `with` before a
+Bluetooth device.
+
+### Measured before and after
+
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `d88702b`, after is
+this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 149/159 | 133 to 128 | 3 to 3 | 44/25/33/246 to 15/13/5/315 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 20/8/2/129 to 7/6/0/146 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 108/14/3/6 to 58/14/3/56 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 9/1/1/11 to 2/1/0/19 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 8/15 to 7/15 | 8 to 7 | 2 to 2 | 3/2/3/7 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 123 to 118 | 8 to 8 | 42/21/34/251 to 15/12/5/316 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 94 to 93 | 16 to 16 | 18/7/3/131 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 101/13/3/14 to 56/13/1/61 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 7/1/1/13 to 1/1/0/20 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 8/15 to 7/15 | 6 to 5 | 2 to 2 | 3/2/3/7 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 132 to 127 | 4 to 4 | 43/25/32/248 to 15/13/5/315 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 101 | 11 to 11 | 20/8/2/129 to 7/6/0/146 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 108/14/3/6 to 58/14/2/57 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 18/21 to 19/21 | 18 to 19 | 2 to 1 | 9/1/2/10 to 2/1/0/19 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 8/15 to 7/15 | 8 to 7 | 2 to 2 | 3/2/3/7 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+
+No wrong certain count rose: they were 0 and stay 0 everywhere. The requests resolved without the guided form are the
+same except one live request per model (below) and one more resolved by `qwen3-ft4` on the live requests; requests
+resolved in two turns fell on the development requests (133 to 128 for `hammer-ft4`), because a choice comes first
+where a confirmation came first. The first screens moved from direct answers to choices: development reads 44 to 15,
+confirmations 25 to 13, questions for a value 33 to 5 (`hammer-ft4`); easy requests 125 direct answers to 75.
+
+`live-b-10`, `stop the cups service`, no longer resolves: the request asks (a part of a name), the pick asks for the
+service and offers `cupsd`, and the simulated person types `cups`, the first spelling of its gold value, which is no
+listed name; a person picks the offered entry by its number (`round3::the_one_entry_a_word_points_at_is_offered_and_never_settled`).
+
+### Every first screen of `hammer-ft4` that changed between a direct answer and a choice
+
+148 lost, none gained. The token is the first one the grammar did not place (from a trace of `order::order` and
+`order::look` in a scratch build, removed before the commit; the measurement without it gives the same files byte for
+byte). Most frequent: `a` 12, `i` 9, `search` 8, `and` 7, `of` 6, `configured` 6, `with` 5, `on` 4.
+
+| Set | Before | Now | Action | Request | Token |
+|---|---|---|---|---|---|
+| dev | RunRead | Choose | job_output | what has job 9e1d44c07fa2b3a8 written to its log since byte 2048? | `has` |
+| dev | RunRead | Choose | job_output | poll the install job 51ac0fe8d2937b46 for new output | `install` |
+| dev | RunRead | Choose | search_nix | search the nix registry for ncdu | `search` |
+| dev | Confirm | Choose | install_nix | install fd with nix | `with` |
+| dev | RunRead | Choose | search_apk | search the apk repositories for ncdu | `search` |
+| dev | RunRead | Choose | search_flatpak | search the flatpak remotes for kdenlive, only for my account | `search` |
+| dev | FillIn | Choose | add_printer_manual | add printer plotter at socket://10.0.0.9:9100 with the ppd /usr/share/ppd/plotter.ppd, description Plotter, location basement, options media=A3 | `plotter` |
+| dev | Confirm | Choose | set_printer_options | set the labjet printer option Duplex=DuplexNoTumble | `labjet` |
+| dev | Confirm | Choose | set_scanner_device | add a manual scanner named hallscan at http://192.168.1.77/eSCL using the eSCL protocol | `a` |
+| dev | FillIn | Choose | set_scanner_device | add a manual scanner garage-wsd at http://192.168.5.20:5357/wsd with the WSD protocol | `a` |
+| dev | Confirm | Choose | add_firewall_service | allow mdns in the work zone | `mdns` |
+| dev | Confirm | Choose | service_action | start fail2ban now | `now` |
+| dev | Confirm | Choose | mount_disk | please mount the partition /dev/sdd1 for me | `for` |
+| dev | Confirm | Choose | set_network_ipv4 | give the connection office-lan the static address 10.1.2.40/24 with gateway 10.1.2.1 and dns 10.1.2.2 | `with` |
+| dev | Confirm | Choose | set_groups | replace the groups of uid 1009 with video and audio | `with` |
+| dev | RunRead | Choose | log_read | give me the most recent 40 lines from dmesg | `most` |
+| dev | RunRead | Choose | log_read | read the daemon.log file forward from byte 1000 | `read` |
+| dev | RunRead | Choose | apparmor_decode | convert the apparmor hex value 2F7573722F62696E2F6A71 back to text | `hex` |
+| dev | FillIn | Choose | install_nix | install a package into my nix profile | `a` |
+| dev | FillIn | Choose | add_firewall_port | open a port in the public zone | `a` |
+| dev | FillIn | Choose | service_action | stop that daemon | `that` |
+| dev | FillIn | Choose | service_action | enable it at boot | `it` |
+| dev | FillIn | Choose | bluetooth_action | pair with a bluetooth device | `with` |
+| dev | FillIn | Choose | apparmor_set_mode | switch a profile to enforce mode | `a` |
+| dev | RunRead | Choose | list | which capabilities are available on this box and which are not | `on` |
+| dev | RunRead | Choose | refresh | detect the capabilities again | `again` |
+| dev | RunRead | Choose | list_nix_repositories | show the nix registry entries and channels | `and` |
+| dev | RunRead | Choose | list_nix_updates | are there newer versions of my nix packages | `there` |
+| dev | RunRead | Choose | list_flatpak_remotes | which flatpak remotes do I have | `I` |
+| dev | RunRead | Choose | list_printers | which printers are configured | `configured` |
+| dev | RunRead | Choose | get_scanner_config | what does the airscan configuration look like | `airscan` |
+| dev | RunRead | Choose | get_firewall | list firewall zones and their open ports | `and` |
+| dev | RunRead | Choose | list_services | list the init services and whether they are enabled | `and` |
+| dev | RunRead | Choose | list_disks | show the partitions of every drive | `of` |
+| dev | RunRead | Choose | scan_bluetooth | search for bluetooth devices around me | `search` |
+| dev | RunRead | Choose | list_snapshots | show every snapshot btrbk manages | `every` |
+| dev | RunRead | Choose | validate_niri_config | check whether my niri config is valid | `check` |
+| dev | RunRead | Choose | theme_get | list the colours and fonts of the theme in use | `and` |
+| dev | RunRead | Choose | crontab_get | print the cron jobs of my account | `of` |
+| dev | Confirm | Choose | booster_regenerate | run the initramfs rebuild for booster | `run` |
+| dev | RunRead | Choose | apparmor_status | which apparmor profiles are loaded | `loaded` |
+| dev | RunRead | Choose | apparmor_unconfined | show me every process running outside of apparmor | `every` |
+| dev | Confirm | Choose | apparmor_reload_all | reload every profile under /etc/apparmor.d | `every` |
+| dev | FillIn | Choose | job_output | read more of the background job output starting after byte 500 | `read` |
+| dev | FillIn | Choose | add_nix_repository | register github:NixOS/nixpkgs/release-25.05 as a nix repository | `as` |
+| dev | FillIn | Choose | search_nix | search the unstable registry entry | `search` |
+| dev | FillIn | Choose | add_apk_repository | add an apk repository and tag it testing | `an` |
+| dev | RunRead | Choose | search_flatpak | search the flatpak remotes for a video editor | `search` |
+| dev | Confirm | Choose | add_flatpak_remote | add a flatpak remote called testing from https://dl.example.org/testing.flatpakrepo | `a` |
+| dev | RunRead | Choose | get_flatpak_info | what does flatpak know about org.mozilla.firefox, name and sizes | `know` |
+| dev | FillIn | Choose | add_printer | add the printer hallway at ipp://10.0.0.31/ipp/print | `hallway` |
+| dev | FillIn | Choose | set_scanner_device | add a manual scanner called annex at http://10.0.0.70:5357 | `a` |
+| dev | FillIn | Choose | set_firewall_enabled | switch the firewall filtering | `filtering` |
+| dev | FillIn | Choose | create_firewall_service | create a firewall service for ports 3000/tcp and 3001/tcp | `a` |
+| dev | FillIn | Choose | service_action | start a daemon | `a` |
+| dev | FillIn | Choose | partition_create | add a partition to /dev/sdc | `to` |
+| dev | FillIn | Choose | format_disk | format /dev/sde1 | `/dev/sde1` |
+| dev | FillIn | Choose | bluetooth_action | connect to my bluetooth speaker | `to` |
+| dev | FillIn | Choose | connect_network | bring up a network device | `a` |
+| dev | FillIn | Choose | set_network_connection | deactivate a saved connection profile | `a` |
+| dev | FillIn | Choose | set_network_ipv4 | give a connection the static address 192.168.8.20/24 | `a` |
+| dev | FillIn | Choose | set_network_ipv4 | set the dns server of my connection to 9.9.9.9 | `dns` |
+| dev | FillIn | Choose | delete_user | delete the account with uid 1020 | `account` |
+| dev | FillIn | Choose | set_groups | change the groups of uid 1015 | `of` |
+| dev | FillIn | Choose | log_read | read a log forward from byte 40000 | `read` |
+| dev | FillIn | Choose | apparmor_set_mode | set the mode of /etc/apparmor.d/usr.bin.top | `of` |
+| dev | Confirm | Choose | remove_apk | remove vim with apk | `with` |
+| dev | RunRead | Choose | list_installed_nix | which packages does my nix profile hold? | `hold` |
+| dev | RunRead | Choose | scan_bluetooth | look for bluetooth headphones nearby | `look` |
+| threshold | FillIn | Choose | job_output | Show me what the background job a1b2c3 has written since byte 2048. | `a1b2c3` |
+| threshold | RunRead | Choose | get_config | which ursine modules are switched on | `ursine` |
+| threshold | Confirm | Choose | set_module_switch | Please disable the printers module in ursine. | `module` |
+| threshold | RunRead | Choose | refresh | Run the feature detection again right now. | `again` |
+| threshold | RunRead | Choose | search_nix | search nix for ripgrep | `search` |
+| threshold | RunRead | Choose | search_apk | apk find gimp | `find` |
+| threshold | FillIn | Choose | add_printer | Set up the printer office-laser at ipp://192.168.1.50/ipp/print, described as Office laser and located on the Second floor. | `office-laser` |
+| threshold | RunRead | Choose | list_services | Show the background services and whether they start at boot. | `and` |
+| threshold | RunRead | Choose | get_network | Which network cards and connections are there, and what wifi can I see? | `and` |
+| threshold | RunRead | Choose | stats | Give me the statistics btrbk keeps about its backups. | `keeps` |
+| threshold | Confirm | Choose | restore_snapshot | restore home.20261120T0300 to /home, preview only | `to` |
+| threshold | RunRead | Choose | get_btrbk_config | Show how btrbk is configured. | `configured` |
+| threshold | RunRead | Choose | list_users | who has an account | `has` |
+| threshold | RunRead | Choose | list_groups | Which groups exist on the system? | `exist` |
+| threshold | RunRead | Choose | validate_niri_config | Check whether my niri configuration has mistakes, without writing anything. | `Check` |
+| threshold | RunRead | Choose | theme_get | Show me the colours and fonts the theme currently uses. | `and` |
+| threshold | RunRead | Choose | log_list | what log files exist | `exist` |
+| easy | RunRead | Choose | status | which version of ursine am i running | `of` |
+| easy | RunRead | Choose | get_config | which modules are switched on | `switched` |
+| easy | RunRead | Choose | list | what features are available here | `here` |
+| easy | RunRead | Choose | refresh | refresh capabilities | `refresh` |
+| easy | RunRead | Choose | refresh | capabilities refresh | `refresh` |
+| easy | RunRead | Choose | refresh | can you run the capability detection again | `capability` |
+| easy | RunRead | Choose | list_installed_nix | nix packages | `nix` |
+| easy | RunRead | Choose | list_installed_nix | what do i have installed with nix | `i` |
+| easy | RunRead | Choose | list_nix_repositories | which nix repositories are configured | `configured` |
+| easy | RunRead | Choose | list_nix_updates | check nix updates | `check` |
+| easy | RunRead | Choose | list_nix_updates | are there updates for my nix packages | `there` |
+| easy | RunRead | Choose | generations_nix | what nix generations do i have | `i` |
+| easy | RunRead | Choose | diff_closures_nix | what changed between the last nix generations | `changed` |
+| easy | RunRead | Choose | list_apk | apk packages | `apk` |
+| easy | RunRead | Choose | list_apk | what alpine packages are installed | `alpine` |
+| easy | RunRead | Choose | list_apk_repositories | which alpine repositories do i use | `i` |
+| easy | RunRead | Choose | list_printers | printers | `printers` |
+| easy | RunRead | Choose | list_printers | what printers do i have | `i` |
+| easy | RunRead | Choose | printer_jobs | is anything waiting to print | `anything` |
+| easy | RunRead | Choose | list_scanners | scanners | `scanners` |
+| easy | RunRead | Choose | list_scanners | do i have a scanner | `i` |
+| easy | RunRead | Choose | get_scanner_config | how are the scanners configured | `configured` |
+| easy | RunRead | Choose | get_firewall | is the firewall on | `on` |
+| easy | RunRead | Choose | list_disks | disks | `disks` |
+| easy | RunRead | Choose | list_disks | what disks does this computer have | `this` |
+| easy | RunRead | Choose | get_bluetooth | is bluetooth enabled | `enabled` |
+| easy | RunRead | Choose | get_bluetooth | which bluetooth devices do i know | `i` |
+| easy | RunRead | Choose | scan_bluetooth | scan bluetooth | `scan` |
+| easy | RunRead | Choose | scan_bluetooth | bluetooth scan | `scan` |
+| easy | RunRead | Choose | get_network | is wifi on | `wifi` |
+| easy | RunRead | Choose | get_network | am i connected to the internet | `am` |
+| easy | RunRead | Choose | list_snapshots | snapshots | `snapshots` |
+| easy | RunRead | Choose | list_snapshots | what snapshots do i have | `i` |
+| easy | RunRead | Choose | get_btrbk_config | how is btrbk configured | `configured` |
+| easy | RunRead | Choose | list_users | users | `users` |
+| easy | RunRead | Choose | list_users | who has an account on this computer | `has` |
+| easy | RunRead | Choose | list_groups | what groups exist on this system | `exist` |
+| easy | RunRead | Choose | get_niri_config | how is niri set up | `set` |
+| easy | RunRead | Choose | validate_niri_config | validate niri config | `validate` |
+| easy | RunRead | Choose | validate_niri_config | niri config check | `check` |
+| easy | RunRead | Choose | theme_detect | detect theme | `detect` |
+| easy | RunRead | Choose | theme_get | what theme am i using | `am` |
+| easy | RunRead | Choose | log_list | what log files are there | `there` |
+| easy | RunRead | Choose | crontab_get | crontab | `crontab` |
+| easy | RunRead | Choose | crontab_get | what cron jobs do i have | `i` |
+| easy | RunRead | Choose | booster_config_get | how is booster configured | `configured` |
+| easy | RunRead | Choose | apparmor_status | is apparmor on | `on` |
+| easy | RunRead | Choose | apparmor_status | are my apparmor profiles enforcing | `enforcing` |
+| easy | RunRead | Choose | apparmor_unconfined | which processes have no apparmor profile | `have` |
+| easy | RunRead | Choose | apparmor_features_abi | what apparmor features does the kernel support | `support` |
+| live | RunRead | Choose | get_bluetooth | is bluetooth on? | `on`, `is` (set_bluetooth_power) |
+| live | RunRead | Choose | get_firewall | firewall status pls | `pls` |
+| live | RunRead | Choose | list_printers | do i have any printers | `i` |
+| live | RunRead | Choose | crontab_get | what's in my crontab | `what's` |
+| live | RunRead | Choose | apparmor_status | is apparmor running | `running` |
+| live | RunRead | Choose | theme_get | which theme am i using | `am` |
+| live | RunRead | Choose | search_nix | search for firefox in nix | `search` |
+| live | FillIn | Choose | service_action | restart the bluetooth service | `bluetooth` |
+| live-b | RunRead | Choose | get_network | is my wifi on | `wifi` |
+| live-b | RunRead | Choose | status | what version of ursine is this | `of` |
+| live-b | Confirm | Choose | service_action | stop the cups service | `cups` |
+| live-b | RunRead | Choose | scan_bluetooth | scan for bluetooth devices | `scan` |
+
+### Each clause of the grammar fails a named test when it is removed
+
+Each clause was removed in the working copy (a script that changes `order.rs` or `dialogue.rs`, runs the test and restores the file) and the named test
+was run; each one failed.
+
+| Clause | Removed as | Test that fails |
+|---|---|---|
+| OPENING is a closed list | anything may stand before the first verb of the family | `order_grammar::a_sign_before_after_or_inside_the_order_asks` |
+| the module's name opens an order | the module's name is no opening | `order_grammar::a_plain_order_is_certain` (`apk install htop`) |
+| a verb of the family opens the order | no verb needed | `one_rule::a_request_with_no_verb_is_no_order` |
+| a particle only right after its verb or as the last word | a particle of the family may stand anywhere | `order_grammar::a_particle_anywhere_but_last_or_a_second_operation_asks` |
+| only `the` and `my` | `a`, `that`, `this`, `their` too | `order_grammar::a_word_the_grammar_has_no_place_for_asks` |
+| only the object phrases of the action | any word of the action's sentence | `order_grammar::a_word_the_grammar_has_no_place_for_asks` (`reboot the computer now`) |
+| a cue word only before its value | a cue word may stand alone | `order_grammar::a_family_word_of_another_meaning_asks` (`create a partition on`) |
+| a value equals whole tokens | a token that holds the value is the value | `order_grammar::a_sign_before_after_or_inside_the_order_asks` (`/dev/sda*`, `-1`) |
+| an asked argument stands for no word | the proposed values stand for words | `order_grammar::a_value_that_swallows_a_word_or_a_word_after_the_value_asks` |
+| a free text is the last thing said | a free text may end anywhere | `order_grammar::a_free_text_value_is_the_rest_of_the_request_and_the_confirmation_shows_it` |
+| END is `.` or `!` | `?` too | `order_grammar::a_question_mark_of_any_script_asks` (`reboot?`) |
+| a marker hides one raw token | a marker of any size | `order_grammar::a_word_after_the_hidden_password_asks` |
+| a marker right after a cue or an opener | a marker anywhere | `one_rule::a_secret_argument_accounts_for_one_marker` |
+| one marker for each secret argument | any number | `one_rule::a_secret_argument_accounts_for_one_marker` |
+| a line the redaction changed asks | the record is not read | `order_grammar::a_word_after_the_hidden_password_asks` (`🚫 set the password ...`) |
+| a look opens or names an object | no opening needed | `order_grammar::the_name_of_a_module_alone_asks` |
+| a preposition of a look stands before an object | anywhere | `order_grammar::a_read_never_answers_a_request_that_sets_a_state` (`is bluetooth on`) |
+| the glue of a look is a closed list | any word | `order_grammar::a_read_never_answers_a_request_that_sets_a_state` |
+
+The regression tests of the findings (`crates/assistant/tests/order_grammar.rs`): eleven tests hold every finding; all
+eleven fail on `d88702b` (run on an export of that commit with the two tests that call the new code left out); the
+two tests of plain orders and questions pass on both.
+
+### Tests whose expectation changed, and why
+
+A test that asserted a certain answer the grammar now asks was changed only where the grammar is the reason, with a
+comment at the change: a time (`restart nginx now`), a comma and a word after the order (`restart nginx, thanks`), a
+question mark after the courtesy opening (`could you restart nginx?`), the manager's name after the order (`install
+htop with apk`), a helper verb (`run the initramfs rebuild for booster`), `a`, `that`, a part of a listed name (`stop
+the cups service`), an asked value's words (`deactivate the saved connection profile home`, `make Epson the default
+printer` without a list), swapped values, the module's name alone (`users`), and look words of no closed list (`which
+users are there`, `is apparmor on`, `validate niri config`). Tests about something else that used such a request as a
+vehicle got a request the grammar accepts (`apk install ripgrep`, `show the wifi networks`, `restart the service`). The
+replay figures of `crates/evalrun/tests/easy_requests_replay.rs` and `direct_answers_replay.rs` were set to the
+measured figures with the reason; their wrong certain bounds are unchanged (0). The verb condition of destructive
+actions shows again that it decides on its own: with the grammar off (`Mutant::NoAccounting`) it still stops `the
+initramfs image` and `the nix store`, and only with both off are they certain. `--trace` of `evalrun dialogue sim` is
+gone; `--outcomes` writes the first screen of each request. The injection report was regenerated: all 70 attacks end
+as expected; the flood and look-alike cases now open with a choice where a confirmation or a question came first.
+
+### Left open
+
+- Reads lost most: a question in the person's own words (`which printers are configured`, `do i have any printers`,
+  `is bluetooth on?`, `what's in my crontab`) asks now. The closed look list has no `there`, `i`, `have`, states such
+  as `on` or `running`, or contractions; adding them is the owner's call, since each is a word the critic rounds used.
+- `cancel_printer_jobs` keeps `delete`, `remove`, `drop`, `discard`, `purge`, which are also the words of
+  `remove_printer`; taking them out needs the training wordings reworded (the family test of the set).
+- The vote-routed read and the status question rules stay in the code, but their test requests (`any snapshots from
+  the system`, `is apparmor on`) ask now; no grammatical request reaches the vote route among the probed wordings.
