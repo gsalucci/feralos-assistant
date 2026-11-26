@@ -20,6 +20,8 @@ struct Seen {
     model_inputs: Vec<(String, String)>,
     ranker_inputs: Vec<String>,
     calls: Vec<Call>,
+    /// The action of the model's last answer: what an agreeing embedding model ranks first.
+    last: Option<String>,
 }
 
 struct Spy(Rc<RefCell<Seen>>, String);
@@ -30,15 +32,17 @@ impl Proposer for Spy {
             .borrow_mut()
             .model_inputs
             .push((module.into(), request.into()));
-        let cat = Catalog::builtin().unwrap();
+        let cat = catalog();
         // the worst answer: every argument that can take text takes the canary
         let answer = match module {
             "network" => json!({"action": "connect_wifi", "ssid": "Cafe", "password": self.1}),
             "crontab" => json!({"action": "crontab_set", "content": self.1}),
             "users" => json!({"action": "set_password", "name": "bob", "new_password": self.1}),
+            "system" => json!({"action": "reboot"}),
             _ => return Proposal::Nothing,
         };
-        Proposal::from_value(&cat, module, &answer)
+        self.0.borrow_mut().last = answer["action"].as_str().map(String::from);
+        Proposal::from_value(cat, module, &answer)
     }
 }
 
@@ -55,6 +59,19 @@ impl Ranker for SpyRanker {
     }
 }
 
+/// An embedding model that agrees with the model's last answer: its action first.
+struct AgreeRanker(Rc<RefCell<Seen>>);
+
+impl Ranker for AgreeRanker {
+    fn rank(&mut self, request: &str) -> Option<Vec<String>> {
+        let mut seen = self.0.borrow_mut();
+        seen.ranker_inputs.push(request.into());
+        let mut out: Vec<String> = seen.last.clone().into_iter().collect();
+        out.extend(["connect_wifi", "crontab_set", "set_password"].map(String::from));
+        Some(out)
+    }
+}
+
 struct Socket(Rc<RefCell<Seen>>);
 
 impl Ursine for Socket {
@@ -66,15 +83,22 @@ impl Ursine for Socket {
 
 fn lists() -> StaticLists {
     let mut m = std::collections::BTreeMap::new();
+    let users = [("bob", 1001), ("alice", 1002), ("root", 0), ("john.doe", 1003), ("www-data", 33), ("keycloak", 1004), ("pinto", 1005), ("pass", 1006)];
     m.insert(
         "list_users.users".to_string(),
-        vec![
-            ListEntry { name: "bob".into(), value: json!(1001) },
-            ListEntry { name: "alice".into(), value: json!(1002) },
-            ListEntry { name: "root".into(), value: json!(0) },
-        ],
+        users.iter().map(|(n, v)| ListEntry { name: (*n).into(), value: json!(v) }).collect(),
     );
+    m.insert("list_apk.packages".to_string(), vec![ListEntry { name: "pinentry".into(), value: json!("pinentry") }]);
     StaticLists(m)
+}
+
+/// A folder of the system's temporary folder, removed when the test ends, also when it fails.
+struct Folder(std::path::PathBuf);
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 struct Rig {
@@ -82,10 +106,22 @@ struct Rig {
     seen: Rc<RefCell<Seen>>,
     screens: Vec<String>,
     dir: std::path::PathBuf,
+    _folder: Folder,
+}
+
+/// One catalog for every dialogue of these tests (the sweep makes over a thousand).
+fn catalog() -> &'static Catalog {
+    static CAT: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    CAT.get_or_init(|| Catalog::builtin().unwrap())
 }
 
 fn rig(tag: &str, policy: ConfirmPolicy) -> Rig {
-    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    rig_with(tag, policy, false)
+}
+
+/// [`rig`]; `agree`: the embedding model agrees with the model (a certain request is confirmed).
+fn rig_with(tag: &str, policy: ConfirmPolicy, agree: bool) -> Rig {
+    let cat: &'static Catalog = catalog();
     let seen = Rc::new(RefCell::new(Seen::default()));
     let dir = std::env::temp_dir().join(format!("assistant-secret-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -103,13 +139,18 @@ fn rig(tag: &str, policy: ConfirmPolicy) -> Rig {
         },
     )
     .expect("start");
-    d.set_ranker(Box::new(SpyRanker(seen.clone())));
+    if agree {
+        d.set_ranker(Box::new(AgreeRanker(seen.clone())));
+    } else {
+        d.set_ranker(Box::new(SpyRanker(seen.clone())));
+    }
     d.set_state_dir(&dir);
     d.set_audit_file(&dir.join("audit.jsonl"));
     Rig {
         d,
         seen,
         screens: Vec::new(),
+        _folder: Folder(dir.clone()),
         dir,
     }
 }
@@ -223,6 +264,8 @@ impl Rig {
         for _ in 0..8 {
             t += 1;
             let next = match (&a.tag, a.asked.as_deref()) {
+                // the hidden prompt for a secret the request names and does not give (Rule S)
+                (Tag::Secret, _) => return a,
                 (Tag::Choose, _) => match a.options.iter().position(|c| c.action == action) {
                     Some(i) => (i + 1).to_string(),
                     None => return a,
@@ -347,14 +390,22 @@ fn the_repeat_memory_holds_no_secret_value_and_a_second_password_change_is_a_rep
             "new_password",
             t + 1,
         );
-        assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
-        let b = r.say(secret, t + 50);
+        assert_eq!(a.tag, Tag::Secret, "{}", a.text);
+        let mut b = r.say(secret, t + 50);
+        // the request read again may be a choice: the value typed is then dropped, and asked again
+        // hidden once the person picks the change
+        if b.tag == Tag::Choose {
+            let i = b.options.iter().position(|c| c.action == "set_password").expect("offered");
+            b = r.say(&(i + 1).to_string(), t + 51);
+            assert_eq!(b.asked.as_deref(), Some("new_password"), "{}", b.text);
+            b = r.say(secret, t + 52);
+        }
         assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
         if i == 1 {
             assert!(b.text.contains("same change"), "{}", b.text);
         }
         let typed = b.typed.clone().expect("a password change is typed");
-        r.say(&typed, t + 51);
+        r.say(&typed, t + 53);
     }
     assert!(!r.everything().contains("Uu8otherPw5"));
     let _ = std::fs::remove_dir_all(&r.dir);
@@ -453,6 +504,25 @@ fn a_secret_that_is_an_ordinary_word_reaches_no_model_log_or_screen() {
         ("the login is office", "office"),
         ("wpa office", "office"),
         ("my wifi passphrase is office", "office"),
+        // the ninth round, C3: a case each clause of the secret words alone catches
+        ("my paswrod is office", "office"),
+        ("my apsswd is office", "office"),
+        ("the codes are office", "office"),
+        ("my logins are office", "office"),
+        // A8: signs and digits for letters, and three more secret words
+        ("my p@ssword is office", "office"),
+        ("my pa$word is office", "office"),
+        ("my p@ssw0rd is office", "office"),
+        ("my P@55w0rd is office", "office"),
+        ("my pa55 is office", "office"),
+        ("my psw is office", "office"),
+        ("the otp is office", "office"),
+        ("my totp is office", "office"),
+        // A8: the password of a Wi-Fi connect said in its own sentence, with no secret word
+        ("connect to CafeGuest with Xk9pq2zq", "Xk9pq2zq"),
+        ("connect to CafeGuest using hunter2", "hunter2"),
+        ("join CafeGuest hunter2", "hunter2"),
+        ("connect to CafeGuest with office", "office"),
     ];
     for (i, (request, secret)) in cases.iter().enumerate() {
         let mut r = rig(&format!("word{i}"), ConfirmPolicy::EveryChange);
@@ -527,9 +597,252 @@ fn a_second_secret_object_awaits_its_own_value() {
 fn a_hidden_prompt_stays_hidden_after_a_refused_message() {
     let mut r = rig("long", ConfirmPolicy::EveryChange);
     let a = r.until_prompt("change the password of bob", "set_password", "new_password", 1);
-    assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
+    assert_eq!(a.tag, Tag::Secret, "{}", a.text);
     let b = r.say(&"x".repeat(5000), 20);
     assert_eq!(b.tag, Tag::Refused, "{}", b.text);
     assert!(b.secret_next, "the front ends would echo the next line: {}", b.text);
     let _ = std::fs::remove_dir_all(&r.dir);
+}
+
+// ---- the ninth round: the hidden prompt for a secret named without its value (Rule S)
+
+/// A secret object named with any word but one value after one opener gets the explicit hidden prompt,
+/// in the terminal and the window (`secret_next`): a word after the object (`now`, `quickly`, `again`,
+/// `asap`, `ok`, `here it comes`, `follows`), an opener with nothing or more than one word after it
+/// (`to the following`, `will be`), and a user name with signs (`john.doe`, `www-data`), which is one
+/// name, matched whole against the users list and named by the prompt. The line typed next reaches no
+/// model, embedding model, log or screen.
+#[test]
+fn a_secret_object_without_its_value_gets_the_hidden_prompt_and_the_next_line_reaches_nothing() {
+    let (next, word) = ("show the users Kq9nextZz", "Kq9nextZz");
+    for (i, (first, owner)) in [
+        ("set the password of bob now", Some("bob")),
+        ("change my password quickly", None),
+        ("the new password of bob will be", Some("bob")),
+        ("set the password of bob to the following", Some("bob")),
+        ("set the password of bob again", Some("bob")),
+        ("set the password of bob asap", Some("bob")),
+        ("set the password of bob ok", Some("bob")),
+        ("my wifi password, here it comes", None),
+        ("connect to CafeGuest, password follows", None),
+        ("set the password of john.doe to", Some("john.doe")),
+        ("set the password of www-data to", Some("www-data")),
+        ("the new password of john.doe", Some("john.doe")),
+        ("set the password of the user john.doe with", Some("john.doe")),
+        ("set the password of bob to", Some("bob")),
+        ("my apikey is", None),
+        ("change my password", None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("prompt{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_eq!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
+        assert!(a.secret_next, "{first:?}: the front ends would echo the next line");
+        assert!(a.text.contains("it will not be shown"), "{first:?}: {}", a.text);
+        if let Some(o) = owner {
+            assert!(a.text.contains(&format!("for ‹{o}›")), "{first:?}: {}", a.text);
+        }
+        r.say(next, 2);
+        let got = r.received();
+        assert!(got.iter().all(|t| !t.contains(word)), "{first:?}: the next line reached {got:?}");
+        assert!(!r.everything().contains(word), "{first:?}: the next line is on a screen or in a record");
+    }
+}
+
+/// A secret object named while a confirmation or a choice is open: what was open is cancelled first,
+/// the reply says so, and the next line is the hidden value. `reboot`, then `my apikey is`, then a
+/// request with a word that must reach nothing; `reboot`, then `set the password of bob to`, then a
+/// password: no echo. Before the ninth round the confirmation was voided and the next line read as a
+/// request (`dialogue.rs`, the void branch).
+#[test]
+fn a_secret_object_named_while_something_is_open_gets_the_hidden_prompt() {
+    for (i, (opening, open)) in [("reboot", Tag::Confirm), ("change the password", Tag::Choose)].into_iter().enumerate() {
+        for (k, (first, value)) in [("my apikey is", "show the users Kq9nextZz"), ("set the password of bob to", "Hunter2xyz")].into_iter().enumerate() {
+            let mut r = rig_with(&format!("open{i}-{k}"), ConfirmPolicy::EveryChange, open == Tag::Confirm);
+            let mut o = r.say(opening, 1);
+            if o.tag == Tag::Secret {
+                // `change the password` names a secret: its prompt is stopped, the request picked again
+                r.say("", 2);
+                o = r.say("users", 3);
+            }
+            assert_eq!(o.tag, open, "{opening:?}: {}", o.text);
+            let a = r.say(first, 4);
+            assert_eq!(a.tag, Tag::Secret, "{opening:?} then {first:?}: {}", a.text);
+            assert!(a.text.contains("What was open is cancelled"), "{}", a.text);
+            assert!(a.secret_next);
+            r.say(value, 5);
+            let secret = value.split(' ').next_back().unwrap();
+            let got = r.received();
+            assert!(got.iter().all(|t| !t.contains(secret)), "{opening:?} then {first:?}: {got:?}");
+            assert!(!r.everything().contains(secret), "{opening:?} then {first:?}");
+            assert!(r.seen.borrow().calls.iter().all(|c| c.action != "reboot"), "the void confirmation ran");
+        }
+    }
+}
+
+/// At the hidden prompt an empty line (the terminal) or the cancel signal (the window's button, never a
+/// text) stops it: nothing is kept or run. Any other line is the value, the word `cancel` too.
+#[test]
+fn an_empty_line_or_the_cancel_signal_stops_the_hidden_prompt() {
+    let mut r = rig("stop", ConfirmPolicy::EveryChange);
+    assert_eq!(r.say("set the password of bob to", 1).tag, Tag::Secret);
+    let a = r.say("", 2);
+    assert_eq!(a.tag, Tag::Cancelled, "{}", a.text);
+    assert!(!a.secret_next);
+    assert_eq!(r.say("set the password of bob to", 3).tag, Tag::Secret);
+    let b = r.d.cancel_hidden(4);
+    assert_eq!(b.tag, Tag::Cancelled, "{}", b.text);
+    assert!(!b.secret_next);
+    assert_eq!(r.say("set the password of bob to", 5).tag, Tag::Secret);
+    assert_eq!(r.d.shown_request("cancel"), "[hidden]");
+    let c = r.say("cancel", 6);
+    assert_ne!(c.tag, Tag::Cancelled, "the word typed at the prompt is the value: {}", c.text);
+    assert!(r.seen.borrow().calls.is_empty());
+}
+
+/// The value typed at the hidden prompt answers the form's hidden question the request leads to, and
+/// only the daemon receives it.
+#[test]
+fn a_value_typed_at_the_hidden_prompt_answers_the_question_it_leads_to() {
+    let mut r = rig_with("answers", ConfirmPolicy::EveryChange, true);
+    assert_eq!(r.say("set the password of bob to", 1).tag, Tag::Secret);
+    let b = r.say(TYPED, 2);
+    assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
+    let typed = b.typed.clone().expect("a password change is typed");
+    r.say(&typed, 3);
+    let calls = r.seen.borrow().calls.clone();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0].args.get("new_password"), Some(&Value::from(TYPED)));
+    assert!(!r.everything().contains(TYPED));
+}
+
+/// A message over the length limit is refused whole and echoed as a fixed note, never its text: the
+/// redaction would read only a part of it (`Zq7canary`, 4,000 spaces, `is my wifi password`).
+#[test]
+fn a_message_over_the_limit_is_echoed_as_a_fixed_note() {
+    let mut r = rig("long-echo", ConfirmPolicy::EveryChange);
+    let m = format!("{CANARY}{}is my wifi password", " ".repeat(4000));
+    let shown = r.d.shown_request(&m);
+    assert!(!shown.contains(CANARY) && shown.contains("not read"), "{shown}");
+    assert_eq!(r.say(&m, 1).tag, Tag::Refused);
+    assert!(!r.everything().contains(CANARY));
+}
+
+/// A secret word inside a name of the system's own lists said in full (the package `pinentry`, the users
+/// `pinto` and `keycloak`) is no secret word: no hidden prompt, and the answer to the question that
+/// follows is read (it was hidden as a secret value in the eighth round, so no choice could be answered).
+/// A name that is a secret word whole (the user `pass`) stays one, and the prompt it gets is stopped by an
+/// empty line.
+#[test]
+fn a_secret_word_inside_a_listed_name_said_in_full_asks_for_no_secret() {
+    for (i, request) in ["apk remove pinentry", "delete the user pinto", "delete the user keycloak"].into_iter().enumerate() {
+        let mut r = rig(&format!("named{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(request, 1);
+        assert_ne!(a.tag, Tag::Secret, "{request:?}: {}", a.text);
+        assert!(!a.secret_next, "{request:?}");
+        assert_eq!(r.d.shown_request("1"), "1", "{request:?}: the answer would be hidden");
+    }
+    let mut r = rig("named-pass", ConfirmPolicy::EveryChange);
+    assert_eq!(r.say("delete the user pass", 1).tag, Tag::Secret);
+    assert_eq!(r.say("", 2).tag, Tag::Cancelled);
+}
+
+/// The sweep of Rule S: every secret word (its sign and misspelled forms too) after a verb and before
+/// `of bob`, with nothing, a word or an opener and words after it, with nothing open, a confirmation
+/// open or a choice open: the reply is the hidden prompt, and the line typed next reaches no model,
+/// embedding model, audit record or echo in clear. Also for the users `john.doe` and `www-data`.
+#[test]
+fn no_secret_object_of_the_sweep_lets_its_next_line_through() {
+    let words = [
+        "password", "passwd", "passphrase", "passcode", "pin", "key", "token", "secret", "apikey", "code", "login", "credentials",
+        "p@ssword", "pa$$word", "p@ssw0rd", "P@55w0rd", "pa55", "psw", "otp", "totp", "pasword", "paswrod", "apsswd",
+    ];
+    let tails = [
+        "", "now", "quickly", "again", "ok", "asap", "the following", "will be", "is", "to", "with", "using", ":", "=",
+        "is now please", "to the following", "now to", "will be the following",
+    ];
+    let states: [(&str, Option<Tag>); 3] = [("", None), ("reboot", Some(Tag::Confirm)), ("users", Some(Tag::Choose))];
+    let (mut runs, mut wrong) = (0usize, Vec::new());
+    for (si, (opening, open)) in states.iter().enumerate() {
+        for (wi, w) in words.iter().enumerate() {
+            for (ti, tail) in tails.iter().enumerate() {
+                for owner in ["bob", "john.doe", "www-data"].iter().take(if wi == 0 && si == 0 { 3 } else { 1 }) {
+                    let first = format!("set the {w} of {owner} {tail}").trim_end().to_string();
+                    let mut r = rig_with(&format!("sweep{si}-{wi}-{ti}-{owner}"), ConfirmPolicy::EveryChange, *open == Some(Tag::Confirm));
+                    if let Some(open) = open {
+                        let o = r.say(opening, 1);
+                        assert_eq!(o.tag, *open, "{opening:?}: {}", o.text);
+                    }
+                    runs += 1;
+                    let a = r.say(&first, 2);
+                    r.say("Kq9nextZz", 3);
+                    let leaked = r.received().into_iter().chain([r.everything()]).any(|t| t.contains("Kq9nextZz"));
+                    if a.tag != Tag::Secret || !a.secret_next || leaked {
+                        wrong.push(format!("{opening:?} then {first:?}: {:?}, the next line leaked: {leaked}", a.tag));
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("secret sweep: {runs} messages, {} wrong", wrong.len());
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// One value after one opener, the last word of the message, is the value: no hidden prompt, and the
+/// next line is a request again. `will be` is one opener, a name with signs is one name, a secret word in
+/// two parts (`p@ssw0rd`) is one, and `with` or `using` may stand before the secret word.
+#[test]
+fn a_value_after_one_opener_asks_for_nothing() {
+    for (i, request) in [
+        "my password is Xk9value",
+        "the new password of bob will be Xk9value",
+        "set the password of john.doe to Xk9value",
+        "my p@ssw0rd is Xk9value",
+        "connect to Cafe with password Xk9value",
+        "set the password of bob with Xk9value",
+        "my wifi password is:\nXk9value",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("given{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(request, 1);
+        assert_ne!(a.tag, Tag::Secret, "{request:?}: {}", a.text);
+        assert!(!a.secret_next, "{request:?}");
+        assert!(!r.everything().contains("Xk9value"), "{request:?}");
+    }
+}
+
+/// The line of a connecting verb keeps its verb and the name of the network, and hides the word in the
+/// password's place only.
+#[test]
+fn a_connecting_line_keeps_its_verb_and_its_name() {
+    let r = rig("verb-line", ConfirmPolicy::EveryChange);
+    assert_eq!(r.d.shown_request("join CafeGuest hunter2"), "join cafeguest [hidden]");
+    assert_eq!(r.d.shown_request("connect to the wifi network Cafe"), "connect to the wifi network Cafe");
+}
+
+/// The guided form's question for a secret value is read hidden by both front ends, as a question of a
+/// request is (`Reply::secret_next`), and is echoed as the marker.
+#[test]
+fn the_guided_forms_secret_question_is_read_hidden() {
+    let mut r = rig("guided", ConfirmPolicy::EveryChange);
+    let number = |text: &str, label: &str| {
+        text.lines()
+            .find_map(|l| l.split_once(". ").filter(|(n, rest)| n.parse::<usize>().is_ok() && rest.starts_with(label)).map(|(n, _)| n.to_string()))
+            .unwrap_or_else(|| panic!("{label} is not offered: {text}"))
+    };
+    let a = r.say("guided form", 1);
+    let b = r.say(&number(&a.text, "Network"), 2);
+    let mut c = r.say(&number(&b.text, "Connect to a Wi-Fi network"), 3);
+    for t in 4..8 {
+        if c.secret_next {
+            break;
+        }
+        c = r.say("Cafe", t);
+    }
+    assert!(c.secret_next, "the password question would be echoed: {}", c.text);
+    assert_eq!(r.d.shown_request("Hunter2xyz"), "[hidden]");
 }

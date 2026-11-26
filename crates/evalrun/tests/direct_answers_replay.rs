@@ -53,11 +53,11 @@ fn n(v: &serde_json::Value, k: &str) -> i64 {
 fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
     // tag, set, wrong reads, wrong changes, unserved reads, unserved changes, requests the
     // router now sends to a module they were not recorded for (four more on dev and two more on
-    // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again; four more on dev and three more on threshold since every word after a secret word is hidden, and `code`, `login` and misspellings are secret words, in the seventh critic round: the redacted lines changed and no answer was recorded for them)
+    // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again; four more on dev and three more on threshold since every word after a secret word is hidden, and `code`, `login` and misspellings are secret words, in the seventh critic round: the redacted lines changed and no answer was recorded for them; three fewer on dev since the ninth round, whose hidden prompt (Rule S) asks for the secret before the model is asked, and the simulated person stops it when the request is for no secret, while on threshold two requests leave and two come: a word in the password's place of a Wi-Fi connect is hidden)
     for (tag, set, reads, changes, unserved_reads, unserved_changes, unrecorded) in [
-        ("hammer-ft3", "dev", 0, 0, 0, 0, 4),
+        ("hammer-ft3", "dev", 0, 0, 0, 0, 1),
         ("hammer-ft3", "threshold", 2, 0, 0, 0, 3),
-        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 4),
+        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 1),
         ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 3),
     ] {
         let v = sim(tag, set, unrecorded);
@@ -82,9 +82,9 @@ fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
 /// that offers setting the time zone, and nothing is certain or run for it.
 #[test]
 fn the_live_requests_get_no_wrong_direct_answer() {
-    // one request has no recorded answer since the seventh critic round: every word after a secret word is
-    // hidden, so its redacted line changed (`[hidden] my [hidden]`)
-    let v = sim("hammer-ft3", "live", 1);
+    // one request had no recorded answer in the seventh critic round (`[hidden] my [hidden]`); since the
+    // ninth round its reply is the hidden prompt for the secret it names (Rule S), which the model never sees
+    let v = sim("hammer-ft3", "live", 0);
     let state = |k: &str| v["states"][k].as_i64().unwrap_or(0);
     assert_eq!(n(&v, "requests"), 22);
     // 11 direct answers (9 reads) under the accounting rule, 3 (2 reads) since the grammar of a certain request
@@ -97,7 +97,9 @@ fn the_live_requests_get_no_wrong_direct_answer() {
     assert_eq!(state("RunRead"), 5, "{v}");
     assert_eq!(state("Confirm"), 1, "{v}");
     assert_eq!(state("FillIn"), 0, "{v}");
-    assert_eq!(state("Choose"), 16, "{v}");
+    // one choice is the hidden prompt since the ninth round (`whats my keyboard layout in niri`: `key`)
+    assert_eq!(state("Choose"), 15, "{v}");
+    assert_eq!(state("Secret"), 1, "{v}");
     assert_eq!(state("OutOfScope"), 0, "{v}");
     assert_eq!(
         n(&v, "act"),
@@ -133,10 +135,12 @@ fn the_requests_of_round_three_reach_their_module() {
     // (3 reads ran before the grammar of a certain request of 2026-11-26, none since: `is my wifi on` ends in a
     // particle, `what version of ursine is this` holds `this` and an `of` before no object of the read, and
     // `scan` opens no look; each is a choice that offers the right read first)
-    // The first screens as measured, exact: one confirmation, three questions for a value, eleven choices.
+    // The first screens as measured, exact: one confirmation, two questions for a value, eleven choices, and
+    // since the ninth round one hidden prompt, which was the question for a password (Rule S).
     assert_eq!(state("RunRead"), 0, "{v}");
     assert_eq!(state("Confirm"), 1, "{v}");
-    assert_eq!(state("FillIn"), 3, "{v}");
+    assert_eq!(state("FillIn"), 2, "{v}");
+    assert_eq!(state("Secret"), 1, "{v}");
     assert_eq!(state("Choose"), 11, "{v}");
     for k in [
         "wrong_read",

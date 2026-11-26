@@ -61,7 +61,8 @@ fn the_easy_requests_open_with_their_answer() {
     // sixth critic round: a read is direct only as the one action the request could be, among the reads
     // of every module (`show the configuration`: five reads have it; `list groups`: also the policy
     // groups of AppArmor): two reads fewer, each now a choice that offers it
-    assert_eq!(direct(&v), 74, "{v}");
+    // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it
+    assert_eq!(direct(&v), 73, "{v}");
     assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
@@ -93,7 +94,8 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
     // plain questions (owner's decision, 2026-11-26): nine more reads run, each the right one
     // sixth critic round: two reads fewer, as for the trained model (`show the configuration`, `list groups`)
-    assert_eq!(direct(&v), 69, "{v}");
+    // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it; and one read whose model answer holds a choice value the call would not send asks (C4 of the ninth round)
+    assert_eq!(direct(&v), 67, "{v}");
     assert_eq!(wrong, 0, "{v}");
     for k in [
         "wrong_change",
@@ -127,7 +129,8 @@ fn round_four_easy_requests_open_with_their_answer() {
     // sixth critic round: a read is direct only as the one action the request could be, among the reads
     // of every module (`show the configuration`: five reads have it; `list groups`: also the policy
     // groups of AppArmor): two reads fewer, each now a choice that offers it
-    assert_eq!(direct(&v), 74, "{v}");
+    // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it
+    assert_eq!(direct(&v), 73, "{v}");
     assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
@@ -158,7 +161,8 @@ fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
     // plain questions (owner's decision, 2026-11-26): nine more reads run, each the right one
     // sixth critic round: two reads fewer, as for the trained model (`show the configuration`, `list groups`)
-    assert_eq!(direct(&v), 69, "{v}");
+    // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it
+    assert_eq!(direct(&v), 68, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

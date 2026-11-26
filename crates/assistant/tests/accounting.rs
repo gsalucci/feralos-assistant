@@ -140,6 +140,13 @@ fn a_word_of_another_meaning_beside_the_service_makes_a_choice() {
             local: true,
             ..restart()
         };
+        // `login` is a secret word: the message names a secret object and gives no value for it, so the
+        // reply is the hidden prompt for that value (Rule S, the ninth round), which is no certain change
+        if request.contains("login") {
+            let s = first(local.module, &local.answer, &local.ranking, &lists(true), request);
+            assert_eq!(s, "Secret", "{request}");
+            continue;
+        }
         check(&local, &[request], &[]);
     }
     let pause = Case {

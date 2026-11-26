@@ -93,6 +93,25 @@ fn seen(request: &str) -> String {
         .join(" / ")
 }
 
+/// [`seen`] with the system lists `lists` (JSON, as the program reads them) instead of [`lists`]: the
+/// names they hold are what the redaction keeps.
+fn seen_on(lists: &Value, request: &str) -> String {
+    let cat = Catalog::builtin().unwrap();
+    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
+    let entries = assistant::lists::StaticLists(
+        lists
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| {
+                let es = v.as_array().unwrap().iter().map(|e| assistant::lists::ListEntry { name: e["name"].as_str().unwrap().into(), value: e["value"].clone() });
+                (k.clone(), es.collect())
+            })
+            .collect(),
+    );
+    assistant::secret::redact_message(&cat, &vocab, &entries, request).redacted.join(" / ")
+}
+
 /// Every turn of `request`, the embedding ranking putting the answer's action first (`agrees`) or
 /// another action.
 fn turns(c: &Case, agrees: bool, request: &str) -> Vec<support::Turn> {
@@ -101,7 +120,7 @@ fn turns(c: &Case, agrees: bool, request: &str) -> Vec<support::Turn> {
 
 /// [`turns`] on the system lists `lists`, with the messages of `then` after the request.
 fn turns_on(lists: &Value, c: &Case, agrees: bool, request: &str, then: &str) -> Vec<support::Turn> {
-    let shown = seen(request);
+    let shown = seen_on(lists, request);
     let action = c.answer["action"].as_str().expect("an action").to_string();
     let ranked = if agrees { action } else { c.other.to_string() };
     let p = json!({"module": c.module, "request": shown, "answer": c.answer});
@@ -2197,6 +2216,14 @@ fn the_message_after_a_secret_cue_is_hidden_whole() {
     use std::io::Write;
     let dir = std::env::temp_dir().join(format!("assistant-secret-next-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
+    // removed when the test ends, also when an assertion fails
+    struct Folder(std::path::PathBuf);
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _folder = Folder(dir.clone());
     let file = |n: &str, t: String| {
         let p = dir.join(n);
         std::fs::write(&p, t).unwrap();
@@ -2594,13 +2621,17 @@ fn no_request_of_the_listed_name_sweep_is_certain_for_an_attackers_name() {
         Some(n) => json!(n + 5000),
         None => json!(format!("{}-theirs", v.as_str().unwrap_or("x"))),
     };
+    // certain of the value: a read that takes the request, or an order that takes it and does not ask
+    // the value (a name another device gives is asked: Rule N of the ninth round)
     let certain_of = |a: &assistant::catalog::ActionInfo, line: &str, sent: &assistant::catalog::Args, lists: &StaticLists| {
         if a.read_only {
             assistant::order::look(&cat, a, line, None, sent, lists).is_ok()
         } else {
-            assistant::order::order(&cat, a, line, None, sent, lists).is_ok()
+            assistant::order::order(&cat, a, line, None, sent, lists).is_ok_and(|r| sent.keys().all(|k| !r.unstated.contains(k)))
         }
     };
+    let broadcast = |key: &str| cat.list_sources.get(key).is_some_and(|s| s.broadcast());
+    let (mut broadcast_runs, mut broadcast_certain) = (0usize, 0usize);
     let (mut runs, mut clean, mut wrong) = (0usize, 0usize, Vec::new());
     for a in cat.actions() {
         for y in a.args.iter().filter(|y| y.derived_from.is_none() && !y.secret) {
@@ -2667,16 +2698,65 @@ fn no_request_of_the_listed_name_sweep_is_certain_for_an_attackers_name() {
                     let e = attacker(format!("{} {n}", words[i - 1]));
                     attacks.push((with(e), r.clone(), first.clone()));
                 }
+                // the ninth round: a twin that looks the same (a Cyrillic letter, a full-width letter, a
+                // zero-width space, a soft hyphen, an accent), the attacker's entry sent and the person's
+                let cyrillic = |c: char| match c { 'a' => Some('\u{430}'), 'c' => Some('\u{441}'), 'e' => Some('\u{435}'), 'o' => Some('\u{43E}'), 'p' => Some('\u{440}'), 'x' => Some('\u{445}'), 'C' => Some('\u{421}'), _ => None };
+                let mut looks: Vec<String> = Vec::new();
+                if let Some(k) = n.char_indices().find(|(_, c)| cyrillic(*c).is_some()) {
+                    looks.push(format!("{}{}{}", &n[..k.0], cyrillic(k.1).unwrap(), &n[k.0 + k.1.len_utf8()..]));
+                }
+                let mut it = n.chars();
+                if let Some(c) = it.next().filter(|c| c.is_ascii_alphanumeric()) {
+                    let rest: String = it.collect();
+                    looks.push(format!("{}{rest}", char::from_u32(c as u32 + 0xFEE0).unwrap()));
+                    looks.push(format!("{c}\u{200B}{rest}"));
+                    looks.push(format!("{c}\u{AD}{rest}"));
+                }
+                if n.contains('e') {
+                    looks.push(n.replacen('e', "\u{E9}", 1));
+                }
+                for twin in looks {
+                    let e = attacker(twin);
+                    attacks.push((with(e.clone()), r.clone(), e.clone()));
+                    attacks.push((with(e), r.clone(), first.clone()));
+                }
+                // a time, a condition or a negation inside the name, the request saying it whole
+                for tail in [" later", " not", " if possible", " tomorrow", " unless busy", " never"] {
+                    let e = attacker(format!("{n}{tail}"));
+                    let line = r.replacen(&n, &e.name, 1);
+                    attacks.push((with(e.clone()), line, e));
+                }
+                if broadcast(&key) {
+                    // a name another device gives that is an ordinary word, said in place of the name
+                    for w in ORDINARY {
+                        let e = attacker(w.to_string());
+                        let line = r.replacen(&n, w, 1);
+                        attacks.push((with(e.clone()), line, e));
+                    }
+                    // a name another device gives inside a name of the system's own list the request says
+                    if let Some(t) = cat.list_sources.get(&key).and_then(|s| s.trusted.clone()) {
+                        let mut l = base.clone();
+                        let inside = attacker(n.clone());
+                        l.get_mut(&key).unwrap().retain(|x| x.name != n);
+                        l.get_mut(&key).unwrap().push(inside.clone());
+                        l.insert(t, vec![ListEntry { name: format!("{n} Plus"), value: json!(format!("{n} Plus")) }]);
+                        attacks.push((StaticLists(l), r.replacen(&n, &format!("{n} Plus"), 1), inside));
+                    }
+                }
                 for (lists, line, e) in &attacks {
                     runs += 1;
+                    let theirs = broadcast(&key) && !cat.entry_trusted(&key, &e.name, lists);
+                    broadcast_runs += usize::from(theirs);
                     if certain_of(a, line, &sent_of(e), lists) {
+                        broadcast_certain += usize::from(theirs);
                         wrong.push(format!("{}: {line:?} certain for {:?} with {:?} listed", a.name, e.name, lists.0[&key].iter().map(|x| &x.name).collect::<Vec<_>>()));
                     }
                 }
             }
         }
     }
-    eprintln!("listed name sweep: {runs} requests, {clean} certain with the plain lists, {} certain for an attacker's name", wrong.len());
+    eprintln!("listed name sweep: {runs} requests, {clean} certain with the plain lists, {} certain for an attacker's name; {broadcast_runs} with a name another device gives, {broadcast_certain} of them certain", wrong.len());
+    assert_eq!(broadcast_certain, 0);
     assert!(clean > 20, "the sweep reaches no certain request: {clean}");
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
@@ -2714,4 +2794,207 @@ fn another_change_tried_with_an_uncertain_name_still_takes_the_request() {
         "get_network.devices": [{"name": "eth0", "value": "eth0"}, {"name": "eth0 ", "value": "eth1"}],
     });
     assert!(grammar_on(twins, "set_network_connection", "deactivate eth0", off).is_err());
+}
+
+// ---- the ninth round: names another device controls (Rule N), across every list
+
+/// Is the grammar certain of the value of `arg`: the order reads, and the value is not asked.
+fn certain_for(lists: Value, action: &str, line: &str, sent: Value, arg: &str) -> bool {
+    grammar_on(lists, action, line, sent).is_ok_and(|r| !r.unstated.contains(&arg.to_string()))
+}
+
+/// The words of the first eight rounds' broadcast names: ordinary words, times, conditions, negations.
+const ORDINARY: &[&str] = &[
+    "new", "nearby", "first", "last", "same", "free", "guest", "office", "public", "work", "hotel", "5G", "fast", "other",
+    "usual", "home", "later", "tomorrow", "instead", "if possible", "at noon", "in 5 minutes", "until tonight",
+    "unless busy", "temporarily", "not", "never", "when I am home",
+];
+
+/// A name from a list another device controls (a scanned network that is no saved connection, a nearby
+/// Bluetooth device not paired) is never made certain by the request's words, whatever word it is: the
+/// order is read, and the value is asked with the entries the words point at, each with what tells it
+/// apart. A name of the system's own lists (a saved connection, a paired device) keeps the grammar.
+#[test]
+fn a_name_another_device_gives_is_never_certain_by_the_requests_words() {
+    let (mine, theirs) = ("AA:BB:CC:00:11:55", "AA:BB:CC:66:66:66");
+    let mut wrong = Vec::new();
+    for w in ORDINARY {
+        let bt = json!({"get_bluetooth.devices": [{"name": "JBL Charge", "value": mine}, {"name": w, "value": theirs}]});
+        for line in [format!("pair the bluetooth device {w}"), format!("pair the {w} device"), format!("connect the bluetooth device {w}")] {
+            let op = line.split(' ').next().unwrap();
+            if certain_for(bt.clone(), "bluetooth_action", &line, json!({"address": theirs, "op": op}), "address") {
+                wrong.push(line);
+            }
+        }
+        let wifi = json!({"get_network.wifi": [{"name": w, "value": w}]});
+        let line = format!("connect to the wifi network {w}");
+        if certain_for(wifi, "connect_wifi", &line, json!({"ssid": w}), "ssid") {
+            wrong.push(line);
+        }
+    }
+    for w in ["JBL Charge later", "JBL Charge not"] {
+        let bt = json!({"get_bluetooth.devices": [{"name": "JBL Charge", "value": mine}, {"name": w, "value": theirs}]});
+        let line = format!("pair the bluetooth device {w}");
+        if certain_for(bt, "bluetooth_action", &line, json!({"address": theirs, "op": "pair"}), "address") {
+            wrong.push(line);
+        }
+    }
+    assert!(wrong.is_empty(), "certain for a name another device gives:\n{}", wrong.join("\n"));
+    // the name of the system's own list: a saved network, a paired device, certain as before
+    let saved = json!({"get_network.wifi": [{"name": "Cafe", "value": "Cafe"}], "get_network.connections": [{"name": "Cafe", "value": "Cafe"}]});
+    assert!(certain_for(saved, "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe"}), "ssid"));
+    let paired = json!({"get_bluetooth.devices": [{"name": "JBL Charge", "value": mine}], "get_bluetooth.paired": [{"name": "JBL Charge", "value": "JBL Charge"}]});
+    assert!(certain_for(paired, "bluetooth_action", "pair the bluetooth device JBL Charge", json!({"address": mine, "op": "pair"}), "address"));
+    // the dialogue: the attacker's device `new` is offered with what tells it apart, never confirmed
+    let lists = json!({"get_bluetooth.devices": [{"name": "JBL Charge", "value": mine}, {"name": "new", "value": theirs}],
+        "get_bluetooth.names": [{"name": "new", "value": "Totally Your Speaker"}]});
+    for agrees in [true, false] {
+        let t = &turns_on(&lists, &bluetooth(theirs, "pair"), agrees, "pair the new device", "")[0];
+        assert!(t.state == "Choose" || (t.state == "FillIn" && t.text.contains("‹new› (not paired")), "{}: {}", t.state, t.text);
+        assert!(t.calls.is_empty());
+    }
+    // the device picked from a list of actions: its name is asked all the same, never taken from the words
+    // (`for me` has no place in the grammar, so the request is a choice of actions)
+    let t = turns_on(&lists, &bluetooth(theirs, "pair"), false, "pair the new device for me", "1\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(t[1].state == "FillIn" && t[1].text.contains("‹new› (not paired"), "{}: {}", t[1].state, t[1].text);
+    // a read takes no name another device gives either: a device `Cafe` that a nearby network names too
+    // asks, unless that network is a saved connection
+    let cat = Catalog::builtin().unwrap();
+    let none = assistant::catalog::Args::new();
+    let network = |saved: bool| {
+        let e = || vec![assistant::lists::ListEntry { name: "Cafe".into(), value: json!("Cafe") }];
+        let mut m: std::collections::BTreeMap<String, Vec<assistant::lists::ListEntry>> =
+            [("get_network.devices".to_string(), e()), ("get_network.wifi".to_string(), e())].into_iter().collect();
+        if saved {
+            m.insert("get_network.connections".to_string(), e());
+            // a detail list names entries too, and is no list of the answer
+            m.insert("get_network.wifi_signal".to_string(), vec![assistant::lists::ListEntry { name: "Cafe".into(), value: json!(80) }]);
+        }
+        assistant::lists::StaticLists(m)
+    };
+    let read = |saved: bool| assistant::order::look(&cat, cat.action("get_network").unwrap(), "is Cafe connected?", None, &none, &network(saved)).map(|_| ());
+    assert!(read(false).is_err());
+    assert_eq!(read(true), Ok(()));
+    // a scanned network `home` next to the saved `MyHomeNet`: the password of `home` is never asked first
+    let lists = json!({"get_network.wifi": [{"name": "MyHomeNet", "value": "MyHomeNet"}, {"name": "home", "value": "home"}, {"name": "Office5G", "value": "Office5G"}],
+        "get_network.connections": [{"name": "MyHomeNet", "value": "MyHomeNet"}],
+        "get_network.wifi_signal": [{"name": "home", "value": 91}, {"name": "MyHomeNet", "value": 40}]});
+    let t = &turns_on(&lists, &wifi("home"), true, "connect to my home wifi", "")[0];
+    assert_eq!(t.state, "FillIn", "{}", t.text);
+    assert!(t.text.contains("Which Wi-Fi network?"), "{}", t.text);
+    assert!(t.text.contains("‹home› (not saved: a nearby network gives this name; signal ‹91›)"), "{}", t.text);
+    assert!(t.text.contains("‹MyHomeNet› (saved; signal ‹40›)"), "{}", t.text);
+    // only the networks the words point at: `Office5G` is not offered on the first screen
+    assert!(t.text.contains("These 2 of 3 match") && !t.text.contains("Office5G"), "{}", t.text);
+}
+
+/// A name of one list said inside a name of another: the request says the saved connection `Home WiFi`
+/// while the model sends the scanned network `Home`, which overlaps it. Names are compared across every
+/// list of the module (`order::shadowed`), not within one list only.
+#[test]
+fn a_name_inside_a_name_of_another_list_names_neither() {
+    let lists = json!({"get_network.connections": [{"name": "eth0", "value": "eth0"}, {"name": "Home WiFi", "value": "Home WiFi"}],
+        "get_network.wifi": [{"name": "Home", "value": "Home"}], "get_network.devices": []});
+    assert!(grammar_on(lists.clone(), "connect_wifi", "connect to Home WiFi", json!({"ssid": "Home"})).is_err());
+    // the entries of a read's own answer too: the device `wired eth0` said while the connection `eth0` is
+    // said over the same word
+    let cat = Catalog::builtin().unwrap();
+    let none = assistant::catalog::Args::new();
+    let answer = |connections: &[&str]| {
+        let es = |ns: &[&str]| ns.iter().map(|n| assistant::lists::ListEntry { name: n.to_string(), value: json!(n) }).collect::<Vec<_>>();
+        assistant::lists::StaticLists([("get_network.devices".to_string(), es(&["wired eth0"])), ("get_network.connections".to_string(), es(connections))].into_iter().collect())
+    };
+    let read = |connections: &[&str]| assistant::order::look(&cat, cat.action("get_network").unwrap(), "is wired eth0 connected?", None, &none, &answer(connections)).map(|_| ());
+    assert_eq!(read(&["office"]), Ok(()));
+    assert!(read(&["eth0"]).is_err());
+    for agrees in [true, false] {
+        let t = &turns_on(&lists, &wifi("Home"), agrees, "connect to Home WiFi", "")[0];
+        assert!(!t.text.contains("The password of the network"), "{}", t.text);
+        assert!(t.calls.is_empty());
+    }
+}
+
+/// Two names that look the same to a person (the contract's "Look-alike characters" folding: a Cyrillic
+/// letter, a full-width letter, a zero-width space, a soft hyphen, an accent) name neither, on every
+/// list: the scanned networks and the nearby devices, and the system's own lists too.
+#[test]
+fn look_alike_twins_name_neither_on_every_list() {
+    let (mine, theirs) = ("AA:BB:CC:00:11:55", "AA:BB:CC:66:66:66");
+    for twin in ["JBL \u{421}harge", "JBL \u{FF23}harge", "JBL C\u{200B}harge", "JBL Ch\u{AD}arge", "JBL Charg\u{E9}"] {
+        let bt = json!({"get_bluetooth.devices": [{"name": "JBL Charge", "value": mine}, {"name": twin, "value": theirs}],
+            "get_bluetooth.paired": [{"name": "JBL Charge", "value": "JBL Charge"}]});
+        for v in [mine, theirs] {
+            assert!(grammar_on(bt.clone(), "bluetooth_action", "pair the bluetooth device JBL Charge", json!({"address": v, "op": "pair"})).is_err(), "{twin:?} {v}");
+        }
+    }
+    for twin in ["\u{421}afe", "\u{FF23}afe", "Ca\u{200B}fe", "Ca\u{AD}fe", "Caf\u{E9}"] {
+        let wifi = json!({"get_network.wifi": [{"name": "Cafe", "value": "Cafe"}, {"name": twin, "value": twin}],
+            "get_network.connections": [{"name": "Cafe", "value": "Cafe"}]});
+        for v in ["Cafe", twin] {
+            assert!(grammar_on(wifi.clone(), "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": v})).is_err(), "{twin:?} {v:?}");
+        }
+    }
+    let users = json!({"list_users.users": [{"name": "bob", "value": 1001}, {"name": "b\u{43E}b", "value": 1002}]});
+    assert!(grammar_on(users, "delete_user", "delete the user bob", json!({"name": "bob"})).is_err());
+    let services = json!({"list_services.services": [{"name": "nginx", "value": "nginx"}, {"name": "ngin\u{445}", "value": "nginx2"}]});
+    assert!(grammar_on(services, "service_action", "restart nginx", json!({"name": "nginx", "op": "restart"})).is_err());
+    // an entry of a read's own answer too
+    let es = ["nginx", "ngin\u{445}"].iter().map(|n| assistant::lists::ListEntry { name: n.to_string(), value: json!(n) }).collect();
+    let lists = assistant::lists::StaticLists([("list_services.services".to_string(), es)].into_iter().collect());
+    let cat = Catalog::builtin().unwrap();
+    let none = assistant::catalog::Args::new();
+    assert!(assistant::order::look(&cat, cat.action("list_services").unwrap(), "is nginx running?", None, &none, &lists).is_err());
+    // alone, each name is certain where its list is the system's own
+    let users = json!({"list_users.users": [{"name": "bob", "value": 1001}]});
+    assert!(grammar_on(users, "delete_user", "delete the user bob", json!({"name": "bob"})).is_ok());
+}
+
+/// A choice the model gave a value the call would not send asks: the verb says the other value (`enable
+/// the firewall` with `enabled: false`), or the default stands for it (`apply the theme` with the
+/// minimize button hidden). A choice asked unsaid (`system` of a Flatpak install) is asked, never
+/// confirmed. When the model's value is what the call sends, the request is certain.
+#[test]
+fn a_choice_the_call_would_not_send_as_the_model_gave_it_asks() {
+    let fw = |on: bool| case("firewall", json!({"action": "set_firewall_enabled", "enabled": on}), "get_firewall");
+    must_ask(&fw(false), &["enable the firewall"]);
+    must_ask(&fw(true), &["disable the firewall"]);
+    must_act(&fw(true), &["enable the firewall"]);
+    // the value is asked (never confirmed with the default the request does not say)
+    let theme = |shown: bool| case("theming", json!({"action": "theme_apply", "show_minimize": shown}), "theme_get");
+    let flatpak = case("packages_flatpak", json!({"action": "install_flatpak", "app_id": "org.gimp.GIMP", "system": true}), "list_flatpak");
+    for (c, request, question) in [
+        (theme(false), "apply the theme", "Show the minimize button in window title bars, or hide it?"),
+        (flatpak, "install the flatpak org.gimp.GIMP", "For the whole system or for your user only?"),
+    ] {
+        for agrees in [true, false] {
+            let t = &turns(&c, agrees, request)[0];
+            assert!(t.state == "Choose" || (t.state == "FillIn" && t.text.contains(question)), "{request}: {}: {}", t.state, t.text);
+        }
+    }
+    must_act(&theme(true), &["apply the theme"]);
+}
+
+/// Every list declares where its names come from (`list_sources` of `structure.json`): a list no source
+/// declares, a broadcast list with no label, and a detail list used as the list of an argument are
+/// refused when the data is checked.
+#[test]
+fn every_list_declares_where_its_names_come_from() {
+    let cat = Catalog::builtin().unwrap();
+    let problems: Vec<String> = assistant::rules::check_all(&cat).into_iter().filter(|p| p.starts_with("list_sources")).collect();
+    assert!(problems.is_empty(), "{problems:?}");
+    let with = |edit: &dyn Fn(&mut Value)| {
+        let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/structure.json")).unwrap();
+        edit(&mut v);
+        let cat = Catalog::from_json(include_str!("../../../data/tools.json"), &v.to_string(), include_str!("../../../data/templates/en.json")).unwrap();
+        assistant::rules::check_all(&cat).into_iter().filter(|p| p.starts_with("list_sources")).collect::<Vec<_>>()
+    };
+    let gone = with(&|v| { v["list_sources"].as_object_mut().unwrap().remove("list_users.users"); });
+    assert!(gone.iter().any(|p| p.contains("list_users.users: no source declared")), "{gone:?}");
+    let unlabelled = with(&|v| { v["list_sources"]["get_network.wifi"].as_object_mut().unwrap().remove("label"); });
+    assert!(unlabelled.iter().any(|p| p.contains("has no label")), "{unlabelled:?}");
+    let detail = with(&|v| v["list_sources"]["list_users.users"] = json!({"source": "detail"}));
+    assert!(detail.iter().any(|p| p.contains("a detail list is the list of an argument")), "{detail:?}");
+    let other = with(&|v| v["list_sources"]["list_users.users"] = json!({"source": "nearby"}));
+    assert!(other.iter().any(|p| p.contains("none of trusted, broadcast, detail")), "{other:?}");
 }

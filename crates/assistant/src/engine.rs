@@ -261,13 +261,16 @@ impl Engine for DialogueEngine {
         turn
     }
 
-    /// At a hidden prompt of the request the dialogue is given its own cancel word, which drops
-    /// the question at once: no value is sent (an empty one would be taken for a passphrase). At
-    /// any other question nothing is dropped here and the same question stands.
+    /// At a hidden prompt the dialogue is given the cancel signal (`Dialogue::cancel_hidden`), never a
+    /// text, which drops the question at once: no value is sent (an empty one would be taken for a
+    /// passphrase). At any other question nothing is dropped here and the same question stands.
     fn cancel(&mut self, now: u64) -> Turn {
         if self.waiting_for == Input::Hidden {
-            let cancel = self.cat.say("word_cancel", &[]);
-            return self.message(&cancel, now);
+            self.session.borrow_mut().new_turn(now);
+            let reply = self.d.cancel_hidden(now);
+            let turn = turn_of(self.cat, &reply, self.session.borrow().login_error());
+            self.waiting_for = turn.input.clone();
+            return turn;
         }
         Turn {
             blocks: Vec::new(),

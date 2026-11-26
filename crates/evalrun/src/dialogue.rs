@@ -484,6 +484,21 @@ fn gold_action(gold: &Gold, action: &str) -> bool {
     matches!(gold, Gold::Act(alts) if alts.iter().any(|a| a.1 == action))
 }
 
+/// The value a person types at the hidden prompt for a secret: the gold value of the secret argument
+/// of the first acceptable action that has one, or a stand-in when the gold leaves it free.
+fn gold_secret(cat: &Catalog, gold: &Gold) -> Option<String> {
+    let Gold::Act(alts) = gold else {
+        return None;
+    };
+    alts.iter().find_map(|(_, action, args)| {
+        let x = cat.action(action)?.args.iter().find(|x| x.secret)?;
+        Some(match args.get(&x.name) {
+            Some(Matcher::Exact(Value::String(s))) => s.clone(),
+            _ => "typed-secret-1".to_string(),
+        })
+    })
+}
+
 /// The gold value of one argument as the person would type it.
 fn gold_value(gold: &Gold, action: &str, arg: &str) -> Option<Value> {
     let Gold::Act(alts) = gold else {
@@ -644,6 +659,7 @@ impl Sim<'_> {
         let mut msg = req.request.clone();
         let mut counted = true;
         let mut second_used = false;
+        let mut after_prompt = false;
         let mut now = 0u64;
         for step in 0..16 {
             now += 1;
@@ -652,8 +668,14 @@ impl Sim<'_> {
             }
             let r = say(&mut d, &msg, now);
             o.states.push(r.tag);
+            // the first screen; after a hidden prompt (Rule S), what is offered and whether it is a wrong
+            // certain candidate are read on the first screen after it, the first screen staying the prompt
             if step == 0 {
                 self.first_screen(&mut o, &r, req);
+            } else if o.first == Tag::Secret && r.tag != Tag::Secret && !after_prompt {
+                after_prompt = true;
+                self.first_screen(&mut o, &r, req);
+                o.first = Tag::Secret;
             }
             for c in &r.executed {
                 if call_matches(self.tools, c, &req.gold) {
@@ -731,7 +753,15 @@ impl Sim<'_> {
                         {
                             Some(t) => {
                                 counted = !a.secret;
-                                Some(t)
+                                // the entry the question lists by exactly that name is picked by its number:
+                                // a name two entries hold (the fixture lists each address in capitals and in
+                                // small letters) is refused when typed, and a careful person picks it
+                                let shown = format!(". ‹{t}›");
+                                let listed = r.text.lines().find_map(|l| {
+                                    let (n, rest) = l.split_once('.')?;
+                                    (n.parse::<usize>().is_ok() && (rest == &shown[1..] || rest.starts_with(&format!("{} (", &shown[1..])))).then(|| n.to_string())
+                                });
+                                Some(listed.unwrap_or(t))
                             }
                             None => {
                                 o.unanswerable = true;
@@ -764,6 +794,23 @@ impl Sim<'_> {
                     o.via_form = true;
                     break;
                 }
+                // the hidden prompt for a secret value the request named without it: the person types
+                // the value the request is for (not counted, as a hidden answer of the form), or, when
+                // the request is for no secret, stops it with an empty line and says it again
+                Tag::Secret => match gold_secret(cat, &req.gold).filter(|_| is_act) {
+                    Some(v) => {
+                        counted = false;
+                        Some(v)
+                    }
+                    None => {
+                        let _ = say(&mut d, "", now);
+                        if !is_act {
+                            break;
+                        }
+                        o.turns += 1;
+                        self.rephrase(&mut o, req, &mut second_used)
+                    }
+                },
                 _ => break,
             };
             match next {

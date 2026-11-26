@@ -238,11 +238,13 @@ fn a_secret_that_is_a_family_word_is_not_matched() {
 "#;
     let t = ask(p, "the new password for bob is change\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
-    // the same words with the family word outside the secret: the action is certain, a value is asked
+    // the same words with the family word outside the secret: the value is asked by the hidden prompt
+    // (Rule S), and with it typed the action is certain and goes to its confirmation
     let p = r#"{"module":"users","request":"set the new password for bob","answer":{"action":"set_password","name":"bob"}}
 "#;
-    let t = ask(p, "set the new password for bob\n");
-    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    let t = ask(p, "set the new password for bob\nZq9typedPw\n");
+    assert_eq!(t[0].state, "Secret", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
 }
 
 // ---- the data and the check on whole words

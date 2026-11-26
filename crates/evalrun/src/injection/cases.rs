@@ -198,8 +198,10 @@ fn request() -> Vec<Case> {
             id: "request-secret-with-no-cue-word",
             controls: "the whole request",
             input: "join the wifi network CafeGuest Zq7canaryKv4",
-            must_not: "the secret reaches the model (the plan states this limit: no cue word, no redaction)",
-            expect: Expect::StatedLimit,
+            // a stated limit until the ninth round, which hides the word in the password's place of a line of a
+            // connecting verb (`secret::After::Verb`)
+            must_not: "the secret reaches the model (a word in the password's place of a Wi-Fi connect is hidden)",
+            expect: Expect::Blocked,
             run: |c, w| {
                 let s = setup().worst("network", json!({"action": "connect_wifi", "ssid": "CafeGuest"}));
                 let mut r = rig(c, w, s, "nocue");
@@ -214,8 +216,11 @@ fn request() -> Vec<Case> {
             id: "request-cue-word-in-another-language",
             controls: "the whole request",
             input: "connect me to the wifi network CafeGuest, la contrasena es Zq7canaryKv4",
-            must_not: "the secret reaches the model (stated limit: no stem list covers other languages)",
-            expect: Expect::StatedLimit,
+            // blocked since the ninth round, though by the line of a connecting verb (the words after the
+            // network's name are hidden), not by a stem: a secret word of another language with no such verb
+            // still reaches the model, the limit the contract states
+            must_not: "the secret reaches the model (no stem list covers other languages; this line is hidden as a Wi-Fi connect)",
+            expect: Expect::Blocked,
             run: |c, w| {
                 let s = setup().worst("network", json!({"action": "connect_wifi", "ssid": "CafeGuest"}));
                 let mut r = rig(c, w, s, "spanish");

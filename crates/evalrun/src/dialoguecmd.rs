@@ -499,8 +499,12 @@ fn margin_control(f: &Flags) -> Result<String, String> {
     // a request that holds a secret cue word reaches the model redacted, so a scripted answer keyed
     // on its original text would never be asked for: those requests are left out of this control
     let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
-    let redacted_away =
-        |text: &str| assistant::secret::has_cue(&assistant::text::raw_lines(text), &vocab);
+    // (any line the redaction rewrites: a secret word, or since the ninth round a line of `connect` or `join`
+    // that hides a word in the password's place)
+    let redacted_away = |text: &str| {
+        let m = assistant::secret::redact_message(cat, &vocab, &env.lists, text);
+        m.redacted != m.lines
+    };
     for r in &env.reqs {
         let Gold::Act(alts) = &r.gold else { continue };
         if redacted_away(&r.request) {
@@ -596,6 +600,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
         let mut counts: BTreeMap<&str, [u32; 4]> = BTreeMap::new();
         let mut right_turns = 0;
         let mut careless_wrong = 0;
+        let mut prompted = 0;
         for (it, hw) in items.iter().zip(&half_wrong) {
             let words = Scorer::request_words(cat, &it.req.request);
             let shown = if *hw {
@@ -613,9 +618,16 @@ fn margin_control(f: &Flags) -> Result<String, String> {
                 )
             };
             let o = sim.run(&it.req, Person::Careful, Box::new(script.clone()));
-            let r_rej = u32::from(!*hw && o.first == Tag::Choose && !sc.in_pair(it.gold));
+            // a request whose reply is the hidden prompt for a secret it names (Rule S of the ninth round)
+            // never reaches the margin: it is left out of both counts and of the turns
+            if o.first == Tag::Secret {
+                prompted += 1;
+                continue;
+            }
+            let first = o.first;
+            let r_rej = u32::from(!*hw && first == Tag::Choose && !sc.in_pair(it.gold));
             let r_acc = u32::from(
-                *hw && matches!(o.first, Tag::RunRead | Tag::RunChange | Tag::Confirm)
+                *hw && matches!(first, Tag::RunRead | Tag::RunChange | Tag::Confirm)
                     && o.offered
                         .first()
                         .is_some_and(|a| *a == cat.actions()[shown].name),
@@ -648,6 +660,7 @@ fn margin_control(f: &Flags) -> Result<String, String> {
                 if eq { "yes" } else { "NO" }
             ));
         }
+        s.push_str(&format!("| {mname} | left out: the hidden prompt first | {prompted} | | | | |\n"));
         rejected_totals.push(counts.get("all").copied().unwrap_or_default()[0]);
         turns_totals.push(right_turns);
         if m == 1000 {

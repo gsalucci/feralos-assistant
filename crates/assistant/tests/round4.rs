@@ -104,6 +104,11 @@ impl Rig {
     /// The request, and the pick of the action when the request is a choice.
     fn ask(&mut self, request: &str, action: &str) -> Reply {
         let mut a = self.say(request);
+        if a.tag == Tag::Secret && !request.contains("skea999") {
+            // the hidden prompt for a secret the request names and does not give (Rule S): a value, then
+            // the request is read again; a value no question of the request takes is dropped
+            a = self.say("Zq9typedPw");
+        }
         if a.tag == Tag::Choose {
             let i = a.options.iter().position(|c| c.action == action);
             let i = i.unwrap_or_else(|| panic!("{action} is not offered: {}", a.text));
@@ -130,10 +135,10 @@ fn users() -> StaticLists {
 fn the_password_prompt_names_the_user_by_login_name_also_when_said_by_number() {
     let by_name = json!({"action": "set_password", "name": "skea999"});
     let mut r = rig(by_name, users());
+    // the message names the password and gives none: the hidden prompt names the user (Rule S)
     let q = r.ask("set the password of skea999", "set_password");
-    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
-    assert_eq!(q.asked.as_deref(), Some("new_password"), "{}", q.text);
-    let asks = "The new password for ‹skea999› (it is not shown)";
+    assert_eq!(q.tag, Tag::Secret, "{}", q.text);
+    let asks = "Type the password for ‹skea999›; it will not be shown.";
     assert!(q.text.contains(asks), "{}", q.text);
     // the number of an account reads as the login name the system lists for it
     let mut r = rig(json!({"action": "set_password", "uid": 1001}), users());
@@ -299,14 +304,18 @@ fn a_listed_name_said_whole_with_its_dash_is_not_shortened_to_a_part() {
         // the redacted line says `ssh keygen`, which is not the name as typed: the name is offered as the
         // one entry, never settled (until the grammar of a certain request it went to the confirmation)
         let q = r.ask("make ssh-keygen start at boot", "service_action");
-        assert_eq!(q.tag, Tag::FillIn, "{proposed:?}: {}", q.text);
-        assert!(q.text.contains("1. ‹ssh-keygen›\n1 of 3"), "{proposed:?}: {}", q.text);
-        let c = r.say("1");
-        // since the seventh critic round every word after a secret word (`keygen`) is hidden, so
-        // `start at boot` is too and the operation is asked, of the service the request named whole
-        assert_eq!(c.tag, Tag::FillIn, "{proposed:?}: {}", c.text);
-        assert!(c.text.contains("the service ‹ssh-keygen›\n") && c.text.contains("4. Enable at boot"), "{proposed:?}: {}", c.text);
-        let c = r.say("4");
+        // since the ninth round the line is no longer redacted (`keygen` is inside a listed name said in
+        // full), so the listed name is grounded as typed after the pick of the action, the model's or carried from the request
+        let c = if proposed != "ssh" {
+            q
+        } else {
+            assert_eq!(q.tag, Tag::FillIn, "{proposed:?}: {}", q.text);
+            assert!(q.text.contains("1. ‹ssh-keygen›\n1 of 3"), "{proposed:?}: {}", q.text);
+            r.say("1")
+        };
+        // since the ninth round a secret word inside a name of the system's own lists said in full
+        // (`keygen` in the service `ssh-keygen`) is no secret word: `start at boot` is read, and says
+        // the operation (in the seventh and eighth rounds it was hidden and asked)
         assert_eq!(c.tag, Tag::Confirm, "{proposed:?}: {}", c.text);
         assert!(
             c.text.contains("‹Enable at boot› the service ‹ssh-keygen›"),

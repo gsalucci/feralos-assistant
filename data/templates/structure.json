@@ -1,5 +1,107 @@
 {
   "version": 1,
+  "list_sources": {
+    "apparmor_status.profiles": {
+      "source": "trusted"
+    },
+    "get_bluetooth.devices": {
+      "source": "broadcast",
+      "trusted": "get_bluetooth.paired",
+      "details": [
+        "get_bluetooth.names"
+      ],
+      "label": "bluetooth"
+    },
+    "get_bluetooth.names": {
+      "source": "detail"
+    },
+    "get_bluetooth.paired": {
+      "source": "trusted"
+    },
+    "get_firewall.default_zone": {
+      "source": "trusted"
+    },
+    "get_firewall.open_ports": {
+      "source": "trusted"
+    },
+    "get_firewall.open_services": {
+      "source": "trusted"
+    },
+    "get_firewall.services": {
+      "source": "trusted"
+    },
+    "get_firewall.zones": {
+      "source": "trusted"
+    },
+    "get_network.connections": {
+      "source": "trusted"
+    },
+    "get_network.devices": {
+      "source": "trusted"
+    },
+    "get_network.wifi": {
+      "source": "broadcast",
+      "trusted": "get_network.connections",
+      "details": [
+        "get_network.wifi_signal"
+      ],
+      "label": "wifi"
+    },
+    "get_network.wifi_signal": {
+      "source": "detail"
+    },
+    "get_scanner_config.devices": {
+      "source": "trusted"
+    },
+    "list_apk.packages": {
+      "source": "trusted"
+    },
+    "list_apk_repositories.urls": {
+      "source": "trusted"
+    },
+    "list_disks.devices": {
+      "source": "trusted"
+    },
+    "list_flatpak.apps": {
+      "source": "trusted"
+    },
+    "list_flatpak_remotes.names": {
+      "source": "trusted"
+    },
+    "list_groups.groups": {
+      "source": "trusted"
+    },
+    "list_installed_nix.packages": {
+      "source": "trusted"
+    },
+    "list_nix_repositories.names": {
+      "source": "trusted"
+    },
+    "list_printers.printers": {
+      "source": "trusted"
+    },
+    "list_services.enabled": {
+      "source": "trusted"
+    },
+    "list_services.services": {
+      "source": "trusted"
+    },
+    "list_services.started": {
+      "source": "trusted"
+    },
+    "list_snapshots.snapshots": {
+      "source": "trusted"
+    },
+    "list_snapshots.sources": {
+      "source": "trusted"
+    },
+    "list_users.users": {
+      "source": "trusted"
+    },
+    "log_list.files": {
+      "source": "trusted"
+    }
+  },
   "actions": {
     "status": {
       "args": {}

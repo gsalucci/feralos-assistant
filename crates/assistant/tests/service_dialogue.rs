@@ -351,6 +351,9 @@ fn a_value_the_reply_asks_for_hidden_is_in_no_screen_and_reaches_only_the_daemon
                 WIFI_SECRET
             }
             (_, t) if t.contains("do it") => "do it",
+            // the scanned network is no saved connection: the request's words never make it certain, so
+            // it is picked from the networks they point at (Rule N of the ninth round)
+            (_, t) if t.contains("1. ‹Cafe› (not saved") => "1",
             _ => break,
         };
         say(&mut typing, screen.seq, answer);
@@ -470,11 +473,17 @@ fn cancel_at_the_hidden_passphrase_drops_the_question_in_one_step_and_sends_no_v
     open(&mut c);
     let first = settled(&mut c, &mut seen);
     say(&mut c, first.seq, CONNECT);
-    // the login password is answered when it is asked; the hidden question of the request is not
+    // the login password is answered when it is asked, the scanned network is picked (Rule N: no
+    // request's words make it certain); the hidden question of the request is not answered
     let passphrase = loop {
         let screen = settled(&mut c, &mut seen);
+        let said = texts(&screen).join("\n");
+        if said.contains("1. ‹Cafe› (not saved") {
+            say(&mut c, screen.seq, "1");
+            continue;
+        }
         assert_eq!(screen.input, Input::Hidden, "{screen:?}");
-        if texts(&screen).join("\n").starts_with("Password of tester") {
+        if said.starts_with("Password of tester") {
             say(&mut c, screen.seq, PASSWORD);
         } else {
             break screen;

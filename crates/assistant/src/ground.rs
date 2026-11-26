@@ -385,6 +385,37 @@ fn word_gap(words: &[(String, usize, usize)], i: usize, span: Span) -> Option<(u
 }
 
 /// Condition 3 on one proposed call of `action` against one line of the person's words.
+/// A name another device controls (a scanned network that is no saved connection, a nearby device
+/// not paired), or a value such a list does not hold, is never sent on the request's words, however it
+/// was read: it is asked, the entries the words point at offered (`near_listed`) with what tells them
+/// apart. Rule N of `docs/designs/dialogue-result.md`.
+pub fn ask_broadcast(cat: &Catalog, action: &ActionInfo, ev: &mut Eval, lists: &dyn SystemLists) {
+    for a in &action.args {
+        let Some(key) = crate::order::list_key(a, action).filter(|k| cat.list_sources.get(k).is_some_and(|s| s.broadcast())) else {
+            continue;
+        };
+        let entries = lists.entries(&key).unwrap_or_default();
+        let untrusted = |v: &Value| {
+            entries
+                .iter()
+                .find(|e| e.value == *v || v.as_str() == Some(e.name.as_str()))
+                .is_none_or(|e| !cat.entry_trusted(&key, &e.name, lists))
+        };
+        let asked = ev.sent.get(&a.name).is_some_and(|v| match v {
+            Value::Array(items) => items.iter().any(untrusted),
+            v => untrusted(v),
+        });
+        if asked {
+            ev.sent.remove(&a.name);
+            if !ev.fill.contains(&a.name) {
+                let place = |n: &String| action.args.iter().position(|x| x.name == *n);
+                let at = ev.fill.partition_point(|n| place(n) < place(&a.name));
+                ev.fill.insert(at, a.name.clone());
+            }
+        }
+    }
+}
+
 pub fn evaluate(
     cat: &Catalog,
     action: &ActionInfo,
@@ -880,7 +911,7 @@ pub fn near_listed(
     let slots: Vec<(&ArgInfo, String)> = fill
         .iter()
         .filter_map(|n| action.arg(n))
-        .filter_map(|x| listed_slot(action, x).map(|(key, _, _)| (x, key)))
+        .filter_map(|x| listed_slot(action, x).map(|(key, _, _)| key).or_else(|| x.known.clone()).map(|key| (x, key)))
         .collect();
     let mut out = std::collections::BTreeMap::new();
     for (x, key) in &slots {
@@ -900,7 +931,23 @@ pub fn near_listed(
             })
             .cloned()
             .collect();
-        let found = if whole.len() == 1 { whole } else { crate::lists::matching(&entries, &words) };
+        // a name another device gives may look like one of the system's own: every entry a word of the
+        // request is part of, by its look (`home` offers `home` and `MyHomeNet`; `cafe` a Cyrillic `Сafe`)
+        let broadcast = cat.list_sources.get(key).is_some_and(|s| s.broadcast());
+        let found = if broadcast {
+            entries
+                .iter()
+                .filter(|e| {
+                    let look = crate::secret::look_key(&e.name).replace(' ', "");
+                    words.iter().any(|(w, _)| look.contains(&crate::secret::look_key(w)))
+                })
+                .cloned()
+                .collect()
+        } else if whole.len() == 1 {
+            whole
+        } else {
+            crate::lists::matching(&entries, &words)
+        };
         if !found.is_empty() {
             out.insert(x.name.clone(), found);
         }

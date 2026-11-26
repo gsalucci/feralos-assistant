@@ -115,9 +115,14 @@ struct Val<'a> {
     /// text that may hold white space and holds a verb of a change or a joining word (`cafe and then
     /// reboot`). The request that sends it asks.
     blocked: bool,
-    /// For a name of a system list, the other names of that list, each as its words in the form the
-    /// request is matched in ([`norm`]): one said over the same words asks (`wifi Cafe` and `Cafe`).
+    /// For a name of a system list, the other names of every list of the action's module, each as its
+    /// words in the form the request is matched in ([`norm`]): one said over the same words asks
+    /// (`wifi Cafe` and `Cafe`; the saved connection `Home WiFi` and the scanned network `Home`).
     others: Vec<Vec<String>>,
+    /// A name another device controls (an entry of a broadcast list that its trusted list does not
+    /// hold: a scanned network that is no saved connection, a nearby device not paired): the request's
+    /// words never make it certain, so an order that says it asks for it, offering the entries.
+    broadcast: bool,
 }
 
 /// A name or a text in the form the request is matched in: its words, cut at white space, ASCII
@@ -155,7 +160,7 @@ fn name_safe(cat: &Catalog, name: &str) -> bool {
 
 /// The system list a name of `arg` comes from: its own, the one of its group (`uid` and `name` of a
 /// user), or the scanned list it must be one of (`known`: the Wi-Fi networks).
-fn list_key(arg: &ArgInfo, action: &ActionInfo) -> Option<String> {
+pub(crate) fn list_key(arg: &ArgInfo, action: &ActionInfo) -> Option<String> {
     arg.list
         .clone()
         .or_else(|| {
@@ -168,34 +173,53 @@ fn list_key(arg: &ArgInfo, action: &ActionInfo) -> Option<String> {
         .or_else(|| arg.known.clone())
 }
 
-/// The entry of its system list a sent value names, how many entries hold its name, and the other
-/// names of the list; names are compared in the form the request is matched in ([`norm`]).
+/// The lists a request of `action` may say a name of: every list an argument of an action of its
+/// module reads (its own, its group's, the scanned list it must be one of).
+fn module_lists(cat: &Catalog, action: &ActionInfo) -> BTreeSet<String> {
+    cat.actions()
+        .iter()
+        .filter(|b| b.module == action.module)
+        .flat_map(|b| b.args.iter().filter_map(move |y| list_key(y, b)))
+        .collect()
+}
+
+/// The entry of its system list a sent value names, read once for every check of the value.
+struct Listed {
+    entry: crate::lists::ListEntry,
+    key: String,
+    /// Another entry holds its name: of its list in the form the request is matched in (`JBL Flip`
+    /// and `JBL Flip `), or of any list of the module by its look (`Cafe` and a Cyrillic `Сafe`).
+    twins: bool,
+    /// The other names of every list of the module, in [`norm`] form.
+    others: Vec<Vec<String>>,
+}
+
 fn listed(
+    cat: &Catalog,
     arg: &ArgInfo,
     action: &ActionInfo,
     v: &Value,
     lists: &dyn SystemLists,
-) -> Option<(crate::lists::ListEntry, usize, Vec<Vec<String>>)> {
-    let entries = lists.entries(&list_key(arg, action)?)?;
-    let e = entries
+) -> Option<Listed> {
+    let key = list_key(arg, action)?;
+    let entries = lists.entries(&key)?;
+    let entry = entries
         .iter()
         .find(|e| e.value == *v || v.as_str().is_some_and(|s| s == e.name))?
         .clone();
-    let name = norm(&e.name);
-    let twins = entries.iter().filter(|x| norm(&x.name) == name).count();
-    let others = entries.iter().map(|x| norm(&x.name)).filter(|n| *n != name && !n.is_empty()).collect();
-    Some((e, twins, others))
+    let name = norm(&entry.name);
+    let look = crate::secret::look_key(&entry.name);
+    let all: Vec<crate::lists::ListEntry> = module_lists(cat, action).iter().flat_map(|k| lists.entries(k).unwrap_or_default()).collect();
+    let twins = entries.iter().filter(|x| norm(&x.name) == name).count() > 1
+        || all.iter().any(|x| x.name != entry.name && crate::secret::look_key(&x.name) == look);
+    let others = all.iter().map(|x| norm(&x.name)).filter(|n| *n != name && !n.is_empty()).collect();
+    Some(Listed { entry, key, twins, others })
 }
 
-fn listed_name(
-    arg: &ArgInfo,
-    action: &ActionInfo,
-    v: &Value,
-    lists: &dyn SystemLists,
-) -> Option<Vec<String>> {
+fn listed_name(arg: &ArgInfo, listed: Option<&Listed>) -> Option<Vec<String>> {
     // (a name two entries hold is said all the same: [`blocked`] makes the call that sends it ask, and
     // another call tried with it still takes the request)
-    let (e, _, _) = listed(arg, action, v, lists)?;
+    let e = &listed?.entry;
     let mut out = vec![e.name.clone()];
     if let Some(n) = e
         .value
@@ -208,13 +232,8 @@ fn listed_name(
 }
 
 /// The ways one sent value (an item of a list is a value of its own) may stand in the request.
-fn said_as(
-    arg: &ArgInfo,
-    action: &ActionInfo,
-    v: &Value,
-    lists: &dyn SystemLists,
-) -> Vec<Vec<String>> {
-    let texts: Vec<String> = match (listed_name(arg, action, v, lists), v) {
+fn said_as(arg: &ArgInfo, v: &Value, listed: Option<&Listed>) -> Vec<Vec<String>> {
+    let texts: Vec<String> = match (listed_name(arg, listed), v) {
         (Some(names), _) => names,
         (None, Value::String(s)) => vec![s.clone()],
         (None, Value::Number(n)) => n.as_u64().map(|n| n.to_string()).into_iter().collect(),
@@ -249,7 +268,7 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
                         .map(words)
                         .filter(|w| !w.iter().any(|x| crate::catalog::holds_text(&action.args, x)));
                     said.extend(own.clone());
-                    out.push(Val { arg: a, said, word: true, phrase: true, own, blocked: false, others: Vec::new() });
+                    out.push(Val { arg: a, said, word: true, phrase: true, own, blocked: false, others: Vec::new(), broadcast: false });
                     continue;
                 }
                 // a cue word of two values of the choice says neither (`daemon`: services or system)
@@ -267,31 +286,31 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
                     own: None,
                     blocked: false,
                     others: Vec::new(),
+                    broadcast: false,
                 });
             }
             (Kind::TextList | Kind::NumberList { .. }, Value::Array(items)) => {
-                out.extend(items.iter().map(|x| Val {
-                    arg: a,
-                    said: said_as(a, action, x, lists),
-                    word: false,
-                    phrase: false,
-                    own: None,
-                    blocked: blocked(cat, action, a, x, lists),
-                    others: listed(a, action, x, lists).map(|l| l.2).unwrap_or_default(),
-                }));
+                out.extend(items.iter().map(|x| text_val(cat, action, a, x, lists)));
             }
-            _ => out.push(Val {
-                arg: a,
-                said: said_as(a, action, v, lists),
-                word: false,
-                phrase: false,
-                own: None,
-                blocked: blocked(cat, action, a, v, lists),
-                others: listed(a, action, v, lists).map(|l| l.2).unwrap_or_default(),
-            }),
+            _ => out.push(text_val(cat, action, a, v, lists)),
         }
     }
     out
+}
+
+/// One sent value that is a text, a name or a number, its list read once (`listed`).
+fn text_val<'a>(cat: &Catalog, action: &ActionInfo, a: &'a ArgInfo, v: &Value, lists: &dyn SystemLists) -> Val<'a> {
+    let l = listed(cat, a, action, v, lists);
+    Val {
+        arg: a,
+        said: said_as(a, v, l.as_ref()),
+        word: false,
+        phrase: false,
+        own: None,
+        blocked: blocked(cat, action, a, v, lists, l.as_ref()),
+        broadcast: l.as_ref().is_some_and(|l| !cat.entry_trusted(&l.key, &l.entry.name, lists)),
+        others: l.map(|l| l.others).unwrap_or_default(),
+    }
 }
 
 /// Is a sent text or name a value no request can say for certain ([`Val::blocked`]): a name two entries
@@ -299,9 +318,9 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
 /// its argument (`known`) when that list was read;
 /// or, not from that list, a text that may hold white space (a free text of one line, or a shape of
 /// `shape::SPACED`) with a word of a verb of any change or of `joining_words` (`cafe and then reboot`).
-fn blocked(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo, v: &Value, lists: &dyn SystemLists) -> bool {
+fn blocked(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo, v: &Value, lists: &dyn SystemLists, listed: Option<&Listed>) -> bool {
     // a name two entries hold, or one with a word no name may hold for certain, of every list
-    if listed(arg, action, v, lists).is_some_and(|(e, twins, _)| twins > 1 || !name_safe(cat, &e.name)) {
+    if listed.is_some_and(|l| l.twins || !name_safe(cat, &l.entry.name)) {
         return true;
     }
     let Some(s) = v.as_str() else { return false };
@@ -926,6 +945,14 @@ fn order_of(
             reading.unstated.push(v.arg.name.clone());
         }
     }
+    // a name another device controls (a scanned network that is no saved connection, a nearby device
+    // not paired) is never made certain by the request's words: the order takes the words, and the
+    // value is asked, the entries they point at offered with what tells them apart
+    for v in vals.iter().filter(|v| named && v.broadcast) {
+        if !reading.unstated.contains(&v.arg.name) {
+            reading.unstated.push(v.arg.name.clone());
+        }
+    }
     // a choice asked unsaid (the user's installation or the system's, a preview or the real run) is said
     // or asked, also when the model left it out (`update every flatpak`)
     for a in action.args.iter().filter(|a| a.ask_unsaid && !sent.contains_key(&a.name)) {
@@ -1020,15 +1047,16 @@ fn look_of(
     question: bool,
     sent: &Args,
     lists: &dyn SystemLists,
-    own: bool,
+    this_read: bool,
 ) -> Result<bool, String> {
     let vals = values(cat, action, sent, lists);
     // a value no request names for certain asks; another call tried with it still takes the
     // request (it is not known to be no reading of it), so it never makes this one certain
-    if let Some(v) = vals.iter().find(|v| own && v.blocked) {
+    // a read takes no name another device controls either: it would show what that device says
+    if let Some(v) = vals.iter().find(|v| this_read && (v.blocked || v.broadcast)) {
         return Err(format!("(the value of {} is not certain)", v.arg.name));
     }
-    if let Some(why) = shadowed(toks, &vals).filter(|_| own) {
+    if let Some(why) = shadowed(toks, &vals).filter(|_| this_read) {
         return Err(why);
     }
     let leads: Vec<Option<Vec<String>>> = vals.iter().map(|v| lead_cue(cat, action, v.arg)).collect();
@@ -1087,15 +1115,17 @@ fn look_of(
     }
     // the entries of the lists the read's own answer holds (`nginx` of `list_services.services`),
     // each with its list: only right before the state
-    let own: Vec<(Vec<String>, &str)> = if state_at.is_some() && !wh {
+    let own: Vec<(Vec<String>, &str, String)> = if state_at.is_some() && !wh {
         // each list once: a list may come from two fields of the answer (the saved connections)
-        let keys: BTreeSet<&str> = crate::socket::SOURCES.iter().filter(|s| s.1 == action.name).map(|s| s.0).collect();
+        // (a detail list, which only tells two entries apart on a choice, is none)
+        let detail = |k: &str| cat.list_sources.get(k).is_some_and(|s| s.source == "detail");
+        let keys: BTreeSet<&str> = crate::socket::SOURCES.iter().filter(|s| s.1 == action.name && !detail(s.0)).map(|s| s.0).collect();
         keys.into_iter()
             .flat_map(|k| {
                 let names = lists.entries(k).unwrap_or_default().into_iter().map(|e| e.name);
-                names.map(move |n| (n.split_whitespace().map(str::to_string).collect(), k))
+                names.map(move |n| (n.split_whitespace().map(str::to_string).collect(), k, n))
             })
-            .filter(|(n, _): &(Vec<String>, &str)| !n.is_empty())
+            .filter(|(n, _, _): &(Vec<String>, &str, String)| !n.is_empty())
             .collect()
     } else {
         Vec::new()
@@ -1168,30 +1198,33 @@ fn look_of(
         }
         // an entry of the read's own answer, right before the state (`is nginx running?`), with every
         // list of the answer that holds it (`eth0`: a saved connection and a device)
-        let entries: Vec<&(Vec<String>, &str)> = own
+        let entries: Vec<&(Vec<String>, &str, String)> = own
             .iter()
-            .filter(|(name, _)| {
+            .filter(|(name, _, _)| {
                 k + name.len() == body_end
                     && toks[k..body_end].iter().zip(name).all(|(t, w)| t.covers.is_none() && t.text == *w)
             })
             .collect();
-        if let Some((name, _)) = entries.first() {
-            // as for a value: a name with a word no name may hold for certain, or another name of the
-            // same list said over the same words (`nginx` and `nginx `, `my nginx`), asks
-            for (n, list) in &entries {
+        if let Some((name, _, _)) = entries.first() {
+            // as for a value: a name with a word no name may hold for certain, another name of a list
+            // of the answer said over the same words (`nginx` and `nginx `, `my nginx`), a name another
+            // entry of any list of the answer looks the same as, or a name another device gives, asks
+            for (n, list, full) in &entries {
                 let me = norm(&n.join(" "));
-                let other = own.iter().filter(|(o, l)| l == list && norm(&o.join(" ")) != me).any(|(o, _)| {
+                let other = own.iter().filter(|(o, _, _)| norm(&o.join(" ")) != me).any(|(o, _, _)| {
                     spans(toks, &norm(&o.join(" "))).any(|(a, b)| a < body_end && k < b)
                 });
-                let twins = own.iter().filter(|(o, l)| l == list && norm(&o.join(" ")) == me).count() > 1;
-                if other || twins || !name_safe(cat, &n.join(" ")) {
+                let look = crate::secret::look_key(full);
+                let twins = own.iter().filter(|(o, l, _)| l == list && norm(&o.join(" ")) == me).count() > 1
+                    || own.iter().any(|(_, _, f)| f != full && crate::secret::look_key(f) == look);
+                if other || twins || !name_safe(cat, full) || !cat.entry_trusted(list, full, lists) {
                     return Err(toks[k].text.clone());
                 }
             }
             for j in k..k + name.len() {
                 (placed[j], object[j]) = (true, true);
             }
-            last = entries.iter().map(|(_, list)| list.to_string()).collect();
+            last = entries.iter().map(|(_, list, _)| list.to_string()).collect();
             k += name.len();
             continue;
         }

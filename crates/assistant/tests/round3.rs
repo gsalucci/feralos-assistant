@@ -147,6 +147,10 @@ impl Rig {
     /// The request, and the pick of the action when the request is a choice.
     fn ask(&mut self, request: &str, action: &str) -> Reply {
         let mut a = self.say(request);
+        // a request that names a secret and gives none: the hidden prompt, then the request again
+        if a.tag == Tag::Secret {
+            a = self.say("Zq9typedPw");
+        }
         if a.tag == Tag::Choose {
             let i = a.options.iter().position(|c| c.action == action);
             let i = i.unwrap_or_else(|| panic!("{action} is not offered: {}", a.text));
@@ -343,6 +347,8 @@ fn a_request_with_a_secret_cue_and_only_known_words_reads_no_list() {
     let all = lists(&[("list_users.users", users())]);
     let mut r = rig_ranked(json!({"action": "set_password"}), all, "ok", "list_users");
     let c = r.say("change my password");
+    assert_eq!(c.tag, Tag::Secret, "{}", c.text);
+    let c = r.say("Zq9typedPw");
     assert_eq!(c.tag, Tag::Choose, "{}", c.text);
     assert!(r.reads.borrow().is_empty(), "{:?}", r.reads.borrow());
     // the redaction is the same with and without the lists; a word no template knows still
@@ -471,17 +477,15 @@ fn the_one_entry_a_word_points_at_is_offered_and_never_settled() {
 fn my_means_the_login_user_and_another_name_in_the_request_is_asked_about() {
     let all = || lists(&[("list_users.users", users())]);
     let mut r = rig(json!({"action": "set_password"}), all());
+    // the hidden prompt takes the password (`ask` types it), the request is read again: the user is
+    // settled, the form's hidden question takes the value typed, and the call names the user
     let q = r.ask("change my password", "set_password");
-    // the user is settled: the next question is the hidden one, and the call names the user
-    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
-    assert_eq!(q.asked.as_deref(), Some("new_password"), "{}", q.text);
+    assert_eq!(q.tag, Tag::Confirm, "{}", q.text);
     assert_eq!(q.call.as_ref().unwrap().args["name"], json!("skea999"));
-    let c = r.say("a new secret 1");
-    assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(
-        c.text.contains("Set a new password for the user ‹skea999›"),
+        q.text.contains("Set a new password for the user ‹skea999›"),
         "{}",
-        c.text
+        q.text
     );
     // a word that could be another name: nobody is assumed, the names are shown
     let mut r = rig(json!({"action": "set_password"}), all());

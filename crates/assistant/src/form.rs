@@ -488,6 +488,32 @@ impl<'a> Form<'a> {
         label
     }
 
+    /// An entry as a choice shows it: its label, and for a name another device controls what tells it
+    /// apart from the others (saved or paired or not, and what each detail list says of it: the signal of
+    /// a network, the name a device gives itself), escaped as every name is.
+    fn entry_label(&self, fill: &Fill, arg: &ArgInfo, e: &ListEntry) -> String {
+        let label = self.label(e);
+        let Some((key, src)) = self
+            .cat
+            .action(&fill.action)
+            .and_then(|a| crate::order::list_key(arg, a))
+            .and_then(|k| self.cat.list_sources.get(&k).filter(|s| s.broadcast()).map(|s| (k, s.clone())))
+        else {
+            return label;
+        };
+        let word = if self.cat.entry_trusted(&key, &e.name, &*self.lists) { "trusted" } else { "broadcast" };
+        let mut parts = vec![self.cat.say(&format!("entry_{word}_{}", src.label.as_deref().unwrap_or("")), &[])];
+        for d in &src.details {
+            let said = self.lists.entries(d).unwrap_or_default().into_iter().find(|x| x.name == e.name);
+            if let Some(x) = said {
+                let text: String = crate::catalog::value_key(&x.value).chars().take(MAX_NAME_CHARS).collect();
+                let k = format!("entry_detail_{}", d.rsplit('.').next().unwrap_or(d));
+                parts.push(self.cat.say(&k, &[("value", &fence(&text, NonAscii::Always))]));
+            }
+        }
+        format!("{label} ({})", parts.join("; "))
+    }
+
     /// The list of a question as the screen shows it, drawn once: the options a number picks,
     /// the place of the first one printed, the line about the rest. Remembered for the answer.
     fn listing(
@@ -549,7 +575,7 @@ impl<'a> Form<'a> {
                             if i < first {
                                 String::new()
                             } else {
-                                self.label(e)
+                                self.entry_label(fill, arg, e)
                             }
                         })
                         .collect();
@@ -1403,13 +1429,10 @@ impl<'a> Form<'a> {
     }
 
     /// The list key of an argument: its own, or that of a member of its group.
+    /// The list an argument's value is picked from: its own, its group's, or the scanned list it must
+    /// be one of (`known`: a Wi-Fi network).
     fn list_key_of(a: &ActionInfo, x: &ArgInfo) -> Option<String> {
-        x.list.clone().or_else(|| {
-            a.args
-                .iter()
-                .filter(|y| x.one_of.contains(&y.name))
-                .find_map(|y| y.list.clone())
-        })
+        crate::order::list_key(x, a)
     }
 
     /// Whether a listed argument of the call has a list the system cannot give now: nothing was

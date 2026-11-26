@@ -489,6 +489,24 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "address",
         "",
     ),
+    // the devices already paired: the entries of the list above that no nearby device names
+    (
+        "get_bluetooth.paired",
+        "get_bluetooth",
+        "{}",
+        "devices",
+        "address?paired=true",
+        "",
+    ),
+    // what tells two devices apart on a choice: the name each one gives itself
+    (
+        "get_bluetooth.names",
+        "get_bluetooth",
+        "{}",
+        "devices",
+        "address",
+        "name",
+    ),
     (
         "get_firewall.default_zone",
         "get_firewall",
@@ -552,6 +570,15 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "wifi",
         "ssid",
         "",
+    ),
+    // what tells two networks apart on a choice: the signal of each
+    (
+        "get_network.wifi_signal",
+        "get_network",
+        "{}",
+        "wifi",
+        "ssid",
+        "signal",
     ),
     (
         "get_network.devices",
@@ -817,12 +844,33 @@ mod tests {
         let cat = Catalog::builtin().unwrap();
         let keys: std::collections::BTreeSet<String> =
             SOURCES.iter().map(|s| s.0.to_string()).collect();
-        assert_eq!(keys, cat.list_keys());
+        // besides the lists of the arguments: the trusted list and the detail lists of each broadcast
+        // list (`list_sources` of `structure.json`)
+        let companions = cat.list_sources.values().flat_map(|s| s.trusted.iter().chain(&s.details).cloned());
+        assert_eq!(keys, cat.list_keys().into_iter().chain(companions).collect());
         for (key, action, args, ..) in SOURCES {
             list_action(action, args).unwrap_or_else(|e| panic!("{key}: {e}"));
             assert_eq!(key.split('.').next(), Some(*action), "{key}");
         }
         assert!(list_action("delete_user", r#"{"name":"bob"}"#).is_err());
+    }
+
+    /// The nearby Bluetooth devices: all of them, the paired ones (no other device names those), and the
+    /// name each gives itself; the scanned networks with their signal. From ursine's own types.
+    #[test]
+    fn the_lists_of_names_other_devices_give_are_read_with_what_tells_them_apart() {
+        let device = |address: &str, name: &str, paired: bool| ursine_api::BluetoothDevice {
+            address: address.into(), name: name.into(), connected: false, paired, trusted: false, battery: None,
+        };
+        let view = serde_json::to_value(json!({"devices": [device("AA:00", "JBL Charge", true), device("BB:00", "new", false)]})).unwrap();
+        let names = |es: Vec<ListEntry>| es.into_iter().map(|e| (e.name, e.value)).collect::<Vec<_>>();
+        let row = |key: &str| SOURCES.iter().find(|s| s.0 == key).copied().unwrap();
+        let read = |key: &str, v: &Value| { let (_, _, _, path, name, value) = row(key); names(entries_of(v, path, name, value)) };
+        assert_eq!(read("get_bluetooth.devices", &view), [("AA:00".into(), json!("AA:00")), ("BB:00".into(), json!("BB:00"))]);
+        assert_eq!(read("get_bluetooth.paired", &view), [("AA:00".into(), json!("AA:00"))]);
+        assert_eq!(read("get_bluetooth.names", &view), [("AA:00".into(), json!("JBL Charge")), ("BB:00".into(), json!("new"))]);
+        let wifi = serde_json::to_value(json!({"wifi": [ursine_api::WifiNetwork { ssid: "Cafe".into(), signal: 70, security: "wpa2".into(), active: false }]})).unwrap();
+        assert_eq!(read("get_network.wifi_signal", &wifi), [("Cafe".into(), json!(70))]);
     }
 
     #[test]

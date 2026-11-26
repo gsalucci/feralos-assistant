@@ -371,6 +371,8 @@ pub struct Catalog {
     /// Skeleton to action and sentence (0 is `segments`, n is `alt[n - 1]`); `None` when two
     /// sentences share the skeleton, which the skeletons rule reports.
     pub(crate) skeletons: HashMap<String, Option<(usize, usize)>>,
+    /// Where the names of each system list come from (`list_sources` of `structure.json`).
+    pub list_sources: BTreeMap<String, ListSource>,
 }
 
 const TOOLS: &str = include_str!("../../../data/tools.json");
@@ -380,6 +382,32 @@ const ENGLISH: &str = include_str!("../../../data/templates/en.json");
 #[derive(Deserialize)]
 struct StructureFile {
     actions: BTreeMap<String, StructAction>,
+    #[serde(default)]
+    list_sources: BTreeMap<String, ListSource>,
+}
+
+/// Where the names of a system list come from (`list_sources` of `structure.json`; every list
+/// declares it, data rule `list_sources`). `trusted`: the system's own lists (saved connections,
+/// paired devices, users, installed packages). `broadcast`: names another device controls (the
+/// scanned Wi-Fi networks, the nearby Bluetooth devices); an entry the list `trusted` also holds by
+/// the same name is trusted, and `details` are lists that map a name to what tells two entries
+/// apart. `detail`: such a list, never the list of a value.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ListSource {
+    pub source: String,
+    pub trusted: Option<String>,
+    #[serde(default)]
+    pub details: Vec<String>,
+    /// The language file's words for an entry the trusted list holds or not: `entry_trusted_{label}`
+    /// and `entry_broadcast_{label}` of its `ui`.
+    pub label: Option<String>,
+}
+
+impl ListSource {
+    pub fn broadcast(&self) -> bool {
+        self.source == "broadcast"
+    }
 }
 
 #[derive(Deserialize)]
@@ -1100,6 +1128,7 @@ impl Catalog {
             actions,
             modules,
             skeletons: HashMap::new(),
+            list_sources: structure.list_sources,
         };
         let mut index: HashMap<String, Option<(usize, usize)>> = HashMap::new();
         for (i, a) in cat.actions.iter().enumerate() {
@@ -1157,6 +1186,22 @@ impl Catalog {
             .cloned()
             .chain(NO_EFFECT.iter().map(|r| r.list.to_string()))
             .collect()
+    }
+
+    /// Is the entry `name` of the list `key` one the system itself named: an entry of a trusted
+    /// list, or of a broadcast list that its trusted list holds by the same name (a scanned network
+    /// that is a saved connection, a nearby device already paired). A list no source declares is
+    /// broadcast (data rule `list_sources` refuses such a file).
+    pub fn entry_trusted(&self, key: &str, name: &str, lists: &dyn crate::lists::SystemLists) -> bool {
+        match self.list_sources.get(key) {
+            Some(s) if s.source == "trusted" => true,
+            Some(s) if s.broadcast() => s
+                .trusted
+                .as_deref()
+                .and_then(|t| lists.entries(t))
+                .is_some_and(|es| es.iter().any(|e| e.name == name)),
+            _ => false,
+        }
     }
 }
 
@@ -1484,6 +1529,18 @@ pub const UI_KEYS: &[&str] = &[
     "check_unavailable",
     "prompt_rule",
     "message_too_long",
+    "message_too_long_echo",
+    "secret_prompt",
+    "secret_prompt_for",
+    "secret_set_aside",
+    "secret_cancelled",
+    "secret_not_used",
+    "entry_trusted_wifi",
+    "entry_broadcast_wifi",
+    "entry_trusted_bluetooth",
+    "entry_broadcast_bluetooth",
+    "entry_detail_wifi_signal",
+    "entry_detail_names",
     "reason_control",
     "reason_shape",
     "not_shown",

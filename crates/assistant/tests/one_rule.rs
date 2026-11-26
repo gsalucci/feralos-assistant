@@ -58,9 +58,11 @@ fn first_seen(c: &Case, agrees: bool, request: &str, seen: &str) -> String {
     let ranked = if agrees { action } else { c.other.to_string() };
     let p = json!({"module": c.module, "request": seen, "answer": c.answer});
     let r = json!({"request": seen, "ranking": [ranked]});
-    ask_ranked(BIN, &format!("{p}\n"), Some(&format!("{r}\n")), &lists(), &format!("{request}\n"))[0]
-        .state
-        .clone()
+    // a request that names a password and gives none gets the hidden prompt first (Rule S): the value
+    // typed there, the request is read as it was, and that reply is the one judged
+    let t = ask_ranked(BIN, &format!("{p}\n"), Some(&format!("{r}\n")), &lists(), &format!("{request}\nZq9typedPw\n"));
+    let i = usize::from(t[0].state == "Secret");
+    t[i].state.clone()
 }
 
 fn certain(state: &str) -> bool {

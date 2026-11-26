@@ -23,6 +23,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("cues", cues),
     ("positions", positions),
     ("lists", lists),
+    ("list_sources", list_sources),
     ("validity", validity),
     ("ui", ui),
     ("modules", modules),
@@ -62,6 +63,9 @@ pub const SECRET_STEMS: &[(&str, Place)] = &[
     // `pw`, `pwd`, `pword`
     ("pw", Place::Start),
     ("pwd", Place::Start),
+    ("psw", Place::Start),
+    ("otp", Place::Whole),
+    ("totp", Place::Whole),
     ("wpa", Place::Start),
     ("code", Place::Whole),
     ("codes", Place::Whole),
@@ -122,6 +126,12 @@ fn misspelled(w: &str) -> bool {
         let d = edits(w, s);
         d <= 1 || (n >= 7 && s.len() >= 8 && d <= 2)
     })
+}
+
+/// A word that is a secret word whole: a stem itself (`pass`, `pin`, `otp`) or a misspelled secret
+/// word. A listed name that is one stays a secret word where a request says it (`secret::redact_trusted`).
+pub fn whole_secret_word(w: &str) -> bool {
+    misspelled(w) || SECRET_STEMS.iter().any(|(s, _)| *s == w)
 }
 
 /// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),
@@ -957,6 +967,70 @@ fn lists(cat: &Catalog) -> Vec<String> {
             if !key.contains('.') {
                 out.push(format!("{}.{}: list {key} has no `.what`", a.name, x.name));
             }
+        }
+    }
+    out
+}
+
+/// Every system list declares where its names come from (`list_sources` of `structure.json`): the
+/// lists of the arguments and every list `socket::SOURCES` reads. A broadcast list (names another
+/// device controls) names its trusted list and its detail lists, all read by `SOURCES`, and the
+/// language file holds its two words; a detail list is the list of no argument.
+fn list_sources(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    let read: BTreeSet<&str> = crate::socket::SOURCES.iter().map(|s| s.0).collect();
+    let used = cat.list_keys();
+    for key in used.iter().map(String::as_str).chain(read.iter().copied()) {
+        if !cat.list_sources.contains_key(key) {
+            out.push(format!("{key}: no source declared (trusted, broadcast or detail)"));
+        }
+    }
+    for (key, s) in &cat.list_sources {
+        if !read.contains(key.as_str()) {
+            out.push(format!("{key}: declared, but no row of SOURCES reads it"));
+        }
+        match s.source.as_str() {
+            "broadcast" => {
+                for k in s.trusted.iter().chain(&s.details) {
+                    if !read.contains(k.as_str()) {
+                        out.push(format!("{key}: {k} is read by no row of SOURCES"));
+                    }
+                }
+                if let Some(t) = &s.trusted {
+                    if cat.list_sources.get(t).map(|x| x.source.as_str()) != Some("trusted") {
+                        out.push(format!("{key}: its trusted list {t} is not declared trusted"));
+                    }
+                }
+                for d in &s.details {
+                    if cat.list_sources.get(d).map(|x| x.source.as_str()) != Some("detail") {
+                        out.push(format!("{key}: {d} is not declared a detail list"));
+                    }
+                    let k = format!("entry_detail_{}", d.rsplit('.').next().unwrap_or(d));
+                    if cat.ui.get(&k).is_none_or(|v| v.trim().is_empty()) {
+                        out.push(format!("{key}: the language file has no text for {k}"));
+                    }
+                }
+                match &s.label {
+                    None => out.push(format!("{key}: a broadcast list has no label")),
+                    Some(l) => {
+                        for w in ["trusted", "broadcast"] {
+                            let k = format!("entry_{w}_{l}");
+                            if cat.ui.get(&k).is_none_or(|v| v.trim().is_empty()) {
+                                out.push(format!("{key}: the language file has no text for {k}"));
+                            }
+                        }
+                    }
+                }
+            }
+            "trusted" | "detail" => {
+                if s.trusted.is_some() || !s.details.is_empty() || s.label.is_some() {
+                    out.push(format!("{key}: only a broadcast list has a trusted list, details or a label"));
+                }
+                if s.source == "detail" && used.contains(key) {
+                    out.push(format!("{key}: a detail list is the list of an argument"));
+                }
+            }
+            other => out.push(format!("{key}: source {other:?} is none of trusted, broadcast, detail")),
         }
     }
     out

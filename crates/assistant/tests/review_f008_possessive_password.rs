@@ -11,9 +11,12 @@ const LISTS: &str = r#"{
  "list_users.users": [{"name": "alice", "value": 1001}, {"name": "bob", "value": 1002}]
 }"#;
 
-/// A request with no model answer at all: only the router speaks.
+/// A request with no model answer at all: only the router speaks. A request that names a password
+/// and gives none gets the hidden prompt first (Rule S); the value typed there, the request is read
+/// as it was, and that reply is the one returned.
 fn first(request: &str) -> support::Turn {
-    ask(BIN, "", LISTS, &format!("{request}\n")).remove(0)
+    let mut t = ask(BIN, "", LISTS, &format!("{request}\nZq9typedPw\n"));
+    if t[0].state == "Secret" { t.remove(1) } else { t.remove(0) }
 }
 
 /// F008: a name between the verb and `password` is the user whose password it is: the users
@@ -57,6 +60,7 @@ fn the_password_of_another_thing_is_no_users_request() {
 /// With no user list (the daemon cannot give it) nobody is known as a person.
 #[test]
 fn without_a_user_list_no_possessive_owner_is_a_person() {
-    let t = ask(BIN, "", "{}", "change alice's password\n").remove(0);
-    assert_eq!(t.state, "OutOfScope", "{}", t.text);
+    let t = ask(BIN, "", "{}", "change alice's password\nZq9typedPw\n");
+    assert_eq!(t[0].state, "Secret", "{}", t[0].text);
+    assert_eq!(t[1].state, "OutOfScope", "{}", t[1].text);
 }

@@ -198,7 +198,7 @@ fn set_password_and_set_groups_follow_the_same_rule() {
         for _ in 0..4 {
             if a.tag == Tag::Choose {
                 a = r.say("1");
-            } else if a.tag == Tag::FillIn && a.asked.as_deref() != Some("uid") {
+            } else if a.tag == Tag::Secret || (a.tag == Tag::FillIn && a.asked.as_deref() != Some("uid")) {
                 a = r.say("Zx9-pw-Qq");
             }
         }

@@ -577,8 +577,9 @@ fn a_password_policy_is_no_request_to_set_a_password() {
     );
     assert_ne!(r.tag, Tag::FillIn, "{}", r.text);
     assert_ne!(r.tag, Tag::Confirm, "{}", r.text);
+    // the control names a password and gives none: the hidden prompt for it (Rule S)
     let r = first("change my password", says, &ranking);
-    assert_eq!(r.tag, Tag::FillIn, "control: {}", r.text);
+    assert_eq!(r.tag, Tag::Secret, "control: {}", r.text);
 }
 
 /// The sign "all" settles a similar pair only when every word of the request is accounted for: a

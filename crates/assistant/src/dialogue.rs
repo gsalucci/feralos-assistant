@@ -263,6 +263,9 @@ pub enum Tag {
     Refused,
     /// A void confirmation: one line, nothing run (the message that voided it is handled after).
     Void,
+    /// The hidden prompt for a secret value the message named without giving it (`set the password
+    /// of bob to`): the next line is that value, read hidden; an empty line stops.
+    Secret,
     Info,
 }
 
@@ -283,9 +286,9 @@ pub struct Reply {
     /// The audit file could not be written for an entry of this message (why); the line saying
     /// so is in `text` too, and the entry is kept in memory.
     pub audit_error: Option<String>,
-    /// The next line is a secret value and every front end reads it hidden: the message named a
-    /// secret object and gave no value for it (`set the password of bob to`), or a hidden prompt is
-    /// open.
+    /// The next line is a secret value and every front end reads it hidden: a hidden prompt is open,
+    /// the dialogue's own for a secret object named without its value ([`Tag::Secret`]) or the
+    /// form's for a secret argument.
     pub secret_next: bool,
 }
 
@@ -344,6 +347,8 @@ enum Mode {
     Fill { multi: bool },
     Confirm { multi: bool },
     Guided,
+    /// The hidden prompt for the value of a secret object the message `request` named without it.
+    Secret { request: String },
 }
 
 enum Verdict {
@@ -390,9 +395,9 @@ pub struct Dialogue<'a> {
     check_unavailable: bool,
     audit_file: Option<std::path::PathBuf>,
     audit_error: Option<String>,
-    /// The last message ended where a secret value starts (`set the password of bob to`): the next
-    /// one is that value, whole, and no model, log or screen receives it.
-    secret_next: bool,
+    /// The value typed at the hidden prompt of [`Mode::Secret`], while the request that named it is
+    /// read again: the answer to the form's hidden prompt it leads to, then dropped. In memory only.
+    typed_secret: Option<String>,
     /// The last result shown, laid out, and which of its lines were shown: what "more" pages
     /// through. In memory only, and never sent to a model.
     last_result: Option<crate::result::Pager>,
@@ -520,7 +525,9 @@ fn lists_of_request(
     cat.actions()
         .iter()
         .filter(|a| modules.contains(&a.module))
-        .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+        // the scanned list a value must be one of too (`known`: the Wi-Fi networks), whose names the
+        // redaction keeps on a line of a connecting verb
+        .flat_map(|a| a.args.iter().flat_map(|x| [x.list.clone(), x.known.clone()]).flatten())
         .collect()
 }
 
@@ -697,7 +704,7 @@ impl<'a> Dialogue<'a> {
             check_unavailable: false,
             audit_file: None,
             audit_error: None,
-            secret_next: false,
+            typed_secret: None,
             last_result: None,
             fill_arg: None,
             last_doc: None,
@@ -726,17 +733,23 @@ impl<'a> Dialogue<'a> {
 
     /// The request as the model, the logs and the screen see it: redacted (step 3).
     pub fn shown_request(&self, raw: &str) -> String {
-        // the answer to a hidden prompt is never shown, whatever it holds, nor the message after one
-        // that ended where a secret value starts
-        if self.secret_next || self.hidden_prompt() {
+        // a message over the length limit is never read, so it is never shown either: the redaction
+        // would read only a part of it
+        if raw.chars().count() > crate::text::MAX_CHARS {
+            let n = crate::text::MAX_CHARS.to_string();
+            return self.cat.say("message_too_long_echo", &[("n", &n)]);
+        }
+        // the answer to a hidden prompt is never shown, whatever it holds
+        if self.hidden_prompt() {
             return crate::secret::HIDDEN.to_string();
         }
         self.redact_message(raw).redacted.join(" / ")
     }
 
-    /// A hidden prompt is open: the next message is the secret value it asks for.
+    /// A hidden prompt is open: the next message is the secret value it asks for (the dialogue's own,
+    /// or the form's for a secret argument; the guided form asks its fields as such questions too).
     fn hidden_prompt(&self) -> bool {
-        matches!(self.mode, Mode::Fill { .. }) && self.form.asking_secret()
+        matches!(self.mode, Mode::Secret { .. }) || (matches!(self.mode, Mode::Fill { .. }) && self.form.asking_secret())
     }
 
     /// The lines of one request and what the model, the logs and the screen receive of them.
@@ -891,26 +904,9 @@ impl<'a> Dialogue<'a> {
     /// One message of the person; `now` is seconds on a clock the caller owns.
     pub fn message(&mut self, raw: &str, now: u64) -> Reply {
         self.audit_error = None;
-        // the message after one that ended where a secret value starts (`set the password of bob to`)
-        // is that value, whole: the dialogue reads the marker, never the text (a hidden prompt reads
-        // its own answer)
-        // the answer to a hidden prompt or to a confirmation (its typed word may hold a cue: `setpassword`)
-        // is no request, and is never read for a cue word
-        let answer = self.hidden_prompt() || matches!(self.mode, Mode::Confirm { .. });
-        let secret = std::mem::take(&mut self.secret_next) && !self.hidden_prompt();
-        let raw = if secret { crate::secret::HIDDEN } else { raw };
-        // a message longer than the limit would be cut, and the cut part never read: it may change
-        // what the rest means (`stop nginx`, spaces, `if it crashes`), so none of it is read, as a
-        // request or as an answer; an open question stays open
-        let mut r = if raw.chars().count() > crate::text::MAX_CHARS {
-            let n = crate::text::MAX_CHARS.to_string();
-            Reply::new(Tag::Refused, self.cat.say("message_too_long", &[("n", &n)]))
-        } else {
-            self.message_inner(raw, now)
-        };
-        self.secret_next = !secret && !answer && !self.hidden_prompt() && self.redact_message(raw).awaits;
-        // a hidden prompt still open (a message refused as too long at it) is read hidden too
-        r.secret_next = self.secret_next || self.hidden_prompt();
+        let mut r = self.message_secret(raw, now);
+        // the next line is read hidden by every front end while a hidden prompt is open
+        r.secret_next = self.hidden_prompt();
         if let Some(why) = self.audit_error.take() {
             r.text = format!(
                 "{}\n{}",
@@ -918,6 +914,92 @@ impl<'a> Dialogue<'a> {
                 self.cat.say("audit_unsaved", &[("reason", &why)])
             );
             r.audit_error = Some(why);
+        }
+        r
+    }
+
+    /// The cancel button at a hidden prompt: a signal, never a text. The dialogue's own prompt stops;
+    /// at the form's, the question is dropped as its cancel word drops it.
+    pub fn cancel_hidden(&mut self, now: u64) -> Reply {
+        if matches!(self.mode, Mode::Secret { .. }) {
+            self.mode = Mode::Idle;
+            return Reply::new(Tag::Cancelled, self.cat.say("secret_cancelled", &[]));
+        }
+        let cancel = self.cat.say("word_cancel", &[]);
+        self.message(&cancel, now)
+    }
+
+    /// A message, with the secret rule first (Rule S of `docs/designs/dialogue-result.md`): a message
+    /// that names a secret object and gives no value for it gets the hidden prompt for that value,
+    /// whatever was open; the line typed at that prompt is the value, never a request.
+    fn message_secret(&mut self, raw: &str, now: u64) -> Reply {
+        // a message longer than the limit would be cut, and the cut part never read: it may change
+        // what the rest means (`stop nginx`, spaces, `if it crashes`), so none of it is read, as a
+        // request or as an answer; an open question stays open
+        if raw.chars().count() > crate::text::MAX_CHARS {
+            let n = crate::text::MAX_CHARS.to_string();
+            return Reply::new(Tag::Refused, self.cat.say("message_too_long", &[("n", &n)]));
+        }
+        if let Mode::Secret { request } = &self.mode {
+            let request = request.clone();
+            self.mode = Mode::Idle;
+            if raw.trim().is_empty() {
+                return Reply::new(Tag::Cancelled, self.cat.say("secret_cancelled", &[]));
+            }
+            return self.with_secret(&request, raw, now);
+        }
+        // the answer to the form's hidden prompt is a secret, and the string a confirmation asks to be
+        // typed (`setpassword`) is no request: neither is read for a secret word
+        let typed = matches!(self.mode, Mode::Confirm { .. })
+            && self.form.current_call().and_then(|c| self.cat.expected_typed(&c)).as_deref() == Some(raw);
+        if !self.hidden_prompt() && !typed {
+            if let Some(p) = self.redact_message(raw).prompt {
+                return self.secret_prompt(raw, &p, now);
+            }
+        }
+        self.message_inner(raw, now)
+    }
+
+    /// The hidden prompt for the value of the secret object `raw` names: what was open is cancelled
+    /// first, and the reply says so.
+    fn secret_prompt(&mut self, raw: &str, p: &crate::secret::Prompt, now: u64) -> Reply {
+        let cat = self.cat;
+        let mut lines = Vec::new();
+        match std::mem::replace(&mut self.mode, Mode::Idle) {
+            Mode::Idle => {}
+            Mode::Fill { .. } | Mode::Confirm { .. } | Mode::Guided => {
+                let _ = self.form.answer(&cat.say("word_cancel", &[]), now);
+                lines.push(cat.say("secret_set_aside", &[]));
+            }
+            _ => lines.push(cat.say("secret_set_aside", &[])),
+        }
+        self.rounds = 0;
+        let object = p.object.as_str();
+        lines.push(match &p.owner {
+            Some(o) => cat.say("secret_prompt_for", &[("object", object), ("owner", &fence(o, NonAscii::Always))]),
+            None => cat.say("secret_prompt", &[("object", object)]),
+        });
+        self.mode = Mode::Secret { request: raw.to_string() };
+        Reply::new(Tag::Secret, lines.join("\n"))
+    }
+
+    /// The request that named a secret object, read again as it was (the model and the embedding model
+    /// get the same redacted text, never the value): the value answers the form's hidden prompt the
+    /// request leads to. A value no hidden prompt takes is dropped, and the reply says so.
+    fn with_secret(&mut self, request: &str, value: &str, now: u64) -> Reply {
+        self.typed_secret = Some(value.to_string());
+        let mut r = self.request(request, now);
+        if let Some(v) = self.typed_secret.take() {
+            match std::mem::replace(&mut self.mode, Mode::Idle) {
+                Mode::Fill { multi } if self.form.asking_secret() => {
+                    let next = self.forward(&v, now, multi, false);
+                    r = next;
+                }
+                mode => {
+                    self.mode = mode;
+                    r.text = format!("{}\n{}", r.text, self.cat.say("secret_not_used", &[]));
+                }
+            }
         }
         r
     }
@@ -1023,6 +1105,8 @@ impl<'a> Dialogue<'a> {
                 self.forward(raw, now, multi, false)
             }
             Mode::Choose { opts, multi } => self.answer_choose(opts, multi, raw, now),
+            // read before this, in `message_secret`
+            Mode::Secret { .. } => self.request(raw, now),
             Mode::AwaitRephrase => {
                 // the control words hold here too: "cancel" is not a new request
                 if is_word(self.cat, raw, "word_cancel") {
@@ -1513,17 +1597,23 @@ impl<'a> Dialogue<'a> {
     // ---- a request
 
     fn request(&mut self, raw: &str, now: u64) -> Reply {
-        self.now = now;
-        self.refresh_list();
-        self.check_unavailable = false;
-        // a new request: the result before it is no longer the last thing shown
-        (self.last_result, self.last_doc, self.narrow) = (None, None, false);
         let crate::secret::Message {
             lines,
             redacted: red,
             hidden,
             ..
         } = self.redact_message(raw);
+        self.request_message(lines, red, hidden, now)
+    }
+
+    /// A request, as the lines the dialogue works on and what the model, the logs and the screens
+    /// receive of them.
+    fn request_message(&mut self, lines: Vec<String>, red: Vec<String>, hidden: Vec<Option<Hidden>>, now: u64) -> Reply {
+        self.now = now;
+        self.refresh_list();
+        self.check_unavailable = false;
+        // a new request: the result before it is no longer the last thing shown
+        (self.last_result, self.last_doc, self.narrow) = (None, None, false);
         self.cur_request = red.join(" / ");
         let mut r = self.request_lines(&lines, &red, &hidden, now);
         if self.check_unavailable && r.tag == Tag::Choose {
@@ -1692,6 +1782,7 @@ impl<'a> Dialogue<'a> {
         if emb.is_empty() {
             self.check_unavailable = true;
         }
+
         let mut list = build_list(cat, &self.scorer, &req, &tops, &idx, &emb);
         // the which-module question is one line for each module of the family, and nothing
         // else. First the module where the system lists a name the request says (the package is
@@ -1907,8 +1998,22 @@ impl<'a> Dialogue<'a> {
                 // question of the read, that says no more than the values sent; an asked argument
                 // stands for no word (`order`, docs/designs/interaction-contract.md)
                 let text = if hidden.is_some() { shown } else { line };
+                // the request of a hidden prompt, its value typed: the grammar reads the value where the
+                // message ended (`set the password of bob to [hidden]`); the model read it as it was
+                let given = self.typed_secret.is_some() && line_no.is_none();
+                let marked = given.then(|| {
+                    let mut h = hidden.cloned().unwrap_or(Hidden { covers: Vec::new(), plain: true });
+                    h.covers.push(1);
+                    (format!("{shown} {}", crate::secret::HIDDEN), h)
+                });
                 let grammar = if action.read_only { crate::order::look } else { crate::order::order };
-                let parsed = grammar(cat, action, text, hidden, &ev.sent, &self.lists);
+                // (a request that names no opener before the value reads as it was: `change my password`)
+                let parsed = match &marked {
+                    Some((t, h)) => grammar(cat, action, t, Some(h), &ev.sent, &self.lists)
+                        .or_else(|_| grammar(cat, action, text, hidden, &ev.sent, &self.lists)),
+                    None => grammar(cat, action, text, hidden, &ev.sent, &self.lists),
+                };
+
                 if matches!(
                     self.params.mutant,
                     Mutant::MarginOnly | Mutant::NoAccounting | Mutant::NoVerbNoAccounting
@@ -1933,7 +2038,19 @@ impl<'a> Dialogue<'a> {
                             ev.fill.insert(at, name);
                         }
                     }
-                    return Verdict::One(o, ev);
+                    // a choice the model gave a value that the call would not send (the verb says the
+                    // other one, or the default stands for it) is not understood: `enable the firewall`
+                    // with `enabled: false`, `apply the theme` with the minimize button hidden
+                    let contradicted = o.proposed.iter().any(|(k, p)| {
+                        let Some(a) = action.arg(k).filter(|a| matches!(a.kind, Kind::Choice(_))) else {
+                            return false;
+                        };
+                        let sends = ev.sent.get(k).cloned().or_else(|| a.default_choice().map(|c| c.value.clone()));
+                        !p.is_null() && !ev.fill.contains(k) && sends.as_ref() != Some(p)
+                    });
+                    if !contradicted || self.params.mutant != Mutant::None {
+                        return Verdict::One(o, ev);
+                    }
                 }
             }
         }
@@ -2043,6 +2160,7 @@ impl<'a> Dialogue<'a> {
     ) -> Reply {
         let mut ev = ev;
         if let Some(a) = self.cat.action(&o.action) {
+            crate::ground::ask_broadcast(self.cat, a, &mut ev, &self.lists);
             self.form.set_suggested(suggestions(a, &ev.fill, &o.line));
             // a value code matches to the request instead of asking for it: the login user for "my".
             // The entries of a system list that a word of the request points at are the short

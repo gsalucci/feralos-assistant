@@ -546,7 +546,9 @@ fn a_request_with_a_cue_word_reads_only_the_lists_of_its_modules() {
         .unwrap();
         d.set_ranker(Box::new(Silent));
         let r = d.message(request, 1);
-        assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+        // `keyboard` holds the secret word `key` and no value follows it: the hidden prompt (Rule S)
+        let wanted = if request.contains("keyboard") { Tag::Secret } else { Tag::Choose };
+        assert_eq!(r.tag, wanted, "{}", r.text);
         assert!(
             asked.reads() <= most,
             "{request}: {} of {all} reads",
