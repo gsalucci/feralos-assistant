@@ -335,6 +335,9 @@ pub struct Catalog {
     /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): the
     /// second word of every phrase of a verb family.
     pub particle_words: BTreeSet<String>,
+    /// Words of time and condition (`tomorrow`, `unless`, `instead`; `time_and_condition_words` of the
+    /// language file): no content, kept by the redaction where a grammar word is (`secret::Vocabulary`).
+    pub time_words: BTreeSet<String>,
     /// Forms of be, have and do (`has`, `did`): a clause that opens with one states or asks, it
     /// does not order (`i have forgotten which tools`).
     pub auxiliary_words: BTreeSet<String>,
@@ -464,6 +467,8 @@ struct LangFile {
     obligation_words: Vec<String>,
     #[serde(default)]
     particle_words: Vec<String>,
+    #[serde(default)]
+    time_and_condition_words: Vec<String>,
     #[serde(default)]
     auxiliary_words: Vec<String>,
     #[serde(default)]
@@ -1094,6 +1099,7 @@ impl Catalog {
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
             obligation_words: lang.obligation_words.iter().map(|w| w.to_lowercase()).collect(),
             particle_words: lang.particle_words.iter().map(|w| w.to_lowercase()).collect(),
+            time_words: lang.time_and_condition_words.iter().map(|w| w.to_lowercase()).collect(),
             auxiliary_words: lang.auxiliary_words.iter().map(|w| w.to_lowercase()).collect(),
             unit_families: lang
                 .unit_families
@@ -1189,9 +1195,14 @@ impl Catalog {
     }
 
     /// Is the entry `name` of the list `key` one the system itself named: an entry of a trusted
-    /// list, or of a broadcast list that its trusted list holds by the same name (a scanned network
-    /// that is a saved connection, a nearby device already paired). A list no source declares is
-    /// broadcast (data rule `list_sources` refuses such a file).
+    /// list, or of a broadcast list that its trusted list holds by the same name (a nearby device
+    /// already paired, by its address). A list no source declares is broadcast (data rule
+    /// `list_sources` refuses such a file).
+    ///
+    /// shortcut: the scanned Wi-Fi networks have no trusted list, so every one is broadcast, a network
+    /// the computer has joined before too: a saved connection's name is a profile name, not the name
+    /// of the network it joins, and ursine reports no such name (entry 52 of ursine's `ISSUES.md`);
+    /// upgrade when ursine reports it: give `get_network.wifi` that list as its trusted list.
     pub fn entry_trusted(&self, key: &str, name: &str, lists: &dyn crate::lists::SystemLists) -> bool {
         match self.list_sources.get(key) {
             Some(s) if s.source == "trusted" => true,
@@ -1535,8 +1546,8 @@ pub const UI_KEYS: &[&str] = &[
     "secret_set_aside",
     "secret_cancelled",
     "secret_not_used",
-    "entry_trusted_wifi",
     "entry_broadcast_wifi",
+    "entry_broadcast_printer",
     "entry_trusted_bluetooth",
     "entry_broadcast_bluetooth",
     "entry_detail_wifi_signal",

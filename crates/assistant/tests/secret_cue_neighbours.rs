@@ -65,8 +65,9 @@ fn a_line_with_no_vocabulary_word_is_still_hidden_whole() {
 }
 
 #[test]
-fn a_value_that_is_a_vocabulary_word_stays_visible_as_the_plan_states() {
-    // the stated limit of the plan stays as it was: `battery` is kept before the cue
+fn a_value_that_is_a_vocabulary_word_before_its_opener_is_hidden() {
+    // the stated limit of the plan is gone since the tenth round: a word before the opener that leads to
+    // the secret word may be its value (`office is my wifi password`), so it is hidden, `battery` too
     let cat = Catalog::builtin().unwrap();
     let v = Vocabulary::of_catalog(&cat).with_words(&["battery"]);
     let got = redact_message(
@@ -78,7 +79,7 @@ fn a_value_that_is_a_vocabulary_word_stays_visible_as_the_plan_states() {
     .redacted
     .join(" / ");
     // (after the cue nothing but the closed grammar is kept since the seventh critic round: `it` too)
-    assert_eq!(got, "battery is the key for [hidden]");
+    assert_eq!(got, "[hidden] is the key for [hidden]");
 }
 
 #[test]
@@ -221,10 +222,11 @@ fn an_unknown_word_between_opener_and_cue_keeps_everything_hidden() {
 
 #[test]
 fn a_vocabulary_word_before_the_opener_leaves_the_rest_hidden() {
-    // `that is the key for guestnet`: nothing was taken before the cue
+    // `that is the key for guestnet`: every word before the opener is hidden (the tenth round), the
+    // grammar after the cue keeps `for` only
     assert_eq!(
         red("that is the key for guestnet, join it"),
-        "that is the key for [hidden]"
+        "[hidden] is the key for [hidden]"
     );
 }
 

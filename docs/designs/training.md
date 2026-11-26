@@ -445,7 +445,6 @@ target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | 
 **The router sends it nowhere (112).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
 
 ```text
-action apparmor_decode: "=decdoe {hex}"
 action apparmor_decode: "=readable form of {hex}"
 action apparmor_decode: "=unhex {hex}"
 action apparmor_decode: "=what is {hex} in plian text"
@@ -516,7 +515,6 @@ action scan_bluetooth: "=rescan bt"
 action scan_bluetooth: "=scan bluetoth"
 action scan_bluetooth: "=scan bt"
 action search_apk: "=find {query}"
-action search_apk: "=search for {query}"
 action set_bluetooth_power: "=switch {on} bt pls"
 action set_bluetooth_power: "=turn bt {on}"
 action set_bluetooth_power: {"t":"=disable bt","plus":{"on":false}}
@@ -587,7 +585,6 @@ action list_nix_updates: "=available updates"
 **Frames that gave an example until the words of short modules counted only in their own sense (1).** Words that a short module holds only by a parameter name or an action sentence (`build`, `start`, `end`, `number`, `point`, `preview`) count for it only in that sense now, and the daemon status has the words `info` and `build`; the scores of every module shift a little, the router answers some wordings differently, the values the generator draws shift with it, and 13 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
 
 ```text
-action set_timezone: "+put this computer on {zone} time"
 ```
 
 **Frames that gave an example until the word `build` left the daemon status (0).** The word `build` was written for the daemon status although its description names the version, the protocol and the authentication method only; it is gone from the status words again. The status text is shorter, so the average length of a module text and the scores of every module shift a little, the router answers some wordings differently, and 10 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
@@ -598,7 +595,6 @@ action set_timezone: "+put this computer on {zone} time"
 **Frames that gave an example until the name of a package manager and the typo rule moved the draws (1).** A package manager name alone no longer places a request that scores under the floor of out-of-scope requests, and does not take a request from a module whose own name or synonym the request says; an identifier asked about in another module is no Flatpak application; a typo no longer lands in a part of a wording that states a value in its own text (the niri curve `linear`). The routes and the draws of the values shift with them, and 5 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
 
 ```text
-action list_flatpak_remotes: "=list repos"
 ```
 
 **Seven more frames, from the second review of the manager name.** A package manager name now loses a request to a clearly better module outside the package group when that module holds the name in a word sense of its own (the daemon setting for automatic updates holds `apk`), or scores almost as well. The draws shift once more, and seven frames that gave an example give none at seed 1. None of them is a request of a case file.
@@ -658,54 +654,62 @@ action apparmor_profile_get: "=cat a profile file"
 **Frames that give no example since the fifth critic round on the grammar (4).** On 2026-11-26 the families of `partition_delete`, `theme_apply`, `booster_regenerate`, `delete_user`, `forget_network`, `remove_printer`, `upgrade_apk_package` and five other actions lost words whose plain meaning is another action, the training wordings that used them were reworded, and the order objects and phrases of the choices changed the routing of some frames; the generator draws from one seeded stream, so the values it draws moved. 8 frames the router sends nowhere and 5 whose lines the overlap guards cut. None of them is a request of a case file:
 
 ```text
-action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 action set_password: "=chnage the password of {name}"
-action log_list: "=which logs are there, just the names"
-action apparmor_remove: "+pull the profile {path} out of the kernel"
 ```
 
 **Frames that give no example since the seventh critic round on the grammar (17).** On 2026-11-26 every word after a secret word became hidden but the closed grammar of the order, the secret words gained `code`, `login`, `wpa`, `pw` at the start of a word and the misspellings one or two edits from `password`, `passwd`, `passphrase` and `passcode`, and the filtering of the firewall lost the verbs `start` and `stop`. The redacted lines and the verbs the generator draws change, the values it draws shift with them, and these frames that gave an example give none at seed 1 (the router sends them nowhere, the overlap guards cut every line, or every line equals an earlier one). None of them is a request of a case file.
 
 ```text
-action job_output: "from byte {offset} on, what did {job_id} print"
-action job_output: "=did job {job_id} fail[?|]"
-action job_output: "=whats {job_id} doing"
-action reboot: "+boot the computer again"
-action set_hostname: "{name}, that is what this computer should be called"
-action search_nix: "=search {query}"
-action generations_nix: "=list generations"
 action search_apk: "=find me a {query}"
 action search_apk: "=search {query}"
-action add_apk_repository: "+add the repository {url} to apk, a repo not a package"
-action list_apk_updates: "=available updates"
 action list_flatpak_remotes: "=which repos do i have"
-action list_flatpak_updates: "=available updates"
 action remove_flatpak: "=drop {app_id}"
-action apparmor_load: "=reload the profile {path}"
-action apparmor_profile_get: "i want to read a profile"
-action apparmor_profile_set: "=put {content} in {path}"
 ```
 
 **Frames that give no example since the eighth critic round on the grammar and the secrets (17).** On 2026-11-26 the hidden prompt (Rule S), the scanned list read for a Wi-Fi connect, and the lists of names another device controls (Rule N) moved the draws of the seeded stream; no listed frame was written for this round. By cause: the router sends it nowhere (11), the overlap guards cut every line (4), every line equals an earlier one (2).
 
 ```text
-action add_firewall_service: "+let {service} in from outside"
 action apparmor_autodep: "=run autodep on {path}"
-action apparmor_check: "=check the profile {path} for errors"
-action apparmor_decode: "{hex}: just the plain text, not the profile"
-action apparmor_reload_all: "+reload all of them, not just one profile"
-action cancel_printer_jobs: "the queue of {printer} is stuck, clear it"
-action delete_user: "=deluser {name}"
-action get_firewall: "=wich ports are open in the firewall"
 action remove_firewall_service: "=block {service}"
-action remove_firewall_service: "=close {service} in the {zone} zoen"
-action search_flatpak: "=find {query}"
-action search_flatpak: "=look for a {query}"
 action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
 action set_password: "=password change {name}"
-action set_password: "{name} is locked out, new password pls"
-unserved apparmor: "+email me the profile {path}"
+```
+
+**Frames that give no example since the ninth critic round on the grammar and the secrets (32).** On 2026-11-26 the redaction became an allow-list (the line of a connecting verb hides the name of a network or device and the word in the password's place, the words before an opener that leads to a secret word are hidden, a name another device chose is never kept), the time and condition words joined the language file, the printer queues became a list another device can name, and `authentication` stopped being a secret word; the seeded draws moved with it, and no listed frame was written for this round; 33 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those of their round). By cause: the router sends it nowhere (19), the overlap guards cut every line (7), every line equals an earlier one (6). Three wordings of `theme_apply` were reworded in this round to say a word of its family again, which moved the draws once more.
+
+```text
+action add_firewall_service: "=unblock {service} in {zone}"
+action apparmor_check: "=test {path}[ pls|]"
+action apparmor_cleanprof: "+tidy up one of my profiles"
+action apparmor_decode: "=decdoe {hex}"
+action apparmor_decode: "the value is {hex}, turn it into text"
+action apparmor_load: "=reload the profile {path}"
+action apparmor_set_mode: "=set {path} to {mode}"
+action bluetooth_action: {"t":"=dissconnect {address}","plus":{"op":"disconnect"}}
+action booster_regenerate: "=rebuild the initrd"
+action connect_network: "=nmcli dev connect {device}"
+action connect_network: "=reconnect {device}"
+action connect_wifi: "=get on {ssid}"
+action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
+action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
+action disconnect_network: "=disconnect {device} now"
+action disconnect_network: "=dissconnect {device}"
+action disconnect_network: "=nmcli dev disconnect {device}"
+action generations_nix: "=what nix generations do i have[?|]"
+action job_output: "={job_id} done[?|]"
+action list_flatpak_remotes: "=repos"
+action search_apk: "=look for a {query}"
+action search_nix: "=find {query}"
+action search_nix: "=look for a {query}"
+action service_action: {"t":"+have {name} come up by itself when the machine boots","plus":{"op":"enable"}}
+action service_action: {"t":"+unregister {name} from boot","plus":{"op":"disable"}}
+action set_hostname: "this laptop is called {name} from now on"
+action set_password: "=passwd {name}"
+action set_password: "=reset {name}'s password"
+action unmount_disk: "can i unplug {device}? eject it first"
+unserved apparmor: "+copy the profile {path} to my home folder"
 unserved apparmor: "+run {binary} under the profile {path} with aa-exec"
+unserved firewall: "+open {port} only for the address 192.168.1.10"
 ```
 
 ### Round four measured, 2026-11-24

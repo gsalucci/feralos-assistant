@@ -367,7 +367,10 @@ fn a_list_ursine_cannot_provide_never_makes_a_candidate_certain() {
     );
     let mut r = rig_with(Box::new(StaticLists(lists)), Params::default());
     r.teach("printers", req, answer);
-    assert_eq!(r.d.message(req, 1).tag, Tag::Confirm);
+    // with the list the order is certain; since the tenth round the printer queue is asked from that list
+    // (a queue may be named by a printer on the network), so the reply is the question for it
+    let b = r.d.message(req, 1);
+    assert!(b.tag == Tag::FillIn && b.text.contains("‹Epson› (a printer queue"), "{:?}: {}", b.tag, b.text);
 }
 
 #[test]

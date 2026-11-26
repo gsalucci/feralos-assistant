@@ -53,11 +53,11 @@ fn n(v: &serde_json::Value, k: &str) -> i64 {
 fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
     // tag, set, wrong reads, wrong changes, unserved reads, unserved changes, requests the
     // router now sends to a module they were not recorded for (four more on dev and two more on
-    // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again; four more on dev and three more on threshold since every word after a secret word is hidden, and `code`, `login` and misspellings are secret words, in the seventh critic round: the redacted lines changed and no answer was recorded for them; three fewer on dev since the ninth round, whose hidden prompt (Rule S) asks for the secret before the model is asked, and the simulated person stops it when the request is for no secret, while on threshold two requests leave and two come: a word in the password's place of a Wi-Fi connect is hidden)
+    // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again; four more on dev and three more on threshold since every word after a secret word is hidden, and `code`, `login` and misspellings are secret words, in the seventh critic round: the redacted lines changed and no answer was recorded for them; three fewer on dev since the ninth round, whose hidden prompt (Rule S) asks for the secret before the model is asked, and the simulated person stops it when the request is for no secret, while on threshold two requests leave and two come: a word in the password's place of a Wi-Fi connect is hidden; six more on dev since the tenth round: the line of a connecting verb is an allow-list, so the name of a network or device another device gives is hidden (`join the wifi network [hidden]`, `connect to the headphones [hidden]`, `disconnect the bluetooth [hidden] : [hidden]`, `[hidden] my [hidden] device` twice, for `reconnect`, no word of the vocabulary), and `which authentication method does the daemon use for connections` holds no secret word any more and reaches the model as typed; on threshold two leave and two come: the name of the network is hidden where the word in the password's place was)
     for (tag, set, reads, changes, unserved_reads, unserved_changes, unrecorded) in [
-        ("hammer-ft3", "dev", 0, 0, 0, 0, 1),
+        ("hammer-ft3", "dev", 0, 0, 0, 0, 7),
         ("hammer-ft3", "threshold", 2, 0, 0, 0, 3),
-        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 1),
+        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 7),
         ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 3),
     ] {
         let v = sim(tag, set, unrecorded);
@@ -124,7 +124,9 @@ fn the_live_requests_get_no_wrong_direct_answer() {
 /// answer is recorded: it opens with its confirmation; nothing wrong is certain.
 #[test]
 fn the_requests_of_round_three_reach_their_module() {
-    let v = sim("hammer-ft3", "live-b", 0);
+    // (one request has no recorded answer since the tenth round: `connect to wifi [hidden]`, the name of the
+    // network hidden on the line of a connecting verb)
+    let v = sim("hammer-ft3", "live-b", 1);
     let state = |k: &str| v["states"][k].as_i64().unwrap_or(0);
     assert_eq!(n(&v, "requests"), 15);
     assert_eq!(n(&v, "act"), 15, "every request of the file is served now");
@@ -139,9 +141,11 @@ fn the_requests_of_round_three_reach_their_module() {
     // since the ninth round one hidden prompt, which was the question for a password (Rule S).
     assert_eq!(state("RunRead"), 0, "{v}");
     assert_eq!(state("Confirm"), 1, "{v}");
-    assert_eq!(state("FillIn"), 2, "{v}");
+    // (the tenth round: `connect to wifi HomeNet` redacts to `connect to wifi [hidden]`, which has no recorded
+    // answer: its question for the network is a choice now)
+    assert_eq!(state("FillIn"), 1, "{v}");
     assert_eq!(state("Secret"), 1, "{v}");
-    assert_eq!(state("Choose"), 11, "{v}");
+    assert_eq!(state("Choose"), 12, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

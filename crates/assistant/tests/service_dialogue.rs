@@ -353,7 +353,7 @@ fn a_value_the_reply_asks_for_hidden_is_in_no_screen_and_reaches_only_the_daemon
             (_, t) if t.contains("do it") => "do it",
             // the scanned network is no saved connection: the request's words never make it certain, so
             // it is picked from the networks they point at (Rule N of the ninth round)
-            (_, t) if t.contains("1. ‹Cafe› (not saved") => "1",
+            (_, t) if t.contains("1. ‹Cafe› (a nearby network") => "1",
             _ => break,
         };
         say(&mut typing, screen.seq, answer);
@@ -478,7 +478,7 @@ fn cancel_at_the_hidden_passphrase_drops_the_question_in_one_step_and_sends_no_v
     let passphrase = loop {
         let screen = settled(&mut c, &mut seen);
         let said = texts(&screen).join("\n");
-        if said.contains("1. ‹Cafe› (not saved") {
+        if said.contains("1. ‹Cafe› (a nearby network") {
             say(&mut c, screen.seq, "1");
             continue;
         }

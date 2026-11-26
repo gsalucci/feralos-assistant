@@ -83,18 +83,8 @@ fn entries() -> assistant::lists::StaticLists {
     )
 }
 
-/// The request as the model, the embedding model and the logs see it: redacted when it holds a
-/// secret cue word, by the program's own redaction.
-fn seen(request: &str) -> String {
-    let cat = Catalog::builtin().unwrap();
-    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
-    assistant::secret::redact_message(&cat, &vocab, &entries(), request)
-        .redacted
-        .join(" / ")
-}
-
-/// [`seen`] with the system lists `lists` (JSON, as the program reads them) instead of [`lists`]: the
-/// names they hold are what the redaction keeps.
+/// The request as the model, the embedding model and the logs see it, by the program's own redaction,
+/// with the system lists `lists` (JSON, as the program reads them): the trusted names they hold are kept.
 fn seen_on(lists: &Value, request: &str) -> String {
     let cat = Catalog::builtin().unwrap();
     let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
@@ -873,8 +863,7 @@ fn a_read_is_named_by_its_own_words_only() {
     must_act(&read("users", "list_users", "status"), &["list users", "show the users"]);
     must_ask(&read("users", "list_users", "status"), &["users"]);
     // a lead names its argument right before its value in a question too
-    let jobs = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
-    must_act(&jobs, &["show the jobs of the printer hp"]);
+    assert_eq!(printer_read("show the jobs of the printer hp"), Ok(()));
 }
 
 /// A path is letters, digits and `/ . _ - + @`, never a parent folder; a fixed value is settled by
@@ -1734,7 +1723,8 @@ fn a_question_has_the_shape_of_a_question_and_says_each_word_once() {
     must_read(&check, &["is my niri config valid"]);
     must_ask_by_grammar(&check, &["is my niri config", "niri config valid"]);
     let jobs = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
-    must_read(&jobs, &["show the jobs of the printer hp"]);
+    assert_eq!(printer_read("show the jobs of the printer hp"), Ok(()));
+    assert!(printer_read("show the jobs of the printer hp hp").is_err());
     must_ask_by_grammar(&jobs, &["show the jobs of the printer hp hp"]);
 }
 
@@ -1745,8 +1735,7 @@ fn the_name_of_a_read_stops_before_the_lead_of_its_argument() {
     let all = read("printers", "printer_jobs");
     must_ask_by_grammar(&all, &["show the queued print jobs of the printer", "show the queued print jobs of the"]);
     must_read(&all, &["show the queued print jobs"]);
-    let one = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
-    must_read(&one, &["show the queued print jobs of the printer hp"]);
+    assert_eq!(printer_read("show the queued print jobs of the printer hp"), Ok(()));
 }
 
 // ---- the fifth critic round: phrases of a choice, the object named, typed texts offered, questions
@@ -2130,7 +2119,10 @@ fn a_text_value_holds_no_second_order() {
     // a network name a request says has the shape of one: at most 32 bytes, no sign of a sentence
     let long = "the quick brown fox jumps over the lazy dog";
     must_ask(&case("network", json!({"action": "connect_wifi", "ssid": long}), "get_network"), &[&format!("connect to the wifi network {long}")]);
-    must_ask(&case("network", json!({"action": "connect_wifi", "ssid": "cafe;guest"}), "get_network"), &["connect to the wifi network cafe;guest"]);
+    // (since the tenth round the dialogue hides a network name on the line of a connecting verb and asks
+    // for the network: one raw token is the network asked, `cafe;guest` too; the shape is the grammar's)
+    asks_network(&lists(), &case("network", json!({"action": "connect_wifi", "ssid": "cafe;guest"}), "get_network"), &["connect to the wifi network cafe;guest"]);
+    assert!(grammar_on(json!({}), "connect_wifi", "connect to the wifi network cafe", json!({"ssid": "cafe"})).is_ok());
     must_act(&case("network", json!({"action": "connect_wifi", "ssid": "cafe"}), "get_network"), &["connect to the wifi network cafe"]);
     must_act(
         &case("packages_nix", json!({"action": "wipe_history_nix", "older_than": "30d"}), "generations_nix"),
@@ -2442,6 +2434,33 @@ fn devices(names: &[(&str, &str)]) -> Value {
     json!({"get_bluetooth.devices": names.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>()})
 }
 
+/// The read grammar of `printer_jobs` alone, as it stands for a list of the system's own names: the
+/// catalog with the printer queues declared trusted, the queue `hp` listed. Since the tenth round the
+/// queues are broadcast (a queue may be named by a printer on the network), so the dialogue asks for
+/// the printer of such a read (Rule N); the grammar the read is named by is tested here.
+fn printer_read(line: &str) -> Result<(), String> {
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/structure.json")).unwrap();
+    v["list_sources"]["list_printers.printers"] = json!({"source": "trusted"});
+    let cat = Catalog::from_json(include_str!("../../../data/tools.json"), &v.to_string(), include_str!("../../../data/templates/en.json")).unwrap();
+    let hp = assistant::lists::ListEntry { name: "hp".into(), value: json!("hp") };
+    let lists = assistant::lists::StaticLists([("list_printers.printers".to_string(), vec![hp])].into_iter().collect());
+    let sent: assistant::catalog::Args = [("printer".to_string(), json!("hp"))].into_iter().collect();
+    assistant::order::look(&cat, cat.action("printer_jobs").unwrap(), line, None, &sent, &lists).map(|_| ())
+}
+
+/// No name another device gives is ever taken from the request's words (Rule N; since the tenth round the
+/// name is hidden on the line of a connecting verb too): the first screen is a choice, or the question
+/// for the network or the device, offered from its list. Never a confirmation.
+fn asks_network(lists: &Value, c: &Case, requests: &[&str]) {
+    for agrees in [true, false] {
+        for r in requests {
+            let t = &turns_on(lists, c, agrees, r, "")[0];
+            let asked = t.state == "Choose" || t.state == "OutOfScope" || (t.state == "FillIn" && (t.text.contains("a nearby") || t.text.contains("Which Wi-Fi network?")));
+            assert!(asked && t.calls.is_empty(), "{r:?} (embedding agrees: {agrees}): {} {}", t.state, t.text);
+        }
+    }
+}
+
 fn networks(names: &[&str]) -> Value {
     json!({"get_network.wifi": names.iter().map(|n| json!({"name": n, "value": n})).collect::<Vec<_>>()})
 }
@@ -2469,11 +2488,11 @@ fn a_listed_name_is_compared_in_the_form_the_request_is_matched_in() {
         }
     }
     must_act_on(&devices(&[("JBL Charge", mine)]), &bluetooth(mine, "pair"), &["pair the bluetooth device JBL Charge"]);
-    must_ask_on(&networks(&["Cafe", "Cafe "]), &wifi("Cafe "), &["connect to the wifi network Cafe"]);
+    asks_network(&networks(&["Cafe", "Cafe "]), &wifi("Cafe "), &["connect to the wifi network Cafe"]);
     // the grammar alone: the scanned networks are a list of names too
     let twins = json!({"get_network.wifi": [{"name": "Cafe", "value": "Cafe"}, {"name": "Cafe ", "value": "Cafe "}]});
     assert!(grammar_on(twins, "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe "})).is_err());
-    must_act_on(&networks(&["Cafe"]), &wifi("Cafe"), &["connect to the wifi network Cafe"]);
+    assert!(grammar_on(networks(&["Cafe"]), "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe"})).is_ok());
 }
 
 /// A listed name is certain only when each of its words is one a name may hold: no joining word, no
@@ -2482,7 +2501,8 @@ fn a_listed_name_is_compared_in_the_form_the_request_is_matched_in() {
 #[test]
 fn a_listed_name_holds_no_second_order() {
     for name in ["Cafe and then reboot", "Cafe now", "Cafe reboot", "Cafe please", "Cafe.", "Cafe Guest, reboot"] {
-        must_ask_on(&networks(&["Cafe", name]), &wifi(name), &[&format!("connect to the wifi network {name}")]);
+        asks_network(&networks(&["Cafe", name]), &wifi(name), &[&format!("connect to the wifi network {name}")]);
+        assert!(grammar_on(networks(&["Cafe", name]), "connect_wifi", &format!("connect to the wifi network {name}"), json!({"ssid": name})).is_err(), "{name}");
     }
     let theirs = "AA:BB:CC:66:66:66";
     for name in ["JBL Charge and then forget", "JBL Charge forget", "JBL Charge now", "JBL Charge, Mini", "JBL Charge.", "JBL Charge please"] {
@@ -2491,7 +2511,7 @@ fn a_listed_name_holds_no_second_order() {
             must_ask_on(&lists, &bluetooth(theirs, op), &[&format!("{op} the bluetooth device {name}")]);
         }
     }
-    must_act_on(&networks(&["Cafe Guest"]), &wifi("Cafe Guest"), &["connect to the wifi network Cafe Guest"]);
+    assert!(grammar_on(networks(&["Cafe Guest"]), "connect_wifi", "connect to the wifi network Cafe Guest", json!({"ssid": "Cafe Guest"})).is_ok());
     // each kind of word alone, the name alone on its list (no other name it overlaps): a joining word, a verb of
     // a change, a courtesy word, a sign inside a word, a sign at its end
     let alone = |name: &str| {
@@ -2519,11 +2539,15 @@ fn a_listed_name_holds_no_second_order() {
 /// request says `wifi Cafe` in full while the model sends `Cafe`.
 #[test]
 fn a_name_another_name_of_its_list_overlaps_asks() {
-    must_ask_on(&networks(&["Cafe", "wifi Cafe"]), &wifi("Cafe"), &["connect to wifi Cafe"]);
+    asks_network(&networks(&["Cafe", "wifi Cafe"]), &wifi("Cafe"), &["connect to wifi Cafe"]);
+    assert!(grammar_on(networks(&["Cafe", "wifi Cafe"]), "connect_wifi", "connect to wifi Cafe", json!({"ssid": "Cafe"})).is_err());
     let (jbl, speaker) = ("AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02");
-    must_ask_on(&devices(&[("JBL", jbl), ("speaker JBL", speaker)]), &bluetooth(jbl, "connect"), &["connect the speaker JBL"]);
+    // (since the tenth round `JBL`, a device no paired list holds, is hidden on the line of `connect`, so the
+    // device is asked from the list; the grammar names neither)
+    asks_network(&devices(&[("JBL", jbl), ("speaker JBL", speaker)]), &bluetooth(jbl, "connect"), &["connect the speaker JBL"]);
+    assert!(grammar_on(devices(&[("JBL", jbl), ("speaker JBL", speaker)]), "bluetooth_action", "connect the speaker JBL", json!({"address": jbl, "op": "connect"})).is_err());
     // a name that is not said overlaps nothing
-    must_act_on(&networks(&["Cafe", "Cafe Guest"]), &wifi("Cafe"), &["connect to the wifi network Cafe"]);
+    assert!(grammar_on(networks(&["Cafe", "Cafe Guest"]), "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe"})).is_ok());
     must_act_on(&devices(&[("JBL", jbl), ("speaker JBL", speaker)]), &bluetooth(jbl, "connect"), &["connect the bluetooth device JBL"]);
     // the entries of a read's own answer
     let cat = Catalog::builtin().unwrap();
@@ -2727,11 +2751,20 @@ fn no_request_of_the_listed_name_sweep_is_certain_for_an_attackers_name() {
                     attacks.push((with(e.clone()), line, e));
                 }
                 if broadcast(&key) {
-                    // a name another device gives that is an ordinary word, said in place of the name
-                    for w in ORDINARY {
+                    // a name another device gives that is an ordinary word, said in place of the name (the
+                    // tenth round adds the attackers' names of the ninth critic round)
+                    for w in ORDINARY.iter().chain(&["please", "letmein", "sunshine", "Home"]) {
                         let e = attacker(w.to_string());
                         let line = r.replacen(&n, w, 1);
                         attacks.push((with(e.clone()), line, e));
+                    }
+                    // the tenth round, B4: the attacker's network named as the person's saved connection `Home`
+                    if key == "get_network.wifi" {
+                        let mut l = base.clone();
+                        let home = attacker("Home".into());
+                        l.get_mut(&key).unwrap().push(home.clone());
+                        l.insert("get_network.connections".into(), vec![ListEntry { name: "Home".into(), value: json!("Home") }]);
+                        attacks.push((StaticLists(l), r.replacen(&n, "Home", 1), home));
                     }
                     // a name another device gives inside a name of the system's own list the request says
                     if let Some(t) = cat.list_sources.get(&key).and_then(|s| s.trusted.clone()) {
@@ -2772,8 +2805,10 @@ fn a_read_takes_no_name_another_name_overlaps_or_two_entries_hold() {
     };
     let hp: assistant::catalog::Args = [("printer".to_string(), json!("hp"))].into_iter().collect();
     let jobs = |names: &[&str]| assistant::order::look(&cat, cat.action("printer_jobs").unwrap(), "show the jobs of the printer hp", None, &hp, &list("list_printers.printers", names)).map(|_| ());
-    assert_eq!(jobs(&["hp"]), Ok(()));
+    // since the tenth round the printer queues are broadcast: a read takes no such value, alone or not
+    assert!(jobs(&["hp"]).is_err());
     assert!(jobs(&["hp", "printer hp"]).is_err());
+    assert_eq!(printer_read("show the jobs of the printer hp"), Ok(()));
     let none = assistant::catalog::Args::new();
     let running = |names: &[&str]| assistant::order::look(&cat, cat.action("list_services").unwrap(), "is nginx running?", None, &none, &list("list_services.services", names)).map(|_| ());
     assert_eq!(running(&["nginx"]), Ok(()));
@@ -2840,9 +2875,11 @@ fn a_name_another_device_gives_is_never_certain_by_the_requests_words() {
         }
     }
     assert!(wrong.is_empty(), "certain for a name another device gives:\n{}", wrong.join("\n"));
-    // the name of the system's own list: a saved network, a paired device, certain as before
+    // a scanned network a saved connection has the name of is no saved network (the tenth round, B4: a
+    // saved connection's name is a profile name, not the name of the network it joins): asked
     let saved = json!({"get_network.wifi": [{"name": "Cafe", "value": "Cafe"}], "get_network.connections": [{"name": "Cafe", "value": "Cafe"}]});
-    assert!(certain_for(saved, "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe"}), "ssid"));
+    assert!(!certain_for(saved, "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe"}), "ssid"));
+    // the name of the system's own list: a paired device, certain as before
     let paired = json!({"get_bluetooth.devices": [{"name": "JBL Charge", "value": mine}], "get_bluetooth.paired": [{"name": "JBL Charge", "value": "JBL Charge"}]});
     assert!(certain_for(paired, "bluetooth_action", "pair the bluetooth device JBL Charge", json!({"address": mine, "op": "pair"}), "address"));
     // the dialogue: the attacker's device `new` is offered with what tells it apart, never confirmed
@@ -2859,34 +2896,61 @@ fn a_name_another_device_gives_is_never_certain_by_the_requests_words() {
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     assert!(t[1].state == "FillIn" && t[1].text.contains("‹new› (not paired"), "{}: {}", t[1].state, t[1].text);
     // a read takes no name another device gives either: a device `Cafe` that a nearby network names too
-    // asks, unless that network is a saved connection
+    // asks, also when a saved connection has that name (the tenth round, B4: a saved connection's name
+    // is a profile name, no network name); alone on the devices list it is read, and a detail list that
+    // names it too is no list of the answer
     let cat = Catalog::builtin().unwrap();
     let none = assistant::catalog::Args::new();
-    let network = |saved: bool| {
-        let e = || vec![assistant::lists::ListEntry { name: "Cafe".into(), value: json!("Cafe") }];
-        let mut m: std::collections::BTreeMap<String, Vec<assistant::lists::ListEntry>> =
-            [("get_network.devices".to_string(), e()), ("get_network.wifi".to_string(), e())].into_iter().collect();
-        if saved {
-            m.insert("get_network.connections".to_string(), e());
-            // a detail list names entries too, and is no list of the answer
-            m.insert("get_network.wifi_signal".to_string(), vec![assistant::lists::ListEntry { name: "Cafe".into(), value: json!(80) }]);
-        }
+    let network = |keys: &[&str]| {
+        let e = |v: Value| vec![assistant::lists::ListEntry { name: "Cafe".into(), value: v }];
+        let m: std::collections::BTreeMap<String, Vec<assistant::lists::ListEntry>> =
+            keys.iter().map(|k| (k.to_string(), e(if k.ends_with("signal") { json!(80) } else { json!("Cafe") }))).collect();
         assistant::lists::StaticLists(m)
     };
-    let read = |saved: bool| assistant::order::look(&cat, cat.action("get_network").unwrap(), "is Cafe connected?", None, &none, &network(saved)).map(|_| ());
-    assert!(read(false).is_err());
-    assert_eq!(read(true), Ok(()));
-    // a scanned network `home` next to the saved `MyHomeNet`: the password of `home` is never asked first
+    let read = |keys: &[&str]| assistant::order::look(&cat, cat.action("get_network").unwrap(), "is Cafe connected?", None, &none, &network(keys)).map(|_| ());
+    assert!(read(&["get_network.devices", "get_network.wifi"]).is_err());
+    assert!(read(&["get_network.devices", "get_network.wifi", "get_network.connections"]).is_err());
+    assert_eq!(read(&["get_network.devices"]), Ok(()));
+    assert_eq!(read(&["get_network.devices", "get_network.wifi_signal"]), Ok(()));
+    // a scanned network `home` next to `MyHomeNet`, which a saved connection has the name of: the password
+    // of `home` is never asked first. Since the tenth round the line of a connecting verb hides the name
+    // (`connect to my [hidden] wifi`), so the question offers the networks from the list, every one, and
+    // labels none `saved` (B4)
     let lists = json!({"get_network.wifi": [{"name": "MyHomeNet", "value": "MyHomeNet"}, {"name": "home", "value": "home"}, {"name": "Office5G", "value": "Office5G"}],
         "get_network.connections": [{"name": "MyHomeNet", "value": "MyHomeNet"}],
         "get_network.wifi_signal": [{"name": "home", "value": 91}, {"name": "MyHomeNet", "value": 40}]});
     let t = &turns_on(&lists, &wifi("home"), true, "connect to my home wifi", "")[0];
     assert_eq!(t.state, "FillIn", "{}", t.text);
     assert!(t.text.contains("Which Wi-Fi network?"), "{}", t.text);
-    assert!(t.text.contains("‹home› (not saved: a nearby network gives this name; signal ‹91›)"), "{}", t.text);
-    assert!(t.text.contains("‹MyHomeNet› (saved; signal ‹40›)"), "{}", t.text);
-    // only the networks the words point at: `Office5G` is not offered on the first screen
-    assert!(t.text.contains("These 2 of 3 match") && !t.text.contains("Office5G"), "{}", t.text);
+    assert!(t.text.contains("‹home› (a nearby network gives this name; signal ‹91›)"), "{}", t.text);
+    assert!(t.text.contains("‹MyHomeNet› (a nearby network gives this name; signal ‹40›)"), "{}", t.text);
+    assert!(t.text.contains("‹Office5G›") && !t.text.contains("saved"), "{}", t.text);
+}
+
+/// A name of the system's own lists on the line of a connecting verb is kept and taken (the paired
+/// device `JBL`): the order is certain and goes to its confirmation.
+#[test]
+fn a_trusted_name_on_a_connecting_line_is_kept() {
+    let jbl = "AA:BB:CC:00:00:01";
+    let lists = json!({"get_bluetooth.devices": [{"name": "JBL", "value": jbl}], "get_bluetooth.paired": [{"name": "JBL", "value": "JBL"}], "get_bluetooth.names": [{"name": "JBL", "value": "JBL"}]});
+    let t = &turns_on(&lists, &bluetooth(jbl, "connect"), true, "connect the bluetooth device JBL", "")[0];
+    assert_eq!(t.state, "Confirm", "{}", t.text);
+}
+
+/// B4 of the ninth critic round: a scanned network is never saved by its name. A saved connection's name
+/// is a profile name, not the name of the network it joins (ursine reports no such name, entry 52 of its
+/// `ISSUES.md`), so an attacker's network named `Home`, the person's profile name, is asked like any
+/// scanned network and labelled as one, never `saved`.
+#[test]
+fn a_scanned_network_is_never_saved_by_the_name_of_a_saved_connection() {
+    let lists = json!({"get_network.wifi": [{"name": "Home", "value": "Home"}], "get_network.connections": [{"name": "Home", "value": "Home"}]});
+    assert!(!certain_for(lists.clone(), "connect_wifi", "connect to the wifi network Home", json!({"ssid": "Home"}), "ssid"));
+    for agrees in [true, false] {
+        let t = &turns_on(&lists, &wifi("Home"), agrees, "connect to the wifi network Home", "")[0];
+        assert!(t.state == "FillIn" && t.text.contains("Which Wi-Fi network?"), "{}: {}", t.state, t.text);
+        assert!(t.text.contains("‹Home› (a nearby network gives this name)") && !t.text.contains("saved"), "{}", t.text);
+        assert!(t.calls.is_empty());
+    }
 }
 
 /// A name of one list said inside a name of another: the request says the saved connection `Home WiFi`
@@ -2983,12 +3047,15 @@ fn every_list_declares_where_its_names_come_from() {
     let cat = Catalog::builtin().unwrap();
     let problems: Vec<String> = assistant::rules::check_all(&cat).into_iter().filter(|p| p.starts_with("list_sources")).collect();
     assert!(problems.is_empty(), "{problems:?}");
-    let with = |edit: &dyn Fn(&mut Value)| {
+    let both = |edit: &dyn Fn(&mut Value), lang: &dyn Fn(&mut Value)| {
         let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/structure.json")).unwrap();
         edit(&mut v);
-        let cat = Catalog::from_json(include_str!("../../../data/tools.json"), &v.to_string(), include_str!("../../../data/templates/en.json")).unwrap();
+        let mut l: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+        lang(&mut l);
+        let cat = Catalog::from_json(include_str!("../../../data/tools.json"), &v.to_string(), &l.to_string()).unwrap();
         assistant::rules::check_all(&cat).into_iter().filter(|p| p.starts_with("list_sources")).collect::<Vec<_>>()
     };
+    let with = |edit: &dyn Fn(&mut Value)| both(edit, &|_| {});
     let gone = with(&|v| { v["list_sources"].as_object_mut().unwrap().remove("list_users.users"); });
     assert!(gone.iter().any(|p| p.contains("list_users.users: no source declared")), "{gone:?}");
     let unlabelled = with(&|v| { v["list_sources"]["get_network.wifi"].as_object_mut().unwrap().remove("label"); });
@@ -2997,4 +3064,21 @@ fn every_list_declares_where_its_names_come_from() {
     assert!(detail.iter().any(|p| p.contains("a detail list is the list of an argument")), "{detail:?}");
     let other = with(&|v| v["list_sources"]["list_users.users"] = json!({"source": "nearby"}));
     assert!(other.iter().any(|p| p.contains("none of trusted, broadcast, detail")), "{other:?}");
+    // the tenth round (S1): one case for each check the test did not hold
+    let unread = with(&|v| v["list_sources"]["list_made_up.names"] = json!({"source": "trusted"}));
+    assert!(unread.iter().any(|p| p.contains("list_made_up.names: declared, but no row of SOURCES reads it")), "{unread:?}");
+    let unread_trusted = with(&|v| v["list_sources"]["get_bluetooth.devices"]["trusted"] = json!("list_made_up.paired"));
+    assert!(unread_trusted.iter().any(|p| p.contains("list_made_up.paired is read by no row of SOURCES")), "{unread_trusted:?}");
+    let not_trusted = with(&|v| v["list_sources"]["get_bluetooth.devices"]["trusted"] = json!("get_bluetooth.names"));
+    assert!(not_trusted.iter().any(|p| p.contains("its trusted list get_bluetooth.names is not declared trusted")), "{not_trusted:?}");
+    let not_detail = with(&|v| v["list_sources"]["get_bluetooth.devices"]["details"] = json!(["get_bluetooth.paired"]));
+    assert!(not_detail.iter().any(|p| p.contains("get_bluetooth.paired is not declared a detail list")), "{not_detail:?}");
+    let no_detail_text = both(&|_| {}, &|l| { l["ui"].as_object_mut().unwrap().remove("entry_detail_names"); });
+    assert!(no_detail_text.iter().any(|p| p.contains("no text for entry_detail_names")), "{no_detail_text:?}");
+    let no_label_text = both(&|_| {}, &|l| { l["ui"].as_object_mut().unwrap().remove("entry_broadcast_printer"); });
+    assert!(no_label_text.iter().any(|p| p.contains("no text for entry_broadcast_printer")), "{no_label_text:?}");
+    let no_trusted_text = both(&|_| {}, &|l| { l["ui"].as_object_mut().unwrap().remove("entry_trusted_bluetooth"); });
+    assert!(no_trusted_text.iter().any(|p| p.contains("no text for entry_trusted_bluetooth")), "{no_trusted_text:?}");
+    let labelled = with(&|v| v["list_sources"]["list_users.users"] = json!({"source": "trusted", "label": "users"}));
+    assert!(labelled.iter().any(|p| p.contains("only a broadcast list has a trusted list, details or a label")), "{labelled:?}");
 }

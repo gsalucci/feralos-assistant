@@ -474,7 +474,7 @@ fn pick_number(t: &str, n: usize) -> Option<usize> {
 }
 
 /// The lines of one request and what the model, the logs and the screen receive of them: the
-/// names the system lists that the lines say are kept. The one copy of the redaction: the
+/// names of the system's own lists that the lines say are kept. The one copy of the redaction: the
 /// dialogue and the evaluations that report a route call it.
 pub fn redact(
     cat: &Catalog,
@@ -525,9 +525,13 @@ fn lists_of_request(
     cat.actions()
         .iter()
         .filter(|a| modules.contains(&a.module))
-        // the scanned list a value must be one of too (`known`: the Wi-Fi networks), whose names the
-        // redaction keeps on a line of a connecting verb
-        .flat_map(|a| a.args.iter().flat_map(|x| [x.list.clone(), x.known.clone()]).flatten())
+        // only the lists of the arguments: a scanned list (`known`) holds names another device chose,
+        // which the redaction never keeps
+        .flat_map(|a| a.args.iter().filter_map(|x| x.list.clone()))
+        // with the trusted list of a broadcast one, which says whether its entry is the system's own
+        // (a paired device is kept)
+        .flat_map(|k| [cat.list_sources.get(&k).and_then(|s| s.trusted.clone()), Some(k)])
+        .flatten()
         .collect()
 }
 
@@ -954,24 +958,20 @@ impl<'a> Dialogue<'a> {
             && self.form.current_call().and_then(|c| self.cat.expected_typed(&c)).as_deref() == Some(raw);
         if !self.hidden_prompt() && !typed {
             if let Some(p) = self.redact_message(raw).prompt {
-                return self.secret_prompt(raw, &p, now);
+                return self.secret_prompt(raw, &p);
             }
         }
         self.message_inner(raw, now)
     }
 
     /// The hidden prompt for the value of the secret object `raw` names: what was open is cancelled
-    /// first, and the reply says so.
-    fn secret_prompt(&mut self, raw: &str, p: &crate::secret::Prompt, now: u64) -> Reply {
+    /// first, and the reply says so. Leaving the open mode is the cancel: the form's state is read only in
+    /// a mode that a new screen of the form sets, and every such screen replaces that state.
+    fn secret_prompt(&mut self, raw: &str, p: &crate::secret::Prompt) -> Reply {
         let cat = self.cat;
         let mut lines = Vec::new();
-        match std::mem::replace(&mut self.mode, Mode::Idle) {
-            Mode::Idle => {}
-            Mode::Fill { .. } | Mode::Confirm { .. } | Mode::Guided => {
-                let _ = self.form.answer(&cat.say("word_cancel", &[]), now);
-                lines.push(cat.say("secret_set_aside", &[]));
-            }
-            _ => lines.push(cat.say("secret_set_aside", &[])),
+        if !matches!(std::mem::replace(&mut self.mode, Mode::Idle), Mode::Idle) {
+            lines.push(cat.say("secret_set_aside", &[]));
         }
         self.rounds = 0;
         let object = p.object.as_str();

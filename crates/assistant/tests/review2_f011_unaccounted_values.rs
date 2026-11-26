@@ -115,14 +115,6 @@ fn one_object_with_words_the_action_knows_stays_certain() {
         ),
         (
             one(
-                "printers",
-                "remove printer hp",
-                serde_json::json!({"action": "remove_printer", "name": "hp"}),
-            ),
-            "remove printer hp",
-        ),
-        (
-            one(
                 "snapshots",
                 "delete snapshot root.20261101",
                 serde_json::json!({"action": "delete_snapshot", "snapshot": "root.20261101"}),
@@ -145,4 +137,8 @@ fn one_object_with_words_the_action_knows_stays_certain() {
     for (t, request) in cases {
         assert_eq!(t.state, "Confirm", "{request}: {}", t.text);
     }
+    // since the tenth round a printer queue may be named by a printer on the network (Rule N): the order
+    // is certain, and the printer is asked, never taken from the words
+    let t = one("printers", "remove printer hp", serde_json::json!({"action": "remove_printer", "name": "hp"}));
+    assert!(t.state == "FillIn" && t.text.contains("‹hp› (a printer queue"), "{}: {}", t.state, t.text);
 }

@@ -60,10 +60,12 @@ fn every_row_of_the_plans_table_gives_its_stated_text() {
             &[],
             "[hidden] is my wifi password",
         ),
+        // (since the tenth round every word before the opener that leads to the secret word is hidden:
+        // the plan kept `that`)
         (
             "hunter2 / that is my wifi password",
             &[],
-            "[hidden] / that is my wifi password",
+            "[hidden] / [hidden] is my wifi password",
         ),
         (
             "my wifi password is: / hunter2",
@@ -106,12 +108,13 @@ fn the_vocabulary_decides_what_a_value_position_cannot_hide() {
         "my passphrase is: / correct horse / battery staple",
         "my passphrase is : / [hidden] / [hidden]",
     );
-    // the stated limit: a secret word that is a vocabulary word outside a value position is kept
+    // the stated limit of the plan, gone since the tenth round: a vocabulary word before the opener that
+    // leads to the secret word may be the value, so it is hidden (the plan kept `battery`)
     check(
         &v,
         &[],
         "battery staple is my wifi password",
-        "battery [hidden] is my wifi password",
+        "[hidden] is my wifi password",
     );
 }
 
@@ -523,4 +526,16 @@ fn a_per_action_cue_is_compared_whole_not_as_a_part_of_a_longer_word() {
     assert!(is_cue_word("SWORDPHRASE", &v));
     assert!(is_cue_word("sw\u{200B}ordphrase", &v));
     assert!(!is_cue_word("theSwordphraseBook", &v));
+}
+
+/// The tenth round (S5): a word the vocabulary knows that holds a long secret stem is a secret word
+/// exactly, never one with another meaning (`passwords`); only a short stem or a spelling inside a word
+/// of the vocabulary (`authentication`) is read as no secret word.
+#[test]
+fn a_vocabulary_word_that_holds_a_long_stem_stays_a_secret_word() {
+    assert!(assistant::rules::exact_secret_word("passwords"));
+    assert!(!assistant::rules::exact_secret_word("authentication"));
+    let v = Vocabulary::explicit(&["passwords", "authentication", "show"], &["my", "are", "the"], &[]);
+    assert_eq!(redact(&lines("my passwords are hunter2"), &v, &[], &[]).lines.join(" / "), "my passwords are [hidden]");
+    assert!(!redact(&lines("show the authentication hunter2"), &v, &[], &[]).cue_found);
 }

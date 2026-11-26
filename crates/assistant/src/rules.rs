@@ -129,9 +129,17 @@ fn misspelled(w: &str) -> bool {
 }
 
 /// A word that is a secret word whole: a stem itself (`pass`, `pin`, `otp`) or a misspelled secret
-/// word. A listed name that is one stays a secret word where a request says it (`secret::redact_trusted`).
+/// word. A listed name that is one stays a secret word where a request says it (`secret::redact`).
 pub fn whole_secret_word(w: &str) -> bool {
     misspelled(w) || SECRET_STEMS.iter().any(|(s, _)| *s == w)
+}
+
+/// A secret word exactly: a stem whole (`pin`, `key`, `login`) or a word that holds a long stem
+/// (`passwords`, `apikeys`). Never a misspelling or a short stem inside a longer word
+/// (`authentication`): [`crate::secret::redact`] reads those as no secret word in a word the
+/// vocabulary knows with another meaning.
+pub fn exact_secret_word(w: &str) -> bool {
+    SECRET_STEMS.iter().any(|(s, place)| *s == w || (*place == Place::Anywhere && w.contains(s)))
 }
 
 /// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),
@@ -1013,7 +1021,8 @@ fn list_sources(cat: &Catalog) -> Vec<String> {
                 match &s.label {
                     None => out.push(format!("{key}: a broadcast list has no label")),
                     Some(l) => {
-                        for w in ["trusted", "broadcast"] {
+                        // the word for a trusted entry only where a trusted list can make one
+                        for w in ["trusted", "broadcast"].into_iter().filter(|w| *w == "broadcast" || s.trusted.is_some()) {
                             let k = format!("entry_{w}_{l}");
                             if cat.ui.get(&k).is_none_or(|v| v.trim().is_empty()) {
                                 out.push(format!("{key}: the language file has no text for {k}"));

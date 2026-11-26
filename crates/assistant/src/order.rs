@@ -528,6 +528,7 @@ fn object_part(
     objects: &[Vec<String>],
     object_args: &[&str],
     verb: &str,
+    hid: &mut Vec<String>,
 ) -> Result<bool, String> {
     let secrets: Vec<&ArgInfo> = action
         .args
@@ -642,6 +643,27 @@ fn object_part(
                 .any(|x| cue_of(s, &x.low) || crate::rules::stem_hit(std::slice::from_ref(&x.low)));
             if j > k && j < end && toks[j].covers == Some(1) && said_before {
                 secret_used[i] = true;
+                k = j + 1;
+                continue 'next;
+            }
+        }
+        // a name the redaction hid (`connect to the wifi network [hidden]`): one raw token, after the cue
+        // words of an argument whose list another device fills, once; that value is asked whatever the
+        // words say (Rule N), so the hidden word is never read
+        let broadcast = action.args.iter().filter(|a| {
+            !a.secret && !hid.contains(&a.name) && list_key(a, action).is_some_and(|key| cat.list_sources.get(&key).is_some_and(|s| s.broadcast()))
+        });
+        for a in broadcast {
+            let mut j = k;
+            while j < end && toks[j].covers.is_none() && (cue_of(a, &toks[j].low) || cat.determiners.contains(&toks[j].low)) {
+                j += 1;
+            }
+            if j < end && toks[j].covers == Some(1) {
+                hid.push(a.name.clone());
+                if let Some(i) = vals.iter().position(|v| v.arg.name == a.name) {
+                    placed[i] = true;
+                }
+                before = true;
                 k = j + 1;
                 continue 'next;
             }
@@ -912,7 +934,8 @@ fn order_of(
     }
     let mut placed: Vec<bool> = vals.iter().map(|v| by_verb.contains(&v.arg.name.as_str())).collect();
     let object_args = object_args(action);
-    let object = object_part(cat, action, toks, i, end, &vals, &mut placed, &objects, &object_args, verb)?;
+    let mut hid = Vec::new();
+    let object = object_part(cat, action, toks, i, end, &vals, &mut placed, &objects, &object_args, verb, &mut hid)?;
     // an argument that names the owner of the object is no object: `cancel the printer hp` says no jobs
     if !object && action.args.iter().any(|a| owner(action, a)) {
         return Err("(the object is not said)".into());
@@ -924,7 +947,8 @@ fn order_of(
     let by_value = vals
         .iter()
         .zip(&placed)
-        .any(|(v, p)| *p && !by_verb.contains(&v.arg.name.as_str()) && object_args.contains(&v.arg.name.as_str()));
+        .any(|(v, p)| *p && !by_verb.contains(&v.arg.name.as_str()) && object_args.contains(&v.arg.name.as_str()))
+        || hid.iter().any(|n| object_args.contains(&n.as_str()));
     if named && !none && !object && !by_value {
         return Err("(the object is not named)".into());
     }
@@ -951,6 +975,11 @@ fn order_of(
     for v in vals.iter().filter(|v| named && v.broadcast) {
         if !reading.unstated.contains(&v.arg.name) {
             reading.unstated.push(v.arg.name.clone());
+        }
+    }
+    for n in hid {
+        if !reading.unstated.contains(&n) {
+            reading.unstated.push(n);
         }
     }
     // a choice asked unsaid (the user's installation or the system's, a preview or the real run) is said

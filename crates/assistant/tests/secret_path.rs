@@ -89,6 +89,17 @@ fn lists() -> StaticLists {
         users.iter().map(|(n, v)| ListEntry { name: (*n).into(), value: json!(v) }).collect(),
     );
     m.insert("list_apk.packages".to_string(), vec![ListEntry { name: "pinentry".into(), value: json!("pinentry") }]);
+    // the attacker's networks (the tenth round): ordinary words, a password, a look-alike of the
+    // person's saved connection `Home`, and the person's profile name itself
+    let entry = |n: &str| ListEntry { name: n.into(), value: json!(n) };
+    m.insert(
+        "get_network.wifi".to_string(),
+        ["Cafe", "HiddenNet", "please", "letmein", "sunshine", "Guest5", "CafeGuest", "Home", "Ноme", "admin"].map(entry).to_vec(),
+    );
+    m.insert("get_network.connections".to_string(), vec![entry("Home")]);
+    m.insert("get_network.devices".to_string(), vec![entry("wlan0")]);
+    // a nearby Bluetooth device (a list of an argument, read for the redaction) named like a password
+    m.insert("get_bluetooth.devices".to_string(), vec![ListEntry { name: "sunshine".into(), value: json!("AA:BB:CC:00:00:09") }]);
     StaticLists(m)
 }
 
@@ -786,6 +797,36 @@ fn no_secret_object_of_the_sweep_lets_its_next_line_through() {
             }
         }
     }
+    // the tenth round: the attackers' network names of the ninth critic round (`please`, `letmein`,
+    // `sunshine`, the person's profile name `Home` and its look-alike `Ноme` in Cyrillic letters) on the
+    // lines of a connecting verb and of a secret word: the password said there, or the line typed after
+    // the hidden prompt, reaches nothing
+    for (ni, n) in ["please", "letmein", "sunshine", "Home", "\u{41d}\u{43e}me", "C\u{430}feGuest"].iter().enumerate() {
+        for (ki, line) in [
+            format!("connect to the wifi network HiddenNet Kq9nextZz {n}"),
+            format!("join {n} Kq9nextZz"),
+            format!("join the wifi network Guest5 Kq9nextZz instead of {n}"),
+            format!("connect to {n} Kq9nextZz please"),
+            format!("Kq9nextZz is the wifi password for {n}"),
+            format!("connect to {n} with the password"),
+            format!("connect to {n} using my passphrase:"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            runs += 1;
+            let mut r = rig(&format!("sweep-name{ni}-{ki}"), ConfirmPolicy::EveryChange);
+            let a = r.say(line, 1);
+            // the line after a hidden prompt is its value; after any other reply it is no secret
+            if a.tag == Tag::Secret {
+                r.say("Kq9nextZz", 2);
+            }
+            let leaked = r.received().into_iter().any(|t| t.contains("Kq9nextZz")) || r.everything().contains("Kq9nextZz");
+            if leaked || (!line.contains("Kq9") && a.tag != Tag::Secret) {
+                wrong.push(format!("{line:?}: {:?}, the password leaked: {leaked}", a.tag));
+            }
+        }
+    }
     eprintln!("secret sweep: {runs} messages, {} wrong", wrong.len());
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
@@ -815,13 +856,220 @@ fn a_value_after_one_opener_asks_for_nothing() {
     }
 }
 
-/// The line of a connecting verb keeps its verb and the name of the network, and hides the word in the
-/// password's place only.
+/// The line of a connecting verb keeps its verb, its own words and the grammar words. The name of a
+/// network is hidden (the tenth round: no list a network name comes from is trusted, so no typed name
+/// is kept), and the network is asked at its own question; a line that hides nothing stays as typed.
 #[test]
-fn a_connecting_line_keeps_its_verb_and_its_name() {
+fn a_connecting_line_keeps_its_verb_and_hides_the_name() {
     let r = rig("verb-line", ConfirmPolicy::EveryChange);
-    assert_eq!(r.d.shown_request("join CafeGuest hunter2"), "join cafeguest [hidden]");
-    assert_eq!(r.d.shown_request("connect to the wifi network Cafe"), "connect to the wifi network Cafe");
+    assert_eq!(r.d.shown_request("join CafeGuest hunter2"), "join [hidden]");
+    assert_eq!(r.d.shown_request("connect to the wifi network Cafe"), "connect to the wifi network [hidden]");
+    assert_eq!(r.d.shown_request("connect to the wifi network"), "connect to the wifi network");
+}
+
+// ---- the tenth round: the redaction as an allow-list (the ninth critic round's findings)
+
+/// Says `request`, then answers `1`, `do it`, `cancel`, and returns every text that reached a model, the
+/// embedding model, an audit record, the audit file or an echo, and everything stored or shown.
+fn run(tag: &str, request: &str) -> (Vec<String>, String, Reply) {
+    let mut r = rig(tag, ConfirmPolicy::EveryChange);
+    let first = r.say(request, 1);
+    for (k, ans) in ["", "1", "do it", "cancel"].into_iter().enumerate() {
+        // an empty line stops a hidden prompt; elsewhere it is nothing to do
+        r.say(ans, 2 + k as u64);
+    }
+    (r.received(), r.everything(), first)
+}
+
+/// B1: on a line of `connect` or `join`, a name of a list said later on the line keeps no word before
+/// it: the scanned networks `please` and `HiddenNet`, the device `wlan0`, the saved connection `Home`
+/// leave the password `hunter2` hidden.
+#[test]
+fn a_listed_name_later_on_a_connecting_line_keeps_no_word_before_it() {
+    for (i, request) in [
+        "connect to the wifi network HiddenNet hunter2 please",
+        "connect to the wifi network HiddenNet hunter2 on wlan0",
+        "join the wifi network Guest5 hunter2 instead of Home",
+        "join Home hunter2",
+        "connect to HiddenNet hunter2 please",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (got, all, _) = run(&format!("b1-{i}"), request);
+        let leaked: Vec<&String> = got.iter().filter(|t| holds_word(t, "hunter2")).collect();
+        assert!(leaked.is_empty(), "{request:?}: hunter2 reached {leaked:?}");
+        assert!(!all.contains("hunter2"), "{request:?}");
+    }
+}
+
+/// B2: a name another device chose (the scanned networks `letmein`, `sunshine`, `admin`) is never kept on
+/// a line that holds a secret word, and neither is a word of the vocabulary said before the opener that
+/// leads to the secret word (`office is my wifi password`).
+#[test]
+fn a_name_another_device_chose_is_never_kept_on_a_secret_line() {
+    for (i, (request, secret)) in [
+        ("letmein is the wifi password for CafeGuest", "letmein"),
+        ("sunshine\nthat is the password of the wifi CafeGuest, connect to it", "sunshine"),
+        ("my wifi password is admin", "admin"),
+        ("admin is the wifi password", "admin"),
+        ("office is my wifi password", "office"),
+        ("office\nthat is my wifi password", "office"),
+        ("use office as the wifi password", "office"),
+        // a name another device chose, said before the secret word with no opener between
+        ("sunshine, my wifi password", "sunshine"),
+        ("letmein for the wifi password", "letmein"),
+        // a nearby device of that name, whose list the redaction reads: never kept
+        ("sunshine, the pin of my bluetooth speaker", "sunshine"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (got, _, _) = run(&format!("b2-{i}"), request);
+        let leaked: Vec<&String> = got.iter().filter(|t| holds_word(t, secret)).collect();
+        // a screen may list the scanned networks by name (the question for the network); the echo may not
+        assert!(leaked.is_empty(), "{request:?}: {secret} reached {leaked:?}");
+    }
+}
+
+/// B3: a secret word after `with` or `using` (`connect to Cafe with the password`) names the secret
+/// object as any secret word does: the hidden prompt, and the line typed next reaches no model,
+/// embedding model, audit record, audit file or echo.
+#[test]
+fn a_secret_word_after_with_or_using_gets_the_hidden_prompt() {
+    for (i, first) in [
+        "connect to Cafe with the password",
+        "connect to Cafe with password",
+        "connect to Cafe using my passphrase",
+        "join Cafe with the key",
+        "connect to Cafe with the password:",
+        "connect to the wifi network CafeGuest using passphrase:",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("b3-{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_eq!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
+        assert!(a.secret_next, "{first:?}: the front ends would echo the next line");
+        r.say(CANARY, 2);
+        let got = r.received();
+        assert!(got.iter().all(|t| !t.contains(CANARY)), "{first:?}: the next line reached {got:?}");
+        assert!(!r.everything().contains(CANARY), "{first:?}: the next line is on a screen or in a record");
+    }
+}
+
+/// B5: a secret object whose grammar ended without its one value before another began has no value, also
+/// when the second one gets its own (`… to and my pin is 1234`): the hidden prompt.
+#[test]
+fn a_first_secret_object_without_its_value_asks_even_when_a_second_one_has_its_own() {
+    let mut r = rig("b5", ConfirmPolicy::EveryChange);
+    let a = r.say("set the password of bob to and my pin is 1234", 1);
+    assert_eq!(a.tag, Tag::Secret, "{}", a.text);
+    assert!(a.secret_next);
+    r.say(CANARY, 2);
+    assert!(r.received().iter().all(|t| !t.contains(CANARY)));
+    assert!(!r.everything().contains(CANARY));
+}
+
+/// S1: the two clauses of the grammar no test held. A determiner after `with` stays a word of the grammar
+/// (`with the password X` gives the value, no prompt); a secret word after a value is part of the value
+/// (`my password is X password` hides both).
+#[test]
+fn the_grammar_keeps_a_determiner_after_with_and_hides_a_secret_word_after_a_value() {
+    let mut r = rig("s1-with", ConfirmPolicy::EveryChange);
+    // no module takes the request, so no list is read and `bob` is hidden as any word no list keeps
+    assert_eq!(r.d.shown_request("set the password of bob with the password Xk9value"), "set the password of [hidden] with the password [hidden]");
+    let a = r.say("set the password of bob with the password Xk9value", 1);
+    assert_ne!(a.tag, Tag::Secret, "{}", a.text);
+    assert!(!r.everything().contains("Xk9value"));
+    let mut r = rig("s1-after", ConfirmPolicy::EveryChange);
+    assert_eq!(r.d.shown_request("my password is Xk9value password"), "my password is [hidden]");
+    r.say("my password is Xk9value password", 1);
+    let got = r.received();
+    assert!(got.iter().all(|t| t.matches("password").count() <= 1), "{got:?}");
+}
+
+/// S3: every form of the connecting verbs, and a verb that ends with one (`reconnect`), starts the grammar
+/// of the line. The password after `with` or `using`, or in the password's place (also a word of the
+/// vocabulary: `admin`), reaches nothing.
+#[test]
+fn every_form_of_a_connecting_verb_hides_the_password() {
+    for (i, request) in [
+        "connecting to CafeGuest with hunter2",
+        "joining CafeGuest using hunter2",
+        "reconnect to CafeGuest with hunter2",
+        "rejoin CafeGuest hunter2",
+        "connects to CafeGuest hunter2",
+        "join CafeGuest admin",
+        "join Home admin",
+        // a word of the vocabulary in the name's place, then the password: both hidden
+        "join user firewall",
+        // a name of two words, then the password: a word of the vocabulary after the password's place is hidden
+        "join Cafe Guest firewall",
+        // a sign opens the value
+        "connect to Cafe Guest = please",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let secret = request.rsplit(' ').next().unwrap();
+        let (got, _, _) = run(&format!("s3-{i}"), request);
+        let leaked: Vec<&String> = got.iter().filter(|t| holds_word(t, secret)).collect();
+        assert!(leaked.is_empty(), "{request:?}: {secret} reached {leaked:?}");
+    }
+}
+
+/// S4: on a line of a connecting verb, the time and condition words after the password's place are kept,
+/// so the echo shows the condition the request carries (and the request is never certain with it).
+#[test]
+fn a_condition_on_a_connecting_line_is_shown() {
+    let r = rig("s4", ConfirmPolicy::EveryChange);
+    assert_eq!(
+        r.d.shown_request("connect to the wifi network CafeGuest only if Home is down"),
+        "connect to the wifi network [hidden] if home is down"
+    );
+    assert_eq!(r.d.shown_request("connect to CafeGuest now unless busy"), "connect to [hidden] unless busy");
+    assert_eq!(r.d.shown_request("tomorrow connect to CafeGuest"), "tomorrow connect to [hidden]");
+    // the network is asked at its own question when the name is one hidden word, never when the hidden
+    // part may hold a condition: the condition would be dropped
+    let mut r = rig_with("s4-ask", ConfirmPolicy::EveryChange, true);
+    let a = r.say("connect to the wifi network CafeGuest", 1);
+    assert!(a.tag == Tag::FillIn && a.text.contains("Which Wi-Fi network?"), "{:?}: {}", a.tag, a.text);
+    let mut r = rig_with("s4-cond", ConfirmPolicy::EveryChange, true);
+    let b = r.say("connect to the wifi network CafeGuest tomorrow", 1);
+    assert_eq!(b.tag, Tag::Choose, "{}", b.text);
+}
+
+/// A form of a connecting verb that the language reads as a state (`connected`) starts nothing: a read
+/// keeps its words. A prefix the vocabulary does not know before a connecting verb is hidden with it.
+#[test]
+fn a_state_word_is_no_connecting_verb_and_an_unknown_prefix_is_hidden() {
+    let r = rig("state", ConfirmPolicy::EveryChange);
+    assert_eq!(r.d.shown_request("which wireless devices are connected right now?"), "which wireless devices are connected right now?");
+    assert!(!r.d.shown_request("Kq9xjoin CafeGuest").to_lowercase().contains("kq9"));
+}
+
+/// A name of the system's own lists said in full before the secret word is kept (`pinentry`), as any word
+/// of the vocabulary there.
+#[test]
+fn a_trusted_name_before_the_secret_word_is_kept() {
+    let r = rig("trusted-before", ConfirmPolicy::EveryChange);
+    assert_eq!(r.d.shown_request("apk remove pinentry
+my password is Xk9value"), "apk remove pinentry / my password is [hidden]");
+}
+
+/// S5: a word of the vocabulary that holds a secret word with another meaning (`authentication`: the
+/// stem `auth`) is no secret word; a secret word exactly stays one, also where it might be a verb
+/// (`pin`: no action has it as a verb, so it asks).
+#[test]
+fn a_vocabulary_word_with_another_meaning_is_no_secret_word() {
+    let mut r = rig("s5", ConfirmPolicy::EveryChange);
+    let a = r.say("which authentication method does the daemon use for connections", 1);
+    assert_ne!(a.tag, Tag::Secret, "{}", a.text);
+    assert_eq!(r.d.shown_request("which authentication method does the daemon use"), "which authentication method does the daemon use");
+    let b = r.say("pin ripgrep to version 13 in my nix profile", 2);
+    assert_eq!(b.tag, Tag::Secret, "{}", b.text);
 }
 
 /// The guided form's question for a secret value is read hidden by both front ends, as a question of a

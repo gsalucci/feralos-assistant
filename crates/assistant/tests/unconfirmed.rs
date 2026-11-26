@@ -251,6 +251,8 @@ fn wrong_run_numbers_are_fixed_for_the_session() {
     );
     r.d.message(WIFI, 0);
     r.d.message("make Epson the default printer", 70);
+    // the printer queue is asked since the tenth round (a queue may be named by a printer on the network)
+    r.d.message("1", 70);
     let which = r.d.message("wrong run", 71);
     assert!(
         which.text.contains("1: set_wifi_enabled") && which.text.contains("2: set_default_printer"),
