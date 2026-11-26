@@ -155,14 +155,16 @@
           "valid": "list"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         },
         "source": {
           "choices": [
             "registry",
             "channel"
           ],
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "name",
@@ -211,7 +213,8 @@
           "valid": "free"
         },
         "dry_run": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "pattern",
@@ -241,7 +244,8 @@
           "valid": "free"
         },
         "dry_run": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "pattern",
@@ -272,7 +276,7 @@
     "wipe_history_nix": {
       "args": {
         "older_than": {
-          "valid": "free"
+          "valid": "shape:age"
         },
         "dry_run": {
           "valid": "typed"
@@ -427,7 +431,8 @@
           "valid": "free"
         },
         "dry_run": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "pattern",
@@ -442,7 +447,8 @@
           "valid": "free"
         },
         "dry_run": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "pattern",
@@ -498,7 +504,8 @@
           "valid": "list"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "name",
@@ -560,7 +567,8 @@
           "valid": "list"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "app_id",
@@ -577,10 +585,12 @@
           "valid": "free"
         },
         "dry_run": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "pattern",
@@ -597,10 +607,12 @@
           "valid": "free"
         },
         "dry_run": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "pattern",
@@ -614,7 +626,8 @@
     "update_flatpak": {
       "args": {
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "confirm_word",
@@ -632,7 +645,8 @@
           "valid": "list"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "app_id",
@@ -646,7 +660,8 @@
     "remove_flatpak_orphans": {
       "args": {
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "ask_unsaid": true
         }
       },
       "confirm_target": "confirm_word",
@@ -1137,7 +1152,8 @@
     "connect_wifi": {
       "args": {
         "ssid": {
-          "valid": "free"
+          "valid": "shape:ssid",
+          "known": "get_network.wifi"
         },
         "password": {
           "secret": true,

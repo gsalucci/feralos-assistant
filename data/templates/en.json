@@ -11,7 +11,8 @@
   "order_openings": ["please", "can you", "could you", "would you", "can you please", "could you please", "would you please"],
   "determiners": ["the", "my", "this"],
   "order_ends": ["now"],
-  "order_objects": {"reboot": "none", "poweroff": "none", "upgrade_nix": "all", "set_module_switch": "module", "set_update_auto": "manager"},
+  "joining_words": ["and", "then", "also", "but", "or", "plus"],
+  "order_objects": {"reboot": [], "poweroff": [], "upgrade_nix": ["all", "package"], "set_module_switch": ["module"], "set_update_auto": ["manager"]},
   "runs_now": {
     "reboot": {},
     "poweroff": {},
@@ -214,7 +215,7 @@
     "set_timezone": ["adjust","alter","change","configure","modify","set","switch","update"],
     "init": ["build","create","generate","init","initialise","initialize","make","produce","regenerate","write"],
     "set_module_switch": ["activate","change","deactivate","disable","enable","set","switch","toggle","turn"],
-    "set_update_auto": ["activate","deactivate","disable","enable","set","switch","toggle","turn"],
+    "set_update_auto": ["activate","deactivate","disable","enable","set","switch","toggle","turn","switch off","switch on","turn off","turn on"],
     "add_nix_repository": ["add","append","include","register"],
     "install_nix": ["add","install","set up","setup"],
     "install_apk": ["add","install","set up","setup"],
@@ -228,20 +229,20 @@
     "set_printer_options": ["adjust","alter","change","configure","edit","modify","set","update"],
     "pause_printer": ["continue","hold","pause","resume","suspend","unpause"],
     "set_scanner_device": ["add","configure","connect","create","register","set","set up","setup","update"],
-    "set_scanner_discovery": ["activate","deactivate","disable","enable","set","switch","toggle","turn"],
+    "set_scanner_discovery": ["activate","deactivate","disable","enable","set","switch","toggle","turn","switch off","switch on","turn off","turn on"],
     "set_default_firewall_zone": ["change","choose","designate","make","pick","select","set","switch"],
     "add_firewall_service": ["add","allow","open","permit","unblock"],
     "add_firewall_port": ["add","allow","enable","open","permit","unblock"],
     "create_firewall_service": ["add","create","define","make","register"],
     "service_action": ["autostart","bounce","disable","enable","halt","launch","reboot","restart","run","shut down","start","stop"],
     "mount_disk": ["attach","mount"],
-    "set_bluetooth_power": ["activate","deactivate","disable","enable","power","switch","toggle","turn"],
+    "set_bluetooth_power": ["activate","deactivate","disable","enable","power","switch","toggle","turn","switch off","switch on","turn off","turn on","power off","power on"],
     "bluetooth_action": ["connect","disconnect","distrust","forget","pair","trust","unpair","untrust"],
-    "set_wifi_enabled": ["activate","deactivate","disable","enable","switch","toggle","turn"],
+    "set_wifi_enabled": ["activate","deactivate","disable","enable","switch","toggle","turn","switch off","switch on","turn off","turn on"],
     "connect_wifi": ["connect","join"],
     "connect_network": ["activate","bring up","connect","join"],
     "disconnect_network": ["deactivate","detach","disconnect"],
-    "set_network_connection": ["activate","bring down","bring up","deactivate","disable","enable","switch","toggle","turn"],
+    "set_network_connection": ["activate","bring down","bring up","deactivate","disable","enable","switch","toggle","turn","switch off","switch on","turn off","turn on"],
     "init_btrbk_config": ["build","generate","init","initialise","initialize","produce","write"],
     "set_btrbk_config": ["adjust","alter","change","configure","edit","modify","set","update"],
     "create_user": ["add","create","make","register"],
@@ -251,7 +252,7 @@
     "apparmor_remove": ["deactivate","unload"],
     "apparmor_reload_all": ["reapply","refresh","reload"],
     "apparmor_profile_set": ["alter","change","edit","modify","save","set","update","write"],
-    "apparmor_notifications_enable": ["activate","enable","start","switch","turn"],
+    "apparmor_notifications_enable": ["activate","enable","start","switch on","turn on"],
     "apparmor_autodep": ["add","build","create","extend","generate","make","update"]
   },
 
@@ -540,8 +541,7 @@
             },
             "services": {
               "cues": [
-                "service",
-                "daemon"
+                "service"
               ]
             },
             "logs": {
@@ -724,7 +724,7 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "enable"]
+              "verbs": ["activate", "enable", "switch on", "turn on"]
             },
             "false": {
               "label": "off",
@@ -733,7 +733,7 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["deactivate", "disable"]
+              "verbs": ["deactivate", "disable", "switch off", "turn off"]
             }
           }
         }
@@ -2434,10 +2434,12 @@
           "lead": "the protocol",
           "cues": ["using", "with", "over", "via"],
           "noun": "the protocol WSD or eSCL",
+          "nouns": ["protocol"],
           "ask": "Which protocol: WSD (Web Services for Devices) or eSCL (a network scanning protocol)?",
           "values": {
             "WSD": {
               "label": "WSD",
+              "phrases": ["protocol wsd", "wsd protocol"],
               "cues": [
                 "wsd",
                 "web",
@@ -2446,6 +2448,7 @@
             },
             "eSCL": {
               "label": "eSCL",
+              "phrases": ["protocol escl", "escl protocol"],
               "cues": [
                 "escl",
                 "airscan",
@@ -2490,7 +2493,7 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "enable"]
+              "verbs": ["activate", "enable", "switch on", "turn on"]
             },
             "false": {
               "label": "off",
@@ -2499,7 +2502,7 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["deactivate", "disable"]
+              "verbs": ["deactivate", "disable", "switch off", "turn off"]
             }
           }
         }
@@ -2987,7 +2990,7 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "enable"]
+              "verbs": ["activate", "enable", "switch on", "power on", "turn on"]
             },
             "false": {
               "label": "off",
@@ -2996,7 +2999,7 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["deactivate", "disable"]
+              "verbs": ["deactivate", "disable", "switch off", "power off", "turn off"]
             }
           }
         }
@@ -3115,7 +3118,7 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "enable"]
+              "verbs": ["activate", "enable", "switch on", "turn on"]
             },
             "false": {
               "label": "off",
@@ -3124,7 +3127,7 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["deactivate", "disable"]
+              "verbs": ["deactivate", "disable", "switch off", "turn off"]
             }
           }
         }
@@ -3225,7 +3228,7 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "bring up", "enable"]
+              "verbs": ["activate", "bring up", "enable", "switch on", "turn on"]
             },
             "false": {
               "label": "off",
@@ -3234,7 +3237,7 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["bring down", "deactivate", "disable"]
+              "verbs": ["bring down", "deactivate", "disable", "switch off", "turn off"]
             }
           }
         }
@@ -3498,9 +3501,11 @@
           "cues": ["as"],
           "noun": "an administrator or a normal user",
           "ask": "An administrator or a normal user?",
+          "nouns": ["administrator", "admin", "user", "rights"],
           "values": {
             "true": {
               "label": "an administrator",
+              "phrases": ["as an administrator", "as administrator", "as an admin", "as admin", "an administrator", "an admin", "with administrator rights", "with admin rights"],
               "cues": [
                 "admin",
                 "administrator",
@@ -3509,6 +3514,7 @@
             },
             "false": {
               "label": "a normal user",
+              "phrases": ["as a normal user", "as a regular user", "as a standard user", "a normal user", "a regular user", "a standard user", "without administrator rights", "without admin rights"],
               "cues": [
                 "normal",
                 "regular",

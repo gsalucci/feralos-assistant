@@ -142,7 +142,10 @@ impl Drop for Daemon {
 }
 
 pub fn network() -> Value {
-    json!({"wifi_enabled": true, "devices": [], "wifi": [],
+    // the network the tests connect to is in range: a request names a Wi-Fi network for certain only as
+    // one of the scanned ones
+    json!({"wifi_enabled": true, "devices": [],
+        "wifi": [{"ssid": "Cafe", "signal": 70, "security": "WPA2", "active": false}],
         "profiles": [{"name": "cafe-wifi", "kind": "802-11-wireless", "active": false}]})
 }
 

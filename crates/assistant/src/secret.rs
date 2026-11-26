@@ -107,6 +107,10 @@ pub struct Redaction {
     /// Line for line, what the redaction did to the person's words: `None` for a line it left as
     /// typed.
     pub hidden: Vec<Option<Hidden>>,
+    /// The request ends where a secret value would start: its last word is a cue word, or the openers
+    /// after the cue word of its last line (`to`, `is`) end it (`set the password of bob to`). The
+    /// next message is then that value, whole.
+    pub awaits: bool,
 }
 
 /// What the redaction of one line did to the raw tokens of the line (its words as typed, cut at
@@ -550,6 +554,7 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
             lines: lines.to_vec(),
             cue_found: false,
             hidden: vec![None; lines.len()],
+            awaits: false,
         };
     }
     let local: BTreeSet<String> = names.iter().flat_map(|n| words_of(n)).collect();
@@ -618,10 +623,12 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
         }));
         out.push(parts.join(" "));
     }
+    let ends_cue = marks.last().and_then(|m| m.last()).copied().unwrap_or(false);
     Redaction {
         lines: out,
         cue_found: true,
         hidden,
+        awaits: carry || ends_cue,
     }
 }
 
@@ -634,6 +641,8 @@ pub struct Message {
     pub redacted: Vec<String>,
     /// Line for line, what the redaction did to the words of the line (`None`: nothing).
     pub hidden: Vec<Option<Hidden>>,
+    /// The message ends where a secret value would start ([`Redaction::awaits`]).
+    pub awaits: bool,
 }
 
 /// One function for the dialogue, the measurements and the tests, so that all of them key on the
@@ -655,6 +664,7 @@ pub fn redact_message(
     if !has_cue(&raw_lines, vocab) {
         return Message {
             redacted: lines.clone(),
+            awaits: false,
             hidden: vec![None; lines.len()],
             lines,
         };
@@ -679,6 +689,7 @@ pub fn redact_message(
     Message {
         redacted: keep.iter().map(|&i| all.lines[i].clone()).collect(),
         hidden: keep.iter().map(|&i| all.hidden[i].clone()).collect(),
+        awaits: all.awaits,
         lines,
     }
 }

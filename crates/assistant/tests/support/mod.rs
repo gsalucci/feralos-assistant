@@ -187,6 +187,8 @@ pub fn shaped_value(a: &ArgInfo) -> Option<Value> {
         "crontab" => "0 3 * * * /usr/bin/backup",
         "hostname" => "feral-box",
         "timezone" => "Europe/Rome",
+        "age" => "30d",
+        "ssid" => "Home WiFi",
         other => panic!("no example of the shape {other}"),
     };
     assert!(assistant::shape::ok(s, one), "{s}: {one}");

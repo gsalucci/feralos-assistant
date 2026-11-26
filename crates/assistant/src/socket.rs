@@ -546,6 +546,14 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "",
     ),
     (
+        "get_network.wifi",
+        "get_network",
+        "{}",
+        "wifi",
+        "ssid",
+        "",
+    ),
+    (
         "get_network.devices",
         "get_network",
         "{}",

@@ -385,6 +385,9 @@ pub struct Dialogue<'a> {
     check_unavailable: bool,
     audit_file: Option<std::path::PathBuf>,
     audit_error: Option<String>,
+    /// The last message ended where a secret value starts (`set the password of bob to`): the next
+    /// one is that value, whole, and no model, log or screen receives it.
+    secret_next: bool,
     /// The last result shown, laid out, and which of its lines were shown: what "more" pages
     /// through. In memory only, and never sent to a model.
     last_result: Option<crate::result::Pager>,
@@ -689,6 +692,7 @@ impl<'a> Dialogue<'a> {
             check_unavailable: false,
             audit_file: None,
             audit_error: None,
+            secret_next: false,
             last_result: None,
             fill_arg: None,
             last_doc: None,
@@ -717,11 +721,17 @@ impl<'a> Dialogue<'a> {
 
     /// The request as the model, the logs and the screen see it: redacted (step 3).
     pub fn shown_request(&self, raw: &str) -> String {
-        // the answer to a hidden prompt is never shown, whatever it holds
-        if matches!(self.mode, Mode::Fill { .. }) && self.form.asking_secret() {
+        // the answer to a hidden prompt is never shown, whatever it holds, nor the message after one
+        // that ended where a secret value starts
+        if self.secret_next || self.hidden_prompt() {
             return crate::secret::HIDDEN.to_string();
         }
         self.redact_message(raw).redacted.join(" / ")
+    }
+
+    /// A hidden prompt is open: the next message is the secret value it asks for.
+    fn hidden_prompt(&self) -> bool {
+        matches!(self.mode, Mode::Fill { .. }) && self.form.asking_secret()
     }
 
     /// The lines of one request and what the model, the logs and the screen receive of them.
@@ -876,7 +886,16 @@ impl<'a> Dialogue<'a> {
     /// One message of the person; `now` is seconds on a clock the caller owns.
     pub fn message(&mut self, raw: &str, now: u64) -> Reply {
         self.audit_error = None;
+        // the message after one that ended where a secret value starts (`set the password of bob to`)
+        // is that value, whole: the dialogue reads the marker, never the text (a hidden prompt reads
+        // its own answer)
+        // the answer to a hidden prompt or to a confirmation (its typed word may hold a cue: `setpassword`)
+        // is no request, and is never read for a cue word
+        let answer = self.hidden_prompt() || matches!(self.mode, Mode::Confirm { .. });
+        let secret = std::mem::take(&mut self.secret_next) && !self.hidden_prompt();
+        let raw = if secret { crate::secret::HIDDEN } else { raw };
         let mut r = self.message_inner(raw, now);
+        self.secret_next = !secret && !answer && !self.hidden_prompt() && self.redact_message(raw).awaits;
         if let Some(why) = self.audit_error.take() {
             r.text = format!(
                 "{}\n{}",
@@ -1488,6 +1507,7 @@ impl<'a> Dialogue<'a> {
             lines,
             redacted: red,
             hidden,
+            ..
         } = self.redact_message(raw);
         self.cur_request = red.join(" / ");
         let cut = raw.chars().count() > crate::text::MAX_CHARS;
@@ -1890,6 +1910,10 @@ impl<'a> Dialogue<'a> {
                     for (name, value) in reading.implied {
                         ev.fill.retain(|n| *n != name);
                         ev.sent.insert(name, value);
+                    }
+                    // a default the request does not say is the default, as if the model had left it out
+                    for name in reading.defaulted {
+                        ev.sent.remove(&name);
                     }
                     for name in reading.unstated {
                         ev.sent.remove(&name);

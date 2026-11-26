@@ -24,9 +24,9 @@
 //! A change is certain only as an order of one action of its module (`takes`), and only when the
 //! order names its object: an object word, or a value of the argument that is its object
 //! (`object_args`); an action on the whole system declares that it has none (`reboot`). A word of the
-//! verb family stands once, as the verb. A phrased choice (`phrased`: a destructive change's, or one
-//! with a default) is said only by a phrase of its value, after the object or a value, or by the
-//! value itself.
+//! verb family stands once, as the verb. A phrased choice (`ArgInfo::phrased`) is said only by a
+//! phrase of its value, after the object or a value, or by the value itself where no text argument
+//! of the action could hold it.
 //!
 //! A value is a run of the request's tokens equal to the value the call sends, as typed: the
 //! name a system list holds, the digits of a number, a cue word of the chosen fixed value, a text
@@ -104,22 +104,16 @@ struct Val<'a> {
     said: Vec<Vec<String>>,
     /// A cue word of a fixed value: compared lowercase. Any other value is compared as typed.
     word: bool,
-    /// A value of a phrased choice ([`phrased`]): said only by a phrase of its own, after the
-    /// object or a value, or by the value itself (`ext4`).
+    /// A value of a phrased choice (`ArgInfo::phrased`): said only by a phrase of its own, after
+    /// the object or a value, or by the value itself (`ext4`).
     phrase: bool,
     /// The words of the value itself, for a choice of named values (`complain`): the value, not a
     /// loose word, even where the verb family holds it.
     own: Option<Vec<String>>,
-}
-
-/// A choice whose values an order says only in declared phrases (`and their files`), never in a
-/// loose cue word: a choice of a change that is destructive, or that has a default value.
-pub fn phrased(action: &ActionInfo, arg: &ArgInfo) -> bool {
-    debug_assert_eq!(
-        arg.phrased,
-        !action.read_only && matches!(arg.kind, Kind::Choice(_)) && (action.destructive || arg.default_choice().is_some())
-    );
-    arg.phrased
+    /// A value no request can say for certain: a name two entries of its list hold, a name outside
+    /// the scanned list it must come from, or a text that may hold white space and holds a verb of a
+    /// change or a joining word (`cafe and then reboot`). The request that sends it asks.
+    blocked: bool,
 }
 
 fn listed_name(
@@ -140,6 +134,10 @@ fn listed_name(
     let e = entries
         .iter()
         .find(|e| e.value == *v || v.as_str().is_some_and(|s| s == e.name))?;
+    // a name two entries hold names neither (two saved connections called `Home WiFi`)
+    if entries.iter().filter(|x| x.name == e.name).count() > 1 {
+        return Some(Vec::new());
+    }
     let mut out = vec![e.name.clone()];
     if let Some(n) = e
         .value
@@ -171,7 +169,7 @@ fn said_as(
         .collect()
 }
 
-fn values<'a>(action: &'a ActionInfo, sent: &Args, lists: &dyn SystemLists) -> Vec<Val<'a>> {
+fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn SystemLists) -> Vec<Val<'a>> {
     let mut out = Vec::new();
     for a in action
         .args
@@ -184,21 +182,32 @@ fn values<'a>(action: &'a ActionInfo, sent: &Args, lists: &dyn SystemLists) -> V
                 let Some(c) = cs.iter().find(|c| c.value == *v) else {
                     continue;
                 };
-                if phrased(action, a) {
+                if a.phrased {
                     let mut said = c.phrases.clone();
-                    said.extend(c.value.as_str().map(words));
-                    let own = c.value.as_str().map(words);
-                    out.push(Val { arg: a, said, word: true, phrase: true, own });
+                    // the value itself, unless a text argument of the action could hold it (`admin`)
+                    let own = c
+                        .value
+                        .as_str()
+                        .map(words)
+                        .filter(|w| !w.iter().any(|x| crate::catalog::holds_text(&action.args, x)));
+                    said.extend(own.clone());
+                    out.push(Val { arg: a, said, word: true, phrase: true, own, blocked: false });
                     continue;
                 }
-                let mut said: Vec<Vec<String>> = c.cues.iter().map(|w| words(w)).collect();
-                said.push(words(&c.label));
+                // a cue word of two values of the choice says neither (`daemon`: services or system)
+                let shared = |w: &String| cs.iter().any(|o| o.value != c.value && o.cues.contains(w));
+                let mut said: Vec<Vec<String>> = c.cues.iter().filter(|w| !shared(w)).map(|w| words(w)).collect();
+                let label = words(&c.label);
+                if !matches!(label.as_slice(), [w] if shared(w)) {
+                    said.push(label);
+                }
                 out.push(Val {
                     arg: a,
                     said,
                     word: true,
                     phrase: false,
                     own: None,
+                    blocked: false,
                 });
             }
             (Kind::TextList | Kind::NumberList { .. }, Value::Array(items)) => {
@@ -208,6 +217,7 @@ fn values<'a>(action: &'a ActionInfo, sent: &Args, lists: &dyn SystemLists) -> V
                     word: false,
                     phrase: false,
                     own: None,
+                    blocked: blocked(cat, action, a, x, lists),
                 }));
             }
             _ => out.push(Val {
@@ -216,17 +226,48 @@ fn values<'a>(action: &'a ActionInfo, sent: &Args, lists: &dyn SystemLists) -> V
                 word: false,
                 phrase: false,
                 own: None,
+                blocked: blocked(cat, action, a, v, lists),
             }),
         }
     }
     out
 }
 
+/// Is a sent text or name a value no request can say for certain ([`Val::blocked`]): a name two entries
+/// of its list hold; a value outside the scanned list of its argument (`known`) when that list was read;
+/// or, not from that list, a text that may hold white space (a free text of one line, or a shape of
+/// `shape::SPACED`) with a word of a verb of any change or of `joining_words` (`cafe and then reboot`).
+fn blocked(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo, v: &Value, lists: &dyn SystemLists) -> bool {
+    if listed_name(arg, action, v, lists).is_some_and(|n| n.is_empty()) {
+        return true;
+    }
+    let Some(s) = v.as_str() else { return false };
+    // a text that is a cue word of a choice of the same action may mean that value instead
+    // (`create a user admin`: the name, or the rights)
+    let cue = s.to_lowercase();
+    if action.args.iter().any(|y| matches!(&y.kind, Kind::Choice(cs) if cs.iter().any(|c| c.cues.contains(&cue)))) {
+        return true;
+    }
+    if let Some(known) = arg.known.as_deref().and_then(|k| lists.entries(k)) {
+        return !known.iter().any(|e| e.name == s);
+    }
+    let spaced = !arg.multiline
+        && match &arg.valid {
+            Some(Valid::Free) => true,
+            Some(Valid::Shape(n)) => crate::shape::SPACED.contains(&n.as_str()),
+            _ => false,
+        };
+    spaced && words(s).iter().any(|w| cat.change_forms.contains(w) || cat.joining_words.contains(w))
+}
+
 /// The length of the value at `k` (a unit after a number that the argument is a size in counted),
-/// when the tokens from `k` say it.
+/// when the tokens from `k` say it. The longest way of saying it is tried first, so a phrase is
+/// never cut short by another that opens it (`for my user only`, not `for my user`).
 fn value_at(cat: &Catalog, toks: &[Tok], k: usize, end: usize, v: &Val<'_>) -> Option<usize> {
     let free = v.arg.multiline || v.arg.valid == Some(Valid::Free);
-    v.said.iter().find_map(|s| {
+    let mut said: Vec<&Vec<String>> = v.said.iter().collect();
+    said.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    said.into_iter().find_map(|s| {
         let run = toks.get(k..k + s.len()).filter(|_| k + s.len() <= end)?;
         let same = run.iter().zip(s).all(|(t, w)| {
             t.covers.is_none()
@@ -366,6 +407,9 @@ pub struct Reading {
     /// Choice arguments whose sent value the request says only in a word the grammar used for
     /// something else (the verb `delete` is a cue of deleting the files of a user): they are asked.
     pub unstated: Vec<String>,
+    /// Choice arguments whose sent value is their default and that the request does not say: they
+    /// are not sent, so the default holds whether or not the model wrote it (`apply the theme`).
+    pub defaulted: Vec<String>,
 }
 
 /// The OBJECT-PART of an order, `toks[from..end]`: every token placed, or the first one that is
@@ -464,6 +508,10 @@ fn object_part(
                 if free(v) && j == k {
                     continue;
                 }
+                // a phrase is whole, its cue words in it (`as an admin`)
+                if v.phrase && j > start && value_at(cat, toks, start, end, v).is_some() {
+                    j = start;
+                }
                 match value_at(cat, toks, j, end, v) {
                     // a word that says a choice is never a word of the verb family, unless it is the
                     // value itself (`set the profile x to complain`)
@@ -550,6 +598,14 @@ const COMBINATIONS: usize = 4096;
 /// address of a repository; `apk add htop`: a package, or a repository with the tag htop). More
 /// than `limit` calls to try: not known to be no order of `b`, so `true`.
 fn takes(cat: &Catalog, b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn SystemLists, limit: usize) -> bool {
+    tries(b, toks, sent, lists, limit, |call| order_of(cat, b, toks, call, lists, false).is_ok())
+}
+
+/// Is `ok` true of some call of `b` with values it could take from the request ([`takes`]): for each
+/// argument, none, the value `sent` holds under its name, a name of its system list the request says,
+/// any value of a choice, a text the call sends or digits the request says, where its shape accepts
+/// them. More than `limit` calls to try: `true`, as the request is not known to be none of them.
+fn tries(b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn SystemLists, limit: usize, mut ok: impl FnMut(&Args) -> bool) -> bool {
     let said = |name: &str| {
         let w: Vec<&str> = name.split_whitespace().collect();
         !w.is_empty() && toks.windows(w.len()).any(|run| run.iter().zip(&w).all(|(t, x)| t.text == *x))
@@ -579,8 +635,10 @@ fn takes(cat: &Catalog, b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn S
         let many = matches!(y.kind, Kind::TextList | Kind::NumberList { .. });
         let one = |v: Value| if many { Value::Array(vec![v]) } else { v };
         if let Some(l) = &list {
-            for e in lists.entries(l).into_iter().flatten().filter(|e| said(&e.name)) {
-                vs.push(one(e.value.clone()));
+            match lists.entries(l) {
+                Some(es) => vs.extend(es.into_iter().filter(|e| said(&e.name)).map(|e| one(e.value))),
+                // a list not read: any text the call sends may be one of its names
+                None => vs.extend(texts.iter().filter(|v| fits(y, v)).map(|v| one(v.clone()))),
             }
         }
         match &y.kind {
@@ -597,6 +655,7 @@ fn takes(cat: &Catalog, b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn S
             ),
             _ => {}
         }
+        vs.extend(sent.get(&y.name).filter(|v| !vs.contains(v)).cloned());
         vs.dedup();
         options.push((&y.name, vs));
     }
@@ -609,7 +668,7 @@ fn takes(cat: &Catalog, b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn S
             .filter(|(_, &p)| p > 0)
             .map(|((n, vs), &p)| (n.to_string(), vs[p - 1].clone()))
             .collect();
-        if order_of(cat, b, toks, &call, lists, false).is_ok() {
+        if ok(&call) {
             return true;
         }
         let Some(i) = (0..pick.len()).find(|&i| pick[i] < options[i].1.len()) else {
@@ -622,12 +681,12 @@ fn takes(cat: &Catalog, b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn S
     true
 }
 
-/// The arguments whose value names the object of an order of `action` ([`order_of`]): the one
-/// `order_objects` of the language file declares, or else the first argument of each of its
-/// sentences that is no choice (`name` and `uid` of `delete_user`). Empty for `none`.
-pub(crate) fn object_args(action: &ActionInfo) -> Vec<&str> {
+/// The arguments whose value names the object of an order of `action` ([`order_of`]): the ones
+/// `order_objects` of the language file declares (none for an action on the whole system), or else
+/// the first argument of each of its sentences that is no choice (`name` and `uid` of `delete_user`).
+pub fn object_args(action: &ActionInfo) -> Vec<&str> {
     if let Some(o) = &action.order_object {
-        return if o == "none" { Vec::new() } else { vec![o.as_str()] };
+        return o.iter().map(String::as_str).collect();
     }
     std::iter::once(&action.segments)
         .chain(action.alt.iter().map(|x| &x.1))
@@ -741,7 +800,10 @@ fn order_of(
     if now && !at_once {
         return Err(toks[end].text.clone());
     }
-    let vals = values(action, &sent, lists);
+    let vals = values(cat, action, &sent, lists);
+    if let Some(v) = vals.iter().find(|v| v.blocked) {
+        return Err(format!("(the value of {} is not certain)", v.arg.name));
+    }
     let mut placed: Vec<bool> = vals.iter().map(|v| by_verb.contains(&v.arg.name.as_str())).collect();
     let object_args = object_args(action);
     let object = object_part(cat, action, toks, i, end, &vals, &mut placed, &objects, &object_args, verb)?;
@@ -752,7 +814,7 @@ fn order_of(
     // the order names its object: an object word, or a value of an argument that is the object
     // (`delete the user bob`), never only the module's name (`apparmor delete`) or a value the verb
     // says; an action on the whole system names none (`reboot`, declared in `order_objects`)
-    let none = action.order_object.as_deref() == Some("none");
+    let none = action.order_object.as_ref().is_some_and(Vec::is_empty);
     let by_value = vals
         .iter()
         .zip(&placed)
@@ -768,8 +830,20 @@ fn order_of(
         if !v.word {
             return Err(format!("(the value of {} is not said)", v.arg.name));
         }
+        // a default the request does not say is the default, sent or not, unless it is asked unsaid
+        if v.phrase && !v.arg.ask_unsaid && v.arg.default_choice().is_some_and(|c| Some(&c.value) == sent.get(&v.arg.name)) {
+            reading.defaulted.push(v.arg.name.clone());
+            continue;
+        }
         if !reading.unstated.contains(&v.arg.name) {
             reading.unstated.push(v.arg.name.clone());
+        }
+    }
+    // a choice asked unsaid (the user's installation or the system's, a preview or the real run) is said
+    // or asked, also when the model left it out (`update every flatpak`)
+    for a in action.args.iter().filter(|a| a.ask_unsaid && !sent.contains_key(&a.name)) {
+        if !reading.unstated.contains(&a.name) {
+            reading.unstated.push(a.name.clone());
         }
     }
     Ok(reading)
@@ -798,9 +872,13 @@ fn order_of(
 /// `is` or `are` alone is one only with a state (`is the users` asks). A word of the module's name,
 /// which every read of the module takes, names no read (`show nix`) unless it is an object word of the
 /// read. Each word of an object, of the module's name or of the state, and each value, is said once,
-/// and no determiner stands right after another one. A read takes no secret: a hidden marker asks. A
-/// question that is also a question of another read of the module, with the same values, names
-/// neither (`are any devices connected?`: the known ones or the nearby ones).
+/// and no determiner stands right after another one. A read takes no secret: a hidden marker asks. An
+/// object word that holds a verb of a change is placed only after an opening (`open the firewall`
+/// orders). A read is direct only as the one action the request could be: a question that is also a
+/// question of another read of any module, an order of another change of the module, or a question of
+/// this read with other values, each with the texts and digits of the request offered to its
+/// arguments, names neither (`are any devices connected?`: the known ones or the nearby ones; `show nix
+/// firefox`: the search text or the registry entry).
 pub fn look(
     cat: &Catalog,
     action: &ActionInfo,
@@ -817,13 +895,32 @@ pub fn look(
     let question = cat.state_question_openings.contains(first)
         || (line.trim_end().ends_with('?') && cat.question_words.contains(first));
     look_of(cat, action, &toks, question, sent, lists)?;
+    // a read is direct only as the one action the request is a look or an order of: every text the
+    // call sends and every run of digits is offered to every argument of every other read (of any
+    // module: `status` alone is the system's, the firewall's or AppArmor's), every other change of
+    // the module, and every other argument of this read (`show nix firefox`: the search text or
+    // the registry entry)
+    // (another action is tried without reading its system lists, which would ask the daemon for lists
+    // the request needs none of: any text the call sends may be a name of a list not read)
+    let unread = crate::lists::StaticLists(Default::default());
     let other = cat.actions().iter().find(|b| {
-        b.read_only
-            && b.module == action.module
-            && b.name != action.name
-            && look_of(cat, b, &toks, question, sent, lists).is_ok()
+        let mine = b.name == action.name;
+        let lists: &dyn SystemLists = if mine { lists } else { &unread };
+        if b.read_only {
+            tries(b, &toks, sent, lists, COMBINATIONS, |call| {
+                let said = look_of(cat, b, &toks, question, call, lists);
+                if mine {
+                    said == Ok(true) && call.iter().any(|(k, v)| sent.get(k) != Some(v))
+                } else {
+                    said.is_ok()
+                }
+            })
+        } else {
+            b.module == action.module && takes(cat, b, &toks, sent, lists, COMBINATIONS)
+        }
     });
     match other {
+        Some(b) if b.name == action.name => Err("(also a question with other values)".into()),
         Some(b) => Err(format!("(also a question of {})", b.name)),
         None => Ok(Reading::default()),
     }
@@ -836,8 +933,11 @@ fn look_of(
     question: bool,
     sent: &Args,
     lists: &dyn SystemLists,
-) -> Result<(), String> {
-    let vals = values(action, sent, lists);
+) -> Result<bool, String> {
+    let vals = values(cat, action, sent, lists);
+    if let Some(v) = vals.iter().find(|v| v.blocked) {
+        return Err(format!("(the value of {} is not certain)", v.arg.name));
+    }
     let leads: Vec<Option<Vec<String>>> = vals.iter().map(|v| lead_cue(cat, action, v.arg)).collect();
     let module: BTreeSet<String> = action.module.split('_').map(str::to_string).collect();
     let objects = objects(cat, action);
@@ -920,7 +1020,7 @@ fn look_of(
     let mut copula_said = false;
     // the object said last, as `states` names it (an object phrase, a word of the module's name or a
     // list of the answer); a value has no state
-    let mut last: Option<String> = None;
+    let mut last: Vec<String> = Vec::new();
     'next: while k < body_end {
         let low = tok(k);
         // in a question of `wh`, `is` or `are` once, right after an object (`which ports are open in
@@ -930,8 +1030,12 @@ fn look_of(
             k += 1;
             continue;
         }
+        // a verb of a change family is an object of a read only in a look that opens with one of
+        // its openings (`what are the open ports?`): `open the firewall`, `snapshot` and `init
+        // services` order a change
         if let Some(o) = objects
             .iter()
+            .filter(|o| opening.is_some() || !o.iter().any(|w| cat.change_verbs.contains(w)))
             .find(|o| (0..o.len()).all(|j| tok(k + j) == o[j]))
             .filter(|o| !o.iter().any(|w| said.contains(w)))
         {
@@ -943,14 +1047,14 @@ fn look_of(
             // `flatpak remotes` is a look, `flatpak` and `users` alone are not
             named = true;
             opened |= !o.iter().all(|w| module.contains(w));
-            last = Some(o.join(" "));
+            last = vec![o.join(" ")];
             k += o.len();
             continue;
         }
         if module.contains(low) && said.insert(low.to_string()) {
             // a word of the module names no read: every read of the module takes it
             (placed[k], object[k]) = (true, true);
-            last = Some(low.to_string());
+            last = vec![low.to_string()];
             k += 1;
             continue;
         }
@@ -963,22 +1067,26 @@ fn look_of(
                         (placed[j], object[j]) = (true, true);
                     }
                     named = true;
-                    last = None;
+                    last.clear();
                     k = start + n;
                     continue 'next;
                 }
             }
         }
-        // an entry of the read's own answer, right before the state (`is nginx running?`)
-        let entry = own.iter().find(|(name, _)| {
-            k + name.len() == body_end
-                && toks[k..body_end].iter().zip(name).all(|(t, w)| t.covers.is_none() && t.text == *w)
-        });
-        if let Some((name, list)) = entry {
+        // an entry of the read's own answer, right before the state (`is nginx running?`), with every
+        // list of the answer that holds it (`eth0`: a saved connection and a device)
+        let entries: Vec<&(Vec<String>, &str)> = own
+            .iter()
+            .filter(|(name, _)| {
+                k + name.len() == body_end
+                    && toks[k..body_end].iter().zip(name).all(|(t, w)| t.covers.is_none() && t.text == *w)
+            })
+            .collect();
+        if let Some((name, _)) = entries.first() {
             for j in k..k + name.len() {
                 (placed[j], object[j]) = (true, true);
             }
-            last = Some(list.to_string());
+            last = entries.iter().map(|(_, list)| list.to_string()).collect();
             k += name.len();
             continue;
         }
@@ -989,11 +1097,14 @@ fn look_of(
     // word not said already
     if let Some(s) = state_at {
         let w = tok(s);
-        let field = (body_end > body && object[body_end - 1])
-            .then_some(last.as_ref())
-            .flatten()
-            .and_then(|key| action.states.get(key))
-            .and_then(|m| m.get(w));
+        // the one field the objects right before it declare for the word (an entry of two lists of the
+        // answer whose states differ names neither)
+        let fields: BTreeSet<&String> = last
+            .iter()
+            .filter(|_| body_end > body && object[body_end - 1])
+            .filter_map(|key| action.states.get(key)?.get(w))
+            .collect();
+        let field = fields.first().filter(|_| fields.len() == 1);
         match field {
             Some(f) if !said.contains(w) && (!wh || f.contains("[]")) => named = true,
             _ => return Err(toks[s].text.clone()),
@@ -1020,7 +1131,8 @@ fn look_of(
     if !(opened && named) {
         return Err(toks.first().map_or("(nothing)".into(), |t| t.text.clone()));
     }
-    Ok(())
+    // every value of the call said
+    Ok(value_said.iter().all(|s| *s))
 }
 
 #[cfg(test)]
@@ -1066,5 +1178,41 @@ mod tests {
         let tag: Args = [("package".to_string(), Value::from("edge"))].into_iter().collect();
         let add = tokens("apk add edge", None, &['.', '!']).unwrap();
         assert!(takes(&cat, cat.action("add_apk_repository").unwrap(), &add, &tag, &lists, COMBINATIONS));
+    }
+
+    /// The digits a request says are offered as a text too, to a text argument whose shape takes them
+    /// (`1002` is a host name), even when the call sends no text.
+    #[test]
+    fn digits_are_offered_as_a_text() {
+        let cat = Catalog::builtin().unwrap();
+        let lists = crate::lists::StaticLists(Default::default());
+        let toks = tokens("set the hostname to 1002", None, &['.', '!']).unwrap();
+        assert!(takes(&cat, cat.action("set_hostname").unwrap(), &toks, &Args::new(), &lists, COMBINATIONS));
+    }
+
+    /// Every phrase of every phrased choice is matched whole: the longest way of saying a value is
+    /// tried first, so no phrase is cut short by another that opens it (`for my user only`).
+    #[test]
+    fn every_declared_phrase_can_match() {
+        let cat = Catalog::builtin().unwrap();
+        let lists = crate::lists::StaticLists(Default::default());
+        let mut short = Vec::new();
+        for a in cat.actions() {
+            for arg in a.args.iter().filter(|x| x.phrased) {
+                let Kind::Choice(cs) = &arg.kind else { continue };
+                for c in cs {
+                    let sent: Args = [(arg.name.clone(), c.value.clone())].into_iter().collect();
+                    let vals = values(&cat, a, &sent, &lists);
+                    let v = vals.iter().find(|v| v.arg.name == arg.name).expect("a value");
+                    for p in &c.phrases {
+                        let toks = tokens(&p.join(" "), None, &[]).unwrap();
+                        if value_at(&cat, &toks, 0, toks.len(), v) != Some(toks.len()) {
+                            short.push(format!("{}.{}: {:?}", a.name, arg.name, p.join(" ")));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(short.is_empty(), "{short:?}");
     }
 }

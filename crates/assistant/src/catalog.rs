@@ -125,6 +125,15 @@ pub struct ArgInfo {
     /// A list of one entry, the value this argument takes when the request says none (the default
     /// zone of the firewall); a value taken so is shown in a confirmation, never run unseen.
     pub default_list: Option<String>,
+    /// A system list of the values seen now (`get_network.wifi`, the scanned Wi-Fi networks): when
+    /// it is read, a request names the value only as one of its names; when it is not, the shape
+    /// decides. Unlike `list`, a value outside it may still be typed at its question.
+    pub known: Option<String>,
+    /// A choice with a default that an order must still say, or it is asked, whether or not the model
+    /// sent the default (`order::order`): its value says which object the change acts on (the
+    /// installation of the user or of the system) or whether the change happens at all (a preview or
+    /// the real run of a destructive change). Any other default the request does not say is the default.
+    pub ask_unsaid: bool,
     /// The argument whose value this one copies (`confirm_device` copies `device`); it has no slot.
     pub derived_from: Option<String>,
     /// ursine refuses the call without this argument when the named argument has that value
@@ -148,10 +157,28 @@ pub struct ArgInfo {
     /// of a value holds one (data rule `order_words`), so no phrase says a value without naming
     /// what it is about.
     pub nouns: Vec<String>,
-    /// A choice of a change that is destructive or has a default value: a request says its value
-    /// only in a phrase of that value or the value itself, never in a loose cue word (`order`,
-    /// `ground`).
+    /// A choice of a change that is destructive, has a default value, is a yes or no flag, or has
+    /// a cue word or value a text argument of the same action could hold (`create a user admin`:
+    /// the name or the rights): a request says its value only in a phrase of that value, or by the
+    /// value itself where no text argument could hold it, never in a loose cue word (`order`,
+    /// `ground`). Computed once, when the catalog is read.
     pub phrased: bool,
+}
+
+/// Could a text argument among `args` hold the word `w` as its value: a free text, or a shape that
+/// accepts the word. Secret and copied arguments hold nothing a request says; an argument with a system
+/// list holds only the names the list has, which the grammar checks when it reads them (`order`).
+pub fn holds_text(args: &[ArgInfo], w: &str) -> bool {
+    args.iter()
+        .filter(|y| matches!(y.kind, Kind::Text | Kind::TextList) && !y.secret && y.derived_from.is_none())
+        .any(|y| {
+            y.list.is_none()
+                && match &y.valid {
+                    Some(Valid::Shape(s)) => crate::shape::ok(s, w),
+                    Some(Valid::Free) | None => true,
+                    Some(Valid::List | Valid::Typed | Valid::Derived) => false,
+                }
+        })
 }
 
 impl ArgInfo {
@@ -258,9 +285,9 @@ pub struct ActionInfo {
     pub states: BTreeMap<String, BTreeMap<String, String>>,
     /// What an order of the change must name besides its verb (`order_objects` of the language
     /// file): `None` is its object words or the first argument of each sentence that is no choice
-    /// the verb says; `Some("none")` an action on the whole system that names nothing (`reboot`);
-    /// `Some(arg)` that argument.
-    pub order_object: Option<String>,
+    /// the verb says; `Some([])` an action on the whole system that names nothing (`reboot`);
+    /// `Some(args)` the value of one of these arguments (`upgrade_nix`: `all` or `package`).
+    pub order_object: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -320,6 +347,16 @@ pub struct Catalog {
     pub unit_families: Vec<BTreeSet<String>>,
     /// Function words of an ordinary request (`could`, `want`, `just`): they name no object.
     pub filler_words: BTreeSet<String>,
+    /// The words that join a second clause to a request (`and`, `then`; `joining_words` of the
+    /// language file): a text value that may hold white space holds none (`order::order`).
+    pub joining_words: BTreeSet<String>,
+    /// The verbs of every change family, one word each: a single-word entry, or the verb of a
+    /// phrase (`open`, `snapshot`, `power`). A read never takes one as an object outside a look
+    /// that opens with one of its own openings (`order::look`).
+    pub change_verbs: BTreeSet<String>,
+    /// Every form of the verbs of every change family (`reboots`, `deleted`): a text value that may
+    /// hold white space holds none (`order::order`).
+    pub change_forms: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
     /// The forms of a verb that no rule of the language makes (`irregular_verbs` of the language
     /// file): base form to forms (`build`: `built`).
@@ -360,6 +397,9 @@ struct StructAction {
 struct StructArg {
     list: Option<String>,
     default_list: Option<String>,
+    known: Option<String>,
+    #[serde(default)]
+    ask_unsaid: bool,
     #[serde(default)]
     secret: bool,
     #[serde(default)]
@@ -425,9 +465,11 @@ struct LangFile {
     #[serde(default)]
     runs_now: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     #[serde(default)]
-    order_objects: BTreeMap<String, String>,
+    order_objects: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     look_quantifiers: Vec<String>,
+    #[serde(default)]
+    joining_words: Vec<String>,
     #[serde(default)]
     irregular_verbs: BTreeMap<String, Vec<String>>,
     #[serde(default)]
@@ -834,6 +876,16 @@ impl Catalog {
         for (a, la) in &lang.actions {
             for (n, x) in &la.args {
                 let at = format!("{a}.{n}");
+                // a cue word says one value: listed under two values of one argument it says neither,
+                // and the file is refused (`daemon`: the services or the ursine daemon)
+                let mut of: BTreeMap<String, &String> = BTreeMap::new();
+                for (k, v) in &x.values {
+                    for w in &v.cues {
+                        if let Some(first) = of.insert(w.to_lowercase(), k).filter(|first| *first != k) {
+                            errors.push(format!("{at}: the cue word {w:?} is listed under the values {first} and {k}"));
+                        }
+                    }
+                }
                 words_of.extend(x.cues.iter().chain(&x.nouns).map(|w| (format!("{at}: the cue word or noun"), w)));
                 for v in x.values.values() {
                     words_of.extend(v.cues.iter().map(|w| (format!("{at}: the cue word"), w)));
@@ -899,6 +951,8 @@ impl Catalog {
                     lead: la.lead.clone(),
                     list: sa.list.clone(),
                     default_list: sa.default_list.clone(),
+                    known: sa.known.clone(),
+                    ask_unsaid: sa.ask_unsaid,
                     derived_from: sa.derived_from.clone(),
                     required_when: sa.required_when.clone(),
                     allow_empty: sa.allow_empty,
@@ -914,10 +968,26 @@ impl Catalog {
                     nouns: la.nouns.clone(),
                     phrased: false,
                 });
-                let arg = args.last_mut().expect("pushed");
-                arg.phrased = !t.read_only
-                    && matches!(arg.kind, Kind::Choice(_))
-                    && (t.destructive || destructive_additions().contains(&t.action) || arg.default_choice().is_some());
+            }
+            // the one source of a phrased choice (`ArgInfo::phrased`)
+            let phrased: Vec<bool> = args
+                .iter()
+                .map(|arg| {
+                    let Kind::Choice(cs) = &arg.kind else { return false };
+                    let text = cs
+                        .iter()
+                        .flat_map(|c| c.cues.iter().cloned().chain(c.value.as_str().map(str::to_lowercase)))
+                        .any(|w| holds_text(&args, &w));
+                    !t.read_only
+                        && (t.destructive
+                            || destructive_additions().contains(&t.action)
+                            || arg.default_choice().is_some()
+                            || arg.kind.is_flag()
+                            || text)
+                })
+                .collect();
+            for (arg, p) in args.iter_mut().zip(phrased) {
+                arg.phrased = p;
             }
             let sentence = l.map(|l| l.sentence.clone()).unwrap_or_default();
             let mut info = ActionInfo {
@@ -1020,6 +1090,9 @@ impl Catalog {
                 .iter()
                 .map(|w| w.to_lowercase())
                 .collect(),
+            joining_words: lang.joining_words.iter().map(|w| w.to_lowercase()).collect(),
+            change_verbs: BTreeSet::new(),
+            change_forms: BTreeSet::new(),
             module_labels: lang.modules,
             irregular_verbs: lang.irregular_verbs,
             suffixed_base_forms: lang.suffixed_base_forms.iter().map(|w| w.to_lowercase()).collect(),
@@ -1040,6 +1113,9 @@ impl Catalog {
             }
         }
         cat.skeletons = index;
+        let changes = cat.actions.iter().filter(|a| !a.read_only);
+        cat.change_verbs = changes.clone().flat_map(|a| a.verb_family.iter().chain(a.verb_phrases.iter().map(|(v, _)| v)).cloned()).collect();
+        cat.change_forms = changes.flat_map(|a| a.verb_forms.iter().cloned()).collect();
         Ok(cat)
     }
 
@@ -1076,7 +1152,7 @@ impl Catalog {
     pub fn list_keys(&self) -> BTreeSet<String> {
         self.actions
             .iter()
-            .flat_map(|a| a.args.iter().flat_map(|x| [&x.list, &x.default_list]))
+            .flat_map(|a| a.args.iter().flat_map(|x| [&x.list, &x.default_list, &x.known]))
             .flatten()
             .cloned()
             .chain(NO_EFFECT.iter().map(|r| r.list.to_string()))

@@ -58,8 +58,11 @@ fn the_easy_requests_open_with_their_answer() {
     // plain questions (owner's decision, 2026-11-26, "Plain questions" in dialogue-result.md): `do i
     // have`, `are there`, and a state the read reports (`is the firewall on`, `is bluetooth enabled`,
     // `is apparmor on`) run nine more reads, each the right one (the measured figures, exact)
-    assert_eq!(direct(&v), 76, "{v}");
-    assert_eq!(v["states"]["RunRead"], 59, "{v}");
+    // sixth critic round: a read is direct only as the one action the request could be, among the reads
+    // of every module (`show the configuration`: five reads have it; `list groups`: also the policy
+    // groups of AppArmor): two reads fewer, each now a choice that offers it
+    assert_eq!(direct(&v), 74, "{v}");
+    assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -89,7 +92,8 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
     // plain questions (owner's decision, 2026-11-26): nine more reads run, each the right one
-    assert_eq!(direct(&v), 71, "{v}");
+    // sixth critic round: two reads fewer, as for the trained model (`show the configuration`, `list groups`)
+    assert_eq!(direct(&v), 69, "{v}");
     assert_eq!(wrong, 0, "{v}");
     for k in [
         "wrong_change",
@@ -120,8 +124,11 @@ fn round_four_easy_requests_open_with_their_answer() {
     // plain questions (owner's decision, 2026-11-26, "Plain questions" in dialogue-result.md): `do i
     // have`, `are there`, and a state the read reports (`is the firewall on`, `is bluetooth enabled`,
     // `is apparmor on`) run nine more reads, each the right one (the measured figures, exact)
-    assert_eq!(direct(&v), 76, "{v}");
-    assert_eq!(v["states"]["RunRead"], 59, "{v}");
+    // sixth critic round: a read is direct only as the one action the request could be, among the reads
+    // of every module (`show the configuration`: five reads have it; `list groups`: also the policy
+    // groups of AppArmor): two reads fewer, each now a choice that offers it
+    assert_eq!(direct(&v), 74, "{v}");
+    assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -150,7 +157,8 @@ fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
     // plain questions (owner's decision, 2026-11-26): nine more reads run, each the right one
-    assert_eq!(direct(&v), 71, "{v}");
+    // sixth critic round: two reads fewer, as for the trained model (`show the configuration`, `list groups`)
+    assert_eq!(direct(&v), 69, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

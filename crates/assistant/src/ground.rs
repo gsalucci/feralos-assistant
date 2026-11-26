@@ -173,7 +173,7 @@ fn ground_choice(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G
     }
 }
 
-/// A phrased choice (`order::phrased`: a destructive action's, or one with a default): a phrase of a
+/// A phrased choice (`ArgInfo::phrased`): a phrase of a
 /// value or the value itself said whole and in a row (`and their files`, `without a preview`)
 /// grounds that value and no other; with none said, the cue words decide as for any choice (the
 /// person who picked the action from a list and says `firewall off`). The order grammar alone says whether a request is certain: there only the phrase counts.
@@ -400,6 +400,20 @@ pub fn evaluate(
         .collect();
     // a choice is read from the words of the request outside every value it carries
     let masked = without_values(line, &value_spans_of(action, proposed, line, lists));
+    // a default the request does not say is the default, whether or not the model wrote it: it is
+    // left out as if never proposed (a choice asked unsaid, `ask_unsaid`, is grounded, or asked, as any)
+    let proposed: &Args = &proposed
+        .iter()
+        .filter(|(k, v)| {
+            !action.arg(k).is_some_and(|a| {
+                a.phrased
+                    && !a.ask_unsaid
+                    && a.default_choice().is_some_and(|c| c.value == **v)
+                    && matches!(ground_one(a, v, &masked, lists), G::No)
+            })
+        })
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
     let mut grounded: Vec<Option<(Value, Vec<Span>)>> = args
         .iter()
         .map(|a| match proposed.get(&a.name) {

@@ -30,6 +30,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("verb_values", verb_values),
     ("order_words", order_words),
     ("states", states),
+    ("look_objects", look_objects),
     ("router_files", router_files),
 ];
 
@@ -319,10 +320,14 @@ fn order_words(cat: &Catalog) -> Vec<String> {
             if let Some(w) = arg.lead.as_deref().and_then(|l| l.split_whitespace().find(|w| fam.contains(&w.to_lowercase().as_str()))) {
                 out.push(format!("{}.{}: the lead holds {w:?} of the verb family", a.name, arg.name));
             }
+            // only a choice with a default can be asked in its stead when unsaid (`ask_unsaid`)
+            if arg.ask_unsaid && !(arg.phrased && arg.default_choice().is_some()) {
+                out.push(format!("{}.{}: ask_unsaid on no phrased choice with a default", a.name, arg.name));
+            }
             let Kind::Choice(cs) = &arg.kind else { continue };
             // a phrased choice (destructive, or with a default) is said by phrases of two words or
             // more that name what it is about (a noun of the argument), never by a word of the family
-            let phrased = crate::order::phrased(a, arg);
+            let phrased = arg.phrased;
             for c in cs {
                 if !phrased && !c.phrases.is_empty() {
                     out.push(format!("{}.{}: phrases on a choice the order says by cue words", a.name, arg.name));
@@ -339,18 +344,28 @@ fn order_words(cat: &Catalog) -> Vec<String> {
                     if let Some(w) = p.iter().find(|w| fam.contains(w.as_str())) {
                         out.push(format!("{}.{}: the phrase {text:?} holds {w:?} of the verb family", a.name, arg.name));
                     }
+                    // a phrase inside a phrase of another value says both (`admin rights` in `without
+                    // admin rights`)
+                    for q in cs.iter().filter(|o| o.value != c.value).flat_map(|o| &o.phrases) {
+                        if q.windows(p.len()).any(|w| w == p.as_slice()) {
+                            out.push(format!("{}.{}: the phrase {text:?} stands inside {:?} of another value", a.name, arg.name, q.join(" ")));
+                        }
+                    }
                 }
             }
         }
         // what an order names: an object word, the first argument of a sentence that is no choice,
-        // or what `order_objects` declares (`none` only for an action that takes no such argument)
+        // or what `order_objects` declares (none, `[]`, only for an action that takes no such argument)
         if !a.read_only {
             let other = a.args.iter().any(|y| !matches!(y.kind, Kind::Choice(_)) && y.derived_from.is_none() && !y.secret);
             match a.order_object.as_deref() {
-                Some("none") if other => out.push(format!("{}: order_objects: none, and it takes an argument", a.name)),
-                Some("none") => {}
-                Some(n) if a.arg(n).is_none() => out.push(format!("{}: order_objects: {n} is no argument", a.name)),
-                Some(_) => {}
+                Some([]) if other => out.push(format!("{}: order_objects: none, and it takes an argument", a.name)),
+                Some([]) => {}
+                Some(ns) => {
+                    for n in ns.iter().filter(|n| a.arg(n).is_none()) {
+                        out.push(format!("{}: order_objects: {n} is no argument", a.name));
+                    }
+                }
                 None if a.object_words.iter().all(|o| cat.preposition_words.contains(o.split(' ').next().unwrap_or("")))
                     && crate::order::object_args(a).is_empty() =>
                 {
@@ -375,6 +390,31 @@ fn order_words(cat: &Catalog) -> Vec<String> {
 
 fn verb_values(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
+    // the entries that say a direction (`enable`, `turn on`: the `verbs` of an on or off value) and
+    // the words that say none without their particle (`turn`, `switch`, `set`: `neutral_verbs`)
+    let choices = || cat.actions().iter().flat_map(|a| &a.args).filter_map(|x| match &x.kind {
+        Kind::Choice(cs) => Some((x, cs)),
+        _ => None,
+    });
+    let on_off = |cs: &Vec<crate::catalog::Choice>| cs.iter().any(|c| c.label == "on") && cs.iter().any(|c| c.label == "off");
+    let said_by = |label: &str| -> BTreeSet<&String> {
+        choices().filter(|(_, cs)| on_off(cs)).flat_map(|(_, cs)| cs.iter().filter(|c| c.label == label).flat_map(|c| &c.verbs)).collect()
+    };
+    let (on, off) = (said_by("on"), said_by("off"));
+    let neutral: BTreeSet<&String> = choices().filter(|(_, cs)| on_off(cs)).flat_map(|(x, _)| &x.neutral_verbs).filter(|w| !w.contains(' ')).collect();
+    // an action whose family says one direction that no choice of it carries is that direction
+    // itself (`apparmor_notifications_enable`): a word that says none without its particle is no verb
+    // of it (`switch the apparmor notifications` turned them on)
+    for a in cat.actions().iter().filter(|a| !a.read_only) {
+        let listed = |w: &String| a.args.iter().any(|x| matches!(&x.kind, Kind::Choice(cs) if cs.iter().any(|c| c.verbs.contains(w))));
+        let entries: Vec<String> = a.verb_family.iter().cloned().chain(a.verb_phrases.iter().map(|(v, p)| format!("{v} {p}"))).collect();
+        let says = |d: &BTreeSet<&String>| entries.iter().any(|w| d.contains(w) && !listed(w));
+        if says(&on) != says(&off) {
+            for w in a.verb_family.iter().filter(|w| neutral.contains(w)) {
+                out.push(format!("{}: {w:?} says no direction without its particle, and the action is one direction", a.name));
+            }
+        }
+    }
     for a in cat.actions().iter().filter(|a| !a.read_only) {
         let family: Vec<String> = a
             .verb_family
@@ -412,6 +452,25 @@ fn verb_values(cat: &Catalog) -> Vec<String> {
                         a.name, arg.name
                     )),
                     _ => out.push(format!("{}.{}: the verb {w:?} is listed twice", a.name, arg.name)),
+                }
+            }
+        }
+    }
+    out
+}
+
+/// An object word of a read that holds a verb of a change family (`open ports`, `snapshot stats`) is
+/// reached only through a look that opens with one of its openings: alone, after a courtesy or after
+/// a word of the module, the question grammar refuses it (`open the firewall` orders a change).
+fn look_objects(cat: &Catalog) -> Vec<String> {
+    let none = crate::lists::StaticLists(Default::default());
+    let mut out = Vec::new();
+    for a in cat.actions().iter().filter(|a| a.read_only) {
+        for o in a.object_words.iter().filter(|o| o.split_whitespace().any(|w| cat.change_verbs.contains(w))) {
+            let module = a.module.split('_').next().unwrap_or("");
+            for line in [o.clone(), format!("the {o}"), format!("please {o}"), format!("{module} {o}")] {
+                if crate::order::look(cat, a, &line, None, &Default::default(), &none).is_ok() {
+                    out.push(format!("{}: the object word {o:?} holds a verb of a change and {line:?} is a look", a.name));
                 }
             }
         }
@@ -834,8 +893,7 @@ fn positions(cat: &Catalog) -> Vec<String> {
 fn lists(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     for a in cat.actions() {
-        for x in &a.args {
-            let Some(key) = &x.list else { continue };
+        for (x, key) in a.args.iter().flat_map(|x| [&x.list, &x.known].into_iter().flatten().map(move |k| (x, k))) {
             let read = key.split('.').next().unwrap_or("");
             match cat.action(read) {
                 None => out.push(format!("{}.{}: list {key} names no action", a.name, x.name)),
