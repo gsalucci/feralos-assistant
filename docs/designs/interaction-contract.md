@@ -1083,10 +1083,10 @@ unfilled slot (see "Picking is not confirming").
        started it now).
      - The order names its object (since the fifth critic round): an object word that opens with no preposition, or a
        value of the argument that is the action's object (the first argument of each of its sentences that is no
-       choice: `name` and `uid` of `delete_user`; or the one `order_objects` of the language file declares, `all` of
-       `upgrade_nix`). The module's name is never the object (`apparmor delete`, `firewall wipe`, `booster
-       regenerate` ask), nor is a value the verb says. An action on the whole system declares `none` there and names
-       nothing (`reboot`, `power off`); data rule `order_words`: `none` only for an action that takes no argument
+       choice: `name` and `uid` of `delete_user`; or the ones `order_objects` of the language file declares, `all` or
+       `package` of `upgrade_nix`, so `nix upgrade htop` names its object). The module's name is never the object
+       (`apparmor delete`, `firewall wipe`, `booster regenerate` ask), nor is a value the verb says. An action on the
+       whole system declares none there (`[]`) and names nothing (`reboot`, `power off`); data rule `order_words`: none only for an action that takes no argument
        besides choices, a declared object is an argument, and every change has an object word, an object argument or a
        declaration. Object words say what the action acts on, never a whole it acts on a part of: the garbage collection
        of Nix deletes `unused files`, `garbage`, `unused store paths`, never `the nix store`.
@@ -1101,17 +1101,38 @@ unfilled slot (see "Picking is not confirming").
        firewall service; `forget` no removing of packages by pattern).
      - Each value the call sends is said once: by the verb, or in the object part. A choice said only by a word the
        grammar placed as something else is asked; any other value that is not said, or said twice, makes the request ask.
-     - A phrased choice (a choice of a destructive change, or one with a default value: the value whose label is the
-       argument's `unset` text) is said only by a phrase declared for that value (`phrases` of the language file: `and
-       their files`, `without the minimize button`, `for the whole system`, `without a preview`), whole and in a row,
-       after the object or a value (unless the choice is the declared object: `upgrade all packages`), or by the value
-       itself (`ext4`, `complain`); never by a loose cue word (`delete the user bob delete`, `apply the theme hidden`,
-       `delete files user bob` ask). The default value needs no phrase in the data, but a default the model sends and the
-       request does not say is asked like any other value (`remove the flatpak remote flathub-beta` asks whose list:
-       the default would choose the target). Data rule `order_words`: every phrase is two lowercase words or more,
-       holds a noun of its argument (`nouns` of the language file) and no word of the family, and only a phrased
-       choice has phrases. Grounding reads a phrased choice the same way first (a phrase said decides), then by its cue
-       words, for a person who picked the action from a list (`firewall off`).
+     - A phrased choice (`ArgInfo::phrased`, computed once when the catalog is read: a choice of a destructive
+       change, one with a default value, the value whose label is the argument's `unset` text, and since the sixth
+       critic round every yes or no choice and every choice one of whose cue words or values a text argument of the
+       action could hold, a free text or a shape that accepts it: `admin` may be the name of a new user) is said only
+       by a phrase declared for that value (`phrases` of the language file: `and their files`, `without the minimize
+       button`, `for the whole system`, `without a preview`, `as an admin`, `with administrator rights`, `protocol
+       escl`), whole and in a row, its cue words in it, the longest first, after the object or a value (unless the
+       choice is the declared object: `upgrade all packages`), or by the value itself (`ext4`, `complain`) where no
+       text argument of the action could hold the value; never by a loose cue word (`delete the user bob delete`,
+       `apply the theme hidden`, `delete files user bob`, `create a user admin` ask). A yes or no value is also said by
+       the verb (`enable`, `turn … on`, `switch off`: the families of the on and off switches hold the phrases with
+       their particle). A default is the engine's: a default the request does not say holds whether or not the model
+       wrote it (`Reading::defaulted`, and grounding leaves it out the same way), so `apply the theme` and `delete the
+       user named bob` confirm with their defaults either way; a choice that picks the object or whether anything changes (`ask_unsaid`
+       of `structure.json`: the user's or the system's installation of a change on Flatpak or Nix entries that exist,
+       the source of a Nix repository, the preview or the real run of a removal or upgrade by pattern) is asked when
+       the request does not say it, sent or not (`remove the flatpak remote flathub-beta`, `update every flatpak`,
+       `which of my flatpaks match ^org.kde, no deleting`). A text the call sends that is a cue word of a choice of the same action
+       names nothing for certain (`create a user admin` with the name `admin` asks). A cue word of two values of one
+       choice says neither (`packages`: Nix or Alpine), and the language file that lists one cue word under two values
+       is refused when it is read (`daemon` of the services and of the ursine daemon). Data rule `order_words`: every
+       phrase is two lowercase words or more, holds a noun of its argument (`nouns` of the language file) and no word
+       of the family, no phrase stands inside a phrase of another value of its choice (`admin rights` in `without admin
+       rights`), only a phrased choice has phrases, and `ask_unsaid` only on a phrased choice with a default.
+       Grounding reads a phrased choice the same way first (a phrase said decides), then by its cue words, for a
+       person who picked the action from a list (`firewall off`).
+     - A word that says no direction without its particle (`turn`, `switch`, `toggle`, `set`, `flip`: the
+       `neutral_verbs` of an on or off choice) never decides one: an action that is one direction itself (its family
+       says on or off and no choice of it carries the direction: `apparmor_notifications_enable`) holds them only
+       with their particle (`turn on`), data rule `verb_values`; `switch the apparmor notifications` asks. The actions
+       that are one direction: `poweroff`, `add_firewall_port`, `remove_firewall_port`, `connect_network`,
+       `disconnect_network`, `apparmor_load`, `apparmor_remove`, `apparmor_notifications_enable`.
      - VALUE: a run of whole tokens equal to the value the call sends, as typed: the name a system list holds (never a
        part of it), the digits of a number (so `-1`, `~1`, `$1`, `1+` are no number), a cue word of the chosen fixed
        value (for a phrased choice, below, only a phrase of it or the value itself), a text the model proposed and
@@ -1123,12 +1144,27 @@ unfilled slot (see "Picking is not confirming").
        right after its lead or a cue word of its argument (`set the crontab to …`, `replace the crontab with …`); a
        colon is a sign and is not taken (`set the crontab: …` asks). A fixed value
        is settled by a whole cue word, never by a name without its number (`ext` is no `ext4`: data rule `cues`). A path
-       is letters, digits and `/ . _ - + @` after `/` or `~/`, with no `..` segment (`shape::path`).
+       is letters, digits and `/ . _ - + @` after `/` or `~/`, with no `..` segment (`shape::path`). Since the sixth
+       critic round a value no request can say for certain asks (`Val::blocked`): a name two entries of its list hold
+       (two saved connections called `Home WiFi`); a value outside the scanned list of its argument when that list was
+       read (`known` of `structure.json`: a Wi-Fi network is one of `get_network.wifi`); and, not from that list, a
+       text that may hold white space (a free text of one line, or the shape `ssid`) holding a form of a verb of any
+       change or a word of `joining_words` (`and`, `then`, `also`, `but`, `or`, `plus`: `connect to the wifi network
+       cafe and then reboot` asks). Shapes: the age of a Nix generation is digits and `d` (`shape::age`: `30d`, so
+       `30d, then delete the user bob` asks); a Wi-Fi network name a request says is at most 32 bytes of letters,
+       digits, spaces and `- _ ' @ # + &` (`shape::ssid`). The other free texts of one line stay free (search texts,
+       patterns, printer descriptions, locations, drivers and options, a full name, the settings of btrbk, a value of
+       niri, the keys of the boot image, the policy groups and template variables of a new AppArmor profile) and take
+       the word check; the multi-line ones (a proposed niri configuration, an AppArmor profile) are the last thing a
+       request says and are shown whole.
      - A hidden marker is the value of a secret argument only when it covers exactly one raw token and stands right
        after a cue of that argument or a word that opens a secret value (`to`, `is`, `:`), once for each secret
        argument; a line on which the redaction dropped or split something the person typed (a sign, a comma, an
        apostrophe) asks; the record compares the redacted words with the tokens as typed, so a letter that folding
-       changed (`sét`) asks there too.
+       changed (`sét`) asks there too. A message that ends where a secret value would start (its last word is a cue
+       word, or openers end it after the cue word: `set the password of bob to`) makes the next message that value,
+       whole: unless a hidden prompt asks for it, the dialogue reads the marker `[hidden]` in its place, and no model,
+       log or screen receives the text (`Redaction::awaits`, `Dialogue::secret_next`).
      - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text and
        runs at once: `runs_now` of the language file lists those actions, and for `service_action` the values that do
        (start, stop, restart: `enable sshd now` asks, since enabling sets what happens at boot and with systemd `enable
@@ -1140,57 +1176,64 @@ unfilled slot (see "Picking is not confirming").
      construction. Every cue word, object word, phrase and noun of the language file is lowercase ASCII, or the file
      is refused when it is read (the grammar folds only ASCII and compares the data folded).
      The extra checks of a destructive action stay (its verb family, condition 5; the typed confirmation of its target).
-   - **A read** is certain only when every token is a word that opens a look (`look_openings`: `what`, `which`, `who`,
-     `is`, `are`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get me`; no
-     `do`, which orders: `do the apk updates`), a word of `look_glue` (`the`, `my`, `me`, `all`, `of`, `on`, `in`, `for`), a word of the read's module name,
-     an object phrase of the read (its `object_words`, and the read's own name whole: its sentence up to the first slot
-     and before the lead of that slot, `the disks and partitions`, `the queued print jobs` and never `the queued print
-     jobs of the printer`, which names no printer), or a value it takes exactly as proposed, alone or right after its argument's lead
-     (`the jobs of the printer hp`). It names the read by an object phrase or a value: the words of the module's name,
-     which every read of the module takes, name none (`show nix`, `show the apk packages` ask), unless the noun is an
-     object word of the read (`users` of `list_users`). A question that another read of the module also takes, with the
-     same values, names neither (`show the bluetooth devices`: the known ones or the nearby ones). An opening of an order may come first (`could
-     you list the users`); the end may also be one ASCII `?`. A preposition of the glue stands only before an object, so
-     `on`, `off`, `up` and `down` outside that slot ask (`bluetooth down`, `get bluetooth off`) unless they are a state
-     of the read in a question (below). The
-     request opens the look with one of its words or names an object of the read that is not the module's name: the
-     module's name alone (`bluetooth`, `nix packages`, `users`) is no question. A read takes no secret: a hidden marker asks.
-     Plain questions (the owner's decision of 2026-11-26): the openings also hold `what's`, `whats`, `is there`, `are
-     there` and `do i have` (the longest opening that stands at a place is taken, so `there`, `i` and `have` are words
-     only of these openings), and the glue holds `any`; `where`, `when`, `how` and `does` open no look (no read
-     answers how, when or where, and `does` needs a verb the look has no place for). A question opens with `is`, `are`
-     or `do` (`state_question_openings`), or with a word of `question_words` and ends with one ASCII `?`. In a
-     question, one word of the read's `states` (from the closed `state_words`: `on`, `off`, `enabled`, `disabled`,
-     `running`, `active`, `up`, `down`, `installed`, `connected`, `valid`) may stand after an object of the read, also
-     where it is an object word of the read, and it names the read (`is bluetooth on?`, `is the firewall enabled?`). A
-     request that opens with `is` or `are` alone asks whether its object is in a state, so it is a question only with
-     that state (`is the users`, `is my niri config` ask; `is my niri config valid` runs the check). Each word of an
-     opening, each word of an object phrase or of the module's name, and each value is said once, and a determiner never
-     stands right after another one (`show the users users`, `show the the users`, `the jobs of the printer hp hp` ask). Each state of a read names the field of its answer that shows it
-     (`on`: `adapter.powered` of `get_bluetooth`); data rule `states`, and a test that builds the answers from ursine's
-     own types and finds each field. An entry of a list the read's own answer holds may stand right before such a
-     state when the state is a field of that entry (`is nginx running?`; not `is /etc/apparmor.d/usr.bin.foo
-     enabled?`). Outside a question a state word asks as before (`bluetooth off` orders); a state the read does not
-     report asks (`is the printer enabled?`); the question that another read of the module also takes still names
-     neither (`are any devices connected?`).
-     Since the fifth critic round a question is `[COURTESY] [OPENING] BODY [END]` with exactly one opening (`what is`,
-     `what are` and `show me` are openings of their own; `who is bluetooth on?` and `show show the users` ask). In
-     the body `the`, `my`, `this` (`determiners`) and `all`, `any` (`look_quantifiers`) stand only before an
-     object, and `of`, `on`, `in`, `for` (`look_glue`) only before what they attach (`is bluetooth on for me?`, `is
-     bluetooth on all?` ask; `are there updates for any nix packages?` runs). After `what`, `which` or `who`, `is` or
-     `are` may stand once right after an object (`which ports are open in the firewall`), and an opening that starts
-     with `is`, `are` or `do` may close the question (`which users are there`, `what printers do i have`). The state
-     is the last word, right after its object, and is declared for that object, not for the read (`states`: object
-     phrase, word of the module's name or list of the answer, to state, to field): `is the bluetooth adapter
-     connected?` asks, since `connected` is said of devices. A question that asks which (`which services are
-     running?`) takes the state after `is` or `are`, and only a state of the entries of a list (a field written with
-     `[]`, `services[].state`): `which firewall is up?` and `which firewall is running?` ask. An entry of a list of the
-     answer stands only right before the state. Each word of an object, of the module's name or of the state is said
-     once (`are the services running running?` asks). The firewall's `on`, `off`, `enabled`, `disabled` are its
-     filtering, the field its switch sets; `running` is the daemon; `up`, `down`, `active` say neither for sure and
-     ask. The data rule `states` refuses a key that is no object of the read, an empty field, and a state of an entry
-     that is no field of that entry; a test builds each answer from ursine's own types, its wrappers read from the
-     daemon's source (`ursine-core/src/modules`), and walks every field.
+   - **A read** (`order::look`, rewritten 2026-11-26 after the sixth critic round to say what the code does) is certain
+     only when the whole request is a question `[COURTESY] [OPENING] BODY [END]`, cut at white space, with one ASCII
+     `.`, `!` or `?` allowed at the very end:
+     - COURTESY: one entry of `order_openings` (`please`, `could you`, …): `could you list the users`.
+     - OPENING: at most one entry of `look_openings`, the longest that stands there (`what`, `which`, `who`, `is`,
+       `are`, `what is`, `what are`, `what's`, `whats`, `show`, `show me`, `list`, `print`, `display`, `tell me`,
+       `give me`, `get me`, `is there`, `are there`, `do i have`, `show the list of`, …). There is no `do`, which
+       orders (`do the apk updates`), and no `where`, `when`, `how` or `does`. A second opening asks (`who is
+       bluetooth on?`, `show show the users`).
+     - BODY: the read's object phrases (its `object_words`, and its own name: its sentence up to the first slot and
+       before the lead of that slot, `the disks and partitions`, `the queued print jobs`, never `the queued print jobs
+       of the printer`, which names no printer), words of the module's name, and values it takes exactly as proposed,
+       alone or right after their argument's lead (`the jobs of the printer hp`). Between them only a determiner
+       (`the`, `my`, `this`; never right after another one) or a word of `look_quantifiers` (`all`, `any`) right
+       before an object, and a preposition of `look_glue` (`of`, `on`, `in`, `for`) that attaches one (`is bluetooth on
+       for me?` asks; `are there updates for any nix packages?` runs). After `what`, `which` or `who`, `is` or `are`
+       may stand once, right after an object (`which ports are open in the firewall`). An object phrase that holds a
+       verb of any change family (`open ports`, `snapshot stats`, `snapshot`, `init`: `change_verbs`) is placed only
+       when the request has an OPENING: `open the firewall`, `snapshot`, `snapshot stats` and `init services` order a
+       change and ask, `what are the open ports?` and `show the snapshot stats` read (data rule `look_objects`: the
+       question grammar refuses every such object word alone, after `the`, after `please` and after a word of the
+       module).
+     - END, only in a question (it opens with `is`, `are` or `do`, `state_question_openings`, or with a word of
+       `question_words` and ends with `?`): one word of `state_words` (`on`, `off`, `enabled`, `disabled`, `running`,
+       `active`, `up`, `down`, `installed`, `connected`, `valid`), the last word, right after its object and declared
+       for that object (`states`: object phrase, word of the module's name or list of the read's own answer, to state,
+       to field): `is bluetooth on?`, `is the firewall enabled?`; `is the bluetooth adapter connected?` asks, since
+       `connected` is said of devices. An entry of a list of the read's own answer may stand right before the state
+       (`is nginx running?`); an entry two lists of the answer hold takes the state only when every list that declares
+       the word declares the same field (`is eth0 connected?`: only the devices declare it). A question that asks
+       which takes the state after `is` or `are`, and only a state of the entries of a list (`which services are
+       running?`; `which firewall is running?` asks). After `what` or `which`, an opening that starts with `is`, `are`
+       or `do` may close the question instead (`which users are there`, `what printers do i have`). Outside a question
+       a state word asks (`bluetooth off` orders).
+     - The request opens the look with an OPENING or an object of the read that is not a word of the module's name
+       (`flatpak remotes`; `bluetooth`, `nix packages`, `users` alone are no question), and names the read by an
+       object phrase, a value or a state: a word of the module's name names none (`show nix`, `show the apk packages`
+       ask), unless it is an object word of the read (`users` of `list_users`). A request that opens with `is` or `are`
+       alone is a question only with its state (`is the users`, `is my niri config` ask; `is my niri config valid`
+       runs the check). Each word of an object, of the module's name and of the state, and each value, is said once
+       (`show the users users`, `is nginx running running?`, `the jobs of the printer hp hp` ask). A read takes no
+       secret: a hidden marker asks. A value that is blocked (below, as for an order: a name two entries of its list
+       hold) asks.
+     - One action (since the sixth critic round): the read is direct only when no other action takes the request.
+       Every text the call sends and every run of digits the request says is offered to every argument of every other
+       read of every module, of every other change of the module (the order grammar, which a look rarely is), and to
+       every other argument of the read itself, each where its shape accepts it, with any value of a choice and the
+       names of its system list the request says; more than 4096 calls to try count as taken. Another read that takes
+       it names neither (`show apk htop`: the search or the preview of the install; `show flatpak
+       org.mozilla.firefox`: the search or the details; `are any devices connected?`: the known devices or the nearby
+       ones; `status` and `show the status`: the system's, the firewall's or AppArmor's). Another call of the same read
+       that says each of its values and gives one a value the call does not send names neither (`show nix firefox`:
+       the search text or the registry entry).
+     The firewall's `on`, `off`, `enabled`, `disabled` are its filtering, the field its switch sets; `running` is the
+     daemon; `up`, `down`, `active` say neither for sure and ask. The data rule `states` refuses a key that is no
+     object of the read, an empty field, and a state of an entry that is no field of that entry; a test builds each
+     answer from ursine's own types, its wrappers read from the daemon's source (`ursine-core/src/modules`), and walks
+     every field.
    - A word of the system list an asked value is read from never settles that value: the question offers the entries
      it points at (`ground::near_listed`), also when only one entry matches and also for a name of several words said
      without its signs (`kern log` for `kern.log`).

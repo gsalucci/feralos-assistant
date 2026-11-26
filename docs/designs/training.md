@@ -674,6 +674,7 @@ action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{
 
 **Frames that give no example since the fifth critic round on the grammar (13).** On 2026-11-26 the families of `partition_delete`, `theme_apply`, `booster_regenerate`, `delete_user`, `forget_network`, `remove_printer`, `upgrade_apk_package` and five other actions lost words whose plain meaning is another action, the training wordings that used them were reworded, and the order objects and phrases of the choices changed the routing of some frames; the generator draws from one seeded stream, so the values it draws moved. 8 frames the router sends nowhere and 5 whose lines the overlap guards cut. None of them is a request of a case file:
 
+```text
 action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 action delete_user: "=deluser {name}"
 action set_password: "=chnage the password of {name}"
@@ -687,6 +688,7 @@ action apparmor_remove: "+pull the profile {path} out of the kernel"
 action apparmor_autodep: "the profile {path} is missing its dependencies, add them with autodep"
 action apparmor_decode: "name={hex} in the audit line, what does it say"
 action apparmor_decode: "{hex}: just the plain text, not the profile"
+```
 
 ### Round four measured, 2026-11-24
 

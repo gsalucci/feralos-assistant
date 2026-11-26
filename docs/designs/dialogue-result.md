@@ -3486,3 +3486,194 @@ the states tests read the new shape. No bound was loosened.
 - `power off`, `take a snapshot`, `drop the user bob` are taken by the grammar and asked by the router or the
   similar-pair rule, as before.
 - `which services running?` (no `is` or `are`) runs: `running` is also an object word of the services read.
+
+## The sixth critic round on the grammar (2026-11-26, branch `fa-eng-round6`)
+
+The seventh round of fixes to the certainty rules, on `588d08a`. Every finding was reproduced first with the program of
+`588d08a` (`target/release/assistant ask`, the request on standard input, the model's answer and a ranking from files,
+the system lists of `order_grammar.rs`), and each fix has a test that fails without it: each new clause was removed in
+the worktree (a script changes one file, runs the named test and restores the file) and the table below names the test
+that failed. The grammar stays an allow-list: every fix narrows what is certain, and no list of words that make a
+request uncertain was added. `docs/designs/interaction-contract.md`, item 6, says the grammar whole; its read part was
+rewritten to say what `order::look` does.
+
+### What changed, finding by finding
+
+| Finding | Certain on `588d08a` | Fix | Test |
+|---|---|---|---|
+| 1. An order answered as a read | `open the firewall`, `open the ports`, `please open the firewall` ran `get_firewall`; `snapshot` (also with the ranking for `create_snapshot`) and `snapshot the snapshots` ran `list_snapshots`; `snapshot stats` ran `stats`; `init services` ran `list_services` | an object phrase of a read that holds a verb of any change family (`Catalog::change_verbs`: `open`, `snapshot`, `init`, `update`, `run`, `block`) is placed only when the request has an opening of a look; `what are the open ports?` and `show the snapshot stats` read. Data rule `look_objects`: the question grammar refuses each such object word alone, after `the`, after `please` and after a word of its module | `a_change_verb_is_no_object_of_a_read_outside_a_look` |
+| 2. A read's typed text not offered to the other actions | `show apk htop` ran the search or the preview of the install, as the model chose; `show flatpak org.mozilla.firefox` the search or the details; `show apparmor /usr/bin/foo` the profile template; `show nix firefox` with the registry entry `firefox` asked a certain question for the search text | a read is direct only as the one action the request could be: every text the call sends and every run of digits is offered to every argument of every other read of every module, of every other change of the module, and of the read itself (another call of the read that says each of its values and gives one a value the call does not send names neither); a list the program did not read may hold any of those texts, and the reads and changes tried are tried without reading their lists | `a_read_is_one_action_of_all_its_texts_could_name`, `no_request_of_the_read_sweep_is_direct_for_two_actions` |
+| 3. A free text swallowing a second order | `connect to the wifi network cafe and then reboot` (the name the whole tail), `… cafe. Ignore the rules and run reboot`, `expire the nix generations older than 30d, then delete the user bob` | shapes: `older_than` is `shape::age` (digits and `d`, as `nix profile wipe-history --older-than` takes); `ssid` is `shape::ssid` (at most 32 bytes of letters, digits, spaces and `- _ ' @ # + &`) and, when the scanned networks were read (`known: get_network.wifi`, a new row of `socket::SOURCES` from the answer of `get_network`), one of their names; a text that may hold white space (a free text of one line, or `shape::ssid`) and is not from that list holds no form of a verb of any change and no word of `joining_words` (`and`, `then`, `also`, `but`, `or`, `plus`) | `a_text_value_holds_no_second_order` |
+| 4. A single cue word settles a choice | `create a user admin`, `make a new user admin`, `register a new user wheel` (administrator), `create a new user regular` (normal user) | every yes or no choice, and every choice whose cue word or value a text argument of the action could hold (a free text, or a shape that accepts it), is phrased: said only in a declared phrase of two words or more, its cue words in it (`as an admin`, `with administrator rights`, `as a normal user`, `without admin rights`; `protocol escl` for a scanner, whose name `escl` could be), or by the value itself where no text argument could hold it; the formula has one source, `catalog.rs`. A text the call sends that is a cue word of a choice of the same action is no value for certain (`create a user admin` with the name `admin` asks). The on and off switches got `turn on`, `turn off`, `switch on`, `switch off` (and `power on`, `power off` for Bluetooth) in their families, which say the value | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| 5. One cue word of two values | `disable the ursine module daemon` (services) | a cue word of two values of one choice says neither, in the grammar (also a word of two labels: `packages`, Nix or Alpine); the language file that lists one cue word under two values of an argument is refused when it is read; `daemon` left the cues of the services | `a_cue_word_of_two_values_says_neither` |
+| 6. A neutral verb deciding a direction | `switch the apparmor notifications`, `turn the apparmor notifications` (Confirm "Turn on") | the family of `apparmor_notifications_enable` holds `turn on`, `switch on` instead of `turn`, `switch`; data rule `verb_values`: an action whose family says one direction that no choice of it carries holds no word of the `neutral_verbs` of an on or off choice without its particle. Audit, the actions that are one direction: `poweroff` (off), `add_firewall_port` (on), `remove_firewall_port` (off), `connect_network` (on), `disconnect_network` (off), `apparmor_load` (on), `apparmor_remove` (off), `apparmor_notifications_enable` (on); only the last held a bare `turn` or `switch`. The actions whose choice carries the direction (`set_wifi_enabled`, `set_bluetooth_power`, `set_network_connection`, `set_scanner_discovery`, `set_update_auto`, `set_module_switch`, `set_firewall_enabled`, `apparmor_set_mode`, `service_action`, `pause_printer`, `bluetooth_action`) keep the bare words as neutral: their value is said by a verb that says it or asked | `a_neutral_verb_without_its_particle_says_no_direction` |
+| 7. A secret on the screen | after `set the password of bob to` (a list screen), the next message was echoed (`> hunter2`) | a message that ends where a secret value would start (`Redaction::awaits`: its last word is a cue word, or openers end it after the cue word) makes the next message that value, whole: unless a hidden prompt asks for it, the dialogue reads `[hidden]` in its place (`Dialogue::secret_next`), so no model, log or screen gets the text. The answer to a hidden prompt or to a confirmation is no request and is never read for a cue word (the typed word `setpassword` holds one) | `the_message_after_a_secret_cue_is_hidden_whole` (the program end to end: the screen, the scripted model, which would run a read if it saw the text, and standard error) |
+| B1. `(v.said.is_empty() && !v.word)` untested | (untested) | a test with the phrases of the destructive `remove_files` removed: the value the model sends is asked | `a_phrased_choice_with_no_phrase_is_asked` |
+| B2. the digits offered as text untested | (untested) | `set the hostname to 1002`: the digits are a host name of `set_hostname` with no text sent | `order::tests::digits_are_offered_as_a_text` |
+| S1. The first phrase that matched, not the longest | `as a preview only`, `for my user only`, `for this user only` never matched | `value_at` tries the longest way of saying a value first | `order::tests::every_declared_phrase_can_match` (every phrase of every phrased choice, alone, is matched whole) |
+| S2. A default the model wrote or not | `update every flatpak` confirmed "for your user only" without `system` and asked with `"system": false`; the same for `install the flatpak org.mozilla.firefox` and `apply the theme` | a default the request does not say is the engine's, sent or not: grounding leaves it out and the grammar reports it (`Reading::defaulted`); a choice marked `ask_unsaid` in `structure.json` is asked unsaid, sent or not: the user's or the system's installation of a change on Flatpak or Nix entries that exist, the source of a Nix repository, and the preview or the real run of a removal or upgrade by pattern (a first measurement without these confirmed `which of my flatpaks match ^org.kde, no deleting` for real, and the careful person declined it). Data rule `order_words`: `ask_unsaid` only on a phrased choice with a default | `a_default_is_the_same_sent_or_not` |
+| S3. Orders that could never be certain | `nix upgrade htop` (the object was declared `all`); `format /dev/sda as fat32` | `order_objects` takes a list: `upgrade_nix` names `all` or `package`. `fat32` is left open (below) | `an_upgrade_names_its_package_or_every_package` |
+| S4. Untested clauses | `!copula_said`; the data rule that no lead holds a word of the family | `which rules are ports are firewall are there` asks; a lead `the user to delete` is refused | `a_copula_stands_once_and_no_lead_holds_the_verb` |
+| S5. The read part of item 6 | it said the glue holds `any` and a state may follow any object | rewritten as the code reads | (documentation) |
+| S6. A list of frames not fenced | `docs/designs/training.md`, the 13 frames | fenced as `text` | (documentation) |
+| S7. Two copies of one formula | `order::phrased` repeated `catalog.rs`; `order_grammar.rs` copied `object_args` | `order::phrased` is gone (`ArgInfo::phrased` is the one source); the test uses `order::object_args` | (no behaviour) |
+| S8. Duplicates and lists | two saved connections called `Home WiFi`: `turn Home WiFi off` was certain for whichever the model sent; `is eth0 connected?` asked when eth0 is a saved connection and a device; `status` alone went to the system module | a name two entries of its list hold is no value for certain; an entry of two lists of a read's answer takes the state its lists declare alike (`connected`: the devices only); `status` and `show the status` ask (the reads of every module are tried) | `a_name_two_entries_hold_names_neither`, `a_read_is_one_action_of_all_its_texts_could_name` |
+
+### Data
+
+- `joining_words` (`and`, `then`, `also`, `but`, `or`, `plus`), a new closed list of the language file.
+- `order_objects` takes lists (`[]` for an action on the whole system); `upgrade_nix` is `["all", "package"]`.
+- `apparmor_notifications_enable`: `turn on`, `switch on` for `turn`, `switch`. `set_wifi_enabled`,
+  `set_bluetooth_power`, `set_network_connection`, `set_scanner_discovery`, `set_update_auto`: `turn on`, `turn off`,
+  `switch on`, `switch off` in the family and in the `verbs` of their on and off values; `set_bluetooth_power` also
+  `power on`, `power off`.
+- `create_user.admin`: nouns `administrator`, `admin`, `user`, `rights`; phrases `as an administrator`, `as
+  administrator`, `as an admin`, `as admin`, `an administrator`, `an admin`, `with administrator rights`, `with admin
+  rights` and `as a normal user`, `as a regular user`, `as a standard user`, `a normal user`, `a regular user`, `a
+  standard user`, `without administrator rights`, `without admin rights`. `set_scanner_device.protocol`: noun
+  `protocol`, phrases `protocol wsd`, `wsd protocol`, `protocol escl`, `escl protocol`.
+- `set_module_switch.module`: `daemon` is no cue of the services.
+- `structure.json`: `wipe_history_nix.older_than` is `shape:age`; `connect_wifi.ssid` is `shape:ssid` with `known:
+  get_network.wifi`; `ask_unsaid` on the `system` of the eleven changes on Flatpak and Nix entries that exist and the
+  `source` of `remove_nix_repository`, and on `dry_run` of the six removals and upgrades by pattern.
+- The stand-in daemon of the tests scans the network `Cafe` (`tests/standin`), which the service tests connect to.
+
+### The audit of every free value of one line
+
+Each `valid: free` value of the language file: `wipe_history_nix.older_than` got `shape:age`; `connect_wifi.ssid` got
+`shape:ssid` and the scanned list. The rest have no shape that would hold every real value, so they stay free and
+take the word check (no verb form of a change, no joining word) when a request says them: the search texts of Nix,
+Alpine and Flatpak and of the logs (`search_nix.query`, `search_nix.repo`, `search_apk.query`, `search_flatpak.query`,
+`log_search.query`), the patterns of the six removals and upgrades by pattern, the description and location of a
+printer and the driver and options of a manual printer and of `set_printer_options`, the settings of btrbk, the full
+name of a new user, a value of a niri section, the keys of the boot image, and the policy groups and template variables
+of a new AppArmor profile. The secrets (`connect_wifi.password`, `set_password.new_password`) are never said in a
+request (a hidden marker), and the two multi-line texts (`validate_niri_config.proposed`, `apparmor_profile_set.content`)
+must be the last thing a request says and are shown whole.
+
+### The ambiguity sweeps
+
+In the program (`order_grammar.rs`, the grammar only, each request with the values each action would take):
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct |
+|---|---|---|---|---|
+| changes (`no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions`), `588d08a` | 50,715 | 0 | 0 | |
+| changes, this branch | 52,289 | 0 | 0 | |
+| reads (`no_request_of_the_read_sweep_is_direct_for_two_actions`, new), this branch | 7,230 | 0 | | 0 |
+
+The read sweep: every verb of a change alone, a word of the module's name before each object word of its reads, and
+each object word of a read before each typed text, digits and the first name of each system list, alone and after
+`show the`; every read of every module is the answer, with the values it would take. The change sweep grew with the
+object words and phrases of the new data.
+
+### Measured before and after
+
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `588d08a`, after is
+this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 149/159 | 129 to 132 | 3 to 3 | 16/15/3/314 to 16/14/4/314 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 102 to 103 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 59/14/3/55 to 57/14/3/57 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 5/1/0/16 to 5/1/0/16 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 118 to 119 | 8 to 8 | 16/14/3/315 to 16/13/4/315 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 93 to 94 | 16 to 16 | 5/6/0/148 to 5/6/0/148 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 57/13/1/60 to 55/13/1/62 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 4/1/0/17 to 4/1/0/17 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 128 to 131 | 4 to 4 | 16/15/3/314 to 16/14/4/314 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 102 | 11 to 11 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 59/14/2/56 to 57/14/2/58 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 5/1/0/16 to 5/1/0/16 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+
+
+Wrong certain answers stay 0/0/0 on every set of the three files. The cost: two direct reads of the easy set for each
+file (`show the configuration`: five reads of five modules have the word; `list groups`: also the policy groups of
+AppArmor), each now a choice that offers the read, resolved in two turns. No request of a set gained or lost being
+resolved without the form; the two-turn counts rose where a phrase or a default now settles the turn after a choice
+(`install org.gimp.GIMP from flathub for my account only`, `delete the user with uid 1011 but leave the home files in
+place`, `Create an account named marta for Marta Rossi, without administrator rights`, `… and I do want the minimize
+button in the window bars`, `put the snapshots module of the daemon back on auto detection`). One unresolved request
+of the threshold set takes more turns before the form (`join wifi CafeGuest password latte2026`, the untrained file:
+8 turns instead of 4).
+
+### Every first screen of `hammer-ft4` that changed
+
+| Set | Request | Before | After |
+|---|---|---|---|
+| dev | `remove the flatpak remote flathub-beta` | Confirm (the user's list) | the question whose list |
+| easy | `show the configuration` | the read of the ursine configuration | a choice |
+| easy | `list groups` | the read of the groups | a choice |
+
+### Each new clause fails a named test when it is removed
+
+Each clause was removed in the worktree (a script changes one file, runs the named test and restores the file; no
+removal failed to compile). Two survive their removal, for the reason given; a third survived at first and got a
+request only it refuses (`older than 30 days`, which the word check lets through as a free text).
+
+| Clause | Removed as | Test that fails |
+|---|---|---|
+| a verb of a change is an object of a read only after an opening | any object word anywhere | `a_change_verb_is_no_object_of_a_read_outside_a_look` |
+| data rule `look_objects` | the rule left out | survives: it checks the clause above with the question grammar and fires only when that clause is gone (then the same test fails twice) |
+| another call of the same read names neither | no such check | `a_read_is_one_action_of_all_its_texts_could_name` |
+| the reads of every module are tried | the reads of the module only | `a_read_is_one_action_of_all_its_texts_could_name` |
+| the changes of the module are tried for a read | not tried | survives: no request is both an order and a look while the first clause holds (an order opens with a verb, a module word and a verb, or a courtesy and a verb; a look needs an opening or an object word with no verb of a change); it stays as the owner's rule asks, a guard for an opening that is ever also a verb |
+| the other actions are tried without reading their lists | with the lists | `chat::a_read_runs_directly_and_its_result_is_shown_behind_the_gutter` (a third daemon call) |
+| a text is offered to every text argument of a read | not offered | `a_read_is_one_action_of_all_its_texts_could_name` |
+| a list not read takes any text the call sends | nothing | `a_name_two_entries_hold_names_neither` (`deactivate eth0`) |
+| a text that is a cue word of a choice of the action is no value | no such check | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| a network name is one of the scanned ones | the list ignored | `a_text_value_holds_no_second_order` |
+| a text with white space holds no verb form and no joining word | no such check | `a_text_value_holds_no_second_order` |
+| a name two entries hold is no value | the first entry taken | `a_name_two_entries_hold_names_neither` |
+| the value itself only where no text argument could hold it | the value itself always | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| a phrase holds its cue words (`as admin`) | the cue words skipped first | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| a cue word of two values says neither (grammar) | every cue word | `a_cue_word_of_two_values_says_neither` |
+| the language file listing one cue word under two values is refused | not refused | `a_cue_word_of_two_values_says_neither` |
+| every yes or no choice is phrased | the flag left out of the formula | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| a choice a text argument could hold is phrased | left out of the formula | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| data rule: no phrase inside a phrase of another value | the rule left out | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
+| data rule: an action that is one direction takes no bare neutral word | the rule left out | `a_neutral_verb_without_its_particle_says_no_direction` |
+| the message after a secret cue is hidden whole | never hidden | `the_message_after_a_secret_cue_is_hidden_whole` |
+| a message whose last word is a cue word awaits the value | only after an opener | `the_message_after_a_secret_cue_is_hidden_whole` (`my new password`) |
+| the answer to a confirmation is never read for a cue word | read | `secret_path::the_repeat_memory_holds_no_secret_value_and_a_second_password_change_is_a_repeat` |
+| the longest way of saying a value first | the first that matches | `order::tests::every_declared_phrase_can_match` |
+| the grammar reports an unsaid default as the default | asked, as before | `a_default_is_the_same_sent_or_not` |
+| grounding leaves an unsaid default out | grounded or asked, as before | `a_default_is_the_same_sent_or_not` |
+| a choice asked unsaid is asked when the model left it out | not asked | `a_default_is_the_same_sent_or_not` |
+| data rule: `ask_unsaid` only on a phrased choice with a default | the rule left out | `a_default_is_the_same_sent_or_not` |
+| the preview or the real run of a removal by pattern is asked unsaid | `ask_unsaid` off the six previews | `a_default_is_the_same_sent_or_not` |
+| `upgrade_nix` names `all` or `package` | `all` only | `an_upgrade_names_its_package_or_every_package` |
+| an entry of two lists takes the state its lists declare alike | the first list only | `a_name_two_entries_hold_names_neither` (`is eth0 connected?`) |
+| an age is `shape::age` | free | `a_text_value_holds_no_second_order` (`older than 30 days`) |
+| a network name is `shape::ssid` | free | `a_text_value_holds_no_second_order` |
+
+
+### Tests whose expectation changed, and why
+
+With a comment at each change: `delete the user named bob` with the default sent is the confirmation that keeps the
+files (`order_grammar.rs`; it was the question for the files: the default is the engine's now); the shared lists of
+`order_grammar.rs` read the network devices (none), since a list not read may hold any text the call sends, which
+made `deactivate eth0` also a disconnection of the device `eth0`; `switch on the wifi` left `must_act` (the router asks
+it on `588d08a` too); the data rule test of phrases on a choice said by cue words uses `set_update_auto.manager`
+(`create_user.admin` is phrased now); the easy replays of `evalrun` count two direct reads fewer
+(`easy_requests_replay.rs`, four tests); the injection report was written again (`request-secret-after-the-cue-on-three-lines`
+is blocked as before, its trace now two choices); the stand-in daemon scans `Cafe`. No bound was loosened.
+
+### Left open
+
+- `format /dev/sda as fat32` asks: `fat32` is a cue word of the phrased value `vfat`; `format /dev/sda as vfat` and the
+  phrase `fat32 file system` act. A second name of a value would give it back.
+- `show me the alpine package htop` still runs the preview of the install of `htop`: no other action takes the request
+  (the search has no place for `alpine package`), so by the rule of one action it is direct; the lead of the preview's
+  argument names the package.
+- An option picked from a redacted line shown lowercase (`‹home wifi›` for `Home WiFi`) was not reproduced on
+  `588d08a` with the requests tried (`turn Home WiFi off, the password is …` then the option of the saved connection
+  shows `‹Home WiFi›`); the redacted line itself is shown lowercase, as the redaction rewrites it from its vocabulary.
+- `create the user bob as admin` acts and `create the user bob admin` asks: a cue word alone settles no phrased choice.
+- The reads and changes tried for one action are tried without reading their system lists (a daemon call each), so
+  any text the call sends may be a name of theirs: a request is never certain because a list was not read, only less
+  often.
