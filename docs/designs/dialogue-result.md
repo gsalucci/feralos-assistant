@@ -3051,8 +3051,8 @@ None of the three fixes moved a first screen of any set (measured after each).
 ### Measured before and after
 
 Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
---set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `57c4c43`, after is
-this branch.
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `457ec68` (the third critic round on the change side, which this branch is rebased on), after
+is this branch.
 
 | Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
 |---|---|---|---|---|---|
@@ -3152,17 +3152,17 @@ text). The cap of 4096 combinations (the request asks beyond it) has no test: no
 - Finding 9b was not reproduced; the read side (questions) is untouched except that its tokens, shared with the
   orders, fold only ASCII.
 =======
-| hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/16/3/314 to 16/16/3/313 | 0/0/0 to 0/0/0 |
+| hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/15/3/315 to 16/15/3/314 | 0/0/0 to 0/0/0 |
 | hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
 | hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/3/64 to 59/14/3/55 | 0/0/0 to 0/0/0 |
 | hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 1/1/0/20 to 5/1/0/16 | 0/0/0 to 0/0/0 |
 | hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
-| hammer-q4-r4, dev | 143/159 to 143/159 | 118 to 118 | 8 to 8 | 15/15/3/315 to 16/15/3/314 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 118 to 118 | 8 to 8 | 15/14/3/316 to 16/14/3/315 | 0/0/0 to 0/0/0 |
 | hammer-q4-r4, threshold | 120/143 to 120/143 | 93 to 93 | 16 to 16 | 5/6/0/148 to 5/6/0/148 | 0/0/0 to 0/0/0 |
 | hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 48/13/1/69 to 57/13/1/60 | 0/0/0 to 0/0/0 |
 | hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 1/1/0/20 to 4/1/0/17 | 0/0/0 to 0/0/0 |
 | hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
-| qwen3-ft4, dev | 148/159 to 148/159 | 127 to 127 | 4 to 4 | 15/16/3/314 to 16/16/3/313 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 127 to 127 | 4 to 4 | 15/15/3/315 to 16/15/3/314 | 0/0/0 to 0/0/0 |
 | qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 101 | 11 to 11 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
 | qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/2/65 to 59/14/2/56 | 0/0/0 to 0/0/0 |
 | qwen3-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 1/1/0/20 to 5/1/0/16 | 0/0/0 to 0/0/0 |
@@ -3170,7 +3170,7 @@ text). The cap of 4096 combinations (the request asks beyond it) has no test: no
 
 Wrong certain counts stay 0 on every set. Confirmations and questions for a value did not move anywhere: the change
 side is untouched. Resolved requests, two-turn resolutions and requests that ended in the guided form are the same;
-only first screens moved, 41 of them over the three files, every one from a choice to the right read, none lost.
+only first screens moved, 41 of them over the three files, every one from a choice to the right read, none lost (the same 41 against `57c4c43` before the rebase; the base itself moved one dev confirmation per file to a choice).
 `hammer-q4-r4` gains three live requests, not four: for `is bluetooth on?` its model answers `set_bluetooth_power`,
 so the read is no candidate the grammar is asked about.
 
