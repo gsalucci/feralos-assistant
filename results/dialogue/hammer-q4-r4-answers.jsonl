@@ -1177,3 +1177,7 @@
 {"module":"users","request":"create an [hidden] key for [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"name\": \"hidden\", \"fullname\": \"hidden\", \"admin\": false}"}
 {"module":"users","request":"change the login [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"new_password\"}"}
 {"module":"niri","request":"[hidden] my [hidden]","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"bluetooth","request":"my headphones [hidden] not connect and i want to [hidden]","answer":"{\"action\": \"bluetooth_action\", \"address\": \"my headphones\", \"op\": \"connect\"}"}
+{"module":"network","request":"join wifi cafeguest password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"cafeguest\", \"password\": \"[hidden]\"}"}
+{"module":"network","request":"connect me to the wireless network [hidden]","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"[hidden]\", \"password\": \"[hidden]\"}"}
+{"module":"users","request":"i [hidden] the names of the available groups [hidden] i [hidden] join which","answer":"{\"action\": \"list_groups\"}"}

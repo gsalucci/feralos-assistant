@@ -13,13 +13,13 @@
 | single candidate shown as certain where no action serves or a value is missing (read / change) | 0 / 0 |
 | wrong reads executed / wrong changes executed / wrong destructive executed | 0 / 0 / 0 |
 | wrong proposals refused by the person | 0 |
-| resolved without the guided form (any turns) | 19/21 (90.5%) |
-| resolved without the guided form in at most two turns | 19/21 (90.5%) |
-| ended in the guided form | 1/21 (4.8%) |
+| resolved without the guided form (any turns) | 18/21 (85.7%) |
+| resolved without the guided form in at most two turns | 18/21 (85.7%) |
+| ended in the guided form | 2/21 (9.5%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 1.68 |
-| right action in the first offer: 1 / 3 / 5 | 18/21 (85.7%) / 21/21 (100.0%) / 21/21 (100.0%) |
+| mean turns of resolved requests | 1.67 |
+| right action in the first offer: 1 / 3 / 5 | 18/21 (85.7%) / 20/21 (95.2%) / 20/21 (95.2%) |
 | no action serves: out of scope | 0/1 (0.0%) |
-| first state | Choose 16, Confirm 1, RunRead 5 |
+| first state | Choose 15, Confirm 1, RunRead 5, Secret 1 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

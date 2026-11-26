@@ -1176,3 +1176,7 @@
 {"module":"users","request":"create an [hidden] key for [hidden]","answer":"{\"action\": \"none\"}"}
 {"module":"users","request":"change the login [hidden]","answer":"{\"action\": \"none\"}"}
 {"module":"niri","request":"[hidden] my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"my headphones [hidden] not connect and i want to [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"untrust\"}"}
+{"module":"network","request":"join wifi cafeguest password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"connect me to the wireless network [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"users","request":"i [hidden] the names of the available groups [hidden] i [hidden] join which","answer":"{\"action\": \"list_groups\"}"}
