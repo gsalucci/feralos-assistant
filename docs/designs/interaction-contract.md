@@ -1164,16 +1164,22 @@ unfilled slot (see "Picking is not confirming").
        `JBL` and `speaker JBL`), also when the other name holds the chosen one. **Names another device controls
        (Rule N, since the eighth critic round).** Every system list declares where its names come from (`list_sources` of
        `structure.json`, data rule `list_sources`): `trusted` (the system's own lists: saved connections, users,
-       installed packages, services, zones, disks), `broadcast` (names another device controls: the scanned Wi-Fi
-       networks `get_network.wifi`, the nearby Bluetooth devices `get_bluetooth.devices`), or `detail` (a list
-       that only tells two entries apart on a choice: the signal of a network, the name a device gives itself). An
-       entry of a broadcast list that its trusted list holds by the same name (a scanned network that is a saved
-       connection, `get_network.connections`; a device already paired, `get_bluetooth.paired`) is trusted. A value
+       installed packages, services, zones, disks, the scanners of the airscan configuration), `broadcast` (names
+       another device controls: the scanned Wi-Fi networks `get_network.wifi`, the nearby Bluetooth devices
+       `get_bluetooth.devices`, and since the tenth round the printer queues `list_printers.printers`, which CUPS may
+       create from the name a printer on the network announces, and which ursine cannot tell apart), or `detail` (a
+       list that only tells two entries apart on a choice: the signal of a network, the name a device gives itself).
+       An entry of a broadcast list that its trusted list holds by the same name (a device already paired,
+       `get_bluetooth.paired`) is trusted. Since the tenth round the scanned Wi-Fi networks have no trusted list: a
+       saved connection's name is a profile name, not the name of the network it joins, and ursine reports no such
+       name (entry 52 of ursine's `ISSUES.md`), so a network named like a saved connection is no saved network and no
+       entry of a choice is labelled saved; the printer queues have no trusted list either. A value
        that is any other entry of a broadcast list is never made certain by the request's words, whatever word it
        is (`new`, `home`, `later`, `not`, `if possible`): the order is read, and the value is asked
        (`Reading::unstated`; after a pick from a list, `ground::ask_broadcast`), the question offering every entry a
-       word of the request is part of by its look, each shown with what tells it apart (`‹home› (not saved: a nearby
-       network gives this name; signal ‹91›)`, `‹MyHomeNet› (saved; signal ‹40›)`); a read takes no such value and
+       word of the request is part of by its look, each shown with what tells it apart (`‹home› (a nearby network gives this name; signal
+       ‹91›)`, `‹hp› (a printer queue; its name may come from a device on the network)`); when the redaction hid the
+       name, the question offers every entry of the list; a read takes no such value and
        no such entry of its own answer. Names of trusted lists keep the grammar. Across every list of the module
        (`order::module_lists`): a name said over words that overlap another listed name of any of them asks (the
        saved connection `Home WiFi` said while the model sends the scanned network `Home`), and two names of any of
@@ -1194,14 +1200,20 @@ unfilled slot (see "Picking is not confirming").
        apostrophe) asks; the record compares the redacted words with the tokens as typed, so a letter that folding
        changed (`sét`) asks there too. The order grammar takes the marker only after these openers: `with` and
        `using` open a value for the redaction (below and "Prompt injection", item 5) but not for the grammar, so
-       `set the password of bob with [hidden]` asks. **The hidden prompt (Rule S, since the eighth critic round,
+       `set the password of bob with [hidden]` asks. Since the tenth round a hidden marker that covers exactly one raw
+       token, after the cue words and determiners of an argument whose list is broadcast, is that argument's value,
+       once, and it is asked (`connect to the wifi network [hidden]`: the network is asked from its list, and the name
+       the person typed is never read); a marker over two raw tokens or more (`CafeGuest tomorrow`) asks, so a
+       condition the redaction hid is never dropped from a certain order. **The hidden prompt (Rule S, since the eighth critic round,
        `docs/designs/dialogue-result.md`).** A message that holds a secret word, where the closed secret grammar finds
        no value in the value position, gets an explicit hidden prompt as its reply (`Tag::Secret`): `Type the
        password for ‹bob›; it will not be shown. An empty line, or the cancel button, stops.` The value position is
        one word, the last of the message, after the secret object (`of` or `for`, `the`, `user` and one name, a
        name with signs being one name matched whole against the users list: `john.doe`, `www-data`) and one opener
        (`is`, `to`, `with`, `using`, `will be`, the other words of `SECRET_OPENERS`, `:` or `=` after it, or
-       alone), or after `with` or `using` and the secret word (`with the password X`). Any other word after the
+       alone), or after `with` or `using` and the secret word (`with the password X`). Since the tenth round a secret word
+       after `with` or `using` names a secret object as any secret word does, also on the line of a connecting verb,
+       so `connect to Cafe with the password` and `join Cafe with the key:` get the prompt. Any other word after the
        object (`now`, `quickly`, `again`, `asap`, `ok`, `here it comes`, `follows`) and more than one word after
        the opener (`to the following`) is no value. The prompt comes whatever was open: an open confirmation, choice
        or question is cancelled first and the reply says so; the string a confirmation asks to be typed and the
@@ -1215,7 +1227,11 @@ unfilled slot (see "Picking is not confirming").
        request leads to; a value no such question takes is dropped, and the reply says so. Nothing is hidden silently
        any more: the person always sees why the next line is hidden. A secret word inside a name of the system's own
        lists said in full (the user `keycloak`, the package `pinentry`) is no secret word, for the prompt and for the
-       redaction, unless the whole name is a secret word itself (`pass`, `passwd`).
+       redaction, unless the whole name is a secret word itself (`pass`, `passwd`). Since the tenth round a word of the
+       vocabulary that holds a secret word only by a short stem or a spelling is none either (`authentication`, a word
+       of the `status` sentence); a secret word exactly stays one (`pin`, `key`, `login`, and a word that holds a long
+       stem such as `passwords`: `rules::exact_secret_word`). `pin` is the verb of no action, so `pin ripgrep to
+       version 13` still gets the prompt, and so does `keyboard`, which is no word of the vocabulary.
      - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text and
        runs at once: `runs_now` of the language file lists those actions, and for `service_action` the values that do
        (start, stop, restart: `enable sshd now` asks, since enabling sets what happens at boot and with systemd `enable
@@ -1555,8 +1571,11 @@ Defences, each one a property of the code, each with a test:
    the 143 sentence templates (all their words, not only the first), every word of every cue list and synonym
    list in that file (the cue list of each secret argument holds the usual spellings of its name, such as
    password, passwd, pw, pwd, passphrase, passcode, pin, key), the stopword list of that file, the linking
-   words `is, are, to, for, my, that, =, :`, and the names code matched in this request against the system
-   lists (a user, a network, a device); amended 2026-11-24: only the lists that the arguments of the modules read which the router names for the request (its one module, the modules it would ask about, its two best when it declines; `Dialogue::lists_of_request`), so that a cue word in a request does not make ursine read every list of the system and ask for the login before a screen that needs no data of the daemon (a real request about the keyboard layout made 20 reads across 14 modules; it makes none now). A word that is a cue word only by the stem rule and is not in the
+   words `is, are, to, for, my, that, =, :`, the time and condition words of the language file (since the tenth
+   round, `time_and_condition_words`: `tomorrow`, `unless`, `instead`, `only`, `not`), and the names code matched
+   in this request against the system lists, said in full; since the tenth round only the names of the system's
+   own lists (`trusted` in item 6: a user, a saved connection, a package), never a name another device chose (a
+   scanned network, a nearby device, a printer queue), which is no word of the redacted line; amended 2026-11-24: only the lists that the arguments of the modules read which the router names for the request (its one module, the modules it would ask about, its two best when it declines; `Dialogue::lists_of_request`), so that a cue word in a request does not make ursine read every list of the system and ask for the login before a screen that needs no data of the daemon (a real request about the keyboard layout made 20 reads across 14 modules; it makes none now). A word that is a cue word only by the stem rule and is not in the
    vocabulary is not kept, since a secret can itself hold a stem (`passw0rd`, `pin4821`). Code reads each
    line as words (runs of letters and digits, compared lowercased) and the symbols `=` and `:`; every other
    character is dropped. Three rules decide each word or symbol, in this order:
@@ -1573,17 +1592,33 @@ Defences, each one a property of the code, each with a test:
      first starts the grammar over (`… to office and the new password`): its value is still to come. A request typed
      after a secret word on a later line (`set the password of bob` / `list the users`) is lost to the model and
      costs a question, which is accepted: over-hiding is the price of never under-hiding. When the grammar finds no
-     value (`Redaction::prompt`, contract item 6), the reply is the explicit hidden prompt for it (Rule S). Since the
-     eighth critic round the grammar also starts at a verb of a change whose sentence opens its secret argument with
-     `with` (`connect`, `join`: `secret::Vocabulary::secret_verbs`): words of the vocabulary, then the name of the
-     network or device (one token as typed, or a listed name), then the cue words of the other arguments; a word in
-     the password's place (`join CafeGuest hunter2`) and every word after `with` or `using` (`connect to CafeGuest
-     with admin`) is hidden. A line of such a verb that hides nothing is left as typed. A secret word is also read
+     value (`Redaction::prompt`, contract item 6), the reply is the explicit hidden prompt for it (Rule S). Since the eighth critic round the grammar also starts at a verb of a change whose sentence opens its secret
+     argument with `with` (`connect`, `join`: `secret::Vocabulary::secret_verbs`); since the tenth round in every
+     form the language makes of it but a state word (`connecting`, `joined`, `connects`; `connected` reads as a
+     state), and in a word that ends with one (`reconnect`, `disconnect`, `rejoin`). The line of such a verb is an
+     allow-list too: it keeps the grammar words (stopwords, linking words, determiners, prepositions, courtesy,
+     joining and particle words, the time and condition words) and the verb's own words (its forms, the cue words of
+     the other arguments and the object words of its changes: `network`, `wifi`, `ssid`, `device`); the first other
+     word is the name of the network or device, hidden unless it is a name of a trusted list said in full (a paired
+     device: `connect the bluetooth device JBL`), and the one word after the name stands in the password's place and
+     is hidden whatever it is (`join CafeGuest admin`, `join Home hunter2` with the saved connection `Home`); after
+     it the line keeps the same words as before the name, so a condition stays visible (`connect to the wifi network
+     [hidden] if home is down`). `with`, `using`, `=` or `:` anywhere on such a line opens the value, and a secret word
+     after `with` or `using` opens the grammar of a secret object (`connect to Cafe with the password` gets the
+     prompt). No name said later on the line keeps a word before it. A line of such a verb that hides nothing is left
+     as typed. The object words alone (`wifi`) start nothing: measured in `docs/designs/dialogue-result.md`, the tenth
+     round. A secret word is also read
      with its signs and digits as letters (`p@ssw0rd`, `pa$word`, `P@55w0rd`, `pa55`), and `psw`, `otp`,
      `totp` are secret words.
    - **No vocabulary on the line.** Before the first cue word, every word and symbol of a line that holds no
      vocabulary word other than stopwords and linking words is replaced.
-   - **Otherwise**, before the first cue word, a vocabulary word or symbol is kept and every other word is replaced.
+   - **Otherwise**, before the first cue word, a vocabulary word, a name of a trusted list said in full, or a
+     symbol is kept and every other word is replaced. Since the tenth round every word before the last opener that
+     comes before the first cue word (`is`, `are`, `was`, `were`, `be`, `as`, `equals`, `becomes`, `=`, `:`; not
+     `to`) is replaced, on its line and the lines before it, since it may be the value the opener gives the secret
+     word (`office is my wifi password` is `[hidden] is my wifi password`, `use office as the wifi password` is
+     `[hidden] as the wifi password`). A word of the vocabulary that holds a cue word only by a short stem or a
+     spelling (`authentication`) is no cue word; a cue word exactly stays one (item 6, Rule S).
 
    A run of replaced items on one line becomes one `[hidden]`, and the redacted line is the kept items and
    markers joined by single spaces. The examples assume a vocabulary holding `set, change, create, wifi,
@@ -1600,7 +1635,7 @@ Defences, each one a property of the code, each with a test:
    | change my password | change my password |
    | my password is hunter2 | my password is [hidden] |
    | hunter2 is my wifi password | [hidden] is my wifi password |
-   | hunter2 / that is my wifi password | [hidden] / that is my wifi password |
+   | hunter2 / that is my wifi password (since the tenth round every word before the opener is replaced) | [hidden] / [hidden] is my wifi password |
    | my wifi password is: / hunter2 | my wifi password is : / [hidden] |
    | my passphrase is: / correct horse / battery staple, once as assumed and once with `battery` added | my passphrase is : / [hidden] / [hidden], both times |
    | my passwords are hunter2 and swordfish (no vocabulary word but stopwords and linking words before the cue; the opener after it is kept) | [hidden] are [hidden] |
@@ -1626,12 +1661,18 @@ Defences, each one a property of the code, each with a test:
    log or saved state. A secret argument is never grounded from the request at all: it is always asked in the
    hidden prompt, so a secret in the request is never used and the best path stays at the two-turn figure.
    Stated limits: a secret typed with no cue word cannot be recognised, and that includes a cue word in
-   another language (passwort, contraseña), which no stem list is meant to cover. **The remaining limit, stated
-   plainly:** a password that is an ordinary word (a word of the vocabulary, a listed name, a stopword) reaches the
-   model, the log and the screen when it is typed with no secret word near it: before any secret word of the
-   message (`battery staple is my wifi password` keeps `battery`, with `battery` in the vocabulary), or in a message
-   that holds no secret word at all (`bob signs in with office`, or a secret word misspelled past the edits above:
-   `the pss for bob is office`). Only a secret word tells the redaction that a value follows; after one, nothing but the closed
+   another language (passwort, contraseña), which no stem list is meant to cover. **The remaining limits, stated plainly
+   (rewritten in the tenth round):** a password that is an ordinary word (a word of the vocabulary, a name of a
+   trusted list, a stopword) reaches the model, the log and the screen when it is typed with no secret word and no
+   connecting verb near it: before any secret word of the message and not before an opener that leads to it
+   (`office, my wifi password` keeps `office`), or in a message that holds no secret word at all (`bob signs in with
+   office`, `wifi CafeGuest hunter2` with no verb, or a secret word misspelled past the edits above: `the pss for bob
+   is office`). On the line of a connecting verb with no secret word and no `with` or `using`, a password that is one
+   of the words such a line keeps (a grammar word, a time or condition word, one of the verb's own words) and is
+   typed after a network name of two words or more (`join Cafe Guest tomorrow`, the password `tomorrow`) is kept,
+   because only the one word after the name stands in the password's place; a condition of one word right after the
+   name is hidden for the same reason (`connect to the wifi network CafeGuest tomorrow` shows `[hidden]` for
+   `CafeGuest tomorrow`, and the request asks, it is never certain). Only a secret word tells the redaction that a value follows; after one, nothing but the closed
    grammar above is kept. The vocabulary is public and finite, so this is accepted and named. The log keeps the
    redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. The rate limit of "Settings" (3 unconfirmed and 5 changes of any kind in 60 seconds, over it nothing runs and nothing is queued) counts unconfirmed changes too.

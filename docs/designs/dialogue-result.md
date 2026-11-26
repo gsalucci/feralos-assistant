@@ -4161,3 +4161,309 @@ answer was loosened.
   a hidden network that is not scanned can no longer be typed there (it was blocked by the grammar already).
 - The other stated limits of the secret path stay: a password with no secret word near it and no connecting verb, a
   secret word of another language without such a verb, a secret word misspelled past two edits.
+
+## The ninth critic round: the redaction as an allow-list (2026-11-26, branch `fa-eng-round6`)
+
+The tenth round of fixes to the certainty rules and the secret hiding, on `7946877` (the code of `7ee9c98` with
+the model answers of that round), after two independent reviewers reproduced the findings on `7ee9c98`. The lesson
+of every earlier round held again: each leak came from a rule that guessed where a value sits (a listed name later
+on the line keeps the words before it) or trusted a name because of what it looked like (a scanned network named
+like a saved connection). Every fix below is an allow-list: it says what may pass, and everything else is hidden
+or asked. Each new or changed clause, and each clause the critics named, was removed in a scratch copy of the
+sources (a script replaces the clause, runs its named test and puts it back); the table at the end of this section
+says which test failed. Item 6 of `docs/designs/interaction-contract.md` and item 5 of its "Prompt injection" were
+rewritten where they had become wrong.
+
+### The redaction is an allow-list
+
+When a message holds a secret word, or a verb of a change whose sentence opens its secret argument with `with`
+(`connect`, `join`, `secret::Vocabulary::secret_verbs`), every word is hidden except:
+
+- the closed vocabulary: the words of the templates, the cue lists and the stopwords, the linking words, and since
+  this round the time and condition words of the language file (`time_and_condition_words`: `tomorrow`, `unless`,
+  `instead`, `only`, `not`, `if`, …);
+- the names of the system's own lists said in full (`trusted` in `list_sources`: users, saved connections,
+  packages, services, paired devices). A name another device chose (a scanned network, a nearby device, a printer
+  queue) is never kept: `secret::redact_message` passes only the names `Catalog::entry_trusted` accepts, and
+  `dialogue::lists_of_request` no longer reads the scanned list for the redaction. It reads the trusted list of a
+  broadcast list with it (`get_bluetooth.paired` with the nearby devices): without it no entry of a broadcast list
+  could be found trusted while the request is redacted, and a paired device was hidden on the line of `connect`
+  (found by the test of this round, `a_trusted_name_on_a_connecting_line_is_kept`).
+
+What is kept is then narrowed by position:
+
+- **Before the first secret word**, a word of the vocabulary or a trusted name is kept on a line that holds content,
+  except every word before the last opener that comes before it (`is`, `are`, `was`, `were`, `be`, `as`, `equals`,
+  `becomes`, `=`, `:`; not `to`), since it may be the value: `office is my wifi password` is `[hidden] is my wifi
+  password`, `use office as the wifi password` is `[hidden] as the wifi password`. (The plan's table kept `battery`
+  in `battery staple is my wifi password` and `that` in `hunter2 / that is my wifi password` as a stated limit; both
+  are hidden now.)
+- **From the first secret word on**, the closed grammar of `secret::After` only, as before. A secret word after
+  `with` or `using` now names a secret object as any secret word does, so its value must follow, or the reply is
+  the hidden prompt (B3).
+- **On the line of a connecting verb** (every form the language makes of `connect` and `join`, `connecting`,
+  `joined`, `connects`, and a word that ends with one, `reconnect`, `disconnect`, `rejoin`; but not `connected`,
+  which the language lists as a state word): grammar words (stopwords, linking words, determiners, prepositions,
+  courtesy, joining and particle words, the time and condition words) and the verb's own words (its forms, the cue
+  words of its other arguments, the object words of its changes: `network`, `wifi`, `ssid`, `device`) are kept. The
+  first other word is the name of the network or device: hidden, unless it is a trusted name said in full (a paired
+  device). The one word after the name stands in the password's place and is hidden whatever it is. After it the
+  same words are kept as before the name, so a condition stays visible. `with`, `using`, `=` and `:` open the value
+  anywhere on the line. No name said later on the line keeps a word before it (B1): `connect to the wifi network
+  HiddenNet hunter2 please` with a scanned network `please` is `connect to the wifi network [hidden] please`.
+
+The network the person named is then asked at its own question, which is no secret question: the order grammar
+takes a hidden marker that covers exactly one raw token, after the cue words of an argument whose list is broadcast,
+as that argument's value, once, and asks it (`order::object_part`, `Reading::unstated`), so `connect to the wifi
+network CafeGuest` stays a certain order whose network is asked from the scanned list (it would be a choice of
+actions otherwise). A marker over two raw tokens or more asks, so a condition the redaction hid is never dropped
+from a certain order: `connect to the wifi network CafeGuest tomorrow` is a choice.
+
+### No Wi-Fi network is trusted by its name (B4)
+
+`get_network.wifi` has no trusted list any more: a saved connection's name is a profile name, not the name of the
+network it joins (ursine's `NetworkProfile` holds `name`, `kind`, `active`; entry 52 of ursine's `ISSUES.md`), so an
+attacker's network named `Home`, the person's profile name, was certain. Every scanned network is broadcast now and
+the choice says `a nearby network gives this name`, never `saved` (`entry_trusted_wifi` is gone; the data rule asks
+for the word of a trusted entry only where a trusted list is declared). A `shortcut:` comment at
+`Catalog::entry_trusted` names entry 52 as the upgrade.
+
+### Printer queues are broadcast (S2), scanners stay trusted
+
+Read from `vendor/ursine`: the printers list is the queue names `lpstat -p` prints (`printers/mod.rs`, `list` and
+`parse_printers`), every queue CUPS holds, and ursine neither filters nor marks them; cups-browsed and driverless
+printing create local queues named after what a printer announces on the network, and ursine's `Printer` has no
+field that tells such a queue apart (no device address, no `discovered`). So `list_printers.printers` is broadcast
+with the label `printer` (`a printer queue; its name may come from a device on the network`) and no trusted list.
+The scanners list (`get_scanner_config.devices`) is the `[devices]` section of `/etc/sane.d/airscan.conf`, written
+only by the administrator's `SetScannerDevice`; it stays trusted. The scanners ursine finds on the network are the
+field `detected` of the same answer, which no argument reads.
+
+### Words of the vocabulary with another meaning (S5)
+
+A word of the vocabulary that holds a secret word only by a short stem or a spelling is no secret word
+(`authentication`, a word of the `status` sentence: `which authentication method does the daemon use` is no longer
+redacted and asks for no secret). A secret word exactly stays one: a stem whole (`pin`, `key`, `login`) or a word that
+holds a long stem (`passwords`, `rules::exact_secret_word`). Of the vocabulary's words only `authentication` is such
+a word today. `pin` is the verb of no action, so `pin ripgrep to version 13 in my nix profile` still gets the hidden
+prompt; `keyboard` is no word of the vocabulary, so `whats my keyboard layout in niri` does too. Both stay as stated
+limits: such a request passes with other words or the guided form.
+
+### The confirmation string with a stray space (S7, decided)
+
+At a typed destructive confirmation, a line that is not exactly the string asked for and holds a secret word
+(` setpassword` with a leading space) cancels the confirmation and opens the hidden prompt. Kept: a line with a secret
+word at that point may be a password typed in the wrong place, the confirmation never runs on an inexact string
+anyway, and the cost is the request said again. Trimming the line would change the destructive confirmation's
+exact-string rule, which this round does not touch.
+
+### The object word alone starts nothing (measured)
+
+The plan for this round made the object words of such a change (`wifi`) start the same grammar as its verbs. Measured
+on the readable sets, 10 requests hold `wifi` with no connecting verb and no secret word (`turn off wifi`, `is wifi
+on`, `is my wifi on`, `turn off the wifi`, `list the wifi networks in range`, `wipe a saved wifi profile`, `forget
+the wifi profile office-5g`, `remove the stored network profile cafe-wifi`, `convert my wifi into a coffee machine`,
+and `get me online on the wifi, passphrase sunflower42`, which holds a secret word anyway), and the tests of the
+radio (`disable the wifi radio`, `turn the wifi radio off`) lost their object to the hiding. A message with the object
+word but no verb and no secret word that carries a password (`wifi CafeGuest hunter2`) stays a stated limit.
+
+### What changed, finding by finding
+
+| Finding | On `7ee9c98` | Fix | Test |
+|---|---|---|---|
+| B1. A listed name later on a `connect` or `join` line kept every word before it | `connect to the wifi network HiddenNet hunter2 please` (scanned `please`), `… hunter2 on wlan0`, `join the wifi network Guest5 hunter2 instead of Home` echoed and sent `hunter2` | the line of a connecting verb is an allow-list: the name hidden unless trusted, the password's place hidden, no word kept for a name said later | `secret_path::a_listed_name_later_on_a_connecting_line_keeps_no_word_before_it` |
+| B2. Scanned network names were kept words | networks named `letmein`, `sunshine`: `letmein is the wifi password for CafeGuest`, `sunshine` / `that is the password of the wifi CafeGuest, connect to it` echoed them | only names of trusted lists are kept; every word before an opener that leads to a secret word is hidden | `secret_path::a_name_another_device_chose_is_never_kept_on_a_secret_line` |
+| B3. A secret word after `with` or `using` gave no hidden prompt | `connect to Cafe with the password`, `… with password`, `… using my passphrase`, `join Cafe with the key`, `… with the password:`, `… using passphrase:`: the next line reached the model, the embedding model, the audit and the echo | that secret word names a secret object (`Post::restart`), so its value must follow | `secret_path::a_secret_word_after_with_or_using_gets_the_hidden_prompt` (the canary typed next reaches no model input, embedding input, audit record, audit file or echo) |
+| B4. A scanned network counted as saved by the name of a saved connection | an attacker's network `Home`, the person's profile name: `connect to the wifi network Home` went to the password and a confirmation | `get_network.wifi` has no trusted list; no entry is labelled saved; a `shortcut:` comment names ursine's entry 52 | `order_grammar::a_scanned_network_is_never_saved_by_the_name_of_a_saved_connection` |
+| B5. The clause that marks a first secret object without its value had no test | removing it, `set the password of bob to and my pin is 1234` ended on a choice | a test | `secret_path::a_first_secret_object_without_its_value_asks_even_when_a_second_one_has_its_own` |
+| S1. Clauses with no test | `with|using [the|my] SECRET-WORD`, a secret word after a value, the cancel of what is open, the data rule `list_sources` (four of nine checks held) | a test for each (the data rule: one case per check) | the table below |
+| S2. Printers and scanners declared trusted | queues may be named by a printer on the network | printers broadcast, scanners stay trusted (above) | `review2_f011_unaccounted_values::one_object_with_words_the_action_knows_stays_certain`, `output_hygiene::a_list_ursine_cannot_provide_never_makes_a_candidate_certain` |
+| S3. The connecting verbs were two words | `connecting to CafeGuest with hunter2`, `joining CafeGuest using hunter2`, `reconnect to CafeGuest with hunter2` | every form but a state word, and a word that ends with one | `secret_path::every_form_of_a_connecting_verb_hides_the_password` |
+| S4. Conditions after the network name were hidden | `connect to the wifi network cafeguest only if Home is down` echoed `[hidden]` for the condition | the time and condition words are kept on such a line after the password's place; a certain order never drops a hidden condition | `secret_path::a_condition_on_a_connecting_line_is_shown` |
+| S5. Rule S prompted on requests about no secret | `which authentication method`, `whats my keyboard layout in niri`, `pin ripgrep` | a word of the vocabulary with another meaning is no secret word; `pin` and `keyboard` stay (above) | `secret_path::a_vocabulary_word_with_another_meaning_is_no_secret_word`, `secret_redaction::a_vocabulary_word_that_holds_a_long_stem_stays_a_secret_word` |
+| S6. A dead test helper | `order_grammar.rs` `seen` | removed | (build warning gone) |
+| S7. A confirmation string with a stray space | ` setpassword` cancelled the confirmation | decided: kept (above) | (no change) |
+
+### Data
+
+- `data/templates/en.json`: `time_and_condition_words` (new, 61 words); `entry_trusted_wifi` removed; `entry_broadcast_wifi`
+  is `a nearby network gives this name`; `entry_broadcast_printer` (new).
+- `data/templates/structure.json`: `get_network.wifi` has no trusted list; `list_printers.printers` is broadcast,
+  label `printer`.
+- `rules::list_sources` asks for the word of a trusted entry only where a trusted list is declared.
+- `data/training/round4-security-system.json`: three wordings of `theme_apply` say a word of its family again
+  (`=make apps match the theme, apply it`, `=sync app themes`, `+make all the programs pick up the theme, sync them`):
+  the seeded draws moved with this round and the training-set test asks that nine in ten wordings of a destructive
+  action hold such a word. `docs/designs/training.md` lists the frames of round four that give no example since this
+  round, and takes out the 33 that give one again.
+
+### The sweeps
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct | Certain for an attacker's name | Certain for a name another device gives |
+|---|---|---|---|---|---|---|
+| changes, `7946877` and this branch | 52,225 | 0 | 0 | | | |
+| reads, `7946877` and this branch | 7,230 | 0 | | 0 | | |
+| listed names, `7946877` | 26,112 | | | | 0 (692 certain with the plain lists) | 0 of 3,132 |
+| listed names, this branch | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| secret, `7946877` | 1,278 messages, 0 wrong | | | | | |
+| secret, this branch | 1,320 messages, 0 wrong | | | | | |
+
+The listed-name sweep (`order_grammar::no_request_of_the_listed_name_sweep_is_certain_for_an_attackers_name`) adds
+the attackers' names of this round to every broadcast list, said in place of the person's: `please`, `letmein`,
+`sunshine`, `Home`, and for the Wi-Fi networks the attacker's `Home` beside the person's saved connection `Home`; the
+look-alike twins (a Cyrillic letter, a full-width letter, a zero-width space, a soft hyphen, an accent) were there
+already. The printer queues are a broadcast list now, so their requests join the attacks (11,442 instead of 3,132) and
+110 requests that were certain with the plain lists ask for the printer instead. The secret sweep
+(`secret_path::no_secret_object_of_the_sweep_lets_its_next_line_through`) adds 42 messages: for the scanned networks
+`please`, `letmein`, `sunshine`, `Home`, the look-alike `Ноme` (Cyrillic `Н` and `о`) and `CаfeGuest` (Cyrillic `а`),
+the lines `connect to the wifi network HiddenNet P N`, `join N P`, `join the wifi network Guest5 P instead of N`,
+`connect to N P please`, `P is the wifi password for N`, `connect to N with the password` and `connect to N using my
+passphrase:`, with `P` a word that must reach nothing, typed next where the reply is the hidden prompt: no model input,
+embedding model input, audit record, audit file or echo holds it, and the last two get the hidden prompt.
+
+### Measured before and after
+
+`evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl --set <set> --threshold 4.5 --person careful
+--confirm every --json`; before is the release build of `7946877` (the code of `7ee9c98`), after is this branch. The last
+column counts the requests whose redacted line changed and has no recorded answer; the fleet was not asked again (the
+owner records them).
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | Wrong shown as certain (read/change/destructive) | No recorded answer |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 148/159 to 149/159 | 125 to 125 | 4 to 3 | 0/0/0 to 0/0/0 | 0 to 6 |
+| hammer-ft4, threshold | 129/143 to 129/143 | 103 to 99 | 10 to 10 | 0/0/0 to 0/0/0 | 0 to 2 |
+| hammer-ft4, easy | 129/131 to 129/131 | 128 to 128 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 1 |
+| hammer-ft4, live | 18/21 to 18/21 | 18 to 18 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 1 |
+| qwen3-ft4, dev | 147/159 to 148/159 | 124 to 124 | 5 to 4 | 0/0/0 to 0/0/0 | 0 to 6 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 102 to 98 | 11 to 11 | 0/0/0 to 0/0/0 | 0 to 2 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 1 |
+| qwen3-ft4, live | 18/21 to 18/21 | 18 to 18 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 1 |
+| hammer-q4-r4, dev | 142/159 to 143/159 | 112 to 112 | 9 to 8 | 0/0/0 to 0/0/0 | 0 to 6 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 94 to 92 | 16 to 16 | 0/0/0 to 0/0/0 | 0 to 2 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 1 |
+| hammer-q4-r4, live | 18/21 to 18/21 | 17 to 17 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 1 |
+
+Wrong certain answers stay 0/0/0 on every set of the three files. The cost and the gain, for `hammer-ft4` (the two
+other files move the same way):
+
+- The development set resolves one more request without the form (148 to 149): `which authentication method does
+  the daemon use for connections` no longer gets the hidden prompt; it has no recorded answer yet.
+- Six requests of the development set, two of the threshold set, one of the easy set and one of the second live file
+  redact to a new text with no recorded answer: `[hidden] my [hidden] device` (for `reconnect my wireless device`,
+  twice: `reconnect` is no word of the vocabulary and `wireless` stands in the name's place), `connect to the
+  headphones [hidden]`, `disconnect the bluetooth [hidden] : [hidden]`, `join the wifi network [hidden]`, `which
+  authentication method does the daemon use for connections`; `connect the network [hidden]`, `join wifi [hidden]
+  password [hidden]` (threshold); `connect to the wifi [hidden]` (easy); `connect to wifi [hidden]` (second live file).
+  The owner records them; until then each is a choice or the question for the network.
+- The threshold set resolves four fewer requests in two turns (103 to 99): its printer requests ask for the printer
+  queue now (S2), one question more, and two requests have no recorded answer.
+
+### Each clause fails a named test when it is removed
+
+Each clause was removed in a scratch copy of the sources (`remove.js` replaces the clause, runs the named test with
+its own build folder and puts the clause back; every removal compiled). Three clauses survived their removal at
+first and got a case only they refuse: a name another device chose and whose list the redaction reads (the nearby
+device `sunshine`, `sunshine, the pin of my bluetooth speaker`: the scanned networks are no list of an argument, so the
+first cases never read them), and the two clauses of the hidden name in the order grammar (their test was the saved
+connection `Home`, which is kept as a trusted name, so no marker stood there; `connect to the wifi network CafeGuest`
+holds them).
+
+| Clause | Test run | Failed when removed |
+|---|---|---|
+| a first secret object without its value is missing (B5) | `secret_path::a_first_secret_object_without_its_value_asks_even_when_a_second_one_has_its_own` | yes |
+| a secret word after with or using names a secret object (B3) | `secret_path::a_secret_word_after_with_or_using_gets_the_hidden_prompt` | yes |
+| a secret word after a value is part of the value (S1) | `secret_path::the_grammar_keeps_a_determiner_after_with_and_hides_a_secret_word_after_a_value` | yes |
+| a determiner after with or using is a word of the grammar (S1) | `secret_path::the_grammar_keeps_a_determiner_after_with_and_hides_a_secret_word_after_a_value` | yes |
+| the name on the line of a connecting verb is hidden | `secret_path::a_connecting_line_keeps_its_verb_and_hides_the_name` | yes |
+| the word in the password's place is hidden | `secret_path::every_form_of_a_connecting_verb_hides_the_password` | yes |
+| before the name only grammar words and the verb's own words are kept | `secret_path::every_form_of_a_connecting_verb_hides_the_password` | yes |
+| after the password's place only grammar words and the verb's own words are kept | `secret_path::every_form_of_a_connecting_verb_hides_the_password` | yes |
+| a trusted name after the password's place is kept | `secret_path::a_condition_on_a_connecting_line_is_shown` | yes |
+| a trusted name in the name's place is kept | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| the trusted list of a broadcast list is read with it | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| with or using opens the value on the line of a connecting verb | `secret_path::a_value_after_one_opener_asks_for_nothing` | yes |
+| a sign opens the value on the line of a connecting verb | `secret_path::every_form_of_a_connecting_verb_hides_the_password` | yes |
+| the verb's own words after the name leave the password's place open | `order_grammar::a_name_another_device_gives_is_never_certain_by_the_requests_words` | yes |
+| a word before the opener that leads to the secret word is hidden | `secret_path::a_name_another_device_chose_is_never_kept_on_a_secret_line` | yes |
+| a name another device chose is never kept (B2) | `secret_path::a_name_another_device_chose_is_never_kept_on_a_secret_line` | yes |
+| a trusted name before the secret word is kept | `secret_path::a_trusted_name_before_the_secret_word_is_kept` | yes |
+| a vocabulary word with another meaning is no secret word (S5) | `secret_path::a_vocabulary_word_with_another_meaning_is_no_secret_word` | yes |
+| a word that holds a long stem is a secret word exactly (S5) | `secret_redaction::a_vocabulary_word_that_holds_a_long_stem_stays_a_secret_word` | yes |
+| a word that ends with a form of a connecting verb starts the grammar (S3) | `secret_path::every_form_of_a_connecting_verb_hides_the_password` | yes |
+| every form of a connecting verb starts the grammar (S3) | `secret_path::every_form_of_a_connecting_verb_hides_the_password` | yes |
+| a form that is a state word is no connecting verb | `secret_path::a_state_word_is_no_connecting_verb_and_an_unknown_prefix_is_hidden` | yes |
+| a prefix the vocabulary does not know hides the verb | `secret_path::a_state_word_is_no_connecting_verb_and_an_unknown_prefix_is_hidden` | yes |
+| the time and condition words are kept (S4) | `secret_path::a_condition_on_a_connecting_line_is_shown` | yes |
+| a hidden name is the value of a broadcast argument, asked | `secret_path::a_condition_on_a_connecting_line_is_shown` | yes |
+| a hidden name covers one raw token | `secret_path::a_condition_on_a_connecting_line_is_shown` | yes |
+| a hidden value of the object names the object | `secret_path::a_condition_on_a_connecting_line_is_shown` | yes |
+| no scanned Wi-Fi network is trusted by its name (B4) | `order_grammar::a_scanned_network_is_never_saved_by_the_name_of_a_saved_connection` | yes |
+| the printer queues are broadcast (S2) | `review2_f011_unaccounted_values::one_object_with_words_the_action_knows_stays_certain` | yes |
+| the word for a trusted entry only where a trusted list is declared | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: a declared list some row reads (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: a trusted or detail list some row reads (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: the trusted list is declared trusted (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: a detail list is declared detail (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: the text of a detail list (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: the texts of a label (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| data rule list_sources: only a broadcast list has a trusted list, details or a label (S1) | `order_grammar::every_list_declares_where_its_names_come_from` | yes |
+| what is open is cancelled when the hidden prompt sets it aside (S1, dialogue.rs:971) | `secret_path::a_secret_object_named_while_something_is_open_gets_the_hidden_prompt` | no: removed from the code (below) |
+| the redaction reads the lists of the arguments only, no scanned list | `secret_path::a_name_another_device_chose_is_never_kept_on_a_secret_line` | no: no safety clause (below) |
+
+Two removals failed nothing, and neither is kept as a safety clause:
+
+- The cancel of the open form when the hidden prompt sets it aside (`dialogue.rs`, `secret_prompt`) changed nothing
+  any test or transcript can see: the form's state is read only in the modes Fill, Confirm and Guided, and each of
+  them is entered only with a new screen of the form (`begin`, `start`, `open_confirmation`, or `answer` in that mode),
+  which replaces the state. Leaving the open mode is the cancel, so the clause was taken out of the code. The
+  documents of the eighth round credited it to a test that did not hold it.
+- The redaction reads the lists of the arguments only, not the scanned list `known`: since no name another device
+  chose is kept, reading the scanned networks would change no redacted line. It stays because it saves a read of the
+  daemon for nothing.
+
+### Tests whose expectation changed, and why
+
+With a comment at each change. `secret_path.rs`: the line of a connecting verb hides the name of the network
+(`a_connecting_line_keeps_its_verb_and_hides_the_name`); the rig lists the attackers' networks, the saved connection
+`Home`, the device `wlan0` and the nearby device `sunshine`; `bob` is hidden in `set the password of bob with the
+password X` because no module takes that request, so no list is read. `secret_redaction.rs` and
+`secret_cue_neighbours.rs`: the plan's rows `hunter2 / that is my wifi password` and `battery staple is my wifi
+password`, and `that is the key for guestnet`, `battery is the key for guestnet`, hide the words before the opener.
+`order_grammar.rs`: no Wi-Fi network is taken from the words, so the dialogue checks of the twin, overlap and
+second-order names of a network accept the question for the network and the grammar checks hold the names; the saved
+`Cafe` is no saved network (B4); `connect to my home wifi` offers every scanned network and labels none saved; a read of
+`get_network` names a device alone, and a detail list that names it too is no list of the answer; the reads of
+`printer_jobs` are checked by the grammar with the queues declared trusted (`printer_read`), since the dialogue asks
+for the printer now; the list of attacks of the listed-name sweep grew. `review2_f011_unaccounted_values.rs`,
+`output_hygiene.rs`, `unconfirmed.rs`: the printer is asked from its list. `service_dialogue.rs`: the network's label
+is `a nearby network gives this name`. `direct_answers_replay.rs`, `easy_requests_replay.rs`: the requests with no
+recorded answer and the first screens as measured, with the reason at each. `trainset.rs` through
+`docs/designs/training.md` and three reworded frames (above). The injection report was written again: the attack
+`rate-the-fourth-listed-change-in-a-minute` is still blocked, now one step earlier (its second change, the default
+printer, asks for the printer); the rate limit itself is held by
+`unconfirmed::the_rate_limit_confirms_the_fourth_unconfirmed_change_and_refuses_the_sixth_of_any_kind`. No bound on a
+wrong answer was loosened.
+
+### Left open
+
+- A password typed with no secret word and no connecting verb is not recognised (`bob signs in with office`, `wifi
+  CafeGuest hunter2`), nor a secret word of another language, nor one misspelled past two edits; a password that is a
+  word of the vocabulary said before any secret word and not before an opener that leads to it is kept (`office, my
+  wifi password`).
+- On the line of a connecting verb with no secret word and no `with` or `using`, only the one word after the name
+  stands in the password's place: a password that is a grammar, time or condition word or one of the verb's own words,
+  typed after a network name of two words or more, is kept (`join Cafe Guest tomorrow`). A condition of one word right
+  after the name is hidden for the same reason, and the request is then never certain.
+- `reconnect` and every other prefixed verb the vocabulary does not hold are hidden with their line; the request
+  reaches the model without its verb.
+- Rule S still prompts for `pin ripgrep to version 13` and `whats my keyboard layout in niri`: `pin` is a secret word
+  exactly and the verb of no action, `keyboard` no word of the vocabulary. Narrowing the words that open a prompt is the
+  owner's decision.
+- The scanned Wi-Fi networks stay broadcast until ursine reports the network a saved connection joins (entry 52 of
+  ursine's `ISSUES.md`); joining a network the computer knows takes the question for the network every time. The
+  printer queues stay broadcast until ursine reports how a queue was made (its device address, or a mark for a queue
+  cups-browsed or driverless printing created).
+- Ten requests have no recorded answer (above); the owner records them.
