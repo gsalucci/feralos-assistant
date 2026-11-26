@@ -248,10 +248,18 @@ fn name_words(cat: &Catalog, s: &str) -> Option<Vec<String>> {
 fn objects(cat: &Catalog, action: &ActionInfo) -> Vec<Vec<String>> {
     let mut out: Vec<Vec<String>> = action.object_words.iter().map(|w| words(w)).collect();
     if action.read_only {
-        out.extend(name_words(
-            cat,
-            action.sentence.split(['{', '.']).next().unwrap_or(""),
-        ));
+        // the name stops before the lead of the slot that follows it: `the queued print jobs`, not
+        // `the queued print jobs of the printer`, which names no printer
+        let head = action.sentence.split(['{', '.']).next().unwrap_or("").to_lowercase();
+        let slot = action.sentence.split_once('{').and_then(|(_, r)| r.split_once('}')).map(|(s, _)| s);
+        let lead = slot
+            .and_then(|s| action.args.iter().find(|a| a.name == s))
+            .and_then(|a| a.lead.as_deref())
+            .map(|l| l.trim().to_lowercase());
+        let head = lead
+            .and_then(|l| head.trim_end().strip_suffix(l.as_str()).filter(|h| h.ends_with(' ')).map(str::to_string))
+            .unwrap_or(head);
+        out.extend(name_words(cat, &head));
     }
     out.sort_by_key(|o| std::cmp::Reverse(o.len()));
     out.dedup();
@@ -677,7 +685,18 @@ fn order_of(
 /// the module, with the same values, names neither of them (`show the bluetooth devices`: the known
 /// ones or the nearby ones). A word of the module's name, which every read of the module takes,
 /// names no read (`show nix`, `show the apk packages`), unless it is an object word of the read
-/// (`users` of `list_users`), which still opens no look alone.
+/// (`users` of `list_users`), which still opens no look alone. The longest opening that stands at a
+/// place is taken (`are there`, `do i have`, `what's`).
+///
+/// In a question (it opens with a word of `state_question_openings`, `is` `are` `do`, or with
+/// a word of `question_words` and ends with `?`) one word of the read's `states` may stand after an
+/// object of the read, and it names the read: `is bluetooth on?`, `is the firewall enabled?`. An
+/// entry of a list the read's own answer holds may stand right before such a state when the state is
+/// a field of that entry (`is nginx running?`; not `is /etc/apparmor.d/usr.bin.foo enabled?`, whose
+/// `enabled` is AppArmor's). Anywhere else a state word asks as before (`bluetooth off`).
+/// A request that opens with `is` or `are` alone is a question only with such a state (`is the users`
+/// asks). Each word of an opening, of an object or of the module's name, and each value, is said once,
+/// and no determiner stands right after another one.
 pub fn look(
     cat: &Catalog,
     action: &ActionInfo,
@@ -687,12 +706,18 @@ pub fn look(
     lists: &dyn SystemLists,
 ) -> Result<Reading, String> {
     let toks = tokens(line, hidden, &['.', '!', '?'])?;
-    look_of(cat, action, &toks, sent, lists)?;
+    // a state word stands only in a question: one that opens with `is`, `are`, `do` or `does`, or
+    // with a question word and ends with `?` (`which services are running?`, never `give me
+    // bluetooth off?`, and never `bluetooth off`, which orders)
+    let first = toks.first().filter(|t| t.covers.is_none()).map_or("", |t| t.low.as_str());
+    let question = cat.state_question_openings.contains(first)
+        || (line.trim_end().ends_with('?') && cat.question_words.contains(first));
+    look_of(cat, action, &toks, question, sent, lists)?;
     let other = cat.actions().iter().find(|b| {
         b.read_only
             && b.module == action.module
             && b.name != action.name
-            && look_of(cat, b, &toks, sent, lists).is_ok()
+            && look_of(cat, b, &toks, question, sent, lists).is_ok()
     });
     match other {
         Some(b) => Err(format!("(also a question of {})", b.name)),
@@ -704,6 +729,7 @@ fn look_of(
     cat: &Catalog,
     action: &ActionInfo,
     toks: &[Tok],
+    question: bool,
     sent: &Args,
     lists: &dyn SystemLists,
 ) -> Result<(), String> {
@@ -712,10 +738,38 @@ fn look_of(
     let module: BTreeSet<String> = action.module.split('_').map(str::to_string).collect();
     let objects = objects(cat, action);
     let end = toks.len();
-    // what each token is: an object (an object word, a module word or a value) or anything else
+    let state_of = |t: &Tok| {
+        t.covers
+            .is_none()
+            .then(|| action.states.get(&t.low))
+            .flatten()
+            .filter(|_| question)
+    };
+    // the entries of the lists the read's own answer holds (`nginx` of `list_services`), each with
+    // the field of the answer it stands in; read only for a question that holds a state of the read
+    let own: Vec<(Vec<String>, &str)> = if toks.iter().any(|t| state_of(t).is_some()) {
+        crate::socket::SOURCES
+            .iter()
+            .filter(|s| s.1 == action.name)
+            .flat_map(|s| {
+                let names = lists.entries(s.0).unwrap_or_default().into_iter().map(|e| e.name);
+                names.map(move |n| (n.split_whitespace().map(str::to_string).collect(), s.3))
+            })
+            .filter(|(n, _): &(Vec<String>, &str)| !n.is_empty())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    // what each token is: an object (an object word, a module word or a value), a state, or
+    // anything else
     let mut object = vec![false; end];
+    let mut state = vec![false; end];
     let mut placed = vec![false; end];
     let (mut opened, mut named) = (false, false);
+    // each word of an opening, and each word of an object of the read or of its module, is said once
+    // (`show the users users`, `is is bluetooth on` ask); each value once too
+    let (mut opening_said, mut object_said) = (BTreeSet::new(), BTreeSet::new());
+    let mut value_said = vec![false; vals.len()];
     // the courtesy of an order may open a look too (`could you list the users`)
     let mut k = cat
         .order_openings
@@ -725,22 +779,40 @@ fn look_of(
         .max()
         .unwrap_or(0);
     placed[..k].iter_mut().for_each(|p| *p = true);
+    // a request that opens with `is` or `are` alone asks whether the read's object is in a state:
+    // it is a question only with that state (`is bluetooth on?`, never `is the users`)
+    let yes_no = toks.get(k).is_some_and(|t| cat.state_question_openings.contains(&t.low))
+        && cat.look_openings.iter().any(|o| o.len() == 1 && toks[k].low == o[0])
+        && !cat.look_openings.iter().any(|o| o.len() > 1 && (0..o.len()).all(|j| toks.get(k + j).is_some_and(|t| t.low == o[j])));
     'next: while k < end {
         let low = toks[k].low.as_str();
+        // the longest opening that stands here (`are there`, not `are`)
         if let Some(o) = cat
             .look_openings
             .iter()
-            .find(|o| (0..o.len()).all(|j| toks.get(k + j).is_some_and(|t| t.low == o[j])))
+            .filter(|o| (0..o.len()).all(|j| toks.get(k + j).is_some_and(|t| t.low == o[j])))
+            .max_by_key(|o| o.len())
+            .filter(|o| !o.iter().any(|w| opening_said.contains(w)))
         {
+            opening_said.extend(o.iter().cloned());
             placed[k..k + o.len()].iter_mut().for_each(|p| *p = true);
             opened = true;
             k += o.len();
             continue;
         }
+        // a state the answer of the read shows, once, after an object of the read, in a question
+        // (`is bluetooth on?`, `is the firewall enabled?`): it names the read, also when it is an object word of the read (`is nginx running?`)
+        if state_of(&toks[k]).is_some() && !state.contains(&true) && object[..k].contains(&true) {
+            (placed[k], state[k], named) = (true, true, true);
+            k += 1;
+            continue;
+        }
         if let Some(o) = objects
             .iter()
             .find(|o| (0..o.len()).all(|j| toks.get(k + j).is_some_and(|t| t.low == o[j])))
+            .filter(|o| !o.iter().any(|w| object_said.contains(w)))
         {
+            object_said.extend(o.iter().cloned());
             for j in k..k + o.len() {
                 (placed[j], object[j]) = (true, true);
             }
@@ -751,17 +823,18 @@ fn look_of(
             k += o.len();
             continue;
         }
-        if module.contains(low) {
+        if module.contains(low) && object_said.insert(low.to_string()) {
             // a word of the module names no read: every read of the module takes it. A preposition
             // of the glue attaches to it (`which ports are open in the firewall`)
             (placed[k], object[k]) = (true, true);
             k += 1;
             continue;
         }
-        for (i, v) in vals.iter().enumerate() {
+        for (i, v) in vals.iter().enumerate().filter(|(i, _)| !value_said[*i]) {
             let led = leads[i].as_deref().and_then(|c| lead_at(cat, toks, k, end, c));
             for start in [led, Some(k)].into_iter().flatten() {
                 if let Some(n) = value_at(cat, toks, start, end, v) {
+                    value_said[i] = true;
                     for j in k..start + n {
                         (placed[j], object[j]) = (true, true);
                     }
@@ -771,21 +844,43 @@ fn look_of(
                 }
             }
         }
+        // an entry of the read's own answer, right before a state the answer shows in the field the
+        // entry stands in (`is nginx running?`)
+        let entry = own.iter().find_map(|(name, field)| {
+            let run = toks.get(k..k + name.len())?;
+            let said = run.iter().zip(name).all(|(t, w)| t.covers.is_none() && t.text == *w);
+            let shown = toks.get(k + name.len()).and_then(state_of).is_some_and(|f| {
+                field.is_empty() || f == field || f.starts_with(&format!("{field}."))
+            });
+            (said && shown).then_some(name.len())
+        });
+        if let Some(n) = entry {
+            for j in k..k + n {
+                (placed[j], object[j]) = (true, true);
+            }
+            k += n;
+            continue;
+        }
         placed[k] = cat.look_glue.contains(low);
         k += 1;
     }
     for k in 0..end {
         let low = toks[k].low.as_str();
         // a preposition of the glue attaches an object after it (`on /dev/sda`, `of the services`):
-        // otherwise it is a particle (`bluetooth on`)
+        // otherwise it is a particle (`bluetooth on`) or, in a question, a state (`is bluetooth on?`)
         let attaches = || {
             (k + 1..end)
                 .find(|&j| !(cat.determiners.contains(&toks[j].low) || toks[j].low == "all"))
                 .is_some_and(|j| object[j])
         };
-        if !placed[k] || (!object[k] && cat.preposition_words.contains(low) && !attaches()) {
+        // a determiner right after another one says nothing (`show the the users`, `the my crontab`)
+        let twice = cat.determiners.contains(low) && k > 0 && cat.determiners.contains(&toks[k - 1].low);
+        if !placed[k] || twice || (!object[k] && !state[k] && cat.preposition_words.contains(low) && !attaches()) {
             return Err(toks[k].text.clone());
         }
+    }
+    if yes_no && !state.contains(&true) {
+        return Err(toks.first().map_or("(nothing)".into(), |t| t.text.clone()));
     }
     if !(opened && named) {
         return Err(toks.first().map_or("(nothing)".into(), |t| t.text.clone()));

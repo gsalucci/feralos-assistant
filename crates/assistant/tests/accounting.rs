@@ -466,8 +466,9 @@ fn a_read_runs_only_for_a_request_that_asks_for_one() {
         false,
     );
     check_state(&users, &["list the users", "show all users", "which users"], &["RunRead"], true);
-    // `there` has no place in a look (a closed list of words): a read under the accounting rule
-    check_state(&users, &["which users are there?"], &["RunRead"], false);
+    // `are there` opens a question since the owner's decision of 2026-11-26 (`there` stands only in it)
+    check_state(&users, &["which users are there?"], &["RunRead"], true);
+    check_state(&users, &["which users are there and delete bob"], &["RunRead"], false);
 }
 
 /// A helper verb before the verb of the order has no place in its grammar: the request asks, and so

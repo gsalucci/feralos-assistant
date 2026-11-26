@@ -230,6 +230,10 @@ pub struct ActionInfo {
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
     pub confirm_word: Option<String>,
+    /// The states the answer of a read shows, each a word of `state_words` with the field of the
+    /// answer that shows it (`on`: `adapter.powered`; `states` of the language file): a question may
+    /// end with one of them after an object of the read (`is bluetooth on?`, `order::look`).
+    pub states: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -264,6 +268,13 @@ pub struct Catalog {
     pub look_openings: Vec<Vec<String>>,
     /// The other words a look may hold besides its objects (`the`, `all`, `of`).
     pub look_glue: BTreeSet<String>,
+    /// The words of a state a read may report (`on`, `running`): the closed list the `states` of
+    /// each read are taken from.
+    pub state_words: BTreeSet<String>,
+    /// The first words that make a request a question about a state without a question mark (`is`,
+    /// `are`): a state word stands only in such a question, or in one that opens with a word of
+    /// `question_words` and ends with `?`.
+    pub state_question_openings: BTreeSet<String>,
     /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): the
     /// second word of every phrase of a verb family.
     pub particle_words: BTreeSet<String>,
@@ -374,6 +385,10 @@ struct LangFile {
     #[serde(default)]
     look_glue: Vec<String>,
     #[serde(default)]
+    state_words: Vec<String>,
+    #[serde(default)]
+    state_question_openings: Vec<String>,
+    #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     object_words: BTreeMap<String, Vec<String>>,
@@ -401,6 +416,8 @@ struct LangAction {
     confirm_word: Option<String>,
     #[serde(default)]
     args: BTreeMap<String, LangArg>,
+    #[serde(default)]
+    states: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -882,6 +899,9 @@ impl Catalog {
                     .map(|m| m.iter().map(|(k, v)| (k.clone(), v.iter().cloned().collect())).collect()),
                 confirm_target: s.and_then(|s| s.confirm_target.clone()),
                 confirm_word: l.and_then(|l| l.confirm_word.clone()),
+                states: l
+                    .map(|l| l.states.iter().map(|(w, f)| (w.to_lowercase(), f.clone())).collect())
+                    .unwrap_or_default(),
             };
             if let Some(c) = l.and_then(|l| l.consequence.as_ref()) {
                 match consequence(c, &info.args) {
@@ -926,6 +946,8 @@ impl Catalog {
             order_ends: lang.order_ends.iter().map(|w| w.to_lowercase()).collect(),
             look_openings: lang.look_openings.iter().map(|w| w.split_whitespace().map(str::to_lowercase).collect()).collect(),
             look_glue: lang.look_glue.iter().map(|w| w.to_lowercase()).collect(),
+            state_words: lang.state_words.iter().map(|w| w.to_lowercase()).collect(),
+            state_question_openings: lang.state_question_openings.iter().map(|w| w.to_lowercase()).collect(),
             filler_words: lang
                 .filler_words
                 .iter()

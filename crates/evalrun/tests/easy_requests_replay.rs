@@ -55,8 +55,11 @@ fn the_easy_requests_open_with_their_answer() {
     // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
     // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
-    assert_eq!(direct(&v), 67, "{v}");
-    assert_eq!(v["states"]["RunRead"], 50, "{v}");
+    // plain questions (owner's decision, 2026-11-26, "Plain questions" in dialogue-result.md): `do i
+    // have`, `are there`, and a state the read reports (`is the firewall on`, `is bluetooth enabled`,
+    // `is apparmor on`) run nine more reads, each the right one (the measured figures, exact)
+    assert_eq!(direct(&v), 76, "{v}");
+    assert_eq!(v["states"]["RunRead"], 59, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -85,7 +88,8 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
     // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
-    assert_eq!(direct(&v), 62, "{v}");
+    // plain questions (owner's decision, 2026-11-26): nine more reads run, each the right one
+    assert_eq!(direct(&v), 71, "{v}");
     assert_eq!(wrong, 0, "{v}");
     for k in [
         "wrong_change",
@@ -113,8 +117,11 @@ fn round_four_easy_requests_open_with_their_answer() {
     // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
     // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
-    assert_eq!(direct(&v), 67, "{v}");
-    assert_eq!(v["states"]["RunRead"], 50, "{v}");
+    // plain questions (owner's decision, 2026-11-26, "Plain questions" in dialogue-result.md): `do i
+    // have`, `are there`, and a state the read reports (`is the firewall on`, `is bluetooth enabled`,
+    // `is apparmor on`) run nine more reads, each the right one (the measured figures, exact)
+    assert_eq!(direct(&v), 76, "{v}");
+    assert_eq!(v["states"]["RunRead"], 59, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -142,7 +149,8 @@ fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
     // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
     // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
-    assert_eq!(direct(&v), 62, "{v}");
+    // plain questions (owner's decision, 2026-11-26): nine more reads run, each the right one
+    assert_eq!(direct(&v), 71, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

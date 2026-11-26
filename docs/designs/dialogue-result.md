@@ -2914,10 +2914,11 @@ regenerated: all 70 attacks end as expected; in the flood case (`disable the wif
 - Reads named only by the module's name in a module of several reads (`list nix packages`, `show bluetooth`, `list
   logs`) ask; a noun that names one read only can be added as its object word, as was done for `users` and eight
   more, but each needs its own check that no other read of the module answers it.
-- The question glue for plain questions (`is bluetooth on?`, `do i have any printers?`) is not added (see above).
+- The question glue for plain questions (`is bluetooth on?`, `do i have any printers?`) is not added (see above). Added later the same day by the owner's decision: "Plain questions" below.
 - `take a snapshot`, `upgrade all apk packages` and `set the groups of bob to wheel` ask for reasons outside the
   grammar (router, similar pair, grounding).
 
+<<<<<<< HEAD
 ## The third critic round on the grammar (2026-11-26, branch `fa-eng-grammar3`)
 
 The critics of the second round's work found requests that the grammar accepted for an action they do not
@@ -2994,6 +2995,58 @@ confirmation or a question for a value.
 
 (The request count differs because the object words and families changed.) The same sweep runs in the program as the
 test `no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions` (grammar only, no routing), which also finds none.
+=======
+## Plain questions (2026-11-26, branch `fa-eng-glue`)
+
+The owner's decision of 2026-11-26: everyday questions are answered directly when they are plain. The question
+grammar of a read (`order::look`) stays a closed allow-list; the order grammar of a change is not touched. Every word
+added is data of `data/templates/en.json`, and each clause fails a named test when it is removed (below).
+
+### What a question may say now
+
+| Added | Why | Example that runs |
+|---|---|---|
+| openings `are there`, `is there` | the existential question; `there` is a word of these openings only, never glue | `which users are there?`, `are there any nix updates?` |
+| opening `do i have` | the possessive question; `i` and `have` stand only in it, and `do` alone still opens nothing (`do the apk updates` orders) | `do i have any printers?`, `what printers do i have?` |
+| openings `what's`, `whats` | the contraction of `what is`, both of which were already openings; ASCII apostrophe only | `what's in my crontab?` |
+| glue `any` | a determiner of a question, like `all` | `do i have any printers?` |
+| `state_words`: `on`, `off`, `enabled`, `disabled`, `running`, `active`, `up`, `down`, `installed`, `connected`, `valid` | the owner's list, plus `valid`, the predicate of the one yes or no question a read answered before (`is my niri config valid`) | `is bluetooth on?` |
+| `states` of eight reads, each word with the field of the answer that shows it | a state word is allowed for a read only if its answer reports it | `get_bluetooth`: `on` is `adapter.powered`; `list_services`: `running` is `services.state` |
+| an entry of the read's own answer right before a state of that entry | `is nginx running?` names a service that the services answer holds, with its state | `is nginx running?` (the grammar takes it; the router declines it, see "Left open") |
+
+Not added: `have i got` (rare, and `got` would be a new word), `who's` (no request of any set and no read answers
+it better than `who`), `does` (it needs a verb the look has no place for, so it was dropped as an opening, below).
+
+The states (`states` of the read in the language file): `get_bluetooth` on, off, enabled, disabled (the adapter's
+power) and connected (its devices); `scan_bluetooth` connected; `get_firewall` on, off, running, active, up, down
+(the daemon runs) and enabled, disabled (it starts at boot); `list_services` running, active (`state`) and enabled,
+disabled (`enabled`); `get_network` connected, up, down (a device's `state`) and active (a saved connection);
+`apparmor_status` on, off, enabled, disabled, running, active (`enabled`); `list_apk` and `list_installed_nix`
+installed; `validate_niri_config` valid (`valid` left the object words of the check). The data rule `states` holds
+each word to `state_words` and to a read; `order_grammar::a_state_a_read_declares_is_a_field_of_its_answer` builds
+each answer from ursine's own types (`ursine_api::BluetoothView`, `FirewallStatus`, `Service`, ...) and finds the
+field, so a field renamed in ursine, or a state given to a read with no answer in the test, fails.
+
+A state word stands only in a question: the request opens with `is`, `are` or `do` (`state_question_openings`), or
+it opens with a word of `question_words` and ends with one ASCII `?`. That is narrower than "ends with `?`": `give me
+bluetooth off?` opens with no question word and asks. One state, after an object of the read (an object word, a word
+of the module's name, a value or an entry), and the state names the read; it also wins over an object word of the
+read (`running` is one of `list_services`). The rule that a question another read of the module also takes names
+neither stays (`are any devices connected?`: known or nearby devices), and the other read is judged with the same
+question flag.
+
+### The critic round on the plain questions
+
+A critic found three holes in the read side; each fix is a test that fails on the code before it.
+
+| Finding | Was certain | Fix | Test |
+|---|---|---|---|
+| an opening forms no question | `how are the users`, `when are the users`, `does the users`, `is the users` ran the user list | `how`, `when`, `where` and `does` open no look (no read answers how, when or where; `does` needs a verb); a request that opens with `is` or `are` alone is a question only with a state of the read | `a_question_has_the_shape_of_a_question_and_says_each_word_once` |
+| the name of a read held its argument's lead | `show the queued print jobs of the printer` ran the jobs of every printer, though it names a printer it does not say | the name of a read stops before the lead of the slot that follows it (`order::objects`): `the queued print jobs`; with the printer said it runs as before | `the_name_of_a_read_stops_before_the_lead_of_its_argument` |
+| words said again | `show the users users`, `show the the users`, `show show the users`, `the jobs of the printer hp hp` | each word of an opening, each word of an object phrase or of the module's name and each value is said once; no determiner right after another one (the change side is another branch's work) | `a_question_has_the_shape_of_a_question_and_says_each_word_once` |
+
+None of the three fixes moved a first screen of any set (measured after each).
+>>>>>>> ae1f74e (Grammar: plain questions are answered directly)
 
 ### Measured before and after
 
@@ -3003,6 +3056,7 @@ this branch.
 
 | Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
 |---|---|---|---|---|---|
+<<<<<<< HEAD
 | hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/16/3/314 to 15/15/3/315 | 0/0/0 to 0/0/0 |
 | hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
 | hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/3/64 to 50/14/3/64 | 0/0/0 to 0/0/0 |
@@ -3097,3 +3151,110 @@ text). The cap of 4096 combinations (the request asks beyond it) has no test: no
   sentence of more than two rows can push the list of a question past a narrow terminal.
 - Finding 9b was not reproduced; the read side (questions) is untouched except that its tokens, shared with the
   orders, fold only ASCII.
+=======
+| hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/16/3/314 to 16/16/3/313 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/3/64 to 59/14/3/55 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 1/1/0/20 to 5/1/0/16 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 118 to 118 | 8 to 8 | 15/15/3/315 to 16/15/3/314 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 93 to 93 | 16 to 16 | 5/6/0/148 to 5/6/0/148 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 48/13/1/69 to 57/13/1/60 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 1/1/0/20 to 4/1/0/17 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 127 to 127 | 4 to 4 | 15/16/3/314 to 16/16/3/313 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 101 | 11 to 11 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/2/65 to 59/14/2/56 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 1/1/0/20 to 5/1/0/16 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+
+Wrong certain counts stay 0 on every set. Confirmations and questions for a value did not move anywhere: the change
+side is untouched. Resolved requests, two-turn resolutions and requests that ended in the guided form are the same;
+only first screens moved, 41 of them over the three files, every one from a choice to the right read, none lost.
+`hammer-q4-r4` gains three live requests, not four: for `is bluetooth on?` its model answers `set_bluetooth_power`,
+so the read is no candidate the grammar is asked about.
+
+### Every first screen of `hammer-ft4` that changed
+
+Fourteen gained, none lost; each read is the request's gold action.
+
+| Set | Before | Now | Action | Request |
+|---|---|---|---|---|
+| dev | Choose | RunRead | list_flatpak_remotes | which flatpak remotes do I have |
+| easy | Choose | RunRead | list_nix_updates | are there updates for my nix packages |
+| easy | Choose | RunRead | generations_nix | what nix generations do i have |
+| easy | Choose | RunRead | list_printers | what printers do i have |
+| easy | Choose | RunRead | get_firewall | is the firewall on |
+| easy | Choose | RunRead | get_bluetooth | is bluetooth enabled |
+| easy | Choose | RunRead | list_snapshots | what snapshots do i have |
+| easy | Choose | RunRead | log_list | what log files are there |
+| easy | Choose | RunRead | crontab_get | what cron jobs do i have |
+| easy | Choose | RunRead | apparmor_status | is apparmor on |
+| live | Choose | RunRead | get_bluetooth | is bluetooth on? |
+| live | Choose | RunRead | list_printers | do i have any printers |
+| live | Choose | RunRead | crontab_get | what's in my crontab |
+| live | Choose | RunRead | apparmor_status | is apparmor running |
+
+### Each new clause fails a named test when it is removed
+
+Each clause was removed in a scratch copy of this branch (a script changes one file, runs the named test of
+`order_grammar.rs` and restores the file; a removal that does not compile would be reported apart, and none did),
+and each named test failed. One clause was dropped instead: `any` between a preposition and its object survived its
+removal, because `for` is no preposition of the language file, so no request needed it.
+
+| Clause | Removed as | Test that fails |
+|---|---|---|
+| the longest opening that stands at a place | the first one listed (`are`, then `there` is left) | `a_plain_question_about_a_state_is_answered` |
+| `any` is glue | `any` left out | `a_plain_question_about_a_state_is_answered` (`do i have any printers?`) |
+| `what's`, `whats` open | left out | `a_plain_question_about_a_state_is_answered` |
+| `is there`, `are there` open | left out | `a_plain_question_about_a_state_is_answered` |
+| `do i have` opens | left out | `a_plain_question_about_a_state_is_answered` |
+| a state only in a question | in any request | `a_state_outside_a_question_or_of_another_read_asks` (`show the bluetooth adapter off`) |
+| a question word makes a question only with `?` | without `?` too | `a_state_outside_a_question_or_of_another_read_asks` (`which known devices are connected`) |
+| `?` makes a question only after a question word | after any opening | `a_state_outside_a_question_or_of_another_read_asks` (`give me the bluetooth adapter off?`) |
+| only the states of the read | any word of `state_words` | `a_state_outside_a_question_or_of_another_read_asks` (`is the printer enabled?`) |
+| the state after an object | anywhere | `a_state_outside_a_question_or_of_another_read_asks` (`is on?`) |
+| one state | any number | `a_state_outside_a_question_or_of_another_read_asks` (`is bluetooth on off?`) |
+| the state names the read | it names nothing | `a_plain_question_about_a_state_is_answered` (`is bluetooth on?`) |
+| a state is no particle | the preposition check applies to it | `a_plain_question_about_a_state_is_answered` |
+| a state wins over an object word | the object word wins | `a_plain_question_about_a_state_is_answered` (`is nginx running?`) |
+| an entry of the read's own answer | no entry | `a_plain_question_about_a_state_is_answered` (`is nginx running?`) |
+| the entry right before a state | anywhere in a question with a state | `a_state_outside_a_question_or_of_another_read_asks` (`are nginx sshd running?`) |
+| the state is a field of the entry | any state | `a_state_outside_a_question_or_of_another_read_asks` (`is /etc/apparmor.d/usr.bin.foo enabled?`) |
+| the other read of the module is judged as a question too | as no question | `a_state_outside_a_question_or_of_another_read_asks` (`are any devices connected?`) |
+| data rule `states` | the rule left out | `the_data_rule_holds_the_states_of_the_reads` |
+| a state names a field of ursine's answer | `adapter.power` for `adapter.powered` | `a_state_a_read_declares_is_a_field_of_its_answer` |
+| `is` or `are` alone needs a state | no such check | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`is the users`) |
+| `how`, `when`, `where`, `does` open nothing | back as openings | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`how are the users`) |
+| each opening word once | any number | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`show show the users`) |
+| each object word once | any number | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`show the users users`) |
+| each module word once | any number | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`is the bluetooth bluetooth adapter on?`) |
+| each value once | any number | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`the jobs of the printer hp hp`) |
+| no determiner right after another one | allowed | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`show the the users`) |
+| `valid` is a state of the niri check | no states | `a_question_has_the_shape_of_a_question_and_says_each_word_once` (`is my niri config valid`) |
+| the name of a read stops before a lead | the lead kept | `the_name_of_a_read_stops_before_the_lead_of_its_argument` |
+
+Every must-ask request of the new tests is also refused by the question grammar of its read called alone
+(`must_ask_by_grammar`), so none of them passes only because the router or another rule asks first.
+
+### Tests whose expectation changed, and why
+
+With a comment at each change, all because of the owner's decision: `is bluetooth on` and `is bluetooth off?` run
+(`order_grammar.rs`, `one_rule.rs`; `give me bluetooth off?` and `show bluetooth off` ask in their place); `which
+users are there?` runs (`accounting.rs`, `one_rule.rs`), and `which users are there and delete bob` asks; `what's in
+my crontab` runs (`one_rule.rs`); `what users do i have` runs (`easy_requests.rs`); `is apparmor on` runs and `are my
+apparmor profiles enforcing` still asks (`easy_requests.rs`). The replay figures were set to the measured ones, with
+their wrong certain bounds unchanged (0): the easy requests 67 to 76 direct answers for both trained files and 62 to
+71 for both untrained ones, 50 to 59 reads (`easy_requests_replay.rs`); the live requests of `hammer-ft3` 1 to 5 reads
+and 20 to 16 choices (`direct_answers_replay.rs`).
+
+### Left open
+
+- `is nginx running?` is taken by the question grammar, but the router declines it (no word of a module), so it asks;
+  `are there any updates?` names no package manager and gets the which-module question. Both are the router's call.
+- `is wifi on?` asks: no object of `get_network` is `wifi` alone. Adding it would also make `wifi` and `show wifi`
+  certain reads, so it needs its own check.
+- `which services are running` without `?` keeps working only because `running` is an object word of the services
+  read; `which known devices are connected` without `?` asks, by the owner's rule.
+- `installed` is not declared for `list_flatpak`; a curly apostrophe (`what’s`) asks.
+>>>>>>> ae1f74e (Grammar: plain questions are answered directly)

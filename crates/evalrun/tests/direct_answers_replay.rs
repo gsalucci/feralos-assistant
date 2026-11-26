@@ -90,11 +90,12 @@ fn the_live_requests_get_no_wrong_direct_answer() {
     // and the like hold a word a look has no place for, and each is a choice that offers the right read first
     // and one since the second critic round (`show me my snapshots`): `printer queue` names its read
     // by the lead of an argument, which names it only right before its value (the measured figures,
-    // exact)
-    assert_eq!(state("RunRead"), 1, "{v}");
+    // exact). Since the plain questions (owner's decision, 2026-11-26) four of them run their read
+    // again: `is bluetooth on?`, `do i have any printers`, `what's in my crontab`, `is apparmor running`
+    assert_eq!(state("RunRead"), 5, "{v}");
     assert_eq!(state("Confirm"), 1, "{v}");
     assert_eq!(state("FillIn"), 0, "{v}");
-    assert_eq!(state("Choose"), 20, "{v}");
+    assert_eq!(state("Choose"), 16, "{v}");
     assert_eq!(state("OutOfScope"), 0, "{v}");
     assert_eq!(
         n(&v, "act"),

@@ -138,12 +138,12 @@ fn a_request_that_is_the_name_of_a_read_runs_under_the_threshold() {
         let r = first(request, says.clone(), &ranking);
         assert_eq!(r.tag, Tag::RunRead, "{request}: {}", r.text);
     }
-    // the name of the module alone is no question, and `i`, `have` have no place in a look: both ran
-    // the read before the grammar of a certain request (2026-11-26)
-    for request in ["users", "what users do i have"] {
-        let r = first(request, says.clone(), &ranking);
-        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
-    }
+    // the name of the module alone is no question: it ran the read before the grammar of a certain
+    // request (2026-11-26); `do i have` opens a question since the owner's decision of the same day
+    let r = first("users", says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::Choose, "users: {}", r.text);
+    let r = first("what users do i have", says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::RunRead, "what users do i have: {}", r.text);
     // not the name of a read and no module named in three words: declined as before
     let r = first("who can log in on this computer today", says, &ranking);
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
@@ -514,12 +514,12 @@ fn a_status_question_runs_the_status_read() {
         let r = first(request, says.clone(), &ranking);
         assert_eq!(r.tag, Tag::RunRead, "{request}: {}", r.text);
     }
-    // the rule still names the read, but since the grammar of a certain request a state word is no
-    // part of a look (`on` is a particle, `enforcing` a word it has no place for): these ask
-    for request in ["is apparmor on", "are my apparmor profiles enforcing"] {
+    // the rule names the read; the question grammar decides: `on` is a state the read reports since
+    // the owner's decision of 2026-11-26, `enforcing` is no word of `state_words`, so it asks
+    for (request, tag) in [("is apparmor on", Tag::RunRead), ("are my apparmor profiles enforcing", Tag::Choose)] {
         assert!(assistant::router::status_question(&builtin_tools(), request).is_some(), "{request}");
         let r = first(request, says.clone(), &ranking);
-        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
+        assert_eq!(r.tag, tag, "{request}: {}", r.text);
     }
     // an extra word that is neither the module, its sentence nor a state: not this rule
     assert!(assistant::router::status_question(

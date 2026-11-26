@@ -507,7 +507,9 @@ fn a_read_never_answers_a_request_that_sets_a_state() {
             "kill bluetooth",
             "get bluetooth off",
             "give me bluetooth off",
-            "is bluetooth on",
+            // `is bluetooth on` is a certain read since the owner's decision of 2026-11-26: a question
+            // may end with a state its read reports (`a_plain_question_about_a_state_is_answered`)
+            "give me bluetooth off?",
         ],
     );
     let services = case("services", json!({"action": "list_services"}), "status");
@@ -1304,4 +1306,257 @@ fn vague_words_of_the_cost_notes_ask() {
     let printer = case("printers", json!({"action": "set_default_printer", "name": "hp"}), "list_printers");
     must_ask(&printer, &["set the printer hp"]);
     must_act(&printer, &["set the default printer to hp", "make hp the default printer"]);
+}
+
+// ---- plain questions: the glue of a question and the states a read reports
+
+/// Every request is a certain read of the answer's action, run at once, the embedding reading agreeing.
+fn must_read(c: &Case, requests: &[&str]) {
+    let action = c.answer["action"].as_str().expect("an action");
+    let mut wrong = Vec::new();
+    for r in requests {
+        let t = &turns(c, true, r)[0];
+        if t.state != "RunRead" || !t.calls.iter().any(|x| x.contains(action)) {
+            wrong.push(format!("{r:?}: {} {:?}, wanted the read {action}", t.state, t.calls));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn read(module: &'static str, action: &str) -> Case {
+    case(module, json!({"action": action}), "status")
+}
+
+/// The owner's plain questions (2026-11-26): an opening of a question (`do i have`, `are there`,
+/// `what's`), `any`, and a state the read reports after its object.
+#[test]
+fn a_plain_question_about_a_state_is_answered() {
+    must_read(&read("bluetooth", "get_bluetooth"), &["is bluetooth on?", "is bluetooth on", "is the bluetooth adapter off?"]);
+    must_read(&read("firewall", "get_firewall"), &["is the firewall enabled?", "is the firewall running?"]);
+    must_read(&read("printers", "list_printers"), &["do i have any printers?", "what printers do i have?"]);
+    must_read(&read("users", "list_users"), &["which users are there?", "are there any users?"]);
+    must_read(&read("crontab", "crontab_get"), &["what's in my crontab?", "whats in my crontab?", "is there any crontab?"]);
+    // (`are there any updates?` names no package manager: the router asks which, before any grammar)
+    must_read(&read("packages_nix", "list_nix_updates"), &["are there any nix updates?", "are there updates for any nix packages?"]);
+    // `is nginx running?` names no module, so the router declines it before any grammar; the
+    // question grammar takes it (an entry of the read's own answer before a state of that entry)
+    assert_eq!(question("list_services", "is nginx running?"), Ok(()));
+    assert_eq!(question("list_services", "is nginx enabled?"), Ok(()));
+    must_read(&read("apparmor", "apparmor_status"), &["is apparmor running?"]);
+    // a question word and `?`: the state stands without `is` or `are` first
+    must_read(&read("bluetooth", "get_bluetooth"), &["which known bluetooth devices are connected?"]);
+    assert_eq!(question("get_bluetooth", "which known devices are connected?"), Ok(()));
+}
+
+/// A state outside a question, a state the read does not report, a word of no closed list, a
+/// second operation, or a state of another module asks.
+#[test]
+fn a_state_outside_a_question_or_of_another_read_asks() {
+    let bt = read("bluetooth", "get_bluetooth");
+    must_ask_by_grammar(
+        &bt,
+        &[
+            "is bluetooth off now",
+            "bluetooth off",
+            "bluetooth off?",
+            "is it on",
+            "is on?",
+            "is on bluetooth?",
+            "is bluetooth on off?",
+            "show the bluetooth adapter off",
+            "give me the bluetooth adapter off?",
+            // a question about the state of another module
+            "is the firewall on?",
+            "is wifi on?",
+            // a question about known and nearby devices names neither read
+            "are any devices connected?",
+            // without `?` a question word opens no question about a state
+            "which known devices are connected",
+            "which known bluetooth devices are connected",
+        ],
+    );
+    must_ask_by_grammar(&read("firewall", "get_firewall"), &["is bluetooth on?", "is the firewall enabled or should i turn it off"]);
+    let users = read("users", "list_users");
+    must_ask_by_grammar(&users, &["are there any users to delete", "which users are there and delete bob"]);
+    let printers = read("printers", "list_printers");
+    // the printer read reports no `enabled`
+    must_ask_by_grammar(&printers, &["do i have any printers to remove", "is the printer enabled?"]);
+    let services = read("services", "list_services");
+    must_ask_by_grammar(&services, &["is nginx running? restart it", "are nginx sshd running?", "is nginx installed?", "show nginx"]);
+    // a profile is an entry of the answer, but the answer's `enabled` is AppArmor's, not the profile's
+    must_ask_by_grammar(&read("apparmor", "apparmor_status"), &["is /etc/apparmor.d/usr.bin.foo enabled?"]);
+}
+
+/// The data rule `states`: a state is a word of `state_words`, on a read, naming a field.
+#[test]
+fn the_data_rule_holds_the_states_of_the_reads() {
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+    v["actions"]["get_firewall"]["states"]["open"] = json!("zones.ports");
+    v["actions"]["set_bluetooth_power"]["states"] = json!({"on": "adapter.powered"});
+    v["actions"]["list_services"]["states"]["running"] = json!("services.");
+    let cat = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &v.to_string(),
+    )
+    .unwrap();
+    let found = assistant::rules::check_all(&cat);
+    for want in [
+        "get_firewall: \"open\" is no word of state_words",
+        "set_bluetooth_power: states on a change",
+        "list_services: the state \"running\" names no field",
+    ] {
+        assert!(found.iter().any(|e| e.contains(want)), "{want}: {found:?}");
+    }
+    assert!(assistant::rules::check_all(&Catalog::builtin().unwrap()).is_empty());
+}
+
+/// Each field a state names is in the read's answer, as ursine's own types write it: a field
+/// renamed in ursine, or a state given to a read without an answer here, fails.
+#[test]
+fn a_state_a_read_declares_is_a_field_of_its_answer() {
+    use ursine_api::*;
+    let device = BluetoothDevice {
+        address: "AA:BB:CC:DD:EE:FF".into(),
+        name: "headset".into(),
+        connected: true,
+        paired: true,
+        trusted: true,
+        battery: None,
+    };
+    let bluetooth = json!(BluetoothView { adapter: BluetoothAdapter::default(), devices: vec![device] });
+    let service = Service { name: "nginx".into(), state: "started".into(), enabled: true, init: "openrc".into() };
+    let network = NetworkView {
+        wifi_enabled: true,
+        devices: vec![NetworkDevice {
+            device: "eth0".into(),
+            kind: "ethernet".into(),
+            state: "connected".into(),
+            connection: None,
+            ip4: Vec::new(),
+            gateway: None,
+            dns: Vec::new(),
+            ipv4_settings: None,
+        }],
+        wifi: Vec::new(),
+        profiles: vec![NetworkProfile { name: "eth0".into(), kind: "ethernet".into(), active: true }],
+    };
+    let apk = ApkPackage {
+        id: "htop-3.3".into(),
+        name: "htop".into(),
+        version: "3.3".into(),
+        description: None,
+        protected: false,
+        origin: None,
+        origin_label: None,
+    };
+    let nix = InstalledPackage {
+        name: "ripgrep".into(),
+        attr_path: None,
+        original_url: None,
+        url: None,
+        description: None,
+        version: None,
+        store_paths: Vec::new(),
+        active: true,
+    };
+    // the answers as the daemon sends them (`ursine-core/src/modules`)
+    let answers: std::collections::BTreeMap<&str, Value> = [
+        ("get_bluetooth", bluetooth.clone()),
+        ("scan_bluetooth", bluetooth),
+        ("get_firewall", json!(FirewallStatus::default())),
+        ("list_services", json!({"services": [service]})),
+        ("get_network", json!(network)),
+        ("apparmor_status", json!(ApparmorView::default())),
+        ("list_apk", json!({"packages": [apk]})),
+        ("list_installed_nix", json!([nix])),
+        ("validate_niri_config", json!({"valid": true, "stdout": "", "stderr": "", "errors": Vec::<NiriValidateError>::new()})),
+    ]
+    .into_iter()
+    .collect();
+    fn walk<'v>(v: &'v Value, path: &[&str]) -> Vec<&'v Value> {
+        match (v, path.split_first()) {
+            (Value::Array(a), _) => a.iter().flat_map(|x| walk(x, path)).collect(),
+            (_, None) => vec![v],
+            (_, Some((f, rest))) => v.get(*f).map_or(Vec::new(), |x| walk(x, rest)),
+        }
+    }
+    let cat = Catalog::builtin().unwrap();
+    let mut wrong = Vec::new();
+    for a in cat.actions().iter().filter(|a| !a.states.is_empty()) {
+        let Some(answer) = answers.get(a.name.as_str()) else {
+            wrong.push(format!("{}: states, and no answer of it here", a.name));
+            continue;
+        };
+        for (w, field) in &a.states {
+            let path: Vec<&str> = field.split('.').collect();
+            if walk(answer, &path).is_empty() {
+                wrong.push(format!("{}: the state {w:?} names {field:?}, which its answer does not have", a.name));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The question grammar of `action` alone, on [`lists`], with no value sent.
+fn question(action: &str, line: &str) -> Result<(), String> {
+    let cat = Catalog::builtin().unwrap();
+    let none = assistant::catalog::Args::default();
+    assistant::order::look(&cat, cat.action(action).unwrap(), line, None, &none, &entries()).map(|_| ())
+}
+
+/// [`must_ask`], and the question grammar of the read refuses each request itself, so that no other
+/// rule (the router, a read giving way to a change) stands in for it.
+fn must_ask_by_grammar(c: &Case, requests: &[&str]) {
+    must_ask(c, requests);
+    let action = c.answer["action"].as_str().expect("an action");
+    let taken: Vec<&&str> = requests.iter().filter(|r| question(action, r).is_ok()).collect();
+    assert!(taken.is_empty(), "the question grammar of {action} takes {taken:?}");
+}
+
+
+/// Critic round on the plain questions: an opening of a yes or no question asks whether the object
+/// is in a state, so `is the users` is no question; no read answers how, when or where, and `does`
+/// needs a verb the look has no place for. Each opening, object word, module word and value is
+/// said once, and a determiner never right after another one.
+#[test]
+fn a_question_has_the_shape_of_a_question_and_says_each_word_once() {
+    let users = read("users", "list_users");
+    must_ask_by_grammar(
+        &users,
+        &[
+            "how are the users",
+            "when are the users",
+            "where are the users",
+            "does the users",
+            "is the users",
+            "are the users?",
+            "show the users users",
+            "list users users",
+            "show the the users",
+            "show my the users",
+            "show show the users",
+            "which users are there are there",
+        ],
+    );
+    must_read(&users, &["show the users", "which users are there?"]);
+    must_ask_by_grammar(&read("firewall", "get_firewall"), &["is the firewall", "is the firewall firewall on?"]);
+    must_ask_by_grammar(&read("bluetooth", "get_bluetooth"), &["is the bluetooth bluetooth adapter on?"]);
+    let check = read("niri", "validate_niri_config");
+    must_read(&check, &["is my niri config valid"]);
+    must_ask_by_grammar(&check, &["is my niri config", "niri config valid"]);
+    let jobs = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
+    must_read(&jobs, &["show the jobs of the printer hp"]);
+    must_ask_by_grammar(&jobs, &["show the jobs of the printer hp hp"]);
+}
+
+/// The name of a read stops before the lead of its argument: `the queued print jobs of the
+/// printer` names no printer, so it asks; the jobs of every printer are asked for without the lead.
+#[test]
+fn the_name_of_a_read_stops_before_the_lead_of_its_argument() {
+    let all = read("printers", "printer_jobs");
+    must_ask_by_grammar(&all, &["show the queued print jobs of the printer", "show the queued print jobs of the"]);
+    must_read(&all, &["show the queued print jobs"]);
+    let one = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
+    must_read(&one, &["show the queued print jobs of the printer hp"]);
 }

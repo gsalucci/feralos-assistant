@@ -22,8 +22,10 @@
     "connect_network": {},
     "disconnect_network": {}
   },
-  "look_openings": ["what", "which", "who", "where", "when", "how", "is", "are", "does", "show", "list", "print", "display", "tell me", "give me", "get me"],
-  "look_glue": ["the", "my", "me", "all", "of", "on", "in", "for"],
+  "look_openings": ["what", "which", "who", "is", "are", "show", "list", "print", "display", "tell me", "give me", "get me", "what's", "whats", "is there", "are there", "do i have"],
+  "look_glue": ["the", "my", "me", "all", "any", "of", "on", "in", "for"],
+  "state_words": ["on", "off", "enabled", "disabled", "running", "active", "up", "down", "installed", "connected", "valid"],
+  "state_question_openings": ["is", "are", "do"],
   "preposition_words": ["with", "on", "in", "into", "onto", "to", "from", "of", "at", "by", "via", "using", "under", "as", "named", "called"],
   "unit_families": [["b", "byte", "bytes"], ["kb", "kilobyte", "kilobytes"], ["kib", "kibibyte", "kibibytes"], ["mb", "megabyte", "megabytes"], ["mib", "mebibyte", "mebibytes"], ["gb", "gigabyte", "gigabytes"], ["gib", "gibibyte", "gibibytes"], ["tb", "terabyte", "terabytes"], ["tib", "tebibyte", "tebibytes"], ["percent"]],
   "filler_words": ["also", "then", "too", "next", "could", "would", "can", "will", "shall", "should", "may", "might", "want", "wanna", "need", "like", "wish", "i", "we", "us", "you", "let", "lets", "go", "ahead", "help", "make", "sure", "just", "now", "right", "again", "really", "actually", "so", "if", "it", "its", "them", "they", "he", "she", "this", "that", "these", "those", "there", "here", "up", "down", "out", "off", "over", "back", "immediately", "quickly", "currently", "our", "his", "her", "their", "am", "was", "were", "been", "being", "has", "have", "had", "does", "did", "when", "once", "ready", "able", "see", "look", "know", "use", "exist", "come", "support", "tell", "any", "much", "many", "left", "since", "around", "outside", "yet", "give"],
@@ -125,7 +127,7 @@
     "upgrade_nix": ["packages", "nix packages"],
     "upgrade_apk": ["packages", "alpine packages"],
     "store_gc_nix": ["store", "nix store"],
-    "validate_niri_config": ["valid", "mistakes", "config", "niri config"],
+    "validate_niri_config": ["mistakes", "config", "niri config"],
     "get_firewall": ["firewall", "open", "status", "rules", "ports", "open ports"],
     "job_output": ["poll", "job", "background job", "progress", "output", "job output"],
     "apparmor_decode": ["convert"],
@@ -736,7 +738,8 @@
     },
     "list_installed_nix": {
       "sentence": "The packages installed in your Nix profile",
-      "args": {}
+      "args": {},
+      "states": {"installed": "name"}
     },
     "search_nix": {
       "sentence": "The Nix packages that match {query} in the registry entry {repo}",
@@ -1226,7 +1229,8 @@
     },
     "list_apk": {
       "sentence": "The installed Alpine packages",
-      "args": {}
+      "args": {},
+      "states": {"installed": "packages.name"}
     },
     "search_apk": {
       "sentence": "The Alpine packages that match {query}",
@@ -2430,7 +2434,8 @@
     },
     "get_firewall": {
       "sentence": "The firewall zones, the default zone and the opened services and ports",
-      "args": {}
+      "args": {},
+      "states": {"on": "running", "off": "running", "running": "running", "active": "running", "up": "running", "down": "running", "enabled": "enabled", "disabled": "enabled"}
     },
     "set_default_firewall_zone": {
       "sentence": "Make {zone} the default firewall zone",
@@ -2636,7 +2641,8 @@
     },
     "list_services": {
       "sentence": "The services, whether each one is running and whether it starts at boot",
-      "args": {}
+      "args": {},
+      "states": {"running": "services.state", "active": "services.state", "enabled": "services.enabled", "disabled": "services.enabled"}
     },
     "service_action": {
       "sentence": "{op} the service {name}",
@@ -2878,7 +2884,8 @@
     },
     "get_bluetooth": {
       "sentence": "The Bluetooth adapter and the known devices",
-      "args": {}
+      "args": {},
+      "states": {"on": "adapter.powered", "off": "adapter.powered", "enabled": "adapter.powered", "disabled": "adapter.powered", "connected": "devices.connected"}
     },
     "set_bluetooth_power": {
       "sentence": "Turn the Bluetooth adapter {on}",
@@ -2919,7 +2926,8 @@
     },
     "scan_bluetooth": {
       "sentence": "Scan for nearby Bluetooth devices for about 8 seconds, then list the devices",
-      "args": {}
+      "args": {},
+      "states": {"connected": "devices.connected"}
     },
     "bluetooth_action": {
       "sentence": "{op} the Bluetooth device {address}",
@@ -3004,7 +3012,8 @@
     },
     "get_network": {
       "sentence": "The network devices, the saved and active connections and the visible Wi-Fi networks",
-      "args": {}
+      "args": {},
+      "states": {"connected": "devices.state", "up": "devices.state", "down": "devices.state", "active": "profiles.active"}
     },
     "set_wifi_enabled": {
       "sentence": "Turn the Wi-Fi radio {enabled}",
@@ -3604,7 +3613,8 @@
           "unset": "the saved niri configuration",
           "ask": "The configuration text to check. End it with a line that holds only a dot. (Leave it unset to check the saved file.)"
         }
-      }
+      },
+      "states": {"valid": "valid"}
     },
     "set_niri_section": {
       "sentence": "Set the niri configuration section {section} to {value}",
@@ -3788,7 +3798,8 @@
     },
     "apparmor_status": {
       "sentence": "The AppArmor state, the profile files and the notification setting",
-      "args": {}
+      "args": {},
+      "states": {"on": "enabled", "off": "enabled", "enabled": "enabled", "disabled": "enabled", "running": "enabled", "active": "enabled"}
     },
     "apparmor_set_mode": {
       "sentence": "Set the AppArmor profile {path} to the mode {mode}",

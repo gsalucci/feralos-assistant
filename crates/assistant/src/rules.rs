@@ -29,6 +29,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("verb_families", verb_families),
     ("verb_values", verb_values),
     ("order_words", order_words),
+    ("states", states),
 ];
 
 pub fn check_all(cat: &Catalog) -> Vec<String> {
@@ -364,7 +365,29 @@ fn verb_values(cat: &Catalog) -> Vec<String> {
     out
 }
 
-/// Is `w` the base form of a verb: a verb of the irregular table is one (`bring`, `build`); one of
+/// The states of a read (`order::look`): only a read has them, each is a word of the closed
+/// `state_words` and names a field of the answer. That the field is in ursine's answer is held by
+/// `order_grammar::a_state_a_read_declares_is_a_field_of_its_answer`, which builds the answers
+/// from ursine's own types.
+fn states(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions().iter().filter(|a| !a.states.is_empty()) {
+        if !a.read_only {
+            out.push(format!("{}: states on a change", a.name));
+        }
+        for (w, field) in &a.states {
+            if !cat.state_words.contains(w) {
+                out.push(format!("{}: {w:?} is no word of state_words", a.name));
+            }
+            if field.split('.').any(str::is_empty) {
+                out.push(format!("{}: the state {w:?} names no field", a.name));
+            }
+        }
+    }
+    out
+}
+
+/// Is `w` the base form of a verb:a verb of the irregular table is one (`bring`, `build`); one of
 /// its listed forms is not (`built`, `drove`); a word that ends as a regular past or participle
 /// (`-ed`), a present participle (`-ing`) or a third person (`-s`, not `-ss`) is not, unless the
 /// language lists it as a base form that ends so (`suffixed_base_forms`: `shred`, `ping`, `mkfs`).

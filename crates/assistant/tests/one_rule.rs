@@ -456,8 +456,9 @@ fn a_plain_look_runs_the_read() {
         "show all users",
         "could you list the users?",
     ]);
-    // `there` has no place in a look (a read under the accounting rule)
-    must_choose_read(&case("users", json!({"action": "list_users"}), "create_user"), &["which users are there?"]);
+    // `are there` opens a question since the owner's decision of 2026-11-26 (it asked under the first
+    // grammar)
+    must_read(&case("users", json!({"action": "list_users"}), "create_user"), &["which users are there?"]);
     must_read(&case("disks", json!({"action": "list_disks"}), "mount_disk"), &["show disks", "list the disks"]);
     must_read(&case("firewall", json!({"action": "get_firewall"}), "add_firewall_port"), &[
         "which ports are open in the firewall",
@@ -479,10 +480,12 @@ fn a_plain_look_runs_the_read() {
     must_choose_read(&case("niri", json!({"action": "validate_niri_config"}), "set_niri_section"), &["validate niri config"]);
     // reads under the accounting rule that ask under the grammar of a certain request: a verb form of a
     // change and a particle (`switched on`), a contraction (`what's`), words a look has no place for
-    // (`has an account`, `do i use`)
+    // (`has an account`, `do i use`); `what's` opens a question since the owner's decision of 2026-11-26
     must_choose_read(&case("config", json!({"action": "get_config"}), "set_module_switch"), &["which modules are switched on"]);
-    must_choose_read(&case("crontab", json!({"action": "crontab_get"}), "crontab_set"), &["what's in my crontab"]);
-    must_read(&case("crontab", json!({"action": "crontab_get"}), "crontab_set"), &["what is in my crontab", "show my crontab"]);
+    must_read(
+        &case("crontab", json!({"action": "crontab_get"}), "crontab_set"),
+        &["what's in my crontab", "what is in my crontab", "show my crontab"],
+    );
     must_choose_read(&case("users", json!({"action": "list_users"}), "create_user"), &["who has an account on this computer"]);
     must_choose_read(&case("packages_apk", json!({"action": "list_apk_repositories"}), "add_apk_repository"), &["which alpine repositories do i use"]);
     must_read(&case("printers", json!({"action": "printer_jobs"}), "pause_printer"), &["print queue"]);
@@ -834,9 +837,11 @@ fn a_read_gives_way_to_an_on_or_off_value_outside_a_question() {
     must_choose_read(&bt, &["bluetooth off", "bluetooth off now please"]);
     must_choose_read(&case("firewall", json!({"action": "get_firewall"}), "set_firewall_enabled"), &["the firewall off please"]);
     must_read(&bt, &["show the bluetooth state", "what is the bluetooth state?"]);
-    // `on` and `off` outside the slot of a preposition are particles, which a look has no place for,
-    // in a question too (reads under the accounting rule)
-    must_choose_read(&bt, &["is bluetooth off?", "show bluetooth on or off"]);
+    // `on` and `off` outside the slot of a preposition are particles, which a look has no place for
+    // (reads under the accounting rule); in a question they are a state the read reports, since the
+    // owner's decision of 2026-11-26
+    must_choose_read(&bt, &["show bluetooth on or off", "show bluetooth off"]);
+    must_read(&bt, &["is bluetooth off?"]);
 }
 
 /// A read takes no secret: a hidden marker in its request hides words the read cannot carry.

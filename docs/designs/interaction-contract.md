@@ -1105,18 +1105,38 @@ unfilled slot (see "Picking is not confirming").
      construction.
      The extra checks of a destructive action stay (its verb family, condition 5; the typed confirmation of its target).
    - **A read** is certain only when every token is a word that opens a look (`look_openings`: `what`, `which`, `who`,
-     `where`, `when`, `how`, `is`, `are`, `does`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get me`; no
+     `is`, `are`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get me`; no
      `do`, which orders: `do the apk updates`), a word of `look_glue` (`the`, `my`, `me`, `all`, `of`, `on`, `in`, `for`), a word of the read's module name,
-     an object phrase of the read (its `object_words`, and the read's own name whole: its sentence up to the first slot,
-     `the disks and partitions`), or a value it takes exactly as proposed, alone or right after its argument's lead
+     an object phrase of the read (its `object_words`, and the read's own name whole: its sentence up to the first slot
+     and before the lead of that slot, `the disks and partitions`, `the queued print jobs` and never `the queued print
+     jobs of the printer`, which names no printer), or a value it takes exactly as proposed, alone or right after its argument's lead
      (`the jobs of the printer hp`). It names the read by an object phrase or a value: the words of the module's name,
      which every read of the module takes, name none (`show nix`, `show the apk packages` ask), unless the noun is an
      object word of the read (`users` of `list_users`). A question that another read of the module also takes, with the
      same values, names neither (`show the bluetooth devices`: the known ones or the nearby ones). An opening of an order may come first (`could
      you list the users`); the end may also be one ASCII `?`. A preposition of the glue stands only before an object, so
-     `on`, `off`, `up` and `down` outside that slot ask (`bluetooth down`, `get bluetooth off`, `is bluetooth on`). The
+     `on`, `off`, `up` and `down` outside that slot ask (`bluetooth down`, `get bluetooth off`) unless they are a state
+     of the read in a question (below). The
      request opens the look with one of its words or names an object of the read that is not the module's name: the
      module's name alone (`bluetooth`, `nix packages`, `users`) is no question. A read takes no secret: a hidden marker asks.
+     Plain questions (the owner's decision of 2026-11-26): the openings also hold `what's`, `whats`, `is there`, `are
+     there` and `do i have` (the longest opening that stands at a place is taken, so `there`, `i` and `have` are words
+     only of these openings), and the glue holds `any`; `where`, `when`, `how` and `does` open no look (no read
+     answers how, when or where, and `does` needs a verb the look has no place for). A question opens with `is`, `are`
+     or `do` (`state_question_openings`), or with a word of `question_words` and ends with one ASCII `?`. In a
+     question, one word of the read's `states` (from the closed `state_words`: `on`, `off`, `enabled`, `disabled`,
+     `running`, `active`, `up`, `down`, `installed`, `connected`, `valid`) may stand after an object of the read, also
+     where it is an object word of the read, and it names the read (`is bluetooth on?`, `is the firewall enabled?`). A
+     request that opens with `is` or `are` alone asks whether its object is in a state, so it is a question only with
+     that state (`is the users`, `is my niri config` ask; `is my niri config valid` runs the check). Each word of an
+     opening, each word of an object phrase or of the module's name, and each value is said once, and a determiner never
+     stands right after another one (`show the users users`, `show the the users`, `the jobs of the printer hp hp` ask). Each state of a read names the field of its answer that shows it
+     (`on`: `adapter.powered` of `get_bluetooth`); data rule `states`, and a test that builds the answers from ursine's
+     own types and finds each field. An entry of a list the read's own answer holds may stand right before such a
+     state when the state is a field of that entry (`is nginx running?`; not `is /etc/apparmor.d/usr.bin.foo
+     enabled?`). Outside a question a state word asks as before (`bluetooth off` orders); a state the read does not
+     report asks (`is the printer enabled?`); the question that another read of the module also takes still names
+     neither (`are any devices connected?`).
    - A word of the system list an asked value is read from never settles that value: the question offers the entries
      it points at (`ground::near_listed`), also when only one entry matches and also for a name of several words said
      without its signs (`kern log` for `kern.log`).
