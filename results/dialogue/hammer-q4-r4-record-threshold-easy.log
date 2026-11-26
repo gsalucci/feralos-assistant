@@ -17,9 +17,9 @@
 | resolved without the guided form in at most two turns | 127/131 (96.9%) |
 | ended in the guided form | 0/131 (0.0%) |
 | fill in the scripted person could not answer | 3 |
-| mean turns of resolved requests | 1.11 |
+| mean turns of resolved requests | 1.48 |
 | right action in the first offer: 1 / 3 / 5 | 123/131 (93.9%) / 131/131 (100.0%) / 131/131 (100.0%) |
 | no action serves: out of scope | n/a |
-| first state | Choose 13, Confirm 13, FillIn 3, RunRead 102 |
+| first state | Choose 62, Confirm 13, FillIn 1, RunRead 55 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

@@ -1124,3 +1124,42 @@
 {"module":"packages_apk","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"none\"}"}
 {"module":"packages_flatpak","request":"Compile the latest kernel from source and install it.","answer":"{\"action\": \"none\"}"}
 {"module":"config","request":"show the configuration","answer":"{\"action\": \"get_config\"}"}
+{"module":"apparmor","request":"after [hidden] the desktop settings by [hidden] i [hidden] i [hidden] it [hidden] the [hidden] login","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Add the missing library rules to the profile of /usr/bin/foo.","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"a denial [hidden] a [hidden]","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"change the [hidden] password [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"[hidden] a new kernel module for my network [hidden] from its source [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"The graphics stack needs fixing: bring everything named mesa-something (pattern ^mesa) to the newest build, not just a preview.","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"[hidden] on [hidden] and needs a login [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"i [hidden] this [hidden] and [hidden] whether [hidden] by [hidden] at [hidden] under my login","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"[hidden] is [hidden] and i [hidden] to [hidden] the firewall [hidden] as the [hidden] all [hidden] for [hidden]","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\"}"}
+{"module":"logs","request":"i [hidden] is [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"network","request":"[hidden] is the key for the [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"the [hidden] me the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"bring up enp3s0","answer":"{\"action\": \"connect_network\", \"device\": \"enp3s0\"}"}
+{"module":"network","request":"wlan0 down","answer":"{\"action\": \"disconnect_network\", \"device\": \"wlan0\"}"}
+{"module":"network","request":"I deleted some profile files long ago but their rules might still be active in memory, clear those leftovers.","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"show me which wifi password [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"packages_flatpak","request":"i [hidden] to [hidden] what i [hidden] with flatpak under my own login [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"i [hidden] preview [hidden] stop my login [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Everyone who logs in here should be able to browse with the fox browser, org.mozilla.firefox, taken from flathub.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Before I add the media player org.videolan.VLC for the whole machine I want to know how much it would download and take on disk.","answer":"{\"action\": \"get_flatpak_info\", \"app_id\": \"org.videolan.VLC\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Remove org.gimp.GIMP from the machine for all users.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.gimp.GIMP\", \"system\": true}"}
+{"module":"packages_flatpak","request":"The game launcher com.valvesoftware.Steam that everyone here uses wants a newer build, refresh only that one.","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\"}"}
+{"module":"packages_flatpak","request":"my flatpak [hidden] from libraries that no app of [hidden] uses [hidden] that up for my login [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"i [hidden] to check whether an [hidden] login [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"pin [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"I deleted some files last weekend; before I roll /home back to home.20261120T0300 I need to see the plan, without changing anything.","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"snapshots","request":"The old copy home.20261001T0300 is taking space and I no longer need it, so throw it away.","answer":"{\"action\": \"delete_snapshot\", \"snapshot\": \"home.20261001T0300\"}"}
+{"module":"system","request":"which authentication [hidden]","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"[hidden] me [hidden] the password of [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"ursine build info","answer":"{\"action\": \"status\"}"}
+{"module":"theming","request":"Update openssh to the latest build available.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"set a new password for [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"set up a [hidden] login [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"users","request":"i [hidden] to [hidden] the [hidden] i [hidden] in my login [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"change the password of the [hidden] with [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"user [hidden] the login [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"users","request":"create an [hidden] key for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"change the login [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"niri","request":"[hidden] my [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}

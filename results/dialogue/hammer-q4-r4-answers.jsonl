@@ -1149,3 +1149,31 @@
 {"module":"snapshots","request":"I deleted some files last weekend; before I roll /home back to home.20261120T0300 I need to see the plan, without changing anything.","answer":"{\"action\": \"stats\"}"}
 {"module":"system","request":"[hidden] me [hidden] the password of my [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
 {"module":"logs","request":"i [hidden] is [hidden] on this [hidden] through [hidden] log for [hidden] password","answer":"{\"action\": \"log_search\", \"file\": \"hidden\", \"query\": \"hidden\", \"limit\": 10}"}
+{"module":"apparmor","request":"after [hidden] the desktop settings by [hidden] i [hidden] i [hidden] it [hidden] the [hidden] login","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"Add the missing library rules to the profile of /usr/bin/foo.","answer":"{\"action\": \"apparmor_autodep\", \"path\": \"/usr/bin/foo\"}"}
+{"module":"apparmor","request":"a denial [hidden] a [hidden]","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"change the [hidden] password [hidden]","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"[hidden]\", \"mode\": \"[hidden]\"}"}
+{"module":"booster","request":"[hidden] a new kernel module for my network [hidden] from its source [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"capabilities","request":"[hidden] on [hidden] and needs a login [hidden]","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"i [hidden] this [hidden] and [hidden] whether [hidden] by [hidden] at [hidden] under my login","answer":"{\"action\": \"list\"}"}
+{"module":"firewall","request":"[hidden] is [hidden] and i [hidden] to [hidden] the firewall [hidden] as the [hidden] all [hidden] for [hidden]","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\", \"enabled\": true}"}
+{"module":"logs","request":"i [hidden] is [hidden]","answer":"{\"action\": \"log_list\"}"}
+{"module":"network","request":"[hidden] is the key for the [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"the [hidden] me the [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"I deleted some profile files long ago but their rules might still be active in memory, clear those leftovers.","answer":"{\"action\": \"forget_network\", \"ask\": \"connection\"}"}
+{"module":"network","request":"show me which wifi password [hidden]","answer":"{\"action\": \"forget_network\", \"ask\": \"connection\"}"}
+{"module":"packages_flatpak","request":"i [hidden] to [hidden] what i [hidden] with flatpak under my own login [hidden]","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"i [hidden] preview [hidden] stop my login [hidden]","answer":"{\"action\": \"flatpak_remove_regex\", \"ask\": \"pattern\", \"dry_run\": true, \"system\": true}"}
+{"module":"packages_flatpak","request":"my flatpak [hidden] from libraries that no app of [hidden] uses [hidden] that up for my login [hidden]","answer":"{\"action\": \"list_flatpak\", \"ask\": \"system\"}"}
+{"module":"packages_flatpak","request":"i [hidden] to check whether an [hidden] login [hidden]","answer":"{\"action\": \"list_flatpak\", \"ask\": \"system\"}"}
+{"module":"packages_nix","request":"pin [hidden]","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"system","request":"which authentication [hidden]","answer":"{\"action\": \"status\"}"}
+{"module":"system","request":"[hidden] me [hidden] the password of [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\", \"name\": \"hidden\"}"}
+{"module":"users","request":"set a new password for [hidden]","answer":"{\"action\": \"set_password\", \"new_password\": \"[hidden]\"}"}
+{"module":"users","request":"set up a [hidden] login [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"i [hidden] to [hidden] the [hidden] i [hidden] in my login [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"new_password\", \"uid\": 1000}"}
+{"module":"users","request":"change the password of the [hidden] with [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"new_password\"}"}
+{"module":"users","request":"user [hidden] the login [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"create an [hidden] key for [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"name\": \"hidden\", \"fullname\": \"hidden\", \"admin\": false}"}
+{"module":"users","request":"change the login [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"new_password\"}"}
+{"module":"niri","request":"[hidden] my [hidden]","answer":"{\"action\": \"get_niri_config\"}"}
