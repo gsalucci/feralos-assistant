@@ -1043,42 +1043,59 @@ unfilled slot (see "Picking is not confirming").
    redaction (`secret::Hidden`), never the secret.
    - **A change** (a confirmation, or the question for a value the request did not give) is certain only when the whole
      request is `[OPENING] VERB-PHRASE OBJECT-PART [END]`:
-     - OPENING: one entry of `order_openings` (`please`, `can you`, `could you`, `would you`, `will you`, each of the
-       four with `please` after it), or the module's own name as the first word when a verb follows (`apk install
-       htop`). Nothing else stands before the verb.
+     - OPENING: one entry of `order_openings` (`please`, `can you`, `could you`, `would you`, each of the three with
+       `please` after it; `will you` asks whether the assistant would, since the second critic round), or the module's
+       own name as the first word when a verb follows (`apk install htop`). Nothing else stands before the verb.
      - VERB-PHRASE: a verb of the action's family in its base form, or a phrase of the family with its particle right
        after the verb (`power off`), or a separable phrase with its particle as the last word (`turn the computer
-       off`). A particle anywhere else belongs to no phrase.
-     - OBJECT-PART: only the determiners `the` and `my` (`determiners`); the phrases that name the object
-       (`object_words`, and the noun phrase an argument's `lead` gives after a determiner: `the saved network
-       connection`, `the service`); values; and cue words of an argument (`as` before a file system, `on` before a
-       device, `of the user` before a user; a determiner may stand among them after the first) directly followed by
-       that argument's value.
+       off`). A particle anywhere else belongs to no phrase. The verb says the value of a choice only where the language
+       file lists it in that value's `verbs` (`deactivate`, `bring down`: off; `restart`: restart); every other entry of
+       the family is listed in the argument's `neutral_verbs` (`turn`, `set`) when the argument is on or off, lists any
+       verb, or has a cue word that is a verb of the family (data rule `verb_values`). A sent value the verb contradicts
+       asks (`activate the firewall off`); an unsent one is read from the verb (`deactivate bluetooth` is the
+       confirmation of off).
+     - OBJECT-PART: only the determiners `the` and `my` (`determiners`); the action's own object phrases
+       (`object_words`), minus a phrase another change also has whose family holds the same verb (`turn the radio off`:
+       Wi-Fi or Bluetooth); values; and an argument's lead, with the preposition its sentence puts before it (`of the
+       printer`, `to the last`), and its cue words (`as` before a file system, `on` before a device, `of the user`
+       before a user; a determiner may stand among them after the first), directly followed by that argument's value. A
+       lead is no object: `delete the source subvolumes root` and `close the firewall zone public` ask.
+     - Each value the call sends is said once: by the verb, or in the object part. A choice said only by a word the
+       grammar placed as something else (the verb `delete` is a cue of deleting the files of a user) is asked; any other
+       value that is not said, or said twice, makes the request ask.
      - VALUE: a run of whole tokens equal to the value the call sends, as typed: the name a system list holds (never a
        part of it), the digits of a number (so `-1`, `~1`, `$1`, `1+` are no number), a cue word of the chosen fixed
        value, a text the model proposed and grounding found. A number may take a unit of its own family after it when
        the argument is a size in that unit (`end_mib`: `2000 mib`). A free text (a multi-line or free argument: the
        crontab) cannot say where it ends, so it must be the last thing the request says, whole, and the confirmation
        shows it exactly. An argument the request does not give is asked and stands for no word: a proposed value that
-       grounding did not find, or a word that is only a part of a listed name, leaves its words unplaced.
+       grounding did not find, or a word that is only a part of a listed name, leaves its words unplaced. A fixed value
+       is settled by a whole cue word, never by a name without its number (`ext` is no `ext4`: data rule `cues`). A path
+       is letters, digits and `/ . _ - + @` after `/` or `~/`, with no `..` segment (`shape::path`).
      - A hidden marker is the value of a secret argument only when it covers exactly one raw token and stands right
        after a cue of that argument or a word that opens a secret value (`to`, `is`, `:`), once for each secret
        argument; a line on which the redaction dropped or split something the person typed (a sign, a comma, an
-       apostrophe) asks.
-     - END: nothing, or one `.` or `!`.
+       apostrophe) asks; the record compares the redacted words with the tokens as typed, so a letter that folding
+       changed (`sét`) asks there too.
+     - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text.
      Outside a value only words of these closed lists can be placed, so any other character (an emoji, `#`, `//`, `>`,
      `~`, a question mark of any script, quotes, combining or zero-width characters, letters outside ASCII) and any other
-     word (`and`, `not`, `don't`, `if`, `tomorrow`, `now`, `that`, `their`, `a`, `it`, a subject) asks by construction.
+     word (`and`, `not`, `don't`, `if`, `tomorrow`, `now` before the end, `that`, `their`, `a`, `it`, a subject) asks by
+     construction.
      The extra checks of a destructive action stay (its verb family, condition 5; the typed confirmation of its target).
    - **A read** is certain only when every token is a word that opens a look (`look_openings`: `what`, `which`, `who`,
-     `where`, `when`, `how`, `is`, `are`, `does`, `do`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get
-     me`), a word of `look_glue` (`the`, `my`, `me`, `all`, `of`, `on`, `in`, `for`), a word of the read's module name,
-     an object phrase of the read (as for a change, and the read's own name whole: its sentence up to the first slot,
-     `the disks and partitions`), or a value it takes exactly as proposed. An opening of an order may come first (`could
+     `where`, `when`, `how`, `is`, `are`, `does`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get me`; no
+     `do`, which orders: `do the apk updates`), a word of `look_glue` (`the`, `my`, `me`, `all`, `of`, `on`, `in`, `for`), a word of the read's module name,
+     an object phrase of the read (its `object_words`, and the read's own name whole: its sentence up to the first slot,
+     `the disks and partitions`), or a value it takes exactly as proposed, alone or right after its argument's lead
+     (`the jobs of the printer hp`). It names the read by an object phrase or a value: the words of the module's name,
+     which every read of the module takes, name none (`show nix`, `show the apk packages` ask), unless the noun is an
+     object word of the read (`users` of `list_users`). A question that another read of the module also takes, with the
+     same values, names neither (`show the bluetooth devices`: the known ones or the nearby ones). An opening of an order may come first (`could
      you list the users`); the end may also be one ASCII `?`. A preposition of the glue stands only before an object, so
      `on`, `off`, `up` and `down` outside that slot ask (`bluetooth down`, `get bluetooth off`, `is bluetooth on`). The
-     request opens the look with one of its words or names an object of the read: the module's name alone (`bluetooth`,
-     `nix packages`) is no question. A read takes no secret: a hidden marker asks.
+     request opens the look with one of its words or names an object of the read that is not the module's name: the
+     module's name alone (`bluetooth`, `nix packages`, `users`) is no question. A read takes no secret: a hidden marker asks.
    - A word of the system list an asked value is read from never settles that value: the question offers the entries
      it points at (`ground::near_listed`), also when only one entry matches and also for a name of several words said
      without its signs (`kern log` for `kern.log`).

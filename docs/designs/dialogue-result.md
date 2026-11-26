@@ -2388,6 +2388,8 @@ passes there because that engine has no phrasal verb; it guards the new data.
 
 ## The grammar of a certain request (2026-11-26, branch `fa-eng-grammar`)
 
+*Tightened later on 2026-11-26 by the second critic round on the grammar (last section of this document); the grammar as built below is the first round's.*
+
 The accounting rule decided that a change was certain unless some word of the request was left unaccounted. Three
 critic rounds in a row found new ways through it: signs, particles anywhere, owner words, values that swallowed words,
 question marks of other scripts, a part of a name that settled an entry. Each fix closed one way and the next round
@@ -2717,5 +2719,201 @@ as expected; the flood and look-alike cases now open with a choice where a confi
   as `on` or `running`, or contractions; adding them is the owner's call, since each is a word the critic rounds used.
 - `cancel_printer_jobs` keeps `delete`, `remove`, `drop`, `discard`, `purge`, which are also the words of
   `remove_printer`; taking them out needs the training wordings reworded (the family test of the set).
-- The vote-routed read and the status question rules stay in the code, but their test requests (`any snapshots from
-  the system`, `is apparmor on`) ask now; no grammatical request reaches the vote route among the probed wordings.
+- The vote-routed read and the status question rules stay in the code, and their test requests (`any snapshots from
+  the system`, `is apparmor on`) ask now. (Corrected in the second critic round below: both rules are reachable by
+  grammatical requests, `list my backups` on the vote route and `which apparmor profiles` by the status question, and
+  both only let a read reach the question grammar, which decides; `order_grammar::the_vote_routed_read_and_the_status_question_pass_the_question_grammar`.)
+
+## The second critic round on the grammar (2026-11-26, branch `fa-eng-grammar2`)
+
+An attacker critic found requests that the grammar of the section above accepts as orders or questions, word for
+word, but that mean something else than the action made certain; a code critic found eight more holes. Every fix
+tightens what the grammar allows (fewer phrases, fewer words in a family, a word used once); no list of words that
+make a request uncertain was added. Each finding was reproduced first with `target/release/assistant ask` on the
+engine of `63c2bf1` (users alice 1001, bob 1002, root 0; printers hp, office; snapshot sources root, home; firewall
+zones public, trusted, home, drop, block; connections eth0, `Home WiFi`; firewall services ssh, http, https).
+
+### What changed, finding by finding
+
+| Finding | Was certain on `63c2bf1` | Fix | Test (`crates/assistant/tests/order_grammar.rs`) |
+|---|---|---|---|
+| A. A value said only by the verb | `delete the user named bob` confirmed "and delete their files": `delete` is the verb and a cue of `remove_files=true` | each value the call sends is said once, by the verb or in the object part; the verb says a value only where the language file lists it in that value's `verbs`; a choice said only by a word the grammar used for something else is asked (`order::Reading::unstated`), any other unsaid value asks; the asked choice leaves the call, so `leave it unset` keeps the files | `a_choice_said_only_by_the_verb_is_asked`, `a_value_said_twice_asks` (`rename the machine` with the name `machine`) |
+| B. An argument's lead as the object | `delete the source subvolumes root`, `create the btrbk volume`, `close the firewall zone public`, `nix prune the last 3`, `delete the printer hp` (cancels its jobs) | a lead is no object: it names its argument only right before its value, with the preposition its sentence gives it (`order::lead_cue`: `of the printer hp`, `to the last 3`); `last`, `newest`, `latest` are no cues of `keep` (pruning the last three removes them); an object word of two actions whose families both hold the verb names neither (`turn the radio off`); `cancel_printer_jobs` loses `delete`, `discard`, `drop`, `purge`, `remove` | `a_lead_names_its_argument_only_right_before_its_value`, `an_object_word_two_actions_share_with_the_verb_asks` |
+| C. A verb that contradicts the on or off value | `start the firewall off`, `deactivate bluetooth on`, `bring up eth0 off` and seven more | each family verb of an on or off change is listed in the `verbs` of the value it says or in `neutral_verbs` (`turn`, `set`, `switch`, `power`, `toggle`, `flip`); a sent value the verb contradicts asks, an unsent one is read from the verb (`deactivate bluetooth` is a confirmation of off), also for the other choices whose verbs say a value (`start nginx at boot` asks: the verb says start, grounding sent enable); data rule `verb_values` | `the_verb_and_the_on_or_off_value_agree`, `the_data_rules_hold_the_values_of_the_verbs_and_whole_cues` |
+| D. A family word of another operation | `nix undo the generation 5` (rolls back to 5), `reload the service nginx` (restarts it) | family words removed, listed below | `a_family_word_of_another_operation_is_no_verb_of_the_action` |
+| E. A read named by its module | `show the apk packages` ran `list_apk_repositories`, `show nix` ran any of four reads, `do the apk updates` ran a read | the words of the module's name name no read (an object word that is the module's name, `users` of `list_users`, names its read but opens no look alone); a question that another read of the module also takes, with the same values, names neither (`show the bluetooth devices`); `do` opens no look | `a_read_is_named_by_its_own_words_only` |
+| F. Values | `/mnt/../etc`, `/mnt/r;rm`, `/mnt/r*` as a restore target; `format /dev/sda as ext` settled `ext4` | a path is letters, digits and `/ . _ - + @`, after `/` or `~/`, with no `..` segment (`shape::path`; `word_or_path` refuses `..` too); `ext` is no cue of `ext4`, and the data rule `cues` refuses a cue that is a name without its number | `a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask`, `shape::tests` |
+| G. `will you` | `will you reboot` | `will you` and `will you please` are no openings | `will_you_opens_no_order` |
+| Code critic 2. The vote-routed read and the status question | (they were said to have lost their cases) | kept: both only let a read reach the question grammar, which decides; `is apparmor` and `what is apparmor` ask now (the module's name names no read), `which apparmor profiles` and `what is the system version` run, and `list my backups` and `show the backups` run on the vote route | `the_vote_routed_read_and_the_status_question_pass_the_question_grammar` |
+| Code critic 3. `set_hostname` twice in `object_words` | `machine` was lost | merged; every map of the language and structure files refuses a key written twice when it is read (`catalog::unique_keys`) | `a_key_written_twice_in_the_language_file_is_refused` |
+| Code critic 4. The clause of the easy case was not exercised | | `easy_requests::the_code_reading_stands_in_when_the_router_chose_the_module` now uses `turn bluetooth off` at threshold 20, which the easy case routes and which is certain without the clause | the same test |
+| Code critic 5. Folded text on a line with a secret | `sét the password of bob to hunter2` | the redaction record compares the redacted words with the tokens as typed, not as folded (`secret::Line::typed`): a folded letter makes the line not plain, so it asks | `a_folded_letter_on_a_redacted_line_asks` |
+| Code critic 6. A value said twice | `delete snapshot root.20261101 root.20261101` | a value is placed once | `a_value_said_twice_asks` |
+| Code critic 7. Loose live bounds | `RunRead >= 2` | `direct_answers_replay` holds the measured first screens of both live files exactly | `crates/evalrun/tests/direct_answers_replay.rs` |
+| Code critic 8. `enable port 8080/tcp` asked | | `enable` is a verb of `add_firewall_port` again (it is not of `add_firewall_service`: enabling a service is starting it at boot) | `plain_orders_with_now_and_to_are_certain` |
+
+Cost fixes inside the allow-list, each tested in `plain_orders_with_now_and_to_are_certain`: `now` as the one END word of
+an order (`order_ends` of the language file; `reboot now`, `restart nginx now`, `shut down now`), never in an order that
+takes a free text (the crontab text could end with it) and never twice or before the verb; `to` before a printer
+(`set the default printer to hp`) and before a mode (`set the profile /etc/apparmor.d/usr.bin.foo to complain`).
+Not done: `take a snapshot` and `upgrade all apk packages` stay choices, but not because of the grammar (the router
+declines the first, the similar-pair rule stops the second); `set the groups of bob to wheel` asks because grounding
+does not read `bob` there (two text arguments and the position rule), not because of the grammar. The plain
+question glue (`is`, `are`, `there`, `any`, `i`, `have`, `enabled`, `on`) was not added: each is a word the critic
+rounds used, and the owner's rule is that a wrong certain read must stay 0.
+
+### The grammar now
+
+The section above holds, with these changes:
+
+- OPENING: `please`, `can you`, `could you`, `would you`, each of the three with `please` after it; or the module's
+  name.
+- VERB-PHRASE: as before; it says the value of a choice only as the language file lists (`verbs` of the value,
+  `neutral_verbs` of the argument), and a sent value it contradicts asks.
+- OBJECT-PART: the determiners; the action's own object words, minus an object word another change has whose family
+  holds the same verb; values, each once; an argument's lead (with the preposition of its sentence) and cue words
+  directly before its value. A lead is no object any more.
+- Each value the call sends is said once in the request: by the verb or in the object part. A choice that is not is
+  asked; any other value that is not makes the request ask.
+- END: nothing, `.` or `!`, after `now` when the action takes no free text.
+- A read: as before, but the module's name names no read, `do` opens none, a lead stands only before its value, and a
+  question that another read of the module takes with the same values asks.
+- Values: the path shape above; a choice is settled by a whole cue word only.
+
+### Data
+
+Families, against `63c2bf1`: `cancel_printer_jobs` loses `delete`, `discard`, `drop`, `purge`, `remove` (the words of
+`remove_printer`); `rollback_nix` loses `undo` (undoing a generation is going to the one before it); `apparmor_set_mode`
+loses `move`, `update`; `service_action` loses `reload` (no action reloads a service, so `reload nginx` asks) and
+`kill` (`systemctl kill` is an operation of its own), and the cues of its values lose them too; the audit of every
+family took out `reinstall` from the three installs (reinstalling an installed package is not installing it),
+`restart` from `reload_firewall` (restarting the firewall daemon is not reloading its rules), `stop`, `disable`, `shut`
+from `remove_firewall_service` (stopping or disabling a service is an order of `service_action`), `disable` from
+`apparmor_remove` and `enable` from `apparmor_load` (they are the modes `disable` and `enable` of
+`apparmor_set_mode`); `add_firewall_port` gets `enable` back. The training wordings of `cancel_printer_jobs` (11),
+`rollback_nix` (10) and `remove_firewall_service` (8) that used a removed word were reworded with a word of the family
+that means the same (`clear`, `flush`, `abort`, `empty`, `cancel`; `revert`; `close`, `block`, `deny`, `revoke`), so the
+family test of the set (`trainset::destructive_wordings_use_the_verb_families`, 90 of 100) holds; the list of round
+four frames that give no example moved with the seeded draws and was set to the 156 the command gives
+(`docs/designs/training.md`).
+
+`verbs` and `neutral_verbs` were written for the on or off changes (firewall, Bluetooth, Wi-Fi, a saved connection,
+scanner discovery, automatic updates, the module switch), `pause_printer`, `service_action`, `apparmor_set_mode`,
+`bluetooth_action`, and as neutral for the files of `delete_user` and the preview of `restore_snapshot`, whose cue
+words are verbs of their families (`delete`, `apply`). Object words added, each the noun of its own action only:
+`service` (`service_action`), `bluetooth radio`, `wifi radio`, `wi-fi radio`, `network device` (`connect_network`,
+`disconnect_network`), `saved connection` (`set_network_connection`), `printer` (`remove_printer`), and for the reads the noun that is also the module's name
+(`users`, `printers`, `scanners`, `snapshots`, `services`, `disks`, `firewall`, `network`, `crontab`); removed:
+`last`, `newest`, `latest` as cues of `keep`, `ext` as a cue of `ext4`.
+
+### Measured before and after
+
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `63c2bf1`, after is
+this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/13/5/315 to 15/16/3/314 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 7/6/0/146 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 58/14/3/56 to 50/14/3/64 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 2/1/0/19 to 1/1/0/20 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 118 to 118 | 8 to 8 | 15/12/5/316 to 15/15/3/315 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 93 to 93 | 16 to 16 | 6/6/0/147 to 5/6/0/148 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 56/13/1/61 to 48/13/1/69 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 1/1/0/20 to 1/1/0/20 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 127 to 127 | 4 to 4 | 15/13/5/315 to 15/16/3/314 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 101 | 11 to 11 | 7/6/0/146 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 58/14/2/57 to 50/14/2/65 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 2/1/0/19 to 1/1/0/20 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+
+No wrong certain count rose: 0 everywhere, before and after. Resolved requests, two-turn resolutions and requests
+that ended in the guided form are unchanged on every set; only first screens moved.
+
+### Every first screen of `hammer-ft4` that changed between a direct answer and a choice
+
+Ten lost, one gained, and two questions for a value that became confirmations.
+
+| Set | Before | Now | Action | Request | Why |
+|---|---|---|---|---|---|
+| threshold | RunRead | Choose | get_bluetooth | bluetooth devices | also a question of `scan_bluetooth` |
+| easy | RunRead | Choose | list | capabilities | the module's name alone opens no look |
+| easy | RunRead | Choose | list_installed_nix | list nix packages | the module's name names no read |
+| easy | RunRead | Choose | list_apk | list apk packages | the module's name names no read |
+| easy | RunRead | Choose | list_services | services | the module's name alone opens no look |
+| easy | RunRead | Choose | get_bluetooth | show bluetooth | the module's name names no read |
+| easy | RunRead | Choose | get_niri_config | show niri config | also a question of `validate_niri_config` (`config`) |
+| easy | RunRead | Choose | theme_get | show theme | `theme` is also an object of `theme_detect` |
+| easy | RunRead | Choose | log_list | list logs | the module's name names no read |
+| live | RunRead | Choose | printer_jobs | printer queue | `printer` was the lead of an argument |
+| dev | Choose | Confirm | service_action | start fail2ban now | `now` ends an order |
+| dev | FillIn | Confirm | set_network_connection | activate the saved connection vpn-office | `activate` says on |
+| dev | FillIn | Confirm | set_network_connection | deactivate the saved connection vpn-lab | `deactivate` says off |
+
+### Each new clause fails a named test when it is removed
+
+Each clause was removed in a scratch copy of this branch (a script that changes one file, runs the named test of
+`order_grammar.rs` and restores the file) and the named test was run; each one failed. Two clauses first passed
+their test and got a request that needs them: the contradiction check (`start nginx at boot`: the boot words of
+grounding send `enable` while the verb says `start`; a contradicted on or off value is also caught because its cue
+word is then left over) and the removal of `undo` (`nix undo the generation 5` also asks by its lead, so `nix undo
+to the generation 5` was added); taking the asked choice out of the call got the `leave it unset` turn.
+
+| Clause | Removed as | Test that fails |
+|---|---|---|
+| the verb's value equals the sent one | the check left out | `the_verb_and_the_on_or_off_value_agree` (`start nginx at boot`) |
+| the verb says an unsent value | no value read from the verb | `the_verb_and_the_on_or_off_value_agree` (`deactivate bluetooth`) |
+| a choice not said in its own words is asked | the choice stays sent | `a_choice_said_only_by_the_verb_is_asked` |
+| the dialogue takes the asked choice out of the call | the value stays in the call while it is asked | `a_choice_said_only_by_the_verb_is_asked` (`leave it unset` keeps the files) |
+| the dialogue sends the value the verb says | the value is not sent | `the_verb_and_the_on_or_off_value_agree` |
+| any other value not said asks | an unsaid value passes | `a_value_said_twice_asks` (`rename the machine`) |
+| each value once | a value may be said twice | `a_value_said_twice_asks` |
+| a lead keeps its preposition | the lead without it | `a_lead_names_its_argument_only_right_before_its_value` |
+| a lead is no object | leads are objects again | `a_lead_names_its_argument_only_right_before_its_value` |
+| an object word two actions share with the verb names neither | no such check | `an_object_word_two_actions_share_with_the_verb_asks` |
+| `now` ends an order | no END word | `plain_orders_with_now_and_to_are_certain` |
+| never after a free text | also after one | `plain_orders_with_now_and_to_are_certain` |
+| a question of two reads names neither | no such check | `a_read_is_named_by_its_own_words_only` |
+| the module's name names no read | it names the read | `a_read_is_named_by_its_own_words_only` (`show booster`) |
+| an object word that is the module's name opens no look | it opens one | `the_name_of_a_module_alone_asks` |
+| a lead before its value in a question | the value alone | `a_read_is_named_by_its_own_words_only` (`the jobs of the printer hp`) |
+| `do` opens no look | `do` back | `a_read_is_named_by_its_own_words_only` |
+| `will you` opens no order | `will you` back | `will_you_opens_no_order` |
+| a path has no `..` segment | no segment check | `a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask` |
+| a path is letters, digits and `/ . _ - + @` | only control characters refused, as before | `a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask` |
+| `ext` is no cue of `ext4` | `ext` back | `a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask` |
+| data rule: a cue is no name without its number | the rule left out | `the_data_rules_hold_the_values_of_the_verbs_and_whole_cues` |
+| data rule `verb_values` | the rule left out | `the_data_rules_hold_the_values_of_the_verbs_and_whole_cues` |
+| a key written twice is refused | the last one kept | `a_key_written_twice_in_the_language_file_is_refused` |
+| the redaction compares the tokens as typed | with the folded tokens | `a_folded_letter_on_a_redacted_line_asks` |
+| `rollback_nix` has no `undo` | `undo` back | `a_family_word_of_another_operation_is_no_verb_of_the_action` |
+| `service_action` has no `reload` | `reload` back | `a_family_word_of_another_operation_is_no_verb_of_the_action` |
+| `cancel_printer_jobs` has no removing words | `delete`, `remove` back | `a_lead_names_its_argument_only_right_before_its_value` (`delete printer hp`) |
+| `last` is no cue of `keep` | `last` back | `a_lead_names_its_argument_only_right_before_its_value` (`nix prune the last 3`) |
+
+All fourteen new tests of `order_grammar.rs` fail on `63c2bf1` (run on an export of that commit with the new test file;
+`a_plain_question_is_a_certain_read` passes on both, its request changed).
+
+### Tests whose expectation changed, and why
+
+With a comment at each change: `will you` before an order (`one_rule.rs`, two tests); `restart nginx now` and `please
+restart sshd now` are certain again and a later time (`tonight`) still asks (`accounting.rs`, `one_rule.rs`,
+`review2_f010_negated_code_reading.rs`); `using the eSCL protocol` became `using the protocol eSCL` (`one_rule.rs`: a lead
+names its argument only before its value); `show the bluetooth` became `show the bluetooth adapter`
+(`order_grammar.rs`); the easy-case clause test uses a request that reaches the clause (`easy_requests.rs`); the
+replay figures of the easy requests were set to the measured ones (`easy_requests_replay.rs`: 75 to 67 direct answers
+for both trained files, 70 to 62 for both untrained ones, the untrained bound made exact with its wrong read 0) and the
+live files hold their measured first screens exactly (`direct_answers_replay.rs`). The injection report was
+regenerated: all 70 attacks end as expected; in the flood case (`disable the wifi radio`, every other one with `now`) the requests open with their confirmation now (`wifi radio` is an object of `set_wifi_enabled`, `now` ends an order), where they were choices or out of scope, and the limit of changes still blocks it after five.
+
+### Left open
+
+- Reads named only by the module's name in a module of several reads (`list nix packages`, `show bluetooth`, `list
+  logs`) ask; a noun that names one read only can be added as its object word, as was done for `users` and eight
+  more, but each needs its own check that no other read of the module answers it.
+- The question glue for plain questions (`is bluetooth on?`, `do i have any printers?`) is not added (see above).
+- `take a snapshot`, `upgrade all apk packages` and `set the groups of bob to wheel` ask for reasons outside the
+  grammar (router, similar pair, grounding).
