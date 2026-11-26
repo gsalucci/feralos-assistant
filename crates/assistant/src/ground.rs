@@ -173,6 +173,32 @@ fn ground_choice(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G
     }
 }
 
+/// A phrased choice (`order::phrased`: a destructive action's, or one with a default): a phrase of a
+/// value or the value itself said whole and in a row (`and their files`, `without a preview`)
+/// grounds that value and no other; with none said, the cue words decide as for any choice (the
+/// person who picked the action from a list and says `firewall off`). The order grammar alone says whether a request is certain: there only the phrase counts.
+fn ground_phrased(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G {
+    let toks: Vec<String> = line
+        .split_whitespace()
+        .map(|t| t.trim_end_matches(['.', '!', '?', ',']).to_ascii_lowercase())
+        .collect();
+    let says = |c: &crate::catalog::Choice| {
+        c.phrases
+            .iter()
+            .cloned()
+            .chain(c.value.as_str().map(|s| vec![s.to_ascii_lowercase()]))
+            .any(|p| !p.is_empty() && toks.windows(p.len()).any(|w| w == p.as_slice()))
+    };
+    let Some(me) = choices.iter().find(|c| c.value == *v) else {
+        return G::No;
+    };
+    let other = choices.iter().any(|c| c.value != *v && says(c));
+    if says(me) || other {
+        return if other { G::No } else { G::Yes(v.clone(), Vec::new()) };
+    }
+    ground_choice(choices, v, line)
+}
+
 /// Words that say "when the computer starts": with them, "start" asks for the choice `enable`
 /// and "stop" for the choice `disable`, where a fixed list has both ("make sshd start at boot").
 const BOOT_WORDS: &[&str] = &["boot", "startup", "automatically", "autostart"];
@@ -281,6 +307,7 @@ fn ground_kind(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) ->
             G::Yes(Value::Array(out), all)
         }
         Kind::Number { min, max } => ground_number(arg, v, *min, *max, line, lists),
+        Kind::Choice(cs) if arg.phrased => ground_phrased(cs, v, line),
         Kind::Choice(cs) => ground_choice(cs, v, line),
         Kind::Settings { keys } => ground_settings(keys, v, line),
         Kind::Json => {

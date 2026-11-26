@@ -891,19 +891,19 @@ pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String>
     let tools = assistant::catalog::builtin_tools();
     let cat = Catalog::builtin().map_err(|p| p.join("; "))?;
     let mut books = vec![(
-        serde_json::from_str::<Value>(PHRASES).map_err(|e| format!("phrases.json: {e}"))?,
+        assistant::catalog::read_data::<Value>(PHRASES).map_err(|e| format!("phrases.json: {e}"))?,
         false,
         false,
     )];
     let later = ROUND_TWO.iter().chain(&ROUND_THREE).chain(&ROUND_FOUR);
     for (n, text) in later.enumerate() {
         let book =
-            serde_json::from_str(text).map_err(|e| format!("later rounds, file {n}: {e}"))?;
+            assistant::catalog::read_data(text).map_err(|e| format!("later rounds, file {n}: {e}"))?;
         books.push((book, true, n >= ROUND_TWO.len() + ROUND_THREE.len()));
     }
     let mut g = Generator {
         rng: Rng(seed),
-        recipe: serde_json::from_str(RECIPE).map_err(|e| format!("recipe.json: {e}"))?,
+        recipe: assistant::catalog::read_data(RECIPE).map_err(|e| format!("recipe.json: {e}"))?,
         vocab: Vocabulary::of_catalog(&cat),
         descs: router::descriptions(router::STEP1, &tools),
         groups: router::groups()

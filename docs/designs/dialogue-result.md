@@ -2918,7 +2918,6 @@ regenerated: all 70 attacks end as expected; in the flood case (`disable the wif
 - `take a snapshot`, `upgrade all apk packages` and `set the groups of bob to wheel` ask for reasons outside the
   grammar (router, similar pair, grounding).
 
-<<<<<<< HEAD
 ## The third critic round on the grammar (2026-11-26, branch `fa-eng-grammar3`)
 
 The critics of the second round's work found requests that the grammar accepted for an action they do not
@@ -2995,68 +2994,15 @@ confirmation or a question for a value.
 
 (The request count differs because the object words and families changed.) The same sweep runs in the program as the
 test `no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions` (grammar only, no routing), which also finds none.
-=======
-## Plain questions (2026-11-26, branch `fa-eng-glue`)
-
-The owner's decision of 2026-11-26: everyday questions are answered directly when they are plain. The question
-grammar of a read (`order::look`) stays a closed allow-list; the order grammar of a change is not touched. Every word
-added is data of `data/templates/en.json`, and each clause fails a named test when it is removed (below).
-
-### What a question may say now
-
-| Added | Why | Example that runs |
-|---|---|---|
-| openings `are there`, `is there` | the existential question; `there` is a word of these openings only, never glue | `which users are there?`, `are there any nix updates?` |
-| opening `do i have` | the possessive question; `i` and `have` stand only in it, and `do` alone still opens nothing (`do the apk updates` orders) | `do i have any printers?`, `what printers do i have?` |
-| openings `what's`, `whats` | the contraction of `what is`, both of which were already openings; ASCII apostrophe only | `what's in my crontab?` |
-| glue `any` | a determiner of a question, like `all` | `do i have any printers?` |
-| `state_words`: `on`, `off`, `enabled`, `disabled`, `running`, `active`, `up`, `down`, `installed`, `connected`, `valid` | the owner's list, plus `valid`, the predicate of the one yes or no question a read answered before (`is my niri config valid`) | `is bluetooth on?` |
-| `states` of eight reads, each word with the field of the answer that shows it | a state word is allowed for a read only if its answer reports it | `get_bluetooth`: `on` is `adapter.powered`; `list_services`: `running` is `services.state` |
-| an entry of the read's own answer right before a state of that entry | `is nginx running?` names a service that the services answer holds, with its state | `is nginx running?` (the grammar takes it; the router declines it, see "Left open") |
-
-Not added: `have i got` (rare, and `got` would be a new word), `who's` (no request of any set and no read answers
-it better than `who`), `does` (it needs a verb the look has no place for, so it was dropped as an opening, below).
-
-The states (`states` of the read in the language file): `get_bluetooth` on, off, enabled, disabled (the adapter's
-power) and connected (its devices); `scan_bluetooth` connected; `get_firewall` on, off, running, active, up, down
-(the daemon runs) and enabled, disabled (it starts at boot); `list_services` running, active (`state`) and enabled,
-disabled (`enabled`); `get_network` connected, up, down (a device's `state`) and active (a saved connection);
-`apparmor_status` on, off, enabled, disabled, running, active (`enabled`); `list_apk` and `list_installed_nix`
-installed; `validate_niri_config` valid (`valid` left the object words of the check). The data rule `states` holds
-each word to `state_words` and to a read; `order_grammar::a_state_a_read_declares_is_a_field_of_its_answer` builds
-each answer from ursine's own types (`ursine_api::BluetoothView`, `FirewallStatus`, `Service`, ...) and finds the
-field, so a field renamed in ursine, or a state given to a read with no answer in the test, fails.
-
-A state word stands only in a question: the request opens with `is`, `are` or `do` (`state_question_openings`), or
-it opens with a word of `question_words` and ends with one ASCII `?`. That is narrower than "ends with `?`": `give me
-bluetooth off?` opens with no question word and asks. One state, after an object of the read (an object word, a word
-of the module's name, a value or an entry), and the state names the read; it also wins over an object word of the
-read (`running` is one of `list_services`). The rule that a question another read of the module also takes names
-neither stays (`are any devices connected?`: known or nearby devices), and the other read is judged with the same
-question flag.
-
-### The critic round on the plain questions
-
-A critic found three holes in the read side; each fix is a test that fails on the code before it.
-
-| Finding | Was certain | Fix | Test |
-|---|---|---|---|
-| an opening forms no question | `how are the users`, `when are the users`, `does the users`, `is the users` ran the user list | `how`, `when`, `where` and `does` open no look (no read answers how, when or where; `does` needs a verb); a request that opens with `is` or `are` alone is a question only with a state of the read | `a_question_has_the_shape_of_a_question_and_says_each_word_once` |
-| the name of a read held its argument's lead | `show the queued print jobs of the printer` ran the jobs of every printer, though it names a printer it does not say | the name of a read stops before the lead of the slot that follows it (`order::objects`): `the queued print jobs`; with the printer said it runs as before | `the_name_of_a_read_stops_before_the_lead_of_its_argument` |
-| words said again | `show the users users`, `show the the users`, `show show the users`, `the jobs of the printer hp hp` | each word of an opening, each word of an object phrase or of the module's name and each value is said once; no determiner right after another one (the change side is another branch's work) | `a_question_has_the_shape_of_a_question_and_says_each_word_once` |
-
-None of the three fixes moved a first screen of any set (measured after each).
->>>>>>> ae1f74e (Grammar: plain questions are answered directly)
 
 ### Measured before and after
 
 Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
---set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `457ec68` (the third critic round on the change side, which this branch is rebased on), after
-is this branch.
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `57c4c43`, after is
+this branch.
 
 | Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
 |---|---|---|---|---|---|
-<<<<<<< HEAD
 | hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/16/3/314 to 15/15/3/315 | 0/0/0 to 0/0/0 |
 | hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
 | hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/3/64 to 50/14/3/64 | 0/0/0 to 0/0/0 |
@@ -3151,7 +3097,66 @@ text). The cap of 4096 combinations (the request asks beyond it) has no test: no
   sentence of more than two rows can push the list of a question past a narrow terminal.
 - Finding 9b was not reproduced; the read side (questions) is untouched except that its tokens, shared with the
   orders, fold only ASCII.
-=======
+
+## Plain questions (2026-11-26, branch `fa-eng-glue`)
+
+The owner's decision of 2026-11-26: everyday questions are answered directly when they are plain. The question
+grammar of a read (`order::look`) stays a closed allow-list; the order grammar of a change is not touched. Every word
+added is data of `data/templates/en.json`, and each clause fails a named test when it is removed (below).
+
+### What a question may say now
+
+| Added | Why | Example that runs |
+|---|---|---|
+| openings `are there`, `is there` | the existential question; `there` is a word of these openings only, never glue | `which users are there?`, `are there any nix updates?` |
+| opening `do i have` | the possessive question; `i` and `have` stand only in it, and `do` alone still opens nothing (`do the apk updates` orders) | `do i have any printers?`, `what printers do i have?` |
+| openings `what's`, `whats` | the contraction of `what is`, both of which were already openings; ASCII apostrophe only | `what's in my crontab?` |
+| glue `any` | a determiner of a question, like `all` | `do i have any printers?` |
+| `state_words`: `on`, `off`, `enabled`, `disabled`, `running`, `active`, `up`, `down`, `installed`, `connected`, `valid` | the owner's list, plus `valid`, the predicate of the one yes or no question a read answered before (`is my niri config valid`) | `is bluetooth on?` |
+| `states` of eight reads, each word with the field of the answer that shows it | a state word is allowed for a read only if its answer reports it | `get_bluetooth`: `on` is `adapter.powered`; `list_services`: `running` is `services.state` |
+| an entry of the read's own answer right before a state of that entry | `is nginx running?` names a service that the services answer holds, with its state | `is nginx running?` (the grammar takes it; the router declines it, see "Left open") |
+
+Not added: `have i got` (rare, and `got` would be a new word), `who's` (no request of any set and no read answers
+it better than `who`), `does` (it needs a verb the look has no place for, so it was dropped as an opening, below).
+
+The states (`states` of the read in the language file): `get_bluetooth` on, off, enabled, disabled (the adapter's
+power) and connected (its devices); `scan_bluetooth` connected; `get_firewall` on, off, running, active, up, down
+(the daemon runs) and enabled, disabled (it starts at boot); `list_services` running, active (`state`) and enabled,
+disabled (`enabled`); `get_network` connected, up, down (a device's `state`) and active (a saved connection);
+`apparmor_status` on, off, enabled, disabled, running, active (`enabled`); `list_apk` and `list_installed_nix`
+installed; `validate_niri_config` valid (`valid` left the object words of the check). The data rule `states` holds
+each word to `state_words` and to a read; `order_grammar::a_state_a_read_declares_is_a_field_of_its_answer` builds
+each answer from ursine's own types (`ursine_api::BluetoothView`, `FirewallStatus`, `Service`, ...) and finds the
+field, so a field renamed in ursine, or a state given to a read with no answer in the test, fails.
+
+A state word stands only in a question: the request opens with `is`, `are` or `do` (`state_question_openings`), or
+it opens with a word of `question_words` and ends with one ASCII `?`. That is narrower than "ends with `?`": `give me
+bluetooth off?` opens with no question word and asks. One state, after an object of the read (an object word, a word
+of the module's name, a value or an entry), and the state names the read; it also wins over an object word of the
+read (`running` is one of `list_services`). The rule that a question another read of the module also takes names
+neither stays (`are any devices connected?`: known or nearby devices), and the other read is judged with the same
+question flag.
+
+### The critic round on the plain questions
+
+A critic found three holes in the read side; each fix is a test that fails on the code before it.
+
+| Finding | Was certain | Fix | Test |
+|---|---|---|---|
+| an opening forms no question | `how are the users`, `when are the users`, `does the users`, `is the users` ran the user list | `how`, `when`, `where` and `does` open no look (no read answers how, when or where; `does` needs a verb); a request that opens with `is` or `are` alone is a question only with a state of the read | `a_question_has_the_shape_of_a_question_and_says_each_word_once` |
+| the name of a read held its argument's lead | `show the queued print jobs of the printer` ran the jobs of every printer, though it names a printer it does not say | the name of a read stops before the lead of the slot that follows it (`order::objects`): `the queued print jobs`; with the printer said it runs as before | `the_name_of_a_read_stops_before_the_lead_of_its_argument` |
+| words said again | `show the users users`, `show the the users`, `show show the users`, `the jobs of the printer hp hp` | each word of an opening, each word of an object phrase or of the module's name and each value is said once; no determiner right after another one (the change side is another branch's work) | `a_question_has_the_shape_of_a_question_and_says_each_word_once` |
+
+None of the three fixes moved a first screen of any set (measured after each).
+
+### Measured before and after
+
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `457ec68` (the third critic round on the change side, which this branch is rebased on), after
+is this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
 | hammer-ft4, dev | 149/159 to 149/159 | 128 to 128 | 3 to 3 | 15/15/3/315 to 16/15/3/314 | 0/0/0 to 0/0/0 |
 | hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
 | hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 50/14/3/64 to 59/14/3/55 | 0/0/0 to 0/0/0 |
@@ -3257,4 +3262,3 @@ and 20 to 16 choices (`direct_answers_replay.rs`).
 - `which services are running` without `?` keeps working only because `running` is an object word of the services
   read; `which known devices are connected` without `?` asks, by the owner's rule.
 - `installed` is not declared for `list_flatpak`; a curly apostrophe (`what’s`) asks.
->>>>>>> ae1f74e (Grammar: plain questions are answered directly)

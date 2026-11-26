@@ -162,8 +162,11 @@ pub struct Form<'a> {
     /// part of the list it does not print.
     first_shown: std::cell::Cell<usize>,
     list_note: std::cell::RefCell<Option<String>>,
-    /// Lines of a list one screen shows (`set_page`).
+    /// Lines of a list one screen shows (`set_page`), with two rows for the line that names the action.
     page: usize,
+    /// Characters of a row of the screen (`set_page`): an action line longer than two rows takes its
+    /// extra rows from the list.
+    width: usize,
     /// The entries of a system list the words of the request point at, by asked argument
     /// (`crate::ground::near_listed`): the first screen of that question offers these only.
     near: std::collections::BTreeMap<String, Vec<ListEntry>>,
@@ -232,6 +235,7 @@ impl<'a> Form<'a> {
             first_shown: Default::default(),
             list_note: Default::default(),
             page: PAGE_LINES,
+            width: usize::MAX,
             near: Default::default(),
             guessed: false,
             cut_pick: false,
@@ -257,9 +261,21 @@ impl<'a> Form<'a> {
         self.guessed = guessed;
     }
 
-    /// Lines of a list one screen shows.
-    pub fn set_page(&mut self, lines: usize) {
+    /// Lines of a list one screen shows, two rows of `width` characters left for the line that names
+    /// the action.
+    pub fn set_page(&mut self, lines: usize, width: usize) {
         self.page = lines.max(1);
+        self.width = width.max(1);
+    }
+
+    /// The lines of a list of `fill` one screen shows: [`Form::set_page`], less the rows its action
+    /// line takes beyond two (a long sentence on a narrow terminal).
+    fn page_of(&self, fill: &Fill) -> usize {
+        let Some(a) = self.cat.action(&fill.action) else { return self.page };
+        let call = Call { action: a.name.clone(), args: fill.args.clone() };
+        let line = self.cat.say("fill_action", &[("sentence", &self.cat.render_shown(&call, &self.opts))]);
+        let rows = line.chars().count().max(1).div_ceil(self.width);
+        self.page.saturating_sub(rows.saturating_sub(2)).max(1)
     }
 
     pub fn set_direct(&mut self, f: DirectFn) {
@@ -1088,11 +1104,11 @@ impl<'a> Form<'a> {
             return Err(reject("reason_list_none"));
         }
         if is_word(self.cat, t, "word_list") {
-            return Ok(View::Pages(0, self.page.min(all.len())));
+            return Ok(View::Pages(0, self.page_of(fill).min(all.len())));
         }
         if let (true, View::Pages(_, to)) = (is_word(self.cat, t, "word_more"), &fill.view) {
             if *to < all.len() {
-                return Ok(View::Pages(*to, (to + self.page).min(all.len())));
+                return Ok(View::Pages(*to, (to + self.page_of(fill)).min(all.len())));
             }
         }
         let found = crate::lists::matching(all, &[(t.to_lowercase(), false)]);

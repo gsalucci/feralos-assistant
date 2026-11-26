@@ -53,7 +53,8 @@ const READ: &str = "list the disks and partitions";
 // The wording is the action's own ("saved network connection"). "stored network profile" says the same
 // to a person but carries two words (`stored`, `profile`) that nothing accounts for, and a destructive
 // action stays a choice when a word is not understood (docs/designs/dialogue-result.md, the accounting rule).
-const FORGET: &str = "please drop the saved network connection cafe-wifi";
+// (`drop` left the family of forgetting a connection in the fifth critic round: it may mean disconnect)
+const FORGET: &str = "please delete the saved network connection cafe-wifi";
 
 fn read_models() -> Models {
     Models::start(&[("disks", json!({"action": "list_disks"}))])

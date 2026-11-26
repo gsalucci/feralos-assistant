@@ -30,6 +30,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("verb_values", verb_values),
     ("order_words", order_words),
     ("states", states),
+    ("router_files", router_files),
 ];
 
 pub fn check_all(cat: &Catalog) -> Vec<String> {
@@ -305,6 +306,59 @@ fn order_words(cat: &Catalog) -> Vec<String> {
                 }
             }
         }
+        // a word of the verb family is said once, as the verb: no lead or phrase holds one (an object
+        // word may: `take a snapshot`, and the order refuses the verb said again in it)
+        let fam: BTreeSet<&str> = a
+            .verb_family
+            .iter()
+            .map(String::as_str)
+            .chain(a.verb_phrases.iter().map(|(v, _)| v.as_str()))
+            .collect();
+        let lower = |w: &str| w.is_ascii() && !w.chars().any(|c| c.is_ascii_uppercase());
+        for arg in &a.args {
+            if let Some(w) = arg.lead.as_deref().and_then(|l| l.split_whitespace().find(|w| fam.contains(&w.to_lowercase().as_str()))) {
+                out.push(format!("{}.{}: the lead holds {w:?} of the verb family", a.name, arg.name));
+            }
+            let Kind::Choice(cs) = &arg.kind else { continue };
+            // a phrased choice (destructive, or with a default) is said by phrases of two words or
+            // more that name what it is about (a noun of the argument), never by a word of the family
+            let phrased = crate::order::phrased(a, arg);
+            for c in cs {
+                if !phrased && !c.phrases.is_empty() {
+                    out.push(format!("{}.{}: phrases on a choice the order says by cue words", a.name, arg.name));
+                }
+                for p in c.phrases.iter().filter(|_| phrased) {
+                    let text = p.join(" ");
+                    let noun = arg.nouns.iter().any(|n| format!(" {text} ").contains(&format!(" {n} ")));
+                    if p.len() < 2 || !lower(&text) || !noun {
+                        out.push(format!(
+                            "{}.{}: the phrase {text:?} is not two lowercase words or more with a noun of the argument",
+                            a.name, arg.name
+                        ));
+                    }
+                    if let Some(w) = p.iter().find(|w| fam.contains(w.as_str())) {
+                        out.push(format!("{}.{}: the phrase {text:?} holds {w:?} of the verb family", a.name, arg.name));
+                    }
+                }
+            }
+        }
+        // what an order names: an object word, the first argument of a sentence that is no choice,
+        // or what `order_objects` declares (`none` only for an action that takes no such argument)
+        if !a.read_only {
+            let other = a.args.iter().any(|y| !matches!(y.kind, Kind::Choice(_)) && y.derived_from.is_none() && !y.secret);
+            match a.order_object.as_deref() {
+                Some("none") if other => out.push(format!("{}: order_objects: none, and it takes an argument", a.name)),
+                Some("none") => {}
+                Some(n) if a.arg(n).is_none() => out.push(format!("{}: order_objects: {n} is no argument", a.name)),
+                Some(_) => {}
+                None if a.object_words.iter().all(|o| cat.preposition_words.contains(o.split(' ').next().unwrap_or("")))
+                    && crate::order::object_args(a).is_empty() =>
+                {
+                    out.push(format!("{}: an order of it names no object (object_words or order_objects)", a.name))
+                }
+                None => {}
+            }
+        }
         for (name, values) in a.runs_now.iter().flatten() {
             match a.arg(name).map(|x| &x.kind) {
                 Some(Kind::Choice(cs)) => {
@@ -375,12 +429,42 @@ fn states(cat: &Catalog) -> Vec<String> {
         if !a.read_only {
             out.push(format!("{}: states on a change", a.name));
         }
-        for (w, field) in &a.states {
-            if !cat.state_words.contains(w) {
-                out.push(format!("{}: {w:?} is no word of state_words", a.name));
+        let module: Vec<&str> = a.module.split('_').collect();
+        // the path of the entries of each list the read's own answer holds (`services`)
+        let lists: Vec<(&str, &str)> = crate::socket::SOURCES
+            .iter()
+            .filter(|s| s.1 == a.name)
+            .map(|s| (s.0, s.3))
+            .collect();
+        for (key, states) in &a.states {
+            let paths: Vec<&str> = lists.iter().filter(|l| l.0 == key).map(|l| l.1).collect();
+            if !(a.object_words.contains(key) || module.contains(&key.as_str()) || !paths.is_empty()) {
+                out.push(format!(
+                    "{}: the states of {key:?}, which is no object word, word of the module or list of the read",
+                    a.name
+                ));
             }
-            if field.split('.').any(str::is_empty) {
-                out.push(format!("{}: the state {w:?} names no field", a.name));
+            for (w, field) in states {
+                if !cat.state_words.contains(w) {
+                    out.push(format!("{}: {w:?} is no word of state_words", a.name));
+                }
+                // `[]` steps into the entries of a list; every other step is a field
+                let steps: Vec<&str> = field.split('.').collect();
+                let bad = |(i, s): (usize, &&str)| {
+                    let name = s.strip_suffix("[]").unwrap_or(s);
+                    name.is_empty() && !(i == 0 && *s == "[]")
+                };
+                if field.is_empty() || steps.iter().enumerate().any(bad) {
+                    out.push(format!("{}: the state {w:?} of {key:?} names no field", a.name));
+                }
+                // a state of an entry is a field of that entry (`list_services.services`: `services[].state`)
+                let of_entry = |p: &&str| {
+                    let p = if p.is_empty() { "[].".to_string() } else { format!("{p}[].") };
+                    field.starts_with(&p)
+                };
+                if !paths.is_empty() && !paths.iter().any(of_entry) {
+                    out.push(format!("{}: the state {w:?} of the list {key:?} is no field of its entries", a.name));
+                }
             }
         }
     }
@@ -835,4 +919,13 @@ fn validity(cat: &Catalog) -> Vec<String> {
         }
     }
     out
+}
+
+/// The router's data files say each module, word rule, shape and group once (`router::repeated_lines`):
+/// their readers keep the first line and would drop a second one without a word.
+fn router_files(_: &Catalog) -> Vec<String> {
+    crate::router::DATA_FILES
+        .iter()
+        .flat_map(|(name, text)| crate::router::repeated_lines(text).into_iter().map(move |e| format!("{name}: {e}")))
+        .collect()
 }

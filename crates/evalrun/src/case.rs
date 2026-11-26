@@ -181,7 +181,7 @@ fn parse_expect(kind: CaseKind, entry: &Value) -> Result<Expect, String> {
 /// entries, `ambiguous` has only ask entries, each carrying a `module`, or `ask_module` entries), a malformed matcher.
 /// Unknown extra keys on the line are ignored.
 pub fn parse_case(line: &str) -> Result<Case, String> {
-    let v: Value = serde_json::from_str(line).map_err(|e| format!("not JSON: {e}"))?;
+    let v: Value = assistant::catalog::read_data(line).map_err(|e| format!("not JSON: {e}"))?;
     let obj = v.as_object().ok_or("a case is a JSON object")?;
     let id = string_field(obj, "id")?.to_string();
     let family = obj

@@ -773,3 +773,28 @@ fn a_page_of_the_list_of_a_question_fits_the_terminal_too() {
         }
     }
 }
+
+/// The question for a value names its action on a line of its own (`Action: …`), and a long
+/// sentence takes several rows on a narrow terminal: the page of the list still fits the screen
+/// (the fifth critic round): a folder to restore into long enough to take three rows of forty columns.
+#[test]
+fn a_question_with_a_long_action_line_fits_a_narrow_terminal() {
+    let names: Vec<String> = (1..=40).map(|i| format!("root.202611{i:02}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let target = "/mnt/restore/a/folder/with/a/long/name/for/a/narrow/terminal";
+    for (rows, columns) in [(24, 60), (24, 40), (15, 60), (15, 40)] {
+        let snapshots = lists(&[("list_snapshots.snapshots", entries(&names))]);
+        let mut r = rig_with(json!({"action": "restore_snapshot", "target": target}), snapshots, "{}");
+        r.d.set_screen(rows - 4, columns);
+        let q = r.ask(&format!("restore a snapshot to {target}"), "restore_snapshot");
+        assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+        assert!(q.text.contains("Action: Restore a snapshot"), "{}", q.text);
+        assert!(q.text.lines().any(|l| l.chars().count() > columns), "the action line wraps at {columns}: {}", q.text);
+        for answer in ["list", "more"] {
+            let page = r.say(answer);
+            assert_eq!(page.tag, Tag::FillIn, "{}", page.text);
+            let (used, page) = (rows_on_screen(&page.text, columns), page.text);
+            assert!(used <= rows, "{rows} by {columns}: {used} rows\n{page}");
+        }
+    }
+}

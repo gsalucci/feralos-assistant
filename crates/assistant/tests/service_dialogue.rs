@@ -29,7 +29,8 @@ use serde_json::{json, Value};
 use standin::{machine, Daemon, Models, PASSWORD};
 
 const READ: &str = "list the disks and partitions";
-const FORGET: &str = "please drop the saved network connection cafe-wifi";
+// (`drop` left the family of forgetting a connection in the fifth critic round: it may mean disconnect)
+const FORGET: &str = "please delete the saved network connection cafe-wifi";
 const CONNECT: &str = "connect to the wifi network Cafe";
 /// A value typed at a hidden prompt of the request itself, not the login.
 const WIFI_SECRET: &str = "cafe-passphrase-canary-7";

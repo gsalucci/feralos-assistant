@@ -7,10 +7,11 @@
   "modal_words": ["can", "could", "would", "will"],
   "auxiliary_words": ["am", "is", "are", "was", "were", "been", "being", "has", "have", "had", "do", "does", "did"],
   "obligation_words": ["should", "must", "shall", "ought", "need", "needs", "to"],
-  "particle_words": ["up", "down", "off", "out", "back"],
+  "particle_words": ["up", "down", "on", "off", "out", "back"],
   "order_openings": ["please", "can you", "could you", "would you", "can you please", "could you please", "would you please"],
-  "determiners": ["the", "my"],
+  "determiners": ["the", "my", "this"],
   "order_ends": ["now"],
+  "order_objects": {"reboot": "none", "poweroff": "none", "upgrade_nix": "all", "set_module_switch": "module", "set_update_auto": "manager"},
   "runs_now": {
     "reboot": {},
     "poweroff": {},
@@ -22,8 +23,9 @@
     "connect_network": {},
     "disconnect_network": {}
   },
-  "look_openings": ["what", "which", "who", "is", "are", "show", "list", "print", "display", "tell me", "give me", "get me", "what's", "whats", "is there", "are there", "do i have"],
-  "look_glue": ["the", "my", "me", "all", "any", "of", "on", "in", "for"],
+  "look_openings": ["what", "which", "who", "is", "are", "what is", "what are", "show", "list", "print", "display", "show me", "show the list of", "show me the list of", "give me the list of", "tell me", "give me", "get me", "what's", "whats", "is there", "are there", "do i have"],
+  "look_glue": ["of", "on", "in", "for"],
+  "look_quantifiers": ["all", "any"],
   "state_words": ["on", "off", "enabled", "disabled", "running", "active", "up", "down", "installed", "connected", "valid"],
   "state_question_openings": ["is", "are", "do"],
   "preposition_words": ["with", "on", "in", "into", "onto", "to", "from", "of", "at", "by", "via", "using", "under", "as", "named", "called"],
@@ -92,7 +94,16 @@
     "generations_nix": ["generations", "nix generations", "history", "profile history"],
     "list_nix_updates": ["updates", "nix updates", "package updates"],
     "get_config": ["configuration", "config", "settings", "module switches", "switches", "modules", "update settings", "ursine configuration", "daemon", "daemon config"],
-    "booster_regenerate": ["initramfs"],
+    "booster_regenerate": ["initramfs", "boot image"],
+    "wipe_history_nix": ["generations", "nix generations", "profile generations", "old generations", "history", "profile history"],
+    "remove_all_nix": ["every package", "all packages", "every nix package", "all nix packages"],
+    "update_flatpak": ["flatpaks", "all flatpaks", "every flatpak", "flatpak applications", "all flatpak applications", "every flatpak application", "flatpak apps", "all flatpak apps"],
+    "remove_flatpak_orphans": ["orphans", "flatpak orphans", "unused runtimes", "unused flatpak runtimes", "orphaned runtimes"],
+    "set_scanner_discovery": ["scanner discovery", "scanner search", "automatic scanner search", "network scanner search"],
+    "init_btrbk_config": ["btrbk configuration", "btrbk config", "default btrbk configuration"],
+    "apparmor_reload_all": ["all profiles", "every profile", "all apparmor profiles", "every apparmor profile"],
+    "apparmor_remove_unknown": ["unknown profiles", "unknown apparmor profiles", "profiles without a profile file"],
+    "apparmor_notifications_enable": ["notifications", "denial notifications", "apparmor notifications", "apparmor denial notifications"],
     "reload_firewall": ["firewalld", "firewall"],
     "set_firewall_enabled": ["firewall"],
     "set_scanner_device": ["manual"],
@@ -126,7 +137,7 @@
     "install_nix": ["package", "nix package", "into my nix profile", "into my profile", "into the nix profile"],
     "upgrade_nix": ["packages", "nix packages"],
     "upgrade_apk": ["packages", "alpine packages"],
-    "store_gc_nix": ["store", "nix store"],
+    "store_gc_nix": ["garbage", "nix garbage", "store garbage", "unused files", "unused store files", "unused nix store files", "unused files in the nix store", "unused store paths", "dead store paths"],
     "validate_niri_config": ["mistakes", "config", "niri config"],
     "get_firewall": ["firewall", "open", "status", "rules", "ports", "open ports"],
     "job_output": ["poll", "job", "background job", "progress", "output", "job output"],
@@ -150,8 +161,8 @@
   "verb_families": {
     "remove_nix_repository": ["delete","discard","drop","erase","forget","purge","remove","rid"],
     "remove_nix": ["delete","discard","drop","erase","purge","remove","rid","uninstall"],
-    "remove_all_nix": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","uninstall","wipe"],
-    "remove_regex_nix": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","uninstall","wipe"],
+    "remove_all_nix": ["clear","delete","destroy","discard","drop","erase","purge","remove","rid","scrap","trash","uninstall","wipe"],
+    "remove_regex_nix": ["clear","delete","destroy","discard","drop","erase","purge","remove","rid","scrap","trash","uninstall","wipe"],
     "upgrade_regex_nix": ["bump","update","upgrade"],
     "rollback_nix": ["restore","revert","roll back","rollback"],
     "wipe_history_nix": ["clean","cleanup","clear","delete","drop","erase","expire","purge","remove","wipe"],
@@ -160,39 +171,39 @@
     "remove_apk_repository": ["delete","discard","drop","erase","forget","purge","remove","rid"],
     "remove_apk": ["delete","discard","drop","erase","purge","remove","rid","uninstall"],
     "upgrade_apk": ["bump","update","upgrade"],
-    "upgrade_apk_package": ["bump","refresh","update","upgrade"],
-    "apk_remove_regex": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","uninstall","wipe"],
+    "upgrade_apk_package": ["bump","update","upgrade"],
+    "apk_remove_regex": ["clear","delete","destroy","discard","drop","erase","purge","remove","rid","scrap","trash","uninstall","wipe"],
     "apk_upgrade_regex": ["bump","update","upgrade"],
     "remove_flatpak_remote": ["delete","discard","drop","erase","forget","purge","remove","rid"],
     "remove_flatpak": ["delete","discard","drop","erase","purge","remove","rid","uninstall"],
-    "flatpak_remove_regex": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","uninstall","wipe"],
+    "flatpak_remove_regex": ["clear","delete","destroy","discard","drop","erase","purge","remove","rid","scrap","trash","uninstall","wipe"],
     "flatpak_upgrade_regex": ["bump","update","upgrade"],
     "update_flatpak": ["bump","update","upgrade"],
     "update_flatpak_app": ["bump","update","upgrade"],
     "remove_flatpak_orphans": ["clean","cleanup","clear","collect","delete","drop","prune","purge","remove","rid","sweep","tidy","uninstall"],
-    "remove_printer": ["delete","discard","drop","erase","forget","purge","remove","rid","uninstall","unregister"],
+    "remove_printer": ["delete","discard","drop","erase","forget","remove","rid","uninstall","unregister"],
     "cancel_printer_jobs": ["abort","cancel","clear","empty","flush","kill"],
     "remove_scanner_device": ["delete","discard","drop","erase","forget","purge","remove","rid","uninstall","unregister"],
     "remove_firewall_service": ["block","close","delete","deny","drop","remove","revoke"],
     "remove_firewall_port": ["block","close","delete","deny","disable","drop","remove","revoke","shut","stop"],
-    "set_firewall_enabled": ["activate","deactivate","disable","enable","flip","set","start","stop","switch","toggle","turn"],
-    "delete_firewall_service": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
+    "set_firewall_enabled": ["activate","deactivate","disable","enable","flip","set","start","stop","switch","switch off","switch on","toggle","turn","turn off","turn on"],
+    "delete_firewall_service": ["delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
     "reload_firewall": ["reapply","refresh","reload","reread"],
     "format_disk": ["erase","format","mkfs","reformat","wipe"],
     "partition_create": ["add","allocate","build","carve","create","define","make"],
-    "partition_delete": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
+    "partition_delete": ["delete","destroy","discard","drop","remove","rid","scrap","trash"],
     "unmount_disk": ["detach","disconnect","dismount","eject","release","umount","unmount"],
-    "forget_network": ["clear","delete","discard","drop","erase","forget","purge","remove","rid","wipe"],
+    "forget_network": ["clear","delete","discard","erase","forget","purge","remove","rid","wipe"],
     "set_network_ipv4": ["alter","assign","change","configure","edit","give","make","modify","put","set","switch","update"],
     "restore_snapshot": ["apply","recover","restore","revert","roll back","rollback"],
     "delete_snapshot": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
     "delete_snapshots": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
-    "delete_user": ["delete","destroy","discard","drop","erase","purge","remove","rid","terminate","wipe"],
+    "delete_user": ["delete","destroy","discard","drop","erase","remove","rid","terminate"],
     "set_password": ["alter","assign","change","edit","modify","replace","reset","rotate","set","update"],
     "set_groups": ["change","overwrite","replace","set"],
-    "theme_apply": ["apply","propagate","push","refresh","sync","synchronise","synchronize","update"],
+    "theme_apply": ["apply","propagate","sync","synchronise","synchronize"],
     "crontab_set": ["change","overwrite","replace","set"],
-    "booster_regenerate": ["build","create","generate","make","rebuild","recreate","redo","refresh","regenerate","remake","update"],
+    "booster_regenerate": ["build","create","generate","rebuild","recreate","regenerate","remake","update"],
     "apparmor_set_mode": ["change","complain","configure","disable","enable","enforce","flip","make","put","set","switch","toggle","turn"],
     "apparmor_remove_unknown": ["clean","cleanup","clear","delete","discard","drop","erase","flush","forget","prune","purge","remove","rid","tidy","unload"],
     "apparmor_cleanprof": ["clean","cleanup","compact","normalise","normalize","prune","sanitise","sanitize","scrub","strip","tidy","trim"],
@@ -739,7 +750,7 @@
     "list_installed_nix": {
       "sentence": "The packages installed in your Nix profile",
       "args": {},
-      "states": {"installed": "name"}
+      "states": {"list_installed_nix.packages": {"installed": "[].name"}}
     },
     "search_nix": {
       "sentence": "The Nix packages that match {query} in the registry entry {repo}",
@@ -836,9 +847,11 @@
           "unset": "your user only",
           "ask": "For the whole system or for your user only?",
           "default_effect": "Your own repository list is changed, not the system's.",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -848,6 +861,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -884,9 +898,11 @@
           "unset": "your user only",
           "ask": "From the whole system or from your own list?",
           "default_effect": "Your own list is changed, not the system's.",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -896,6 +912,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -908,9 +925,11 @@
           "unset": "registry entry",
           "ask": "A registry entry or a channel?",
           "default_effect": "A registry entry is removed, not a channel.",
+          "nouns": ["registry", "entry", "channel"],
           "values": {
             "registry": {
               "label": "registry entry",
+              "phrases": ["registry entry", "as a registry entry", "flake registry entry"],
               "cues": [
                 "registry",
                 "entry",
@@ -919,6 +938,7 @@
             },
             "channel": {
               "label": "channel",
+              "phrases": ["nix channel", "as a channel", "as a nix channel"],
               "cues": [
                 "channel"
               ]
@@ -977,9 +997,11 @@
           "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are removed for real, not only listed.",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -988,6 +1010,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1018,9 +1041,11 @@
         "all": {
           "noun": "every package or only one",
           "ask": "Upgrade every package, or only the one you name?",
+          "nouns": ["package", "packages"],
           "values": {
             "true": {
               "label": "every package",
+              "phrases": ["every package", "all packages", "every nix package", "all nix packages", "all my packages", "all my nix packages"],
               "cues": [
                 "all",
                 "every",
@@ -1062,9 +1087,11 @@
           "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are upgraded for real, not only listed.",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1073,6 +1100,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1124,9 +1152,11 @@
         "dry_run": {
           "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1135,6 +1165,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1183,9 +1214,11 @@
         "dry_run": {
           "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1194,6 +1227,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1230,7 +1264,7 @@
     "list_apk": {
       "sentence": "The installed Alpine packages",
       "args": {},
-      "states": {"installed": "packages.name"}
+      "states": {"list_apk.packages": {"installed": "packages[].name"}}
     },
     "search_apk": {
       "sentence": "The Alpine packages that match {query}",
@@ -1394,9 +1428,11 @@
           "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are removed for real, not only listed.",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1405,6 +1441,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1436,9 +1473,11 @@
           "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching packages are upgraded for real, not only listed.",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1447,6 +1486,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1579,9 +1619,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1591,6 +1633,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1616,9 +1659,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1628,6 +1673,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1698,9 +1744,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1710,6 +1758,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1795,9 +1844,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1807,6 +1858,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1840,9 +1892,11 @@
           "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching applications and runtimes are removed for real, not only listed.",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1851,6 +1905,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1862,9 +1917,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1874,6 +1931,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1907,9 +1965,11 @@
           "unset": "for real",
           "ask": "Only preview what would happen, or do it for real?",
           "default_effect": "The matching applications and runtimes are updated for real, not only listed.",
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -1918,6 +1978,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -1929,9 +1990,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1941,6 +2004,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1961,9 +2025,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -1973,6 +2039,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -1998,9 +2065,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -2010,6 +2079,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -2030,9 +2100,11 @@
         "system": {
           "noun": "your user only or the whole system",
           "ask": "For the whole system or for your user only?",
+          "nouns": ["system", "user", "users"],
           "values": {
             "true": {
               "label": "the whole system",
+              "phrases": ["for the whole system", "for the system", "system wide", "for all users", "for every user"],
               "cues": [
                 "system",
                 "global",
@@ -2042,6 +2114,7 @@
             },
             "false": {
               "label": "your user only",
+              "phrases": ["for my user", "for my user only", "for your user only", "for this user", "for this user only"],
               "cues": [
                 "user",
                 "own",
@@ -2435,7 +2508,7 @@
     "get_firewall": {
       "sentence": "The firewall zones, the default zone and the opened services and ports",
       "args": {},
-      "states": {"on": "running", "off": "running", "running": "running", "active": "running", "up": "running", "down": "running", "enabled": "enabled", "disabled": "enabled"}
+      "states": {"firewall": {"on": "enabled", "off": "enabled", "enabled": "enabled", "disabled": "enabled", "running": "running"}}
     },
     "set_default_firewall_zone": {
       "sentence": "Make {zone} the default firewall zone",
@@ -2571,6 +2644,7 @@
           "noun": "on or off",
           "ask": "Turn the filtering on or off?",
           "neutral_verbs": ["flip", "set", "switch", "toggle", "turn"],
+          "nouns": ["filtering"],
           "values": {
             "true": {
               "label": "on",
@@ -2579,7 +2653,8 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "enable", "start"]
+              "verbs": ["activate", "enable", "start", "switch on", "turn on"],
+              "phrases": ["filtering on"]
             },
             "false": {
               "label": "off",
@@ -2588,7 +2663,8 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["deactivate", "disable", "stop"]
+              "verbs": ["deactivate", "disable", "stop", "switch off", "turn off"],
+              "phrases": ["filtering off"]
             }
           }
         }
@@ -2642,7 +2718,7 @@
     "list_services": {
       "sentence": "The services, whether each one is running and whether it starts at boot",
       "args": {},
-      "states": {"running": "services.state", "active": "services.state", "enabled": "services.enabled", "disabled": "services.enabled"}
+      "states": {"services": {"running": "services[].state", "active": "services[].state", "enabled": "services[].enabled", "disabled": "services[].enabled"}, "list_services.services": {"running": "services[].state", "active": "services[].state", "enabled": "services[].enabled", "disabled": "services[].enabled"}}
     },
     "service_action": {
       "sentence": "{op} the service {name}",
@@ -2738,6 +2814,7 @@
           "noun": "a file system",
           "cues": ["as", "to"],
           "ask": "Which file system?",
+          "nouns": ["file system", "filesystem"],
           "values": {
             "ext4": {
               "label": "ext4",
@@ -2759,6 +2836,7 @@
             },
             "vfat": {
               "label": "vfat",
+              "phrases": ["fat32 file system", "fat file system"],
               "cues": [
                 "vfat",
                 "fat32",
@@ -2885,7 +2963,7 @@
     "get_bluetooth": {
       "sentence": "The Bluetooth adapter and the known devices",
       "args": {},
-      "states": {"on": "adapter.powered", "off": "adapter.powered", "enabled": "adapter.powered", "disabled": "adapter.powered", "connected": "devices.connected"}
+      "states": {"bluetooth": {"on": "adapter.powered", "off": "adapter.powered", "enabled": "adapter.powered", "disabled": "adapter.powered"}, "adapter": {"on": "adapter.powered", "off": "adapter.powered", "enabled": "adapter.powered", "disabled": "adapter.powered"}, "bluetooth adapter": {"on": "adapter.powered", "off": "adapter.powered", "enabled": "adapter.powered", "disabled": "adapter.powered"}, "devices": {"connected": "devices[].connected"}, "known devices": {"connected": "devices[].connected"}}
     },
     "set_bluetooth_power": {
       "sentence": "Turn the Bluetooth adapter {on}",
@@ -2927,7 +3005,7 @@
     "scan_bluetooth": {
       "sentence": "Scan for nearby Bluetooth devices for about 8 seconds, then list the devices",
       "args": {},
-      "states": {"connected": "devices.connected"}
+      "states": {"devices": {"connected": "devices[].connected"}, "nearby devices": {"connected": "devices[].connected"}, "bluetooth devices": {"connected": "devices[].connected"}}
     },
     "bluetooth_action": {
       "sentence": "{op} the Bluetooth device {address}",
@@ -3013,7 +3091,7 @@
     "get_network": {
       "sentence": "The network devices, the saved and active connections and the visible Wi-Fi networks",
       "args": {},
-      "states": {"connected": "devices.state", "up": "devices.state", "down": "devices.state", "active": "profiles.active"}
+      "states": {"devices": {"connected": "devices[].state", "up": "devices[].state", "down": "devices[].state"}, "network devices": {"connected": "devices[].state", "up": "devices[].state", "down": "devices[].state"}, "get_network.devices": {"connected": "devices[].state", "up": "devices[].state", "down": "devices[].state"}, "connections": {"active": "profiles[].active"}, "get_network.connections": {"active": "profiles[].active"}}
     },
     "set_wifi_enabled": {
       "sentence": "Turn the Wi-Fi radio {enabled}",
@@ -3188,9 +3266,11 @@
           "cues": ["to", "as"],
           "noun": "automatic or fixed",
           "ask": "Automatic addresses or fixed addresses?",
+          "nouns": ["addresses"],
           "values": {
             "dhcp": {
               "label": "automatic",
+              "phrases": ["automatic addresses"],
               "cues": [
                 "dhcp",
                 "automatic",
@@ -3200,6 +3280,7 @@
             },
             "static": {
               "label": "fixed",
+              "phrases": ["fixed addresses", "static addresses"],
               "cues": [
                 "static",
                 "fixed",
@@ -3302,9 +3383,11 @@
           "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
           "neutral_verbs": ["apply", "recover", "restore", "revert", "roll back", "rollback"],
+          "nouns": ["preview"],
           "values": {
             "true": {
               "label": "as a preview only",
+              "phrases": ["as a preview", "as a preview only", "preview only", "only a preview"],
               "cues": [
                 "preview",
                 "dry",
@@ -3313,6 +3396,7 @@
             },
             "false": {
               "label": "for real",
+              "phrases": ["without a preview", "with no preview"],
               "cues": [
                 "real",
                 "apply",
@@ -3476,11 +3560,13 @@
         "remove_files": {
           "unset": "and keep their files",
           "ask": "Delete the files of the user too, or keep them?",
-          "neutral_verbs": ["delete", "destroy", "discard", "drop", "erase", "purge", "remove", "rid", "terminate", "wipe"],
+          "neutral_verbs": ["delete", "destroy", "discard", "drop", "erase", "remove", "rid", "terminate"],
           "default_effect": "The files of the user stay on the disk.",
+          "nouns": ["files", "home folder", "home directory", "mail"],
           "values": {
             "true": {
               "label": "and delete their files",
+              "phrases": ["and their files", "with their files", "and all their files", "including their files", "and their home folder", "with their home folder", "and their home directory", "with their home directory"],
               "cues": [
                 "files",
                 "delete",
@@ -3489,6 +3575,7 @@
             },
             "false": {
               "label": "and keep their files",
+              "phrases": ["but keep their files", "and keep their files", "keeping their files", "without their files"],
               "cues": [
                 "keep",
                 "leave",
@@ -3614,7 +3701,7 @@
           "ask": "The configuration text to check. End it with a line that holds only a dot. (Leave it unset to check the saved file.)"
         }
       },
-      "states": {"valid": "valid"}
+      "states": {"niri config": {"valid": "valid"}, "config": {"valid": "valid"}}
     },
     "set_niri_section": {
       "sentence": "Set the niri configuration section {section} to {value}",
@@ -3659,9 +3746,11 @@
           "unset": "shown",
           "ask": "Show the minimize button in window title bars, or hide it?",
           "default_effect": "The minimize button is shown.",
+          "nouns": ["minimize button", "minimise button"],
           "values": {
             "true": {
               "label": "shown",
+              "phrases": ["with the minimize button", "showing the minimize button", "and show the minimize button"],
               "cues": [
                 "show",
                 "shown",
@@ -3670,6 +3759,7 @@
             },
             "false": {
               "label": "hidden",
+              "phrases": ["without the minimize button", "hiding the minimize button", "and hide the minimize button"],
               "cues": [
                 "hide",
                 "hidden",
@@ -3799,7 +3889,7 @@
     "apparmor_status": {
       "sentence": "The AppArmor state, the profile files and the notification setting",
       "args": {},
-      "states": {"on": "enabled", "off": "enabled", "enabled": "enabled", "disabled": "enabled", "running": "enabled", "active": "enabled"}
+      "states": {"apparmor": {"on": "enabled", "off": "enabled", "enabled": "enabled", "disabled": "enabled", "running": "enabled", "active": "enabled"}}
     },
     "apparmor_set_mode": {
       "sentence": "Set the AppArmor profile {path} to the mode {mode}",
@@ -3830,6 +3920,7 @@
           "ask": "Which mode?",
           "cues": ["to"],
           "neutral_verbs": ["change", "configure", "flip", "make", "put", "set", "switch", "toggle", "turn"],
+          "nouns": ["mode"],
           "values": {
             "enforce": {
               "label": "enforce",

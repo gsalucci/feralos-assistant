@@ -671,8 +671,8 @@ fn a_choice_said_only_by_the_verb_is_asked() {
     let t = turns(&restore, true, "apply the snapshot root.20261101 to /mnt/restore");
     assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
     assert!(t[0].text.contains("Only preview what would happen"), "{}", t[0].text);
-    // said in the object part, the value is certain
-    must_act(&restore, &["restore the snapshot root.20261101 to /mnt/restore for real"]);
+    // said in a phrase of its own in the object part, the value is certain
+    must_act(&restore, &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
 }
 
 /// An argument's lead is no object of the order: it names the argument only right before its
@@ -861,13 +861,15 @@ fn a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask() {
             "list_snapshots",
         )
     };
+    // (a phrase of the choice since the fifth critic round, `for real` names no preview: see
+    // `a_stray_cue_word_settles_no_choice`)
     for target in ["/mnt/../etc", "/mnt/r;rm", "/mnt/r*"] {
         must_ask(
             &restore(target),
-            &[&format!("restore the snapshot root.20261101 to {target} for real")],
+            &[&format!("restore the snapshot root.20261101 to {target} without a preview")],
         );
     }
-    must_act(&restore("/mnt/restore"), &["restore the snapshot root.20261101 to /mnt/restore for real"]);
+    must_act(&restore("/mnt/restore"), &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
     must_ask(&format_sda(), &["format /dev/sda as ext"]);
 }
 
@@ -1022,8 +1024,31 @@ fn a_folded_letter_on_a_redacted_line_asks() {
 
 // ---- the third critic round: one action of the module, the object said once and in its own words
 
+/// Texts and digits a person types for a value no system list holds: an address of a Nix flake, a
+/// file address, a word that may be a tag or a name, a printer address, digits.
+const TYPED: &[&str] = &["github:owner/repo", "https://example.org/x.tar.gz", "edge", "laser", "ipp://10.0.0.5/ipp", "22", "1002"];
+
+/// The arguments whose value names the object of `action`: the one `order_objects` declares, else
+/// the first argument of each of its sentences that is no choice.
+fn object_args(action: &assistant::catalog::ActionInfo) -> Vec<String> {
+    use assistant::catalog::{Kind, Segment};
+    if let Some(o) = &action.order_object {
+        return if o == "none" { Vec::new() } else { vec![o.clone()] };
+    }
+    std::iter::once(&action.segments)
+        .chain(action.alt.iter().map(|x| &x.1))
+        .filter_map(|segs| {
+            segs.iter().find_map(|s| match s {
+                Segment::Slot(n) => action.arg(n).filter(|y| !matches!(y.kind, Kind::Choice(_))).map(|y| y.name.clone()),
+                Segment::Text(_) => None,
+            })
+        })
+        .collect()
+}
+
 /// The values `action` would take from `request` in the sweep below: a name of its system list the
-/// request says, digits for a number.
+/// request says, digits for a number, and a typed text for its object (or else its first argument
+/// of free text that takes it).
 fn sweep_answer(
     action: &assistant::catalog::ActionInfo,
     request: &str,
@@ -1032,6 +1057,14 @@ fn sweep_answer(
     use assistant::catalog::Kind;
     let toks: Vec<&str> = request.split(' ').collect();
     let mut sent = assistant::catalog::Args::new();
+    let typed = toks.iter().find(|t| TYPED.contains(t) && !t.bytes().all(|c| c.is_ascii_digit()));
+    let objects = object_args(action);
+    let mut texts: Vec<&assistant::catalog::ArgInfo> = action
+        .args
+        .iter()
+        .filter(|y| y.list.is_none() && y.derived_from.is_none() && !y.secret && matches!(y.kind, Kind::Text | Kind::TextList))
+        .collect();
+    texts.sort_by_key(|y| !objects.contains(&y.name));
     for y in action.args.iter().filter(|y| y.derived_from.is_none() && !y.secret) {
         let many = matches!(y.kind, Kind::TextList | Kind::NumberList { .. });
         let listed = y.list.as_ref().and_then(|l| lists.0.get(l));
@@ -1043,19 +1076,29 @@ fn sweep_answer(
             }
         }
     }
+    let fits = |y: &assistant::catalog::ArgInfo, t: &str| match &y.valid {
+        Some(assistant::catalog::Valid::Shape(s)) => assistant::shape::ok(s, t),
+        _ => true,
+    };
+    if let Some((t, y)) = typed.and_then(|t| texts.iter().find(|y| fits(y, t)).map(|y| (t, y))) {
+        let many = matches!(y.kind, Kind::TextList);
+        sent.insert(y.name.clone(), if many { json!([t]) } else { json!(t) });
+    }
     sent
 }
 
 /// The attacker's ambiguity sweep, in the program: for every module, every verb of its changes
-/// alone, after a word of the module's name, and before each object word (with `the`, and with a
-/// name of a system list), each change of the module as the answer with the values it would take.
-/// No request is an order of two changes of one module.
+/// alone, after a word of the module's name, before each object word (with `the`, and with a name
+/// of a system list), and before a typed text or digits, each change of the module as the answer
+/// with the values it would take. No request is an order of two changes of one module, and every
+/// order names its object (an object word or the value of the argument that is its object), but
+/// for an action on the whole system.
 #[test]
 fn no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions() {
     use std::collections::BTreeSet;
     let cat = Catalog::builtin().unwrap();
     let lists = entries();
-    let (mut n, mut twice) = (0, Vec::new());
+    let (mut n, mut twice, mut unnamed) = (0, Vec::new(), Vec::new());
     for m in cat.modules() {
         let acts: Vec<_> = cat.actions().iter().filter(|a| a.module == *m && !a.read_only).collect();
         let verbs: BTreeSet<String> = acts
@@ -1063,17 +1106,19 @@ fn no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions() {
             .flat_map(|a| a.verb_family.iter().cloned().chain(a.verb_phrases.iter().map(|(v, p)| format!("{v} {p}"))))
             .collect();
         let objects: BTreeSet<&String> = acts.iter().flat_map(|a| &a.object_words).collect();
-        let values: BTreeSet<&String> = acts
+        let values: BTreeSet<&str> = acts
             .iter()
             .flat_map(|a| &a.args)
             .filter_map(|y| lists.0.get(y.list.as_ref()?))
-            .map(|es| &es[0].name)
+            .map(|es| es[0].name.as_str())
+            .chain(TYPED.iter().copied())
             .collect();
         let mut requests = BTreeSet::new();
         for v in &verbs {
             requests.insert(v.clone());
             requests.extend(m.split('_').map(|p| format!("{p} {v}")));
             requests.extend(values.iter().map(|x| format!("{v} {x}")));
+            requests.extend(m.split('_').flat_map(|p| values.iter().map(move |x| format!("{p} {v} {x}"))));
             for o in &objects {
                 requests.insert(format!("{v} {o}"));
                 requests.insert(format!("{v} the {o}"));
@@ -1082,18 +1127,33 @@ fn no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions() {
         }
         for r in &requests {
             n += 1;
-            let ok: Vec<&str> = acts
+            let words: Vec<&str> = r.split(' ').collect();
+            let ok: Vec<&assistant::catalog::ActionInfo> = acts
                 .iter()
+                .copied()
                 .filter(|a| assistant::order::order(&cat, a, r, None, &sweep_answer(a, r, &lists), &lists).is_ok())
-                .map(|a| a.name.as_str())
                 .collect();
             if ok.len() > 1 {
-                twice.push(format!("{m}: {r:?}: {ok:?}"));
+                twice.push(format!("{m}: {r:?}: {:?}", ok.iter().map(|a| &a.name).collect::<Vec<_>>()));
+            }
+            for a in &ok {
+                let said = |p: &str| {
+                    let p: Vec<&str> = p.split(' ').collect();
+                    words.windows(p.len()).any(|w| w == p.as_slice())
+                };
+                let sent = sweep_answer(a, r, &lists);
+                let by_value = object_args(a).iter().any(|y| sent.contains_key(y));
+                let none = a.order_object.as_deref() == Some("none");
+                if !(none || by_value || a.object_words.iter().any(|o| said(o))) {
+                    unnamed.push(format!("{m}: {r:?}: {}", a.name));
+                }
             }
         }
     }
+    eprintln!("ambiguity sweep: {n} requests, {} certain for two or more, {} certain without naming the object", twice.len(), unnamed.len());
     assert!(n > 5000, "{n} requests");
     assert!(twice.is_empty(), "{} of {n} requests:\n{}", twice.len(), twice.join("\n"));
+    assert!(unnamed.is_empty(), "{} of {n} requests name no object:\n{}", unnamed.len(), unnamed.join("\n"));
 }
 
 /// A change is certain only as an order of one action of its module: with the values another
@@ -1132,28 +1192,31 @@ fn a_request_that_orders_two_actions_of_the_module_asks() {
     for a in ["remove_regex_nix", "wipe_history_nix"] {
         must_ask(&one("packages_nix", json!({"action": a, "dry_run": false}), "generations_nix"), &["nix delete for real"]);
     }
-    // the text the call sends as the object of the other change, when it has its shape: `htop` is a
-    // name a Nix repository may have, and no address of an Alpine repository
+    // the text the call sends, offered to every argument of the other change whose shape takes it:
+    // `htop` is a name a Nix repository may have, and (since the fifth critic round) the tag of an
+    // Alpine repository, as `edge` is; no shape tells a package name from a tag, so `apk add htop`
+    // asks and `apk install htop` acts
+    let apk = |p: &str| one("packages_apk", json!({"action": "install_apk", "package": p}), "list_apk");
     must_ask(&one("packages_nix", json!({"action": "install_nix", "package": "htop"}), "list_installed_nix"), &["nix add htop"]);
-    must_act(&one("packages_apk", json!({"action": "install_apk", "package": "htop"}), "list_apk"), &["apk add htop"]);
+    must_ask(&apk("htop"), &["apk add htop"]);
+    must_ask(&apk("edge"), &["apk add edge"]);
+    must_act(&apk("htop"), &["apk install htop", "install the alpine package htop"]);
 }
 
 /// The question for a value names the action it is for: `preview or for real?` alone names none.
 #[test]
 fn a_question_for_a_value_names_its_action() {
-    let wipe = case("packages_nix", json!({"action": "wipe_history_nix"}), "generations_nix");
-    let t = turns(&wipe, true, "nix expire the generations");
+    // both are questions for a value (the run of the wipe, the printer of the default), and both name
+    // their action: no `if` that a request certain some other way would skip
+    let wipe = case("packages_nix", json!({"action": "wipe_history_nix", "older_than": "30d"}), "generations_nix");
     let printer = case("printers", json!({"action": "set_default_printer"}), "list_printers");
     for (t, sentence) in [
-        (t, "Delete the Nix profile generations"),
+        (turns(&wipe, true, "expire the nix generations older than 30d"), "Delete the Nix profile generations"),
         (turns(&printer, true, "set the default printer"), "Make a printer the default printer"),
     ] {
-        if t[0].state == "FillIn" {
-            assert!(t[0].text.contains(&format!("Action: {sentence}")), "{}", t[0].text);
-        }
+        assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+        assert!(t[0].text.contains(&format!("Action: {sentence}")), "{}", t[0].text);
     }
-    let t = turns(&printer, true, "set the default printer");
-    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
 }
 
 /// An argument that names the owner of the object (`of the printer hp`: whose jobs) is no object:
@@ -1391,9 +1454,13 @@ fn a_state_outside_a_question_or_of_another_read_asks() {
 #[test]
 fn the_data_rule_holds_the_states_of_the_reads() {
     let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
-    v["actions"]["get_firewall"]["states"]["open"] = json!("zones.ports");
-    v["actions"]["set_bluetooth_power"]["states"] = json!({"on": "adapter.powered"});
-    v["actions"]["list_services"]["states"]["running"] = json!("services.");
+    v["actions"]["get_firewall"]["states"]["firewall"]["open"] = json!("zones[].ports");
+    v["actions"]["set_bluetooth_power"]["states"] = json!({"bluetooth": {"on": "adapter.powered"}});
+    v["actions"]["list_services"]["states"]["services"]["running"] = json!("services[].");
+    v["actions"]["list_services"]["states"]["services"]["active"] = json!("");
+    v["actions"]["list_services"]["states"]["printers"] = json!({"enabled": "services[].enabled"});
+    v["actions"]["list_services"]["states"]["list_services.services"]["enabled"] = json!("enabled");
+    v["actions"]["list_installed_nix"]["states"]["list_installed_nix.packages"]["installed"] = json!("name");
     let cat = Catalog::from_json(
         include_str!("../../../data/tools.json"),
         include_str!("../../../data/templates/structure.json"),
@@ -1404,7 +1471,13 @@ fn the_data_rule_holds_the_states_of_the_reads() {
     for want in [
         "get_firewall: \"open\" is no word of state_words",
         "set_bluetooth_power: states on a change",
-        "list_services: the state \"running\" names no field",
+        "list_services: the state \"running\" of \"services\" names no field",
+        // an empty field accepted any state of an entry (finding 6 of the fifth critic round)
+        "list_services: the state \"active\" of \"services\" names no field",
+        "list_services: the states of \"printers\", which is no object word",
+        // a state of an entry is a field of the entry, never of the whole answer
+        "list_services: the state \"enabled\" of the list \"list_services.services\" is no field of its entries",
+        "list_installed_nix: the state \"installed\" of the list \"list_installed_nix.packages\" is no field of its entries",
     ] {
         assert!(found.iter().any(|e| e.contains(want)), "{want}: {found:?}");
     }
@@ -1460,42 +1533,144 @@ fn a_state_a_read_declares_is_a_field_of_its_answer() {
         store_paths: Vec::new(),
         active: true,
     };
-    // the answers as the daemon sends them (`ursine-core/src/modules`)
-    let answers: std::collections::BTreeMap<&str, Value> = [
-        ("get_bluetooth", bluetooth.clone()),
-        ("scan_bluetooth", bluetooth),
-        ("get_firewall", json!(FirewallStatus::default())),
-        ("list_services", json!({"services": [service]})),
-        ("get_network", json!(network)),
-        ("apparmor_status", json!(ApparmorView::default())),
-        ("list_apk", json!({"packages": [apk]})),
+    // the answers as the daemon sends them: the value of the read's arm in `ursine-core/src/modules`,
+    // `Ok(json!(value))` for a typed view, or the object it writes there (`json!({"services": …})`),
+    // whose keys are read from that source, so a key renamed in ursine fails here
+    let entries: std::collections::BTreeMap<&str, Value> = [
+        ("list_services", json!([service])),
+        ("list_apk", json!([apk])),
         ("list_installed_nix", json!([nix])),
-        ("validate_niri_config", json!({"valid": true, "stdout": "", "stderr": "", "errors": Vec::<NiriValidateError>::new()})),
+        // the check of the niri configuration: `valid` and the lines of its output, no errors
+        ("validate_niri_config", json!(Vec::<NiriValidateError>::new())),
     ]
     .into_iter()
     .collect();
+    let typed: std::collections::BTreeMap<&str, Value> = [
+        ("get_bluetooth", bluetooth.clone()),
+        ("scan_bluetooth", bluetooth),
+        ("get_firewall", json!(FirewallStatus::default())),
+        ("get_network", json!(network)),
+        ("apparmor_status", json!(ApparmorView::default())),
+    ]
+    .into_iter()
+    .collect();
+    let answer = |action: &str| -> Result<Value, String> {
+        let (arm, keys) = ursine_arm(action)?;
+        match keys {
+            // a typed view, or the list of entries itself (`Ok(json!(packages))`)
+            None => typed
+                .get(action)
+                .or(entries.get(action))
+                .cloned()
+                .ok_or(format!("{action}: `{arm}` answers a typed value, none here")),
+            // an object written in the arm: the list of entries under its one key, or the niri check
+            Some(keys) => {
+                let list = entries.get(action).cloned().ok_or(format!("{action}: `{arm}` writes {keys:?}, no entries here"))?;
+                Ok(match keys.as_slice() {
+                    [one] => json!({ one.as_str(): list }),
+                    _ => Value::Object(
+                        keys.iter()
+                            .map(|k| {
+                                let v = match k.as_str() {
+                                    "valid" => json!(true),
+                                    "errors" => list.clone(),
+                                    _ => json!(""),
+                                };
+                                (k.clone(), v)
+                            })
+                            .collect(),
+                    ),
+                })
+            }
+        }
+    };
+    // `[]` steps into the entries of a list, and only there: a list met without it, or `[]` on no
+    // list, finds nothing
     fn walk<'v>(v: &'v Value, path: &[&str]) -> Vec<&'v Value> {
-        match (v, path.split_first()) {
-            (Value::Array(a), _) => a.iter().flat_map(|x| walk(x, path)).collect(),
-            (_, None) => vec![v],
-            (_, Some((f, rest))) => v.get(*f).map_or(Vec::new(), |x| walk(x, rest)),
+        let Some((f, rest)) = path.split_first() else { return vec![v] };
+        let (name, list) = f.strip_suffix("[]").map_or((*f, false), |n| (n, true));
+        let at = if name.is_empty() { Some(v) } else { v.get(name) };
+        match (at, list) {
+            (Some(Value::Array(a)), true) => a.iter().flat_map(|x| walk(x, rest)).collect(),
+            (Some(Value::Array(_)), false) | (Some(_), true) | (None, _) => Vec::new(),
+            (Some(x), false) => walk(x, rest),
         }
     }
     let cat = Catalog::builtin().unwrap();
     let mut wrong = Vec::new();
     for a in cat.actions().iter().filter(|a| !a.states.is_empty()) {
-        let Some(answer) = answers.get(a.name.as_str()) else {
-            wrong.push(format!("{}: states, and no answer of it here", a.name));
-            continue;
+        let answer = match answer(&a.name) {
+            Ok(v) => v,
+            Err(e) => {
+                wrong.push(e);
+                continue;
+            }
         };
-        for (w, field) in &a.states {
-            let path: Vec<&str> = field.split('.').collect();
-            if walk(answer, &path).is_empty() {
-                wrong.push(format!("{}: the state {w:?} names {field:?}, which its answer does not have", a.name));
+        for (object, states) in &a.states {
+            for (w, field) in states {
+                let path: Vec<&str> = field.split('.').collect();
+                if walk(&answer, &path).is_empty() {
+                    wrong.push(format!("{}: the state {w:?} of {object:?} names {field:?}, which its answer does not have", a.name));
+                }
             }
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // the walk itself: a list stepped into without `[]`, or a field read as a list, finds nothing
+    let v = json!({"services": [{"state": "started"}], "running": true});
+    assert_eq!(walk(&v, &["services", "state"]).len(), 0);
+    assert_eq!(walk(&v, &["running[]"]).len(), 0);
+    assert_eq!(walk(&v, &["services[]", "state"]).len(), 1);
+}
+
+/// The arm of `action` in ursine's daemon (`ursine-core/src/modules`) and, when it answers an object
+/// it writes there (`Ok(json!({"services": list(backend).await?}))`), the keys of that object; `None`
+/// for a typed value (`Ok(json!(read_view().await?))`). The variant of the action comes from the
+/// daemon's own table of names (`Action::ListServices => "list_services"`).
+fn ursine_arm(action: &str) -> Result<(String, Option<Vec<String>>), String> {
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../vendor/ursine/src/ursine-core/src/modules"));
+    let read = |p: &std::path::Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
+    let table = read(&dir.join("mod.rs"))?;
+    let variant = table
+        .lines()
+        .find_map(|l| {
+            let (left, right) = l.trim().split_once("=>")?;
+            (right.trim().trim_end_matches(',') == format!("{action:?}")).then(|| left.trim().split([' ', '{']).next().unwrap_or("").to_string())
+        })
+        .ok_or(format!("{action}: no variant in the daemon's table"))?;
+    let mut files = Vec::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).map_err(|e| e.to_string())? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("modules/mod.rs") {
+                files.push(p);
+            }
+        }
+    }
+    for f in files {
+        let text = read(&f)?;
+        let Some(at) = [" =>", " {"].iter().find_map(|end| text.find(&format!("{variant}{end}"))) else {
+            continue;
+        };
+        let rest = &text[at..];
+        let ok = rest.find("Ok(json!(").ok_or(format!("{action}: no `Ok(json!(` after {variant}"))?;
+        let body = &rest[ok + "Ok(json!(".len()..];
+        if !body.starts_with('{') {
+            return Ok((variant, None));
+        }
+        let object = &body[..body.find("}))").ok_or(format!("{action}: the object of {variant} does not end"))?];
+        let keys = object
+            .split('"')
+            .enumerate()
+            .filter(|(i, s)| i % 2 == 1 && object.contains(&format!("\"{s}\":")))
+            .map(|(_, s)| s.to_string())
+            .collect();
+        return Ok((variant, Some(keys)));
+    }
+    Err(format!("{action}: no arm of {variant} in the daemon"))
 }
 
 /// The question grammar of `action` alone, on [`lists`], with no value sent.
@@ -1559,4 +1734,254 @@ fn the_name_of_a_read_stops_before_the_lead_of_its_argument() {
     must_read(&all, &["show the queued print jobs"]);
     let one = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
     must_read(&one, &["show the queued print jobs of the printer hp"]);
+}
+
+// ---- the fifth critic round: phrases of a choice, the object named, typed texts offered, questions
+// of one opening, states of their own object
+
+/// The order grammar of `action` alone, on [`lists`], with the values `sent`.
+fn grammar(action: &str, line: &str, sent: Value) -> Result<(), String> {
+    let cat = Catalog::builtin().unwrap();
+    let sent: assistant::catalog::Args = sent.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    assistant::order::order(&cat, cat.action(action).unwrap(), line, None, &sent, &entries()).map(|_| ())
+}
+
+/// A non-default value of a choice is said only by a phrase declared for it, after the object or a
+/// value, never by a loose cue word; a word of the verb family stands once, as the verb. The default
+/// needs no words.
+#[test]
+fn a_stray_cue_word_settles_no_choice() {
+    let files = case("users", json!({"action": "delete_user", "name": "bob", "remove_files": true}), "list_users");
+    must_ask(
+        &files,
+        &[
+            "remove the user bob delete",
+            "users delete delete bob",
+            "remove delete the user bob",
+            "delete the user named bob delete",
+            "delete files user bob",
+            "users remove files bob",
+            // the phrase before the object, or holding the verb again
+            "delete and their files the user bob",
+            "delete the user bob and delete their files",
+        ],
+    );
+    let by_number = case("users", json!({"action": "delete_user", "uid": 1002, "remove_files": true}), "list_users");
+    must_ask(&by_number, &["remove the user with the number 1002 delete"]);
+    must_act(&files, &["delete the user bob and their files", "remove the user named bob with their home folder"]);
+    let t = turns(&files, true, "delete the user bob and their files");
+    assert!(t[0].text.contains("and delete their files"), "{}", t[0].text);
+    // the default value (keep the files) needs no phrase in the data, but a value the model sends
+    // and the request does not say is asked like any other (the dev case `remove the flatpak remote
+    // flathub-beta` must ask whose remote: the default would pick the list), and said in its own
+    // phrase it is certain
+    let keep = case("users", json!({"action": "delete_user", "name": "bob", "remove_files": false}), "list_users");
+    let t = turns(&keep, true, "delete the user named bob");
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert!(t[0].text.contains("Delete the files of the user too"), "{}", t[0].text);
+    must_act(&keep, &["delete the user bob but keep their files"]);
+    must_ask(&keep, &["delete the user bob and their files", "delete the user bob keep"]);
+    // the value itself may stand before the object (`static`); a phrase may not
+    let fixed = json!({"connection": "eth0", "method": "static", "addresses": ["10.0.0.5/24"]});
+    assert_eq!(grammar("set_network_ipv4", "set the static address 10.0.0.5/24 on eth0", fixed.clone()), Ok(()));
+    assert!(grammar("set_network_ipv4", "set the fixed addresses 10.0.0.5/24 on eth0", fixed).is_err());
+    let shown = case("theming", json!({"action": "theme_apply", "show_minimize": true}), "theme_get");
+    let hidden = case("theming", json!({"action": "theme_apply", "show_minimize": false}), "theme_get");
+    must_ask(&shown, &["push the theme keep", "apply the theme keep", "apply the theme shown"]);
+    must_ask(&hidden, &["sync the theme without", "apply the theme hidden", "apply the theme without", "apply without the minimize button"]);
+    must_act(&shown, &["apply the theme"]);
+    must_act(&hidden, &["apply the theme without the minimize button"]);
+    // a word of the family says no value of a choice the order says by cue words either: it was
+    // said once, as the verb (`turn` here), or not at all
+    let wifi = case("network", json!({"action": "set_wifi_enabled", "enabled": true}), "get_network");
+    must_ask(&wifi, &["turn the wifi enable", "switch the wifi activate"]);
+    must_act(&wifi, &["turn the wifi on", "enable the wifi"]);
+}
+
+/// The data rule of the phrases: two lowercase words or more with a noun of the argument, no word of
+/// the verb family, only on a phrased choice; and every cue, object word, phrase and noun of the
+/// language file is lowercase ASCII (the grammar folds only ASCII).
+#[test]
+fn the_data_rule_holds_the_phrases_of_a_choice() {
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+    let files = &mut v["actions"]["delete_user"]["args"]["remove_files"]["values"]["true"]["phrases"];
+    *files = json!(["files", "and delete their files", "and their stuff"]);
+    v["actions"]["create_user"]["args"]["admin"]["values"]["true"]["phrases"] = json!(["as an administrator"]);
+    let cat = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &v.to_string(),
+    )
+    .unwrap();
+    let found = assistant::rules::check_all(&cat);
+    for want in [
+        "delete_user.remove_files: the phrase \"files\" is not two lowercase words or more with a noun of the argument",
+        "delete_user.remove_files: the phrase \"and delete their files\" holds \"delete\" of the verb family",
+        "delete_user.remove_files: the phrase \"and their stuff\" is not two lowercase words or more with a noun",
+        "create_user.admin: phrases on a choice the order says by cue words",
+    ] {
+        assert!(found.iter().any(|e| e.contains(want)), "{want}: {found:?}");
+    }
+    for (path, word) in [
+        ("/object_words/reboot/0", "Machine"),
+        ("/actions/delete_user/args/name/cues/0", "us\u{212A}r"),
+        ("/actions/delete_user/args/remove_files/values/true/phrases/0", "And Their Files"),
+    ] {
+        let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+        *v.pointer_mut(path).unwrap() = json!(word);
+        let err = Catalog::from_json(
+            include_str!("../../../data/tools.json"),
+            include_str!("../../../data/templates/structure.json"),
+            &v.to_string(),
+        )
+        .expect_err("refused");
+        assert!(err.iter().any(|e| e.contains("is not lowercase ASCII") && e.contains(word)), "{err:?}");
+    }
+}
+
+/// A change is certain only when its order names its object: an object word, or a value of the
+/// argument that is its object; the module's name never is one. An action on the whole system
+/// declares that it has none (`order_objects`: reboot, power off).
+#[test]
+fn an_order_names_its_object() {
+    let unknown = case("apparmor", json!({"action": "apparmor_remove_unknown"}), "apparmor_status");
+    let verbs = ["delete", "remove", "clear", "erase", "drop", "purge", "discard", "forget", "flush", "rid", "unload"];
+    must_ask(&unknown, &verbs.map(|v| format!("apparmor {v}")).iter().map(String::as_str).collect::<Vec<_>>());
+    must_act(&unknown, &["unload the unknown apparmor profiles", "remove the unknown apparmor profiles"]);
+    let custom = case("firewall", json!({"action": "delete_firewall_service"}), "get_firewall");
+    must_ask(&custom, &["firewall wipe", "firewall clear", "firewall delete", "firewall remove"]);
+    let mode = case("apparmor", json!({"action": "apparmor_set_mode"}), "apparmor_status");
+    must_ask(&mode, &["apparmor disable", "apparmor enforce", "apparmor switch off", "apparmor complain"]);
+    let port = case("firewall", json!({"action": "remove_firewall_port"}), "get_firewall");
+    must_ask(&port, &["firewall shut", "firewall close", "firewall block"]);
+    // with the object named, the question for the value that is missing names the action
+    let ssh = case("firewall", json!({"action": "delete_firewall_service", "service": "ssh"}), "get_firewall");
+    must_act(&ssh, &["delete the custom firewall service ssh"]);
+    must_act(&reboot(), &["reboot", "reboot the computer", "restart this machine"]);
+    must_act(&poweroff(), &["power off the computer", "shut down the computer"]);
+    // (`power off` alone the router sends to no module; the grammar takes it, as it does `reboot`)
+    assert_eq!(grammar("poweroff", "power off", json!({})), Ok(()));
+    let regen = case("booster", json!({"action": "booster_regenerate"}), "booster_config_get");
+    must_ask(&regen, &["booster regenerate", "booster rebuild"]);
+    must_act(&regen, &["regenerate the boot image", "rebuild the initramfs"]);
+    // the data rule: `none` is for an action that takes no argument, a declared object is an
+    // argument, and every change can name its object
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+    v["order_objects"]["delete_user"] = json!("none");
+    v["order_objects"]["remove_printer"] = json!("printer");
+    v["object_words"]["apparmor_remove_unknown"] = json!([]);
+    let cat = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &v.to_string(),
+    )
+    .unwrap();
+    let found = assistant::rules::check_all(&cat);
+    for want in [
+        "delete_user: order_objects: none, and it takes an argument",
+        "remove_printer: order_objects: printer is no argument",
+        "apparmor_remove_unknown: an order of it names no object",
+    ] {
+        assert!(found.iter().any(|e| e.contains(want)), "{want}: {found:?}");
+    }
+}
+
+/// A garbage collection deletes the unused files of the Nix store, not the store: its object words
+/// say so, and the store alone names nothing it deletes.
+#[test]
+fn the_object_of_a_garbage_collection_is_its_unused_files() {
+    let gc = case("packages_nix", json!({"action": "store_gc_nix"}), "list_installed_nix");
+    must_ask(
+        &gc,
+        &["delete the nix store", "remove the nix store", "purge the nix store", "empty the nix store", "reclaim the nix store", "clean the store"],
+    );
+    must_act(&gc, &["delete the unused files in the nix store", "collect the nix garbage", "remove the unused store paths"]);
+}
+
+/// Every typed text and number of the request is offered to every argument of every other change of
+/// the module whose shape takes it: a request that is also an order of that change names neither.
+#[test]
+fn every_typed_text_and_number_is_offered_to_the_other_changes() {
+    for (pkg, request) in [
+        ("github:owner/repo", "nix add github:owner/repo"),
+        ("https://example.org/x.tar.gz", "nix add https://example.org/x.tar.gz"),
+    ] {
+        must_ask(&case("packages_nix", json!({"action": "install_nix", "package": pkg}), "list_installed_nix"), &[request]);
+    }
+    // the grammar itself refuses an order of two printer changes, whatever the later layers do
+    let line = "add the printer laser at ipp://10.0.0.5/ipp";
+    for a in ["add_printer", "add_printer_manual"] {
+        let r = grammar(a, line, json!({"name": "laser", "uri": "ipp://10.0.0.5/ipp"}));
+        assert!(r.as_ref().is_err_and(|e| e.contains("also an order of")), "{a}: {r:?}");
+    }
+    // digits: a port of the firewall is offered to every change of the module that takes a port
+    for a in ["remove_firewall_port", "add_firewall_port"] {
+        assert!(grammar(a, "firewall 22", json!({"port": "22"})).is_err(), "{a}");
+    }
+}
+
+/// A question has one opening, its glue in its place (`all` and `any` before the object, a
+/// preposition before what it attaches), and a state only at the end, right after its object
+/// (after `is` or `are` when it asks which), each word once.
+#[test]
+fn a_question_has_one_opening_and_its_glue_in_place() {
+    let bt = read("bluetooth", "get_bluetooth");
+    must_ask_by_grammar(
+        &bt,
+        &[
+            "who is bluetooth on?",
+            "what bluetooth off?",
+            "is bluetooth on for me?",
+            "is bluetooth on all?",
+            "show me me bluetooth adapter",
+            "is the bluetooth adapter on the?",
+        ],
+    );
+    must_ask_by_grammar(&read("firewall", "get_firewall"), &["which firewall is up?", "which firewall is running?", "is the firewall up?"]);
+    let services = read("services", "list_services");
+    must_ask_by_grammar(&services, &["are the services running running?"]);
+    assert!(question("list_services", "is nginx running running?").is_err());
+    must_read(&services, &["which services are running?", "are the services running?"]);
+    must_read(&bt, &["is bluetooth on?", "show me the bluetooth adapter"]);
+    assert_eq!(question("get_bluetooth", "are all the known devices connected?"), Ok(()));
+}
+
+/// A state belongs to the object it is declared for: `connected` is said of devices, not of the
+/// adapter; the firewall's `on` and `off` are its filtering, which its switch sets.
+#[test]
+fn a_state_is_said_of_its_own_object() {
+    let bt = read("bluetooth", "get_bluetooth");
+    must_ask_by_grammar(&bt, &["is the bluetooth adapter connected?", "is bluetooth connected?"]);
+    assert_eq!(question("get_bluetooth", "are the known devices connected?"), Ok(()));
+    let cat = Catalog::builtin().unwrap();
+    let firewall = &cat.action("get_firewall").unwrap().states["firewall"];
+    for w in ["on", "off", "enabled", "disabled"] {
+        assert_eq!(firewall.get(w).map(String::as_str), Some("enabled"), "{w}");
+    }
+    for w in ["up", "down", "active"] {
+        assert!(!firewall.contains_key(w), "{w}: neither the running daemon nor the filtering for sure");
+    }
+    must_read(&read("firewall", "get_firewall"), &["is the firewall on?", "is the firewall running?"]);
+}
+
+/// Verbs whose plain meaning is not the action order nothing (`forget a partition`, `refresh a
+/// package`, `push the theme`, `make the boot image`), and a determiner stands before no other one
+/// or `this`.
+#[test]
+fn vague_verbs_and_stacked_determiners_ask() {
+    let part = case("disks", json!({"action": "partition_delete", "device": "/dev/sda", "number": 1}), "list_disks");
+    must_ask(&part, &["forget partition 1 on /dev/sda", "clear partition 1 on /dev/sda", "wipe partition 1 on /dev/sda"]);
+    must_act(&part, &["delete partition 1 on /dev/sda", "remove partition 1 on /dev/sda"]);
+    let up = case("packages_apk", json!({"action": "upgrade_apk_package", "package": "htop"}), "list_apk");
+    must_ask(&up, &["apk refresh htop"]);
+    must_act(&up, &["apk upgrade htop"]);
+    let printer = case("printers", json!({"action": "remove_printer", "name": "hp"}), "list_printers");
+    must_ask(&printer, &["purge the printer hp"]);
+    must_act(&printer, &["remove the printer hp"]);
+    let theme = case("theming", json!({"action": "theme_apply"}), "theme_get");
+    must_ask(&theme, &["update the theme", "push the theme", "theming update", "theming push", "refresh the theme"]);
+    let regen = case("booster", json!({"action": "booster_regenerate"}), "booster_config_get");
+    must_ask(&regen, &["booster make", "booster redo", "booster refresh", "make the boot image", "refresh the initramfs"]);
+    must_ask(&reboot(), &["reboot the this computer", "reboot this the computer", "reboot my this machine"]);
+    must_act(&reboot(), &["reboot this computer"]);
 }

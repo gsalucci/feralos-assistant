@@ -147,7 +147,7 @@ pub fn load_unseen(dir: &Path) -> Result<Vec<Req>, String> {
     let rows: Vec<Value> = text
         .lines()
         .filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+        .map(assistant::catalog::read_data)
         .collect::<Result<_, _>>()?;
     let mut out = Vec::new();
     for r in &rows {
@@ -277,7 +277,7 @@ impl AnswerStore {
                 .lines()
             {
                 let v: Value =
-                    serde_json::from_str(l).map_err(|e| format!("{}: {e}", path.display()))?;
+                    assistant::catalog::read_data(l).map_err(|e| format!("{}: {e}", path.display()))?;
                 if let (Some(m), Some(r), Some(a)) = (
                     v["module"].as_str(),
                     v["request"].as_str(),

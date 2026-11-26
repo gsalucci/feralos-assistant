@@ -12,8 +12,8 @@
 {"front":{"type":"say","conversation":"main","reply_to":5,"text":"what is the weather"}}
 {"service":{"type":"screen","conversation":"main","seq":6,"blocks":[{"kind":"person","text":"what is the weather"}],"input":{"kind":"busy"}}}
 {"service":{"type":"screen","conversation":"main","seq":7,"blocks":[{"kind":"assistant","text":"ursine has no action for that. Say guided form to pick an action yourself."}],"input":{"kind":"line"}}}
-{"front":{"type":"say","conversation":"main","reply_to":7,"text":"please drop the saved network connection cafe-wifi"}}
-{"service":{"type":"screen","conversation":"main","seq":8,"blocks":[{"kind":"person","text":"please drop the saved network connection cafe-wifi"}],"input":{"kind":"busy"}}}
+{"front":{"type":"say","conversation":"main","reply_to":7,"text":"please delete the saved network connection cafe-wifi"}}
+{"service":{"type":"screen","conversation":"main","seq":8,"blocks":[{"kind":"person","text":"please delete the saved network connection cafe-wifi"}],"input":{"kind":"busy"}}}
 {"service":{"type":"screen","conversation":"main","seq":9,"blocks":[{"kind":"assistant","text":"Which of these do you mean?\nAnswer with a number, or say: none of these, rephrase, cancel, or guided form."}],"input":{"kind":"choice","options":["The version of the ursine daemon, its protocol version and its authentication method","Delete a saved network connection","The progress log of a background job, from its start","The network devices, the saved and active connections and the visible Wi-Fi networks","Restart this computer now"]}}}
 {"front":{"type":"cancel","conversation":"main","reply_to":9}}
 {"service":{"type":"screen","conversation":"main","seq":10,"blocks":[],"input":{"kind":"choice","options":["The version of the ursine daemon, its protocol version and its authentication method","Delete a saved network connection","The progress log of a background job, from its start","The network devices, the saved and active connections and the visible Wi-Fi networks","Restart this computer now"]}}}

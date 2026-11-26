@@ -417,7 +417,8 @@ fn the_code_reading_never_replaces_the_verb_of_a_destructive_action() {
         "store_gc_nix",
     ];
     let says = json!({"action": "store_gc_nix"});
-    let r = first("clean the nix store", says.clone(), &ranking);
+    // (the store is no object of the collection since the fifth critic round: it deletes the unused files)
+    let r = first("clean the unused files in the nix store", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
     let r = first("the nix store", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);

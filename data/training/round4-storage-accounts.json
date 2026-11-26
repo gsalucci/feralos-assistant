@@ -1312,7 +1312,7 @@
     }
    },
    {
-    "t": "=erase partition {number} of the disk \"{device}\"",
+    "t": "=delete partition {number} of the disk \"{device}\"",
     "args": {
      "number": "{number}",
      "device": "{device}",
@@ -1368,7 +1368,7 @@
     }
    },
    {
-    "t": "+wipe out partition no. {number} of {device}",
+    "t": "+get rid of partition no. {number} of {device}",
     "args": {
      "number": "{number}",
      "device": "{device}",
@@ -1392,7 +1392,7 @@
     }
    },
    {
-    "t": "+clear partition {number} off the drive {device}",
+    "t": "+remove partition {number} from the drive {device}",
     "args": {
      "number": "{number}",
      "device": "{device}",

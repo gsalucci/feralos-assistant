@@ -248,7 +248,7 @@ fn import_unseen(f: &Flags) -> Result<String, String> {
     let rows: Vec<Value> = text
         .lines()
         .filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+        .map(assistant::catalog::read_data)
         .collect::<Result<_, _>>()?;
     let tools = assistant::catalog::builtin_tools();
     let split = split_unseen(&rows, &tools);

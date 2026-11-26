@@ -438,9 +438,8 @@ const STOP_WORDS: [&str; 6] = [
 ];
 
 /// Lines of a question around its list that the page of a result does not have (`set_screen`),
-/// with two rows for the line that names the action.
-// shortcut: an action line longer than two rows of the terminal pushes the list past the screen; fit
-// it to the width when a sentence that long is asked on a narrow terminal
+/// with two rows for the line that names the action (a longer one takes its rows from the list:
+/// `form::Form::set_page`).
 const FORM_LINES: usize = 6;
 
 /// The words among [`STOP_WORDS`] that go back one question where there is one before.
@@ -846,7 +845,7 @@ impl<'a> Dialogue<'a> {
         // around the list of a question stand the rule, the action, the question, the line about the
         // rest of the list and up to three lines of hints: the list takes what is left of the screen
         self.form
-            .set_page(self.page.saturating_sub(FORM_LINES).max(3));
+            .set_page(self.page.saturating_sub(FORM_LINES).max(3), self.width);
     }
 
     /// The local time of the person, in seconds east of Greenwich; without this call a time of
@@ -2200,7 +2199,7 @@ impl RecordedRanker {
             .map_err(|e| format!("{}: {e}", path.display()))?
             .lines()
         {
-            let v: Value = serde_json::from_str(l).map_err(|e| e.to_string())?;
+            let v: Value = crate::catalog::read_data(l)?;
             if let (Some(r), Some(a)) = (v["request"].as_str(), v["ranking"].as_array()) {
                 map.insert(
                     r.to_string(),

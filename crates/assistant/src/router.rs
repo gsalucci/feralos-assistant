@@ -194,6 +194,24 @@ pub fn descriptions(step1: &str, tools: &ToolList) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The lines of a router data file (`data/router-synonyms.txt`, `data/router-groups.txt`) that say
+/// again what an earlier line said: the same `name:` (a module, `module -word`, `~shape`) or the same
+/// group `[name]`. A reader keeps the first one and drops the rest without a word, so the data rule
+/// `router_files` refuses them.
+pub fn repeated_lines(text: &str) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| if l.starts_with('[') { Some(l) } else { l.split_once(':').map(|(k, _)| k) })
+        .filter(|k| !seen.insert(k.trim().to_string()))
+        .map(|k| format!("{k:?} is written twice"))
+        .collect()
+}
+
+/// The two router data files, compiled in, by name.
+pub const DATA_FILES: &[(&str, &str)] = &[("router-synonyms.txt", SYNONYMS), ("router-groups.txt", GROUPS)];
+
 /// The synonym words of `module`; empty when the file has no line for it.
 fn synonyms(module: &str) -> &'static str {
     SYNONYMS

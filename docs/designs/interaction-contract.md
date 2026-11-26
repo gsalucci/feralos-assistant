@@ -1044,11 +1044,16 @@ unfilled slot (see "Picking is not confirming").
    - **A change** (a confirmation, or the question for a value the request did not give) is certain only when the whole
      request is `[OPENING] VERB-PHRASE OBJECT-PART [END]`, and only for one action of its module (since the third critic
      round): when the request is also such an order of another change of the module, with values that change could take
-     from it (none, the value of the same name or system list the call sends, a name of its list the request says, any
-     value of a choice, digits the request says, a text the call sends), it names neither and asks, the way a question of
-     two reads does; a change that would ask for a value still takes the request (`nix remove`: the unused store files,
-     a repository, the packages of a pattern or old generations; `firewall delete ssh`). The question for a value names
-     the action it is for (`Action: …` above it), so it is never only `preview or for real?`:
+     from it, whether or not it names that change's object (for each argument: none, a name of its list the request says,
+     any value of a choice, and, since the fifth critic round, every text the call sends and every run of digits the
+     request says, offered to every argument that takes that kind of value and whose shape accepts it), it names neither
+     and asks, the way a question of two reads does; a change that would ask for a value still takes the request (`nix
+     remove`: a repository, the packages of a pattern or old generations; `firewall delete ssh`; `nix add
+     github:owner/repo`: a package or the address of a repository; `apk add htop`: a package, or a repository with the
+     tag htop, since no shape tells a package name from a tag, so `apk install htop` is the order that acts). More
+     calls than 4096 to try count as an order of the other change. The question for a value names the action it is for
+     (`Action: …` above it; a sentence longer than two rows of the terminal takes its rows from the list), so it is
+     never only `preview or for real?`:
      - OPENING: one entry of `order_openings` (`please`, `can you`, `could you`, `would you`, each of the three with
        `please` after it; `will you` asks whether the assistant would, since the second critic round), or the module's
        own name as the first word when a verb follows (`apk install htop`). Nothing else stands before the verb.
@@ -1060,7 +1065,8 @@ unfilled slot (see "Picking is not confirming").
        verb, or has a cue word that is a verb of the family (data rule `verb_values`). A sent value the verb contradicts
        asks (`activate the firewall off`); an unsent one is read from the verb (`deactivate bluetooth` is the
        confirmation of off).
-     - OBJECT-PART: only the determiners `the` and `my` (`determiners`); the action's own object phrases
+     - OBJECT-PART: only the determiners `the`, `my` and `this` (`determiners`; one never stands before another, so
+       `reboot the this computer` asks); the action's own object phrases
        (`object_words`), minus a phrase another change also has whose family holds the same verb (`turn the radio off`:
        Wi-Fi or Bluetooth); values; and an argument's lead, with the preposition its sentence puts before it (`of the
        printer`, `to the last`), and its cue words (`as` before a file system, `on` before a device, `of the user`
@@ -1075,12 +1081,41 @@ unfilled slot (see "Picking is not confirming").
        computer my` asks). An object word holds no cue word of a value of the action's choices (data rule
        `order_words`: `at boot` was an object of `service_action` while `boot` says enable, so `start nginx at boot`
        started it now).
+     - The order names its object (since the fifth critic round): an object word that opens with no preposition, or a
+       value of the argument that is the action's object (the first argument of each of its sentences that is no
+       choice: `name` and `uid` of `delete_user`; or the one `order_objects` of the language file declares, `all` of
+       `upgrade_nix`). The module's name is never the object (`apparmor delete`, `firewall wipe`, `booster
+       regenerate` ask), nor is a value the verb says. An action on the whole system declares `none` there and names
+       nothing (`reboot`, `power off`); data rule `order_words`: `none` only for an action that takes no argument
+       besides choices, a declared object is an argument, and every change has an object word, an object argument or a
+       declaration. Object words say what the action acts on, never a whole it acts on a part of: the garbage collection
+       of Nix deletes `unused files`, `garbage`, `unused store paths`, never `the nix store`.
+     - A word of the verb family stands once, as the verb: never as a cue or a value of a choice (`remove the user bob
+       delete`, `users delete delete bob` ask), unless it is the value itself (`set the profile x to complain`); data
+       rule `order_words`: no lead or phrase holds a word of the family, and an object word that holds the verb said
+       again asks (`snapshot the snapshot`). Families hold only verbs whose plain meaning is the action (`forget`,
+       `wipe`, `clear`, `erase`, `purge` are no deleting of a partition; `refresh` no upgrade of a package; `purge`
+       no removing of a printer, whose jobs it may mean; `push`, `update`, `refresh` no applying of the theme;
+       `make`, `redo`, `refresh` no rebuilding of the boot image; `drop` no forgetting of a connection, which it may
+       disconnect; `purge`, `wipe` no deleting of a user, whose files they may mean; `clear` no deleting of a custom
+       firewall service; `forget` no removing of packages by pattern).
      - Each value the call sends is said once: by the verb, or in the object part. A choice said only by a word the
-       grammar placed as something else (the verb `delete` is a cue of deleting the files of a user) is asked; any other
-       value that is not said, or said twice, makes the request ask.
+       grammar placed as something else is asked; any other value that is not said, or said twice, makes the request ask.
+     - A phrased choice (a choice of a destructive change, or one with a default value: the value whose label is the
+       argument's `unset` text) is said only by a phrase declared for that value (`phrases` of the language file: `and
+       their files`, `without the minimize button`, `for the whole system`, `without a preview`), whole and in a row,
+       after the object or a value (unless the choice is the declared object: `upgrade all packages`), or by the value
+       itself (`ext4`, `complain`); never by a loose cue word (`delete the user bob delete`, `apply the theme hidden`,
+       `delete files user bob` ask). The default value needs no phrase in the data, but a default the model sends and the
+       request does not say is asked like any other value (`remove the flatpak remote flathub-beta` asks whose list:
+       the default would choose the target). Data rule `order_words`: every phrase is two lowercase words or more,
+       holds a noun of its argument (`nouns` of the language file) and no word of the family, and only a phrased
+       choice has phrases. Grounding reads a phrased choice the same way first (a phrase said decides), then by its cue
+       words, for a person who picked the action from a list (`firewall off`).
      - VALUE: a run of whole tokens equal to the value the call sends, as typed: the name a system list holds (never a
        part of it), the digits of a number (so `-1`, `~1`, `$1`, `1+` are no number), a cue word of the chosen fixed
-       value, a text the model proposed and grounding found. A number may take a unit of its own family after it when
+       value (for a phrased choice, below, only a phrase of it or the value itself), a text the model proposed and
+       grounding found. A number may take a unit of its own family after it when
        the argument is a size in that unit (`end_mib`: `2000 mib`). A free text (a multi-line or free argument: the
        crontab) cannot say where it ends, so it must be the last thing the request says, whole, and the confirmation
        shows it exactly. An argument the request does not give is asked and stands for no word: a proposed value that
@@ -1102,7 +1137,8 @@ unfilled slot (see "Picking is not confirming").
      `~`, a question mark of any script, quotes, combining or zero-width characters, letters outside ASCII, which are
      compared as typed and never folded: the Kelvin sign is no `k`) and any other
      word (`and`, `not`, `don't`, `if`, `tomorrow`, `now` before the end, `that`, `their`, `a`, `it`, a subject) asks by
-     construction.
+     construction. Every cue word, object word, phrase and noun of the language file is lowercase ASCII, or the file
+     is refused when it is read (the grammar folds only ASCII and compares the data folded).
      The extra checks of a destructive action stay (its verb family, condition 5; the typed confirmation of its target).
    - **A read** is certain only when every token is a word that opens a look (`look_openings`: `what`, `which`, `who`,
      `is`, `are`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get me`; no
@@ -1137,6 +1173,24 @@ unfilled slot (see "Picking is not confirming").
      enabled?`). Outside a question a state word asks as before (`bluetooth off` orders); a state the read does not
      report asks (`is the printer enabled?`); the question that another read of the module also takes still names
      neither (`are any devices connected?`).
+     Since the fifth critic round a question is `[COURTESY] [OPENING] BODY [END]` with exactly one opening (`what is`,
+     `what are` and `show me` are openings of their own; `who is bluetooth on?` and `show show the users` ask). In
+     the body `the`, `my`, `this` (`determiners`) and `all`, `any` (`look_quantifiers`) stand only before an
+     object, and `of`, `on`, `in`, `for` (`look_glue`) only before what they attach (`is bluetooth on for me?`, `is
+     bluetooth on all?` ask; `are there updates for any nix packages?` runs). After `what`, `which` or `who`, `is` or
+     `are` may stand once right after an object (`which ports are open in the firewall`), and an opening that starts
+     with `is`, `are` or `do` may close the question (`which users are there`, `what printers do i have`). The state
+     is the last word, right after its object, and is declared for that object, not for the read (`states`: object
+     phrase, word of the module's name or list of the answer, to state, to field): `is the bluetooth adapter
+     connected?` asks, since `connected` is said of devices. A question that asks which (`which services are
+     running?`) takes the state after `is` or `are`, and only a state of the entries of a list (a field written with
+     `[]`, `services[].state`): `which firewall is up?` and `which firewall is running?` ask. An entry of a list of the
+     answer stands only right before the state. Each word of an object, of the module's name or of the state is said
+     once (`are the services running running?` asks). The firewall's `on`, `off`, `enabled`, `disabled` are its
+     filtering, the field its switch sets; `running` is the daemon; `up`, `down`, `active` say neither for sure and
+     ask. The data rule `states` refuses a key that is no object of the read, an empty field, and a state of an entry
+     that is no field of that entry; a test builds each answer from ursine's own types, its wrappers read from the
+     daemon's source (`ursine-core/src/modules`), and walks every field.
    - A word of the system list an asked value is read from never settles that value: the question offers the entries
      it points at (`ground::near_listed`), also when only one entry matches and also for a name of several words said
      without its signs (`kern log` for `kern.log`).

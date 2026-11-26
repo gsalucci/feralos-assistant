@@ -27,6 +27,10 @@ pub struct Choice {
     /// The entries of the action's verb family that say this value as they order the action
     /// (`deactivate`, `bring down`: off), from `verbs` of the language file (`order::order`).
     pub verbs: Vec<String>,
+    /// The phrases an order says this value with (`phrases` of the language file), each as its
+    /// lowercase words (`and their files`): for a choice with a default or of a destructive action,
+    /// the only words that say the value in an order besides the value itself (`order::order`).
+    pub phrases: Vec<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -140,9 +144,24 @@ pub struct ArgInfo {
     /// for the files of a deleted user), from `neutral_verbs` of the language file: the data rule
     /// `verb_values` holds every family entry to one value's `verbs` or to this list.
     pub neutral_verbs: Vec<String>,
+    /// The nouns of a choice (`files`, `home folder` for the files of a deleted user): every phrase
+    /// of a value holds one (data rule `order_words`), so no phrase says a value without naming
+    /// what it is about.
+    pub nouns: Vec<String>,
+    /// A choice of a change that is destructive or has a default value: a request says its value
+    /// only in a phrase of that value or the value itself, never in a loose cue word (`order`,
+    /// `ground`).
+    pub phrased: bool,
 }
 
 impl ArgInfo {
+    /// The value of a choice that the action takes when the argument is not given: the one whose
+    /// label is the argument's `unset` text (`and keep their files`): a choice with one is phrased.
+    pub fn default_choice(&self) -> Option<&Choice> {
+        let Kind::Choice(cs) = &self.kind else { return None };
+        self.unset.as_ref().and_then(|u| cs.iter().find(|c| c.label == *u))
+    }
+
     /// Required, or required because of a value these arguments hold (`required_when`).
     pub fn required_with(&self, args: &Args) -> bool {
         self.required
@@ -230,10 +249,18 @@ pub struct ActionInfo {
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
     pub confirm_word: Option<String>,
-    /// The states the answer of a read shows, each a word of `state_words` with the field of the
-    /// answer that shows it (`on`: `adapter.powered`; `states` of the language file): a question may
-    /// end with one of them after an object of the read (`is bluetooth on?`, `order::look`).
-    pub states: BTreeMap<String, String>,
+    /// The states the answer of a read shows, per object they are said of (an object word of the
+    /// read, a word of its module's name, or a system list of its own answer, whose entries they are
+    /// about): each a word of `state_words` with the field of the answer that shows it (`bluetooth`:
+    /// `on` is `adapter.powered`; `[]` steps into the entries of a list, `services[].state`; `states`
+    /// of the language file). A question may end with one right after its object (`is bluetooth
+    /// on?`, `order::look`).
+    pub states: BTreeMap<String, BTreeMap<String, String>>,
+    /// What an order of the change must name besides its verb (`order_objects` of the language
+    /// file): `None` is its object words or the first argument of each sentence that is no choice
+    /// the verb says; `Some("none")` an action on the whole system that names nothing (`reboot`);
+    /// `Some(arg)` that argument.
+    pub order_object: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -266,8 +293,11 @@ pub struct Catalog {
     pub order_ends: BTreeSet<String>,
     /// The words that open a look (`what`, `show`, `tell me`), each as its words (`order::look`).
     pub look_openings: Vec<Vec<String>>,
-    /// The other words a look may hold besides its objects (`the`, `all`, `of`).
+    /// The other words a look may hold besides its objects (`the`, `of`).
     pub look_glue: BTreeSet<String>,
+    /// The words a look may put right before its object, after at most a determiner (`all`, `any`:
+    /// `do i have any printers`), and nowhere else.
+    pub look_quantifiers: BTreeSet<String>,
     /// The words of a state a read may report (`on`, `running`): the closed list the `states` of
     /// each read are taken from.
     pub state_words: BTreeSet<String>,
@@ -395,6 +425,10 @@ struct LangFile {
     #[serde(default)]
     runs_now: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     #[serde(default)]
+    order_objects: BTreeMap<String, String>,
+    #[serde(default)]
+    look_quantifiers: Vec<String>,
+    #[serde(default)]
     irregular_verbs: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     suffixed_base_forms: Vec<String>,
@@ -417,7 +451,7 @@ struct LangAction {
     #[serde(default)]
     args: BTreeMap<String, LangArg>,
     #[serde(default)]
-    states: BTreeMap<String, String>,
+    states: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -434,6 +468,8 @@ struct LangArg {
     values: BTreeMap<String, LangValue>,
     #[serde(default)]
     neutral_verbs: Vec<String>,
+    #[serde(default)]
+    nouns: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -443,6 +479,8 @@ struct LangValue {
     cues: Vec<String>,
     #[serde(default)]
     verbs: Vec<String>,
+    #[serde(default)]
+    phrases: Vec<String>,
 }
 
 /// A data file read as `T`, refused when any map of it, at any level, holds a key twice: JSON
@@ -711,6 +749,7 @@ fn kind_of(
                     label,
                     cues,
                     verbs: l.map(|l| l.verbs.clone()).unwrap_or_default(),
+                    phrases: l.map(|l| l.phrases.iter().map(|p| p.split_whitespace().map(str::to_string).collect()).collect()).unwrap_or_default(),
                 }
             })
             .collect();
@@ -773,6 +812,7 @@ impl Catalog {
             ("verb_families", lang.verb_families.keys().collect::<BTreeSet<_>>()),
             ("object_words", lang.object_words.keys().collect()),
             ("runs_now", runs_now),
+            ("order_objects", lang.order_objects.keys().collect()),
         ] {
             for name in names.into_iter().filter(|n| !tools.iter().any(|t| &t.action == *n)) {
                 errors.push(format!("{field}: {name} is no action of the tool list"));
@@ -782,6 +822,27 @@ impl Catalog {
             if !tools.iter().any(|t| &t.action == name) {
                 errors.push(format!("{name} is no action of the tool list"));
             }
+        }
+        // the grammar folds only ASCII and compares the words of the data with the request folded:
+        // a cue, object word, phrase or noun is written in lowercase ASCII, or it would match nothing
+        let lower = |w: &str| w.is_ascii() && !w.chars().any(|c| c.is_ascii_uppercase());
+        let mut words_of: Vec<(String, &String)> = lang
+            .object_words
+            .iter()
+            .flat_map(|(a, ws)| ws.iter().map(move |w| (format!("{a}: the object word"), w)))
+            .collect();
+        for (a, la) in &lang.actions {
+            for (n, x) in &la.args {
+                let at = format!("{a}.{n}");
+                words_of.extend(x.cues.iter().chain(&x.nouns).map(|w| (format!("{at}: the cue word or noun"), w)));
+                for v in x.values.values() {
+                    words_of.extend(v.cues.iter().map(|w| (format!("{at}: the cue word"), w)));
+                    words_of.extend(v.phrases.iter().map(|w| (format!("{at}: the phrase"), w)));
+                }
+            }
+        }
+        for (at, w) in words_of.into_iter().filter(|(_, w)| !lower(w)) {
+            errors.push(format!("{at} {w:?} is not lowercase ASCII"));
         }
         let stopwords: BTreeSet<String> = lang.stopwords.iter().map(|w| w.to_lowercase()).collect();
         let mut actions = Vec::new();
@@ -850,7 +911,13 @@ impl Catalog {
                         Vec::new()
                     },
                     neutral_verbs: la.neutral_verbs.clone(),
+                    nouns: la.nouns.clone(),
+                    phrased: false,
                 });
+                let arg = args.last_mut().expect("pushed");
+                arg.phrased = !t.read_only
+                    && matches!(arg.kind, Kind::Choice(_))
+                    && (t.destructive || destructive_additions().contains(&t.action) || arg.default_choice().is_some());
             }
             let sentence = l.map(|l| l.sentence.clone()).unwrap_or_default();
             let mut info = ActionInfo {
@@ -899,9 +966,8 @@ impl Catalog {
                     .map(|m| m.iter().map(|(k, v)| (k.clone(), v.iter().cloned().collect())).collect()),
                 confirm_target: s.and_then(|s| s.confirm_target.clone()),
                 confirm_word: l.and_then(|l| l.confirm_word.clone()),
-                states: l
-                    .map(|l| l.states.iter().map(|(w, f)| (w.to_lowercase(), f.clone())).collect())
-                    .unwrap_or_default(),
+                states: l.map(|l| l.states.clone()).unwrap_or_default(),
+                order_object: lang.order_objects.get(&t.action).cloned(),
             };
             if let Some(c) = l.and_then(|l| l.consequence.as_ref()) {
                 match consequence(c, &info.args) {
@@ -946,6 +1012,7 @@ impl Catalog {
             order_ends: lang.order_ends.iter().map(|w| w.to_lowercase()).collect(),
             look_openings: lang.look_openings.iter().map(|w| w.split_whitespace().map(str::to_lowercase).collect()).collect(),
             look_glue: lang.look_glue.iter().map(|w| w.to_lowercase()).collect(),
+            look_quantifiers: lang.look_quantifiers.iter().map(|w| w.to_lowercase()).collect(),
             state_words: lang.state_words.iter().map(|w| w.to_lowercase()).collect(),
             state_question_openings: lang.state_question_openings.iter().map(|w| w.to_lowercase()).collect(),
             filler_words: lang
@@ -1369,7 +1436,7 @@ pub const UI_KEYS: &[&str] = &[
 
 /// The tool list of `data/tools.json`, compiled in.
 pub fn builtin_tools() -> toolgen::ToolList {
-    serde_json::from_str(TOOLS).expect("data/tools.json is a tool list")
+    read_data(TOOLS).expect("data/tools.json is a tool list")
 }
 
 const ADDITIONS: &str = include_str!("../../../data/destructive-additions.json");
@@ -1387,24 +1454,53 @@ pub fn destructive_additions() -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    /// Every JSON file of `data/` (the case sets aside) holds each key of each map once, at every level.
+    /// Every JSON file of `data/`, every line of each JSON lines file the program loads (under
+    /// `data/`, and the model answers under `results/dialogue/`) and the router's two text files say
+    /// each key once, at every level. The held-out test set, its hash and its run log are never
+    /// opened, nor is anything under `data/unseen/`.
     #[test]
     fn every_data_file_holds_each_key_once() {
-        let mut todo = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"))];
-        let mut n = 0;
+        let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let never = |p: &std::path::Path| {
+            p.ends_with("data/unseen")
+                || p.ends_with("data/cases/test.jsonl")
+                || p.ends_with("data/cases/test.sha256")
+                || p.ends_with("data/cases/test-runs.log")
+        };
+        let mut todo = vec![root.join("data"), root.join("results/dialogue")];
+        let (mut n, mut lines) = (0, 0);
         while let Some(d) = todo.pop() {
             for e in std::fs::read_dir(&d).unwrap() {
                 let p = e.unwrap().path();
-                if p.is_dir() && !p.ends_with("cases") {
+                if never(&p) {
+                    continue;
+                }
+                let is = |x: &str| p.extension().is_some_and(|e| e == x);
+                if p.is_dir() {
                     todo.push(p);
-                } else if p.extension().is_some_and(|x| x == "json") {
+                } else if is("json") && p.starts_with(root.join("data")) {
                     let text = std::fs::read_to_string(&p).unwrap();
                     super::read_data::<serde_json::Value>(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
                     n += 1;
+                } else if is("jsonl") {
+                    let text = std::fs::read_to_string(&p).unwrap();
+                    for (i, l) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+                        super::read_data::<serde_json::Value>(l)
+                            .unwrap_or_else(|e| panic!("{}:{}: {e}", p.display(), i + 1));
+                        lines += 1;
+                    }
                 }
             }
         }
         assert!(n > 50, "{n} files");
+        assert!(lines > 1000, "{lines} lines");
+        for (name, text) in crate::router::DATA_FILES {
+            assert_eq!(crate::router::repeated_lines(text), Vec::<String>::new(), "{name}");
+        }
+        let twice = "# a comment\nusers: account login\n[group]\nusers: people\n";
+        assert_eq!(crate::router::repeated_lines(twice), vec!["\"users\" is written twice".to_string()]);
+        let line = super::read_data::<serde_json::Value>(r#"{"module": "users", "request": "x", "module": "disks"}"#);
+        assert!(line.unwrap_err().contains("the key \"module\" is written twice"));
         let deep = super::read_data::<serde_json::Value>(r#"{"a": [{"b": {"c": 1, "c": 2}}]}"#);
         assert!(deep.unwrap_err().contains("the key \"c\" is written twice"));
     }

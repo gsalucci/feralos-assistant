@@ -22,7 +22,7 @@ const USAGE: &str = "usage: assistant chat [--socket PATH] [--model-endpoint URL
 fn load_lists(path: &str) -> Result<StaticLists, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let v: BTreeMap<String, Vec<Value>> =
-        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        crate::catalog::read_data(&text).map_err(|e| format!("{path}: {e}"))?;
     let mut m = BTreeMap::new();
     for (k, items) in v {
         let mut es = Vec::new();
@@ -191,7 +191,7 @@ fn load_proposals(path: &str) -> Result<BTreeMap<(String, String), Value>, Strin
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
     {
-        let v: Value = serde_json::from_str(l).map_err(|e| format!("{path}:{}: {e}", n + 1))?;
+        let v: Value = crate::catalog::read_data(l).map_err(|e| format!("{path}:{}: {e}", n + 1))?;
         let get = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
         let (Some(m), Some(r)) = (get("module"), get("request")) else {
             return Err(format!("{path}:{}: needs module and request", n + 1));

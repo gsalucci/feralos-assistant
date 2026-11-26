@@ -163,9 +163,10 @@ fn a_word_of_the_family_certifies_the_action() {
 "#;
     let t = ask(fw, "reread firewalld\n");
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
-    let net = r#"{"module":"network","request":"please drop the saved network connection cafe-wifi","answer":{"action":"forget_network","connection":"cafe-wifi"}}
+    // (`drop` left the family of forgetting a connection in the fifth critic round: it may mean disconnect)
+    let net = r#"{"module":"network","request":"please delete the saved network connection cafe-wifi","answer":{"action":"forget_network","connection":"cafe-wifi"}}
 "#;
-    let t = ask(net, "please drop the saved network connection cafe-wifi\n");
+    let t = ask(net, "please delete the saved network connection cafe-wifi\n");
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
 }
 
