@@ -136,7 +136,6 @@ impl Rng {
     }
 }
 
-/// `[a|b|]` picks one alternative; the brackets do not nest.
 /// The modules the product asks the model about for one line: the one copy of the routing
 /// (`assistant::dialogue::route`), with no embedding reading here. A request it declines goes to
 /// `fallback` (the module the example is for; without one, none). With `voted` the fallback counts
@@ -175,6 +174,7 @@ pub fn modules_asked(
     }
 }
 
+/// `[a|b|]` picks one alternative; the brackets do not nest.
 fn alternate(text: &str, rng: &mut Rng) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -718,7 +718,7 @@ impl Generator {
             .cat
             .action(&tool.action)
             .filter(|a| a.destructive)
-            .map(|a| a.verb_family.iter().cloned().collect())
+            .map(|a| a.verb_forms.iter().cloned().collect())
             .unwrap_or_default();
         let raw = self.dress(parts, &args, verb, &tool.module, &keep);
         let Some((line, shown, modules)) = self.route(&raw, Some(&tool.module), true) else {

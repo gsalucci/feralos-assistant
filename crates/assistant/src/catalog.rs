@@ -200,10 +200,18 @@ pub struct ActionInfo {
     /// `None` is "missing", which the rules reject for a changing action.
     pub consequence: Option<Consequence>,
     pub readback: Option<ReadbackSpec>,
-    /// The verb forms a person may use for what the action does (`verb_families` of the language
-    /// file) exactly as written: the data rule `verb_families` holds them to lowercase letters, one
-    /// word each. The certainty rule of a destructive action reads them.
+    /// The verbs a person orders the action with (`verb_families` of the language file), in their
+    /// base form, one word each (`reboot`, `delete`): the data rule `verb_families` holds them to
+    /// lowercase letters and to the base form. A change is certain only when its request opens with
+    /// one of them, or with a phrase of `verb_phrases` (`ground::unaccounted`).
     pub verb_family: BTreeSet<String>,
+    /// The phrasal verbs of the family (`power off`, `shut down`): a verb and its particle, the
+    /// order only with that particle (`power up` is no power off).
+    pub verb_phrases: Vec<(String, String)>,
+    /// Every form of the verbs of the family and of its phrases (`reboots`, `rebooted`,
+    /// `rebooting`, `built`): the words that say the operation in any tense, which a read gives way
+    /// to and which no other part of a change's request may hold.
+    pub verb_forms: BTreeSet<String>,
     /// Other nouns for the object of the action (`object_words` of the language file): `initramfs`
     /// for the boot image. The accounting rule counts them as words of the action.
     pub object_words: BTreeSet<String>,
@@ -220,6 +228,9 @@ pub struct Catalog {
     pub all_words: BTreeSet<String>,
     /// Words that open a question (`is`, `which`): a closed list of the language file.
     pub question_words: BTreeSet<String>,
+    /// Verbs that ask to see something (`show`, `list`, `check`): a request that opens with one is a look,
+    /// and a value of a choice in it (`show the wifi state, on or off`) sets nothing.
+    pub look_words: BTreeSet<String>,
     /// Words of courtesy, articles and the pronouns of a request (`please`, `could`, `you`, `the`,
     /// `my`): the closed set the accounting rule of a change lets through (`ground::unaccounted`).
     pub courtesy_words: BTreeSet<String>,
@@ -259,6 +270,9 @@ pub struct Catalog {
     /// Words a list of objects runs over between its joiner and the next object (`the`, `also`, `as`).
     pub series_words: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
+    /// The forms of a verb that no rule of the language makes (`irregular_verbs` of the language
+    /// file): base form to forms (`build`: `built`).
+    pub irregular_verbs: BTreeMap<String, Vec<String>>,
     /// Every sentence and word of the screens that is not an action's own.
     pub ui: BTreeMap<String, String>,
     pub(crate) actions: Vec<ActionInfo>,
@@ -319,6 +333,8 @@ struct LangFile {
     #[serde(default)]
     question_words: Vec<String>,
     #[serde(default)]
+    look_words: Vec<String>,
+    #[serde(default)]
     courtesy_words: Vec<String>,
     #[serde(default)]
     modal_words: Vec<String>,
@@ -348,6 +364,8 @@ struct LangFile {
     verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     object_words: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    irregular_verbs: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     modules: BTreeMap<String, String>,
     #[serde(default)]
@@ -396,6 +414,40 @@ pub fn value_key(v: &Value) -> String {
         Value::String(s) => s.clone(),
         other => other.to_string(),
     }
+}
+
+/// The forms of an English verb in its base form: the base, the third person, the past and the
+/// participle (`delete`, `deletes`, `deleted`, `deleting`; `drop`, `dropped`; `empty`, `emptied`),
+/// and the forms `irregular` gives (`build`: `built`). A spelling rule that does not apply makes a
+/// word nobody types (`opend`), which is harmless.
+pub fn verb_forms(base: &str, irregular: &BTreeMap<String, Vec<String>>) -> BTreeSet<String> {
+    let vowel = |c: char| "aeiou".contains(c);
+    let cs: Vec<char> = base.chars().collect();
+    let (last, prev) = (cs.last().copied().unwrap_or(' '), cs.iter().rev().nth(1).copied().unwrap_or(' '));
+    let stem: String = cs.iter().take(cs.len().saturating_sub(1)).collect();
+    let consonant_y = last == 'y' && !vowel(prev);
+    let mut out: BTreeSet<String> = [base.to_string()].into();
+    if ["s", "x", "z", "ch", "sh", "o"].iter().any(|e| base.ends_with(e)) {
+        out.insert(format!("{base}es"));
+    } else if consonant_y {
+        out.insert(format!("{stem}ies"));
+    } else {
+        out.insert(format!("{base}s"));
+    }
+    if last == 'e' {
+        out.insert(format!("{base}d"));
+        out.insert(if base.ends_with("ee") { format!("{base}ing") } else { format!("{stem}ing") });
+    } else {
+        out.insert(if consonant_y { format!("{stem}ied") } else { format!("{base}ed") });
+        out.insert(format!("{base}ing"));
+        // a final consonant after a vowel may double (`dropped`, `cancelled`)
+        if !vowel(last) && !"wxy".contains(last) && vowel(prev) {
+            out.insert(format!("{base}{last}ed"));
+            out.insert(format!("{base}{last}ing"));
+        }
+    }
+    out.extend(irregular.get(base).into_iter().flatten().cloned());
+    out
 }
 
 fn words(s: &str) -> Vec<String> {
@@ -599,14 +651,14 @@ fn kind_of(
 }
 
 impl ActionInfo {
-    /// The request holds a word of the action's verb family: whole words, lowercased, cut at every
-    /// character that is not a letter or a digit (the cut of `words`), no stemming and no stop
-    /// list. `lines` are all the redacted lines of the request.
+    /// The request holds a form of a verb of the action's family: whole words, lowercased, cut at
+    /// every character that is not a letter or a digit (the cut of `words`), no stop list. `lines`
+    /// are all the redacted lines of the request.
     pub fn verb_in<S: AsRef<str>>(&self, lines: &[S]) -> bool {
         lines
             .iter()
             .flat_map(|l| words(l.as_ref()))
-            .any(|w| self.verb_family.contains(&w))
+            .any(|w| self.verb_forms.contains(&w))
     }
 }
 
@@ -626,11 +678,9 @@ impl Catalog {
         let lang: LangFile =
             serde_json::from_str(language).map_err(|e| vec![format!("language file: {e}")])?;
         let mut errors = Vec::new();
-        for name in lang.verb_families.keys().chain(lang.object_words.keys()) {
-            if !tools.iter().any(|t| &t.action == name) {
-                errors.push(format!(
-                    "verb_families: {name} is no action of the tool list"
-                ));
+        for (field, names) in [("verb_families", &lang.verb_families), ("object_words", &lang.object_words)] {
+            for name in names.keys().filter(|n| !tools.iter().any(|t| &t.action == *n)) {
+                errors.push(format!("{field}: {name} is no action of the tool list"));
             }
         }
         for name in structure.actions.keys().chain(lang.actions.keys()) {
@@ -647,6 +697,7 @@ impl Catalog {
             }
             let s = structure.actions.get(&t.action);
             let l = lang.actions.get(&t.action);
+            let family: Vec<String> = lang.verb_families.get(&t.action).cloned().unwrap_or_default();
             let mut args = Vec::new();
             for p in &t.params {
                 let sa = s.and_then(|s| s.args.get(&p.name));
@@ -727,11 +778,20 @@ impl Catalog {
                 args,
                 consequence: None,
                 readback: None,
-                verb_family: lang
-                    .verb_families
-                    .get(&t.action)
-                    .map(|f| f.iter().cloned().collect())
-                    .unwrap_or_default(),
+                verb_family: family
+                    .iter()
+                    .filter(|w| !w.contains(' '))
+                    .cloned()
+                    .collect(),
+                verb_phrases: family
+                    .iter()
+                    .filter_map(|w| w.split_once(' '))
+                    .map(|(v, p)| (v.to_string(), p.to_string()))
+                    .collect(),
+                verb_forms: family
+                    .iter()
+                    .flat_map(|w| verb_forms(w.split(' ').next().unwrap_or(""), &lang.irregular_verbs))
+                    .collect(),
                 object_words: lang
                     .object_words
                     .get(&t.action)
@@ -762,6 +822,7 @@ impl Catalog {
             stopwords,
             all_words: lang.all_words.iter().map(|w| w.to_lowercase()).collect(),
             question_words: lang.question_words.iter().map(|w| w.to_lowercase()).collect(),
+            look_words: lang.look_words.iter().map(|w| w.to_lowercase()).collect(),
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
             helper_words: lang.helper_words.iter().map(|w| w.to_lowercase()).collect(),
@@ -796,6 +857,7 @@ impl Catalog {
                 .map(|w| w.to_lowercase())
                 .collect(),
             module_labels: lang.modules,
+            irregular_verbs: lang.irregular_verbs,
             ui: lang.ui,
             actions,
             modules,
@@ -818,6 +880,11 @@ impl Catalog {
 
     pub fn actions(&self) -> &[ActionInfo] {
         &self.actions
+    }
+
+    /// The forms of a verb of this language ([`verb_forms`] with the language's irregular forms).
+    pub fn forms_of(&self, base: &str) -> BTreeSet<String> {
+        verb_forms(base, &self.irregular_verbs)
     }
 
     pub fn action(&self, name: &str) -> Option<&ActionInfo> {

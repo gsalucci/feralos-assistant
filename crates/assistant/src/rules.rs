@@ -238,20 +238,41 @@ fn verb_families(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     for a in cat.actions() {
         if a.read_only {
-            if !a.verb_family.is_empty() {
+            if !a.verb_family.is_empty() || !a.verb_phrases.is_empty() {
                 out.push(format!("{} is a read and has a verb family", a.name));
             }
             continue;
         }
-        if a.verb_family.is_empty() {
+        if a.verb_family.is_empty() && a.verb_phrases.is_empty() {
             out.push(format!("{} has no verb family", a.name));
         }
+        let letters = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase());
+        for (v, p) in &a.verb_phrases {
+            if !letters(v) || !cat.particle_words.contains(p) {
+                out.push(format!(
+                    "{}: {:?} in the verb family is not a verb and one particle word",
+                    a.name,
+                    format!("{v} {p}")
+                ));
+            }
+        }
+        let verbs: Vec<&String> = a.verb_family.iter().chain(a.verb_phrases.iter().map(|x| &x.0)).collect();
         for w in &a.verb_family {
-            if w.is_empty() || !w.chars().all(|c| c.is_ascii_lowercase()) {
+            if !letters(w) {
                 out.push(format!(
                     "{}: {w:?} in the verb family is not one lowercase word of letters",
                     a.name
                 ));
+            }
+        }
+        // a family holds base forms only: a past or third-person form (`restarted`, `restarts`) is
+        // a report, not an order (`the computer restarted`)
+        for w in verbs.iter().filter(|w| letters(w)) {
+            let form_of = verbs.iter().find(|b| *b != w && cat.forms_of(b).contains(*w));
+            let irregular = cat.irregular_verbs.values().flatten().any(|f| f == *w);
+            let ending = (w.ends_with("ed") || w.ends_with("ing")) && !cat.irregular_verbs.contains_key(*w);
+            if form_of.is_some() || irregular || ending {
+                out.push(format!("{}: {w:?} in the verb family is no base form", a.name));
             }
         }
     }

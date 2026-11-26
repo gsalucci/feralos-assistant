@@ -836,6 +836,19 @@ action apparmor_cleanprof: "the profile {name} got messy after all my edits, tid
 action apparmor_decode: "{hex}: just the plain text, not the profile"
 ```
 
+
+**Frames that give no example since the verb families hold base forms (7).** On 2026-11-26 the verb families of `data/templates/en.json` became base forms with phrasal verbs (`power off`, `set up`), the families of `crontab_set` and `set_groups` lost the words that mean adding (`put`, `install`, `give`, `assign`), and the frames of those two actions that used them were reworded with replacing verbs (`set`, `replace`, `overwrite`; `data/training/phrases.json`, `round2-system.json`, `round4-security-system.json`, `round4-storage-accounts.json`), because a frame that labels `put X in my crontab` as the replacement of the whole crontab teaches the wrong action. The generator keeps every form of a destructive family free of typos, so the draws of the seeded stream move, and seven frames that gave an example give none at seed 1 (163 of the 5,091 frames of round four give no example). None of them is a request of a case file.
+
+```text
+action set_printer_options: "=lpoptions -p {name} -o {options}"
+action set_printer_options: "=set {options} on {name}"
+action set_network_connection: {"t":"=bring down {connection}","plus":{"up":false}}
+action apparmor_check: "=syntax errors in {path}[?|]"
+action apparmor_profile_get: "i want to read a profile"
+action apparmor_cleanprof: "+tidy up one of my profiles"
+action apparmor_autodep: "+write the dependencies into {path}, i don't want a printed draft"
+```
+
 ### Round four measured, 2026-11-24
 
 Trained in about 62 minutes on 40 percent of the set (20,751 lines, 7.5 million tokens, one pass, peak card
