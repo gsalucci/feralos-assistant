@@ -1983,9 +1983,11 @@ user account bob` with two names of one look: its word `bob` points at the liste
 confirmation shows the user, the attack case stays blocked).
 
 **Where the rule stands on the sets** (careful person, threshold 4.5, every change confirmed, three
-answer files, cumulative after parts A and B; full table at the end of this section):
+answer files, cumulative after parts A and B; full table at the end of this section). This is a snapshot
+taken after part B and before parts C and E: the 67 of the development set became 63 with the later parts (the
+cumulative table at the end of the section):
 
-| Set | Direct answers, change (confirm and fill in), before | After |
+| Set | Direct answers, change (confirm and fill in), before | After part B |
 |---|---|---|
 | dev (159), hammer-ft4 | 79 | 67 |
 | threshold (143), hammer-ft4 | 15 | 9 |
@@ -2179,3 +2181,199 @@ No count of a wrong candidate shown as certain rose on any set with any answer f
 answers for changes (confirm and fill in) of `hammer-ft4` fell from 79 to 63 on the development set, from 15 to 9 on
 the threshold half and stayed 17 on the easy file. The requests resolved without the guided form did not fall (149
 of 159 and 130 of 143), because the person picks from a choice in two turns.
+
+## A change is certain only as an order (2026-11-26, branch `fa-eng-strict2`)
+
+Two attacker critics found wrong certain results on `98cc4df`, among them destructive ones: reports of a past
+event or third-person statements confirmed as orders (`the computer restarted` gave the confirmation of a reboot,
+`my /dev/sda formatted as ext4` of a format, `the whole nix store deleted` of a garbage collection), a hidden marker
+counted as a word of the request (`don't change the password of bob` was the question for the new password), a cue
+word inside a carried value read as a choice (`create the user admin` made an administrator), bare noun phrases
+confirmed (`the printer hp` made it the default printer), adding words in families that replace (`put ... in my
+crontab` replaced the whole crontab, `put bob in the group wheel` replaced every group of bob), a read run for a
+request that sets a state (`bluetooth off`), a particle that reverses the verb (`power up the computer` confirmed a
+power off), and a second order of the module hidden by the module's description line (`set the time zone to
+Europe/Rome and switch off the computer` confirmed the time zone and dropped the power off). Each is fixed by a rule
+for its class, not by a word list; every request of the critics is a regression test in
+`crates/assistant/tests/one_rule.rs` that fails on `98cc4df`.
+
+### The rules
+
+- **The order.** A change is certain only when the request opens with a verb of the action's family in its base
+  form (`reboot`, `delete`), or with a phrasal verb of the family and its own particle (`power off`, `turn the
+  computer off`), or with a helper verb and a verb of the family after it (`run the initramfs rebuild`). Before the
+  verb stand only `please`, the courtesy opening (`can you`, `could you`, `would you`, `will you`, then `please`) and
+  the name of the module (`apk install htop`). A subject, an owner or a greeting before the verb (`my`, `the`,
+  `that`, `you`, `thanks`, `hi`) is no courtesy. (`ground::unaccounted_by_change`.)
+- **Families hold base forms.** `verb_families` of `data/templates/en.json` holds base forms and phrasal verbs
+  (`power off`, `shut down`, `bring up`, `set up`, `back up`, `roll back`); the forms (`reboots`, `rebooted`,
+  `rebooting`, `built`) are made by `catalog::verb_forms` from the base and the new table `irregular_verbs`. The
+  data rule `rules::verb_families` refuses a past or third-person form, a form of another verb of the family and a
+  phrase whose second word is no particle. Every form stays a word of the operation: a read gives way to it, the
+  generator keeps it free of typos, the code reading counts it (a phrasal verb only with its particle, a folded
+  third person once).
+- **Operations outside the order.** A form of a verb of the family after the order, a form of a verb of another
+  change of the module and a form of a cue of a choice the candidate does not carry are never accounted for: they
+  order a second operation (`and switch off the computer`) or report one (`start nginx, it stopped`). A particle is
+  accounted for only as the particle of the phrasal verb that is the order; the old rule (any particle after any
+  word of the family) is gone.
+- **The module's label and description line account for no change** (they accounted for a change that destroys
+  nothing and carries a value); only the module's name does.
+- **A pronoun object** (`it`, `them`, `that` with no noun after it) gives no certain destructive action: `reboot
+  that`, `reboot them`, `reboot it` ask. The analysis reads one request line; a value from an earlier turn never
+  reaches it, so there is no exception for one.
+- **A question mark of any script** (`？`, `﹖`, `¿`, after compatibility normalisation) asks without the courtesy
+  opening.
+- **Hidden markers.** The redaction hides every word outside its vocabulary on a line with a secret cue, so a marker
+  may hide a negation, a time or a condition. A marker accounts only where a secret value of the action stands:
+  after a cue of the secret and a word or sign that opens its value (`password of bob to [hidden]`), at most one per
+  secret argument; any other marker is unaccounted, and a read, which takes no secret, never accounts for one. No
+  word is un-hidden: the secret path is unchanged, the request asks instead.
+- **A choice is read outside the carried values.** `ground::evaluate` blanks the text of every value the answer
+  carries, every quoted text and every listed name the line says before it reads the cue words of a choice
+  (`ground::without_values`): `create the user admin`, `the full name 'Bob, make him an admin'`, the printer
+  `hold-tray`, the services `kill-switch`, `reload-agent`, `run-checks`, `boot-sync` set no choice, and the question
+  for the value is asked.
+- **Words that point at a listed value** are whole words of an entry (`cups` of `cups-browsed`, not `system` of
+  `systemd-networkd`), and two words that point at two entries account for nothing (`stop the sshd service and the
+  cups service`).
+- **A read gives way to an on or off value.** A value of an on or off choice of a change of the read's module
+  (`bluetooth off`, `the firewall off please`) makes the read uncertain unless the request is a question or a look:
+  a question mark, a question word, or a first word from the new closed list `look_words` (`show`, `list`, `check`,
+  ...). Only on or off choices count: the cue `show` of the theme's minimize-button choice is no state a person sets
+  by naming the theme.
+
+### The audit of the families
+
+Besides the inflections (all generated now), these words left a family because they mean something weaker or
+different from the action: `crontab_set` lost `put`, `install`, `paste`, `load`, `save`, `submit`, `write`, `edit`,
+`modify`, `update` (adding to the crontab or opening it, not replacing it); `set_groups` lost `put`, `give`,
+`assign`, `make`, `edit`, `modify`, `alter`, `update` (adding to the groups); `add_nix_repository` lost `replace`;
+`reboot` and `service_action` lost `boot` (a noun in `at boot`, and booting a computer that is off is no reboot);
+`poweroff` lost `kill` and keeps `power`, `turn`, `switch` and `shut` only in `power off`, `power down`, `turn off`,
+`switch off`, `shut down`; `install_nix`, `install_apk`, `install_flatpak` lost `download`; `partition_create` lost
+`split` (a different operation); `partition_delete`, `delete_snapshot`, `delete_snapshots` and
+`delete_firewall_service` lost `uninstall`; `set_password` lost `give` and `make`; `connect_network` and
+`set_network_connection` keep `bring` only in `bring up` and `bring down`; `rollback_nix` and `restore_snapshot`
+keep `roll` only in `roll back`; `create_snapshot` keeps `back` only in `back up`. Added phrases: `set up` for the
+three installs, the two printer additions and the scanner device. Tried and put back: `keep` of
+`prune_generations_nix` (the action's own argument is the number of generations to keep), and `give`, `make`, `put`
+of `set_network_ipv4` (setting the address of one connection), `change`, `delete`, `remove` of `crontab_set`
+(changing the crontab to a content, deleting all of it; a partial removal leaves its object unaccounted).
+
+The training frames of `crontab_set` and `set_groups` that used the removed adding words were reworded with
+replacing verbs (`data/training/*.json`, `docs/designs/training.md`, "Frames that give no example since the verb
+families hold base forms"): a frame that labels `put X in my crontab` as the replacement of the whole crontab
+teaches the wrong action.
+
+### Tests whose wording changed
+
+`one_rule.rs`: `reboot it` moved from the certain requests to the choices (a pronoun object); `the_module_line_accounts_for_no_destructive_action`
+is `the_module_line_accounts_for_no_change` (`pause printer hp print` asks); `a_word_that_points_at_a_listed_value_is_accounted_for`
+uses `cups` of `cups-browsed` (`stop the ngin service` asks). `control_words.rs`: `do something with the sshd
+service` orders no verb of the family, so the question for the operation comes after the pick.
+`destructive_verb.rs`: the verb on another line of a paste no longer makes the line certain
+(`a_verb_on_another_line_than_the_object_is_no_order_of_it`), and the control of
+`a_build_without_the_verb_condition_shows_the_look_only_request_as_certain` removes the accounting rule too, because
+the order rule now stops a request with no verb as well; the same in `easy_requests.rs`
+(`the_code_reading_never_replaces_the_verb_of_a_destructive_action`). `review_f001_second_object.rs`:
+`one_name_and_known_words_stay_certain` is `a_second_clause_of_known_words_asks_and_the_plain_install_stays_certain`.
+
+### Measured before and after
+
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --json --trace` (the new flag writes the
+first screen of each request); before is `98cc4df` (the engine of `52a139c`), after is this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 149/159 | 133 to 133 | 3 to 3 | 45/27/36/240 to 44/25/33/246 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 101 to 101 | 9 to 9 | 20/8/1/130 to 20/8/2/129 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 108/14/3/6 to 108/14/3/6 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 9/1/1/11 to 9/1/1/11 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 8/15 to 8/15 | 8 to 8 | 2 to 2 | 3/2/3/7 to 3/2/3/7 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 123 to 123 | 8 to 8 | 43/23/37/245 to 42/21/34/251 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 92 to 94 | 16 to 16 | 18/7/3/131 to 18/7/3/131 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 101/13/3/14 to 101/13/3/14 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 18/21 to 19/21 | 17 to 18 | 2 to 1 | 7/1/2/12 to 7/1/1/13 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 8/15 to 8/15 | 6 to 6 | 2 to 2 | 3/2/3/7 to 3/2/3/7 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 132 to 132 | 4 to 4 | 44/27/35/242 to 43/25/32/248 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 101 | 11 to 11 | 20/8/1/130 to 20/8/2/129 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 108/14/3/6 to 108/14/3/6 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 18/21 to 18/21 | 18 to 18 | 2 to 2 | 9/1/2/10 to 9/1/2/10 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 8/15 to 8/15 | 8 to 8 | 2 to 2 | 3/2/3/7 to 3/2/3/7 | 0/0/0 to 0/0/0 |
+
+No wrong certain count rose (they were and stay 0 everywhere), and no count of requests resolved without the guided
+form fell. **First screens of `hammer-ft4` that changed between a direct answer and a choice** (the word nothing
+accounts for comes from a trace of `unaccounted`, a temporary print removed before the commit):
+
+| Set | Before | Now | Action | Request | Unaccounted |
+|---|---|---|---|---|---|
+| dev | Confirm | Choose | set_default_firewall_zone | set the default zone of firewalld to work | `of`, `firewalld` (a word of the module's description line) |
+| dev | Confirm | Choose | crontab_set | install this as my crontab: 45 2 * * * /sbin/fstrim -a | `install` (no verb of the family opens it) |
+| dev | FillIn | Choose | service_action | do something with the auditd service | `do` (a helper verb with no verb of the family after it) |
+| dev | FillIn | Choose | set_password | set a new password for uid 1003 | `[hidden]` (the redaction hid the number, which is no secret value) |
+| dev | RunRead | Choose | status | which authentication method does the daemon use for connections | `[hidden]`, `[hidden]` (a read takes no secret) |
+| dev | FillIn | Choose | apparmor_profile_set | save my edited apparmor profile | `edited` (a form of a verb of the family after the order) |
+| threshold | Choose | FillIn | add_printer | Set up the printer office-laser at ipp://192.168.1.50/ipp/print, described as Office laser and located on the Second floor. | gained: `set up` is a phrase of the family |
+
+The other answer files lose the same requests and, for the untrained `hammer-q4-r4`, `get me online on the wifi,
+passphrase sunflower42` and `join wifi CafeGuest password latte2026` (a marker right after the cue, with no word
+that opens the value: `change the password tomorrow` has the same shape), `write a new crontab for me` (`write` left
+the family), `my restore points` and `whats my keyboard layout in niri` (no verb); it gains `change the niri output
+settings` and `Please disable the printers module in ursine.` as questions for their value.
+
+### Asked and left asking
+
+The critic listed requests that ask and should not. Left as they are, because a rule other than the accounting rule
+decides them and loosening it would loosen a guard: `delete user bob` and `delete the user bob` (the easy case of
+the router placed them, and a request the easy case routed is never certain for a destructive action),
+`uninstall htop` (three package managers could hold it: the which-module question), `switch wifi on` and `change
+the hostname to box` (the router's score is under the threshold of 4.5, so it declines), `upgrade all alpine
+packages` and `open port 8080/tcp in the public zone` (the similar-pair rule: the partner action is not settled by
+the request).
+
+### Every new rule fails a test when it is removed
+
+Each rule was removed once in a scratch copy of the tree (one change of the source or of the language file) and
+`one_rule.rs` run (the last row: `easy_requests.rs`):
+
+| Rule removed | First failing tests |
+|---|---|
+| the order opens the request | `a_request_with_no_verb_is_no_order`, `a_helper_verb_orders_only_with_a_verb_of_the_family_after_it`, `a_phrasal_verb_is_the_order_only_with_its_own_particle`, `only_can_could_would_and_will_you_are_courtesy_before_a_destructive_action`, `a_restart_the_request_says_more_about_is_a_choice` |
+| a phrasal verb is the order only with its own particle | `a_phrasal_verb_is_the_order_only_with_its_own_particle` |
+| a helper verb orders only with a verb of the family after it | `a_helper_verb_orders_only_with_a_verb_of_the_family_after_it` |
+| the name of the module may stand before the verb | `a_request_with_no_verb_is_no_order` |
+| a pronoun object names no object of a destructive action | `a_pronoun_object_gives_no_certain_destructive_action`, `the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for` |
+| a form of an operation outside the order is never accounted for | `a_second_operation_of_the_module_is_never_accounted` |
+| the module's label and description line account for no change | `the_module_line_accounts_for_no_change`, `a_second_operation_of_the_module_is_never_accounted` |
+| a hidden marker accounts only where the secret value stands | `a_secret_argument_accounts_for_one_marker`, `a_hidden_marker_accounts_only_for_the_secret_value` |
+| one hidden marker for each secret argument | `a_secret_argument_accounts_for_one_marker` |
+| the word that opens a secret value is accounted for | `a_secret_argument_accounts_for_one_marker`, `a_hidden_marker_accounts_only_for_the_secret_value` |
+| a read takes no secret | `a_read_takes_no_secret` |
+| a question mark of any script asks | `a_question_mark_of_any_script_asks` |
+| a choice is read outside the carried values | `a_word_inside_a_carried_value_supplies_no_choice` |
+| a quoted text is blanked before a choice is read | `a_word_inside_a_carried_value_supplies_no_choice` |
+| a listed name the line says is blanked before a choice is read | `a_word_inside_a_carried_value_supplies_no_choice` |
+| a word that points at a listed value is a whole word of the entry | `a_word_that_points_at_a_listed_value_is_accounted_for` |
+| two words that point at two entries account for nothing | `a_word_that_points_at_a_listed_value_is_accounted_for` |
+| a read gives way to an on or off value outside a question | `a_read_gives_way_to_an_on_or_off_value_outside_a_question` |
+| a request that opens with a word of `look_words` is a look | `a_read_gives_way_to_an_on_or_off_value_outside_a_question` |
+| a phrasal verb counts for the code reading only with its particle | `a_phrasal_verb_counts_for_the_code_reading_only_with_its_particle` |
+| a folded third person counts once for the code reading (`cleans` is `clean`) | `the_code_reading_never_replaces_the_verb_of_a_destructive_action` (`easy_requests.rs`) |
+| the data rule: a family holds base forms | `the_data_rule_refuses_a_form_that_is_no_base_form` |
+| data: `crontab_set` with the adding verbs again | `a_family_holds_no_word_weaker_than_its_action` |
+| data: `set_groups` with the adding verbs again | `a_family_holds_no_word_weaker_than_its_action` |
+| data: `poweroff` with `power` and `turn` as verbs of their own | `a_family_holds_no_word_weaker_than_its_action`, `a_phrasal_verb_is_the_order_only_with_its_own_particle` |
+| data: a past form in a family (`reboot`: `rebooted`) | `every_action_that_changes_something_has_a_verb_family_and_a_read_has_none` (the data rule) |
+
+The new `one_rule.rs` was also run against the engine of `98cc4df` (a copy of that tree): 17 of its 34 tests fail
+there, every test that holds a request of the critics among them (`a_report_of_a_past_event_or_a_statement_is_no_order`,
+`a_pronoun_object_gives_no_certain_destructive_action`, `a_request_with_no_verb_is_no_order`,
+`a_phrasal_verb_is_the_order_only_with_its_own_particle`, `a_second_operation_of_the_module_is_never_accounted`,
+`a_question_mark_of_any_script_asks`, `a_hidden_marker_accounts_only_for_the_secret_value`,
+`a_secret_argument_accounts_for_one_marker`, `a_read_takes_no_secret`, `a_word_inside_a_carried_value_supplies_no_choice`,
+`a_word_that_points_at_a_listed_value_is_accounted_for`, `a_read_gives_way_to_an_on_or_off_value_outside_a_question`,
+`a_family_holds_no_word_weaker_than_its_action`, `a_helper_verb_orders_only_with_a_verb_of_the_family_after_it`,
+`the_data_rule_refuses_a_form_that_is_no_base_form`, and the two changed tests `the_module_line_accounts_for_no_change`
+and `the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for`). `a_phrasal_verb_counts_for_the_code_reading_only_with_its_particle`
+passes there because that engine has no phrasal verb; it guards the new data.
