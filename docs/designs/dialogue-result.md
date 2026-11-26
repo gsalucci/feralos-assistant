@@ -3262,3 +3262,227 @@ and 20 to 16 choices (`direct_answers_replay.rs`).
 - `which services are running` without `?` keeps working only because `running` is an object word of the services
   read; `which known devices are connected` without `?` asks, by the owner's rule.
 - `installed` is not declared for `list_flatpak`; a curly apostrophe (`what’s`) asks.
+
+## The fifth critic round on the grammar (2026-11-26, branch `fa-eng-round6`)
+
+This branch starts from `af1435d`, whose copy of this document held six merge-conflict markers of the rebase of the
+plain questions onto the third critic round. They are resolved: the third round's section is whole again (as
+`457ec68` wrote it) and the plain questions follow with the figures of the rebased measurement `af1435d`. The test
+`tracked_files::no_tracked_file_holds_a_conflict_marker` reads every file git tracks (never the held-out test set, its
+hash or its run log, nor `data/unseen/`) and fails on a line that opens or closes a conflict; on the document of
+`af1435d` it names lines 2921, 3049, 3059 and 3260.
+
+Every finding below was reproduced first with `target/release/assistant ask` on the engine of `af1435d` (the request on
+standard input, a proposal and an agreeing ranking, the system lists of `order_grammar.rs`), and each has a test that
+fails on `af1435d`: the new tests of `crates/assistant/tests/order_grammar.rs` were run on an export of that commit (the
+one test that builds the answers from the new shape of the states was left out there, as it cannot compile against
+the old type): all eight new tests of the file fail there, and so do the six whose requests or expectation changed
+(`a_choice_said_only_by_the_verb_is_asked`, `a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask`,
+`a_question_for_a_value_names_its_action`, `a_request_that_orders_two_actions_of_the_module_asks`,
+`the_data_rule_holds_the_states_of_the_reads`, `no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions`), and
+the layout test of `round4.rs`. The grammar stays an allow-list: every fix tightens what is allowed; no list of words that make a
+request uncertain was added.
+
+### What changed, finding by finding
+
+| Finding | Was certain on `af1435d` | Fix | Test |
+|---|---|---|---|
+| 1. A stray cue word settles a choice that is not the default | `remove the user bob delete`, `users delete delete bob`, `remove delete the user bob`, `delete the user named bob delete`, `remove the user with the number 1002 delete`, `delete files user bob`, `users remove files bob` (Confirm "and delete their files"); `push the theme keep`, `sync the theme without`, `apply the theme hidden` | A phrased choice (a choice of a destructive change, or one with a default value: the value whose label is the argument's `unset` text) is said only by a phrase declared for its value (`phrases` of the language file: `and their files`, `with their home folder`, `without the minimize button`, `for the whole system`, `without a preview`), whole and in a row, after the object or a value (unless the choice is the declared object, `upgrade all packages`), or by the value itself (`ext4`, `static`, `complain`, which may stand anywhere). A word of the verb family stands once, as the verb: never a cue, never a word that says a choice (unless it is the value itself) | `a_stray_cue_word_settles_no_choice`, `the_data_rule_holds_the_phrases_of_a_choice` |
+| 1, data | single loose cue words (`files`, `delete`, `keep`, `without`, `hidden`) | data rule `order_words`: every phrase is two lowercase words or more, holds a noun of its argument (`nouns`) and no word of the family; only a phrased choice has phrases. A default needs no phrase (`your user only` has some; the run for real is said `without a preview`, since `for real` holds no noun of the choice) | `the_data_rule_holds_the_phrases_of_a_choice` |
+| 2. The module's name and a vague verb, no object | `apparmor delete`, `remove`, `clear`, `erase`, `drop`, `purge`, `discard`, `forget`, `flush`, `rid` (Confirm the unloading of unknown profiles); `firewall wipe`, `firewall clear` (the question for a custom service); `apparmor disable`, `enforce` (the question for a profile); `firewall shut` (the question for a port) | A change is certain only when its order names its object: an object word that opens with no preposition, or a value of the argument that is its object (the first argument of each of its sentences that is no choice, or the one `order_objects` of the language file declares). The module's name never is one. `reboot` and `poweroff` declare `none` and need a verb only; data rule `order_words`: `none` only for an action without other arguments, a declared object is an argument, every change has an object word, an object argument or a declaration. Ten changes that had neither got object words (below) | `an_order_names_its_object` |
+| 3. The whole named for a part | `delete`, `remove`, `purge`, `empty`, `reclaim the nix store` (Confirm "delete every unused file from the whole Nix store") | the object words of the collection are `garbage`, `nix garbage`, `store garbage`, `unused files`, `unused store files`, `unused nix store files`, `unused files in the nix store`, `unused store paths`, `dead store paths`; `store` and `nix store` are gone. The object words of every destructive change were checked for a whole named for a part: this was the only one (`partition`, `printer`, `password`, `crontab`, `initramfs`, `boot image`, `jobs`, `theme`, `firewall`, `packages`, `generations` and the machine words name what the action acts on: `generations` of the history wipe are deleted all but the current one, which the action never deletes) | `the_object_of_a_garbage_collection_is_its_unused_files` |
+| 4. Texts that are not the object were never offered | `nix add github:owner/repo`, `nix add https://example.org/x.tar.gz` (Confirm install, though equally the address of a Nix repository), `apk add edge` (a tag); `add the printer laser at ipp://10.0.0.5/ipp` accepted by the grammar for both printer changes | the check of one action per module (`order::takes`) offers every text the call sends and every run of digits the request says to every argument of the other change that takes that kind of value and whose shape accepts it, and tries the other change whether or not the request names its object. Decided: `apk add htop` asks, since no shape tells a package name from a tag of a repository (`apk install htop` and `install the alpine package htop` act); the `shortcut:` comment about numbers is gone; more than 4096 calls to try count as an order of the other change (a test now forces it) | `every_typed_text_and_number_is_offered_to_the_other_changes`, `a_request_that_orders_two_actions_of_the_module_asks`, `order::tests::typed_texts_and_digits_are_offered_to_every_argument`, `order::tests::more_combinations_than_the_cap_count_as_an_order` |
+| 5. Nonsense questions | `who is bluetooth on?`, `what bluetooth off?`, `is bluetooth on for me?`, `is bluetooth on all?`, `which firewall is up?` (run as certain reads) | A question has one opening, the longest that stands at its start (`what is`, `what are`, `show me`, `show the list of`, `show me the list of`, `give me the list of` are openings of their own); after `what`, `which` or `who`, `is` or `are` may stand once right after an object, and an opening that starts with `is`, `are` or `do` may close it (`which users are there`); determiners and `all`, `any` (`look_quantifiers`) only before an object; `of`, `on`, `in`, `for` (`look_glue`) only where they attach one; the state word is the last word, right after its object, after `is` or `are` in a question that asks which, and then only a state of the entries of a list | `a_question_has_one_opening_and_its_glue_in_place` |
+| 6. A state of another object | `is the bluetooth adapter connected?` (`connected` is said of devices); `list_apk` declared `installed` as `packages.name` while its entries come from `packages`; `list_installed_nix` had an empty field of its entries, so any state passed | the states are declared per object they are said of: an object word, a word of the module's name, or a list of the read's own answer (`list_services.services`); `[]` steps into the entries of a list (`services[].state`, `[].name` for the Nix list, which is the answer itself). Data rule `states`: a key is an object of the read, no field is empty, a state of a list is a field of its entries | `a_state_is_said_of_its_own_object`, `the_data_rule_holds_the_states_of_the_reads` |
+| 7. The firewall's on and off | `on`, `off` meant `running` (the daemon), while its switch sets `enabled` (the filtering of the default zone) | `on`, `off`, `enabled`, `disabled` of the firewall are `enabled`, the field its switch sets; `running` is the daemon; `up`, `down`, `active` say neither for sure and ask | `a_state_is_said_of_its_own_object` |
+| 8. The answers of the field test were copied by hand | `{"services": …}`, `{"packages": …}`, the niri check | the test reads each read's arm in ursine's daemon (`ursine-core/src/modules`, the variant from the daemon's own table of names) and builds the answer the arm writes: a typed view from ursine's types, or the object of the arm with the keys read from its source; the walk steps into a list only at `[]` | `a_state_a_read_declares_is_a_field_of_its_answer` |
+| 9. Vague verbs | `forget`, `clear`, `wipe partition 1 on /dev/sda`; `apk refresh htop`; `purge the printer hp`; `update`, `push the theme`, `theming update`, `theming push`; `booster make`, `redo`, `refresh` | families keep only verbs whose plain meaning is the action (list below); the training wordings that used a dropped verb were reworded with a verb of the family | `vague_verbs_and_stacked_determiners_ask` |
+| 10. A determiner before another one or `this` | `reboot the this computer` | `this` is a determiner; one never stands before another | `vague_verbs_and_stacked_determiners_ask` |
+| 11. A state word as the object | `is nginx running running?`, `are the services running running?` | each word of an object, of the module's name or of the state is said once; an entry stands only right before the state | `a_question_has_one_opening_and_its_glue_in_place` |
+| 12. Keys and lines written twice | only `.json` under `data/` were checked; the router's text files kept the first of two module lines | every line of the JSON lines files under `data/` and of the model answers under `results/dialogue/` is read through the key check (never the held-out test set, its hash, its run log or `data/unseen/`); the case, answer, ranking, proposal and list loaders, the tool list (`catalog::builtin_tools`) and the training generator (`trainset::generate`) use `catalog::read_data`; `router::repeated_lines` and the data rule `router_files` refuse a name, word rule, shape or group written twice in `router-synonyms.txt` or `router-groups.txt` | `catalog::tests::every_data_file_holds_each_key_once` |
+| 13. Cue words compared lowercase | a cue or object word with a capital or a letter outside ASCII would match nothing | every cue word, object word, phrase and noun of the language file is lowercase ASCII, or the file is refused when it is read | `the_data_rule_holds_the_phrases_of_a_choice` |
+| 14. A test that checked only when the state allowed it | `a_question_for_a_value_names_its_action` checked the history wipe only `if` it was a question | both requests are questions for a value and both are checked (`expire the nix generations older than 30d`, which the new object words of the wipe name) | `a_question_for_a_value_names_its_action` |
+| 15. A long action line on a narrow terminal | at 24 rows by 40 columns the question for a snapshot with a long folder used 26 rows | the page of a list leaves the action line its rows: two are counted in `FORM_LINES`, and a longer line takes its rows from the list (`form::Form::page_of`); the `shortcut:` comment is gone | `round4::a_question_with_a_long_action_line_fits_a_narrow_terminal` |
+| 16. The cap of 4096 calls had no test | (untested) | a built catalog with seventy digits offered to the two sizes of a new partition forces it, and a cap of one call shows the same request counted as an order | `order::tests::more_combinations_than_the_cap_count_as_an_order` |
+
+### The grammar now
+
+The sections of the earlier rounds hold, with these changes (`docs/designs/interaction-contract.md`, item 6, says it
+whole):
+
+- A change is certain only when its order names its object (an object word, or a value of its object argument); a
+  whole-system action declares that it has none.
+- A phrased choice is said by a phrase of its value after the object or a value, or by the value itself; a default the
+  model sends and the request does not say is asked, as any value (`remove the flatpak remote flathub-beta` must ask
+  whose list: the default would pick the target).
+- A word of the verb family stands once, as the verb; an object word that holds the verb said again asks (`snapshot
+  the snapshot`).
+- The check of one action per module offers every text and every run of digits to every argument that takes it.
+- Grounding reads a phrased choice the same way first: a phrase said decides; with none, its cue words, for a person
+  who picked the action from a list (`firewall off`).
+- A question has one opening, its glue in place, and its state last, declared for the object right before it.
+
+### Data
+
+- Families (`verb_families`): `partition_delete` lost `clear`, `erase`, `forget`, `purge`, `wipe` (they clear the data
+  of a partition or mean nothing to it); `delete_user` lost `purge`, `wipe` (they may mean its files); `remove_printer`
+  lost `purge` (its jobs); `forget_network` lost `drop` (it may disconnect); `delete_firewall_service` lost `clear`;
+  `upgrade_apk_package` lost `refresh` (the index); `theme_apply` lost `push`, `refresh`, `update` (to change the
+  theme); `booster_regenerate` lost `make`, `redo`, `refresh`; `remove_all_nix`, `remove_regex_nix`,
+  `apk_remove_regex`, `flatpak_remove_regex` lost `forget`. `set_firewall_enabled` gained `turn on`, `turn off`,
+  `switch on`, `switch off`, which say its value, and the filtering phrases `filtering on`, `filtering off`; `on` is a
+  particle word. The neutral verbs of the files of a deleted user follow the family.
+- Object words: the collection's (finding 3); new for `wipe_history_nix` (`generations`, `nix generations`, `profile
+  generations`, `old generations`, `history`, `profile history`), `remove_all_nix` (`every package`, `all packages`,
+  `every nix package`, `all nix packages`), `update_flatpak`, `remove_flatpak_orphans`, `set_scanner_discovery`,
+  `init_btrbk_config`, `apparmor_reload_all` (`all profiles`, …), `apparmor_remove_unknown` (`unknown profiles`,
+  `unknown apparmor profiles`, `profiles without a profile file`), `apparmor_notifications_enable`, and `boot image`
+  for `booster_regenerate`.
+- `order_objects`: `reboot` and `poweroff` none, `upgrade_nix` `all`, `set_module_switch` `module`,
+  `set_update_auto` `manager`.
+- Phrases and nouns: `system` of the eight Nix and Flatpak changes that take it, `source` of `remove_nix_repository`,
+  `dry_run` of the nine changes with a preview, `all` of `upgrade_nix`, `remove_files` of `delete_user`,
+  `show_minimize` of `theme_apply`, `enabled` of `set_firewall_enabled`, `fstype` of `format_disk` (`fat32 file
+  system` for `vfat`), `method` of `set_network_ipv4`, `mode` of `apparmor_set_mode` (a noun, no phrase).
+- `states` per object (finding 6), the firewall's mapping (finding 7).
+- The look: `look_glue` is `of`, `on`, `in`, `for`; `look_quantifiers` is `all`, `any`; the openings `what is`, `what
+  are`, `show me`, `show the list of`, `show me the list of`, `give me the list of`; `this` is a determiner.
+- Training (`data/training`, 19 template lines of 7 files): the wordings of `partition_delete`, `theme_apply`,
+  `booster_regenerate` and `upgrade_apk_package` that used a dropped verb were reworded with a verb of the family, so the
+  family test of the set (90 of 100 wordings of a destructive action hold a family word) holds; the round four frames
+  that give no example moved with the seeded draws (`docs/designs/training.md`, 161).
+
+### The ambiguity sweep
+
+Two sweeps, each over every module: every verb of its changes alone, after a word of the module's name, before each
+object word (bare, after `the`, and after `the` with a value), and before a value (the first name of each system list
+the module uses, five typed texts: a flake address, a file address, `edge`, `laser`, a printer address, and the digits
+`22` and `1002`); each change of the module is the model's answer with the values it would take from the request (a
+listed name, digits for a number, the typed text for its object), with the ranking that agrees.
+
+In the program (`no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions`, the grammar only, each engine with
+its own words): `af1435d` 32,972 requests, 28 certain for two or more changes, 959 certain without naming the object;
+this branch 50,715 requests, 0 and 0 (the test fails on either count).
+
+Through `assistant ask` (a scratch script, not kept; a request counts when a run opens with a confirmation or a
+question for a value):
+
+| Engine | Requests | Runs | Certain for some change | Certain for two or more | Certain without naming the object |
+|---|---|---|---|---|---|
+| `af1435d` | 28,272 | 196,907 | 1,509 | 0 | 244 (and 2 of `reboot` and `shut down`, which name none) |
+| this branch | 46,102 | 368,624 | 1,621 | 0 | 0 |
+
+The request count differs because the object words changed. On `af1435d` the grammar alone took 28 requests as orders of
+two changes (the program's sweep above, with the typed texts and digits that are new to it), and the later layers of
+the dialogue asked for each of them; the 244 runs without an object are mostly the module's name and a verb (`apparmor delete`,
+`firewall erase`, `booster build`, `disks reformat`), a verb alone (`pair`), or only the printer whose options change
+(`edit the printer hp`), each a confirmation or a question for a value.
+
+### Measured before and after
+
+Careful person, threshold 4.5, every change confirmed, `evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl
+--set <set> --threshold 4.5 --person careful --confirm every --json --outcomes <file>`; before is `af1435d`, after is
+this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 149/159 | 128 to 129 | 3 to 3 | 16/15/3/314 to 16/15/3/314 | 0/0/0 to 0/0/0 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 101 to 102 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 59/14/3/55 to 59/14/3/55 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 5/1/0/16 to 5/1/0/16 | 0/0/0 to 0/0/0 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 118 to 118 | 8 to 8 | 16/14/3/315 to 16/14/3/315 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, threshold | 120/143 to 120/143 | 93 to 93 | 16 to 16 | 5/6/0/148 to 5/6/0/148 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 57/13/1/60 to 57/13/1/60 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 4/1/0/17 to 4/1/0/17 | 0/0/0 to 0/0/0 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 127 to 128 | 4 to 4 | 16/15/3/314 to 16/15/3/314 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, threshold | 126/143 to 126/143 | 101 to 101 | 11 to 11 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 59/14/2/56 to 59/14/2/56 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 5/1/0/16 to 5/1/0/16 | 0/0/0 to 0/0/0 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 |
+
+No first screen moved on any set of the three files, and wrong certain answers stay 0/0/0 everywhere: none of the
+requests the critics found is a request of the sets. What moved is the turn after a choice, where grounding reads a
+phrase first: `remove org.mozilla.firefox for every user of this machine`, `get org.mozilla.firefox from flathub for
+all users` and `newer com.valvesoftware.Steam for all users` take the whole system from their phrase (`for every user`,
+`for all users`) and reach the confirmation one turn earlier, the second still ending in the form (`hammer-ft4`; the
+first two also for `qwen3-ft4`; nothing moved for `hammer-q4-r4`).
+
+### Every first screen of `hammer-ft4` that changed
+
+None, lost or gained, on any of the five sets.
+
+### Each new clause fails a named test when it is removed
+
+Each clause was removed in a scratch copy of this branch (a script changes one file, runs the named test and restores
+the file; a removal that does not compile would be reported apart, and none did), and each named test failed. Four
+clauses survived their first removal, and a request was added to their test that only they refuse (`close block 22`,
+`which is the users`, `are the active network connections active?`, `is nginx services running?`); two data changes
+survived because the dialogue asked for another reason, and their tests now check the grammar or the state alone.
+
+| Clause | Removed as | Test that fails |
+|---|---|---|
+| a phrased choice is said only by a phrase or the value | every choice read by its cue words, as before | `a_stray_cue_word_settles_no_choice` |
+| a word of the family says no choice | a family word may say a choice | `a_stray_cue_word_settles_no_choice` |
+| a word of the family is no cue | a family word may stand as a cue of an argument | `a_stray_cue_word_settles_no_choice` |
+| a phrase stands after the object or a value | a phrase anywhere | `a_stray_cue_word_settles_no_choice` |
+| the value itself may stand anywhere | the value itself only where a phrase may stand | `a_stray_cue_word_settles_no_choice`, `plain_orders_with_now_and_to_are_certain` |
+| an object word never says the verb again | no such check | `vague_verbs_and_stacked_determiners_ask` |
+| the order names its object | no such check | `an_order_names_its_object` |
+| reboot and power off declare no object | the declarations left out | `an_order_names_its_object` |
+| data rule: what an order names | the rule left out | `an_order_names_its_object` |
+| the other change is tried whether or not the request names its object | the other change must name its object too | `every_typed_text_and_number_is_offered_to_the_other_changes`, `a_request_that_orders_two_actions_of_the_module_asks` |
+| a text is offered to every argument, not only the object | offered to the object only, as before | `a_request_that_orders_two_actions_of_the_module_asks`, `every_typed_text_and_number_is_offered_to_the_other_changes` |
+| digits are offered to every number | no digits offered, as before | `order::tests::typed_texts_and_digits_are_offered_to_every_argument` |
+| beyond the cap the request asks | beyond the cap the other change takes nothing | `order::tests::more_combinations_than_the_cap_count_as_an_order` |
+| a question has one opening (`is` or `are` only right after an object) | `is` or `are` anywhere | `a_question_has_one_opening_and_its_glue_in_place` |
+| an opening closes only a question of `wh` | after any opening | `a_question_has_one_opening_and_its_glue_in_place` |
+| the state is declared for the object right before it | any state of the read | `a_state_is_said_of_its_own_object` |
+| a question that asks which takes a state of entries | any state | `a_question_has_one_opening_and_its_glue_in_place` |
+| the state word is said once | no such check | `a_question_has_one_opening_and_its_glue_in_place` |
+| an entry stands only right before the state | anywhere before it | `a_question_has_one_opening_and_its_glue_in_place` |
+| `all` and `any` only before an object | anywhere | `a_question_has_one_opening_and_its_glue_in_place` |
+| a preposition of the glue attaches (`for`) | `for` anywhere | `a_question_has_one_opening_and_its_glue_in_place` |
+| `show me` opens a look | left out | `a_question_has_one_opening_and_its_glue_in_place` |
+| `what is` and `what are` open a look | left out | `the_vote_routed_read_and_the_status_question_pass_the_question_grammar` |
+| `give me the list of` opens a look | left out | `a_plain_look_runs_the_read` |
+| the firewall's on is its filtering | `on` the daemon, `up` back | `a_state_is_said_of_its_own_object` |
+| `connected` is no state of the adapter | declared for the adapter | `a_state_is_said_of_its_own_object` |
+| data rule: states | the rule left out | `the_data_rule_holds_the_states_of_the_reads` |
+| `[]` steps into a list, and only there | `services.state` for `services[].state` | `a_state_a_read_declares_is_a_field_of_its_answer` |
+| data rule: phrases are two words with a noun | the rule left out | `the_data_rule_holds_the_phrases_of_a_choice` |
+| data rule: a phrase holds no word of the family | the rule left out | `the_data_rule_holds_the_phrases_of_a_choice` |
+| data rule: phrases only on a phrased choice | the rule left out | `the_data_rule_holds_the_phrases_of_a_choice` |
+| words of the language file are lowercase ASCII | the check left out | `the_data_rule_holds_the_phrases_of_a_choice` |
+| the store is no object of the collection | `store`, `nix store` back | `the_object_of_a_garbage_collection_is_its_unused_files` |
+| `this` is a determiner | left out | `vague_verbs_and_stacked_determiners_ask` |
+| a phrase said decides the grounding first | the cue words alone, as before | `a_choice_said_only_by_the_verb_is_asked` |
+| a long action line takes its rows from the list | the page as set | `a_question_with_a_long_action_line_fits_a_narrow_terminal` |
+| a repeated line of a router file is refused | no such check | `catalog::tests::every_data_file_holds_each_key_once` |
+| a conflict marker is found | no marker matched | `no_tracked_file_holds_a_conflict_marker` |
+| partition_delete has no forget, clear, wipe | the words back | `vague_verbs_and_stacked_determiners_ask` |
+| delete_user has no purge, wipe | the words back | `vague_verbs_and_stacked_determiners_ask` |
+| set_firewall_enabled has turn on and off | the verbs of the phrases left out | `a_stray_cue_word_settles_no_choice` |
+
+### Tests whose expectation changed, and why
+
+With a comment at each change: `apk add htop` asks (`order_grammar.rs`: a repository with the tag htop; `apk install
+htop` acts); `restore the snapshot … for real` became `… without a preview` (`order_grammar.rs`, two tests: `for real`
+names no noun of the choice); `please drop the saved network connection cafe-wifi` became `please delete …`
+(`chat.rs`, `service_dialogue.rs`, `destructive_verb.rs` and the recorded conversation `contract_dialogue.jsonl`, whose
+screens are otherwise unchanged); `clean the nix store` became `clean the unused files in the nix store`
+(`easy_requests.rs`); the question test asks the history wipe with an age (`a_question_for_a_value_names_its_action`);
+the states tests read the new shape. No bound was loosened.
+
+### Left open
+
+- `for real` says no run of the preview choice any more (no noun); `without a preview` does. A person who types `for
+  real` gets the question for it.
+- A default the model sends and the request does not say is asked; the owner's "default values need no words" is read
+  as a rule of the data (a default needs no phrase), since accepting it in the grammar made the dev case `remove the
+  flatpak remote flathub-beta` certain for the user's list, which it must ask.
+- `apk add htop` asks (finding 4, decided above); a shape for Alpine tags would give it back.
+- `power off`, `take a snapshot`, `drop the user bob` are taken by the grammar and asked by the router or the
+  similar-pair rule, as before.
+- `which services running?` (no `is` or `are`) runs: `running` is also an object word of the services read.

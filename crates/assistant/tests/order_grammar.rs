@@ -1796,6 +1796,18 @@ fn a_stray_cue_word_settles_no_choice() {
     let wifi = case("network", json!({"action": "set_wifi_enabled", "enabled": true}), "get_network");
     must_ask(&wifi, &["turn the wifi enable", "switch the wifi activate"]);
     must_act(&wifi, &["turn the wifi on", "enable the wifi"]);
+    // the firewall's switch is phrased (destructive): its value is said by the verb, `turn … off`
+    // included, or by its own phrase, never by a loose `off`
+    let off = case("firewall", json!({"action": "set_firewall_enabled", "enabled": false}), "get_firewall");
+    must_act(&off, &["turn the firewall off", "switch off the firewall", "disable the firewall", "set the firewall filtering off"]);
+    for r in ["turn the firewall off", "switch off the firewall"] {
+        let t = turns(&off, true, r);
+        assert_eq!(t[0].state, "Confirm", "{r}: {}", t[0].text);
+    }
+    // a word of the family is no cue of another argument either: `block` once `close` is the verb
+    assert!(grammar("remove_firewall_port", "close block 22", json!({"port": "22"})).is_err());
+    assert_eq!(grammar("remove_firewall_port", "close 22", json!({"port": "22"})), Ok(()));
+    must_ask(&off, &["set the firewall off", "toggle the firewall off"]);
 }
 
 /// The data rule of the phrases: two lowercase words or more with a noun of the argument, no word of
@@ -1939,7 +1951,14 @@ fn a_question_has_one_opening_and_its_glue_in_place() {
     );
     must_ask_by_grammar(&read("firewall", "get_firewall"), &["which firewall is up?", "which firewall is running?", "is the firewall up?"]);
     let services = read("services", "list_services");
-    must_ask_by_grammar(&services, &["are the services running running?"]);
+    must_ask_by_grammar(&services, &["are the services running running?", "show the services are there", "is nginx services running?"]);
+    // `is` or `are` stands after an object, never right after the opening
+    assert!(question("list_users", "which is the users").is_err());
+    assert_eq!(question("list_users", "which users are there"), Ok(()));
+    // the state is a word not said already, also when the object right before declares it
+    assert!(question("get_network", "are the active network connections active?").is_err());
+    assert_eq!(question("get_network", "are the connections active?"), Ok(()));
+    must_ask_by_grammar(&bt, &["show the bluetooth adapter all", "show the bluetooth adapter for"]);
     assert!(question("list_services", "is nginx running running?").is_err());
     must_read(&services, &["which services are running?", "are the services running?"]);
     must_read(&bt, &["is bluetooth on?", "show me the bluetooth adapter"]);
@@ -1983,5 +2002,21 @@ fn vague_verbs_and_stacked_determiners_ask() {
     let regen = case("booster", json!({"action": "booster_regenerate"}), "booster_config_get");
     must_ask(&regen, &["booster make", "booster redo", "booster refresh", "make the boot image", "refresh the initramfs"]);
     must_ask(&reboot(), &["reboot the this computer", "reboot this the computer", "reboot my this machine"]);
+    // the verb is said once: an object word that holds it again asks
+    // (the router sends neither to its module, so the grammar alone is asked here)
+    assert!(grammar("create_snapshot", "snapshot the snapshot", json!({})).is_err());
+    assert!(grammar("create_snapshot", "snapshot a snapshot", json!({})).is_err());
+    assert_eq!(grammar("create_snapshot", "take a snapshot", json!({})), Ok(()));
+    // the other families that lost a word of another meaning
+    // (the dialogue asks `drop the user bob` for reasons outside the grammar too, so the grammar alone
+    // is asked here)
+    for (line, ok) in [("purge the user bob", false), ("wipe the user bob", false), ("drop the user bob", true), ("delete the user bob", true)] {
+        assert_eq!(grammar("delete_user", line, json!({"name": "bob"})).is_ok(), ok, "{line}");
+    }
+    let net = case("network", json!({"action": "forget_network", "connection": "eth0"}), "get_network");
+    must_ask(&net, &["drop the saved network connection eth0"]);
+    must_act(&net, &["forget the saved network connection eth0"]);
+    let custom = case("firewall", json!({"action": "delete_firewall_service", "service": "ssh"}), "get_firewall");
+    must_ask(&custom, &["clear the custom firewall service ssh"]);
     must_act(&reboot(), &["reboot this computer"]);
 }
