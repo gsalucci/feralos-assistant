@@ -223,6 +223,10 @@ pub struct ActionInfo {
     /// for the boot image; a phrase of several words is matched whole (`a partition`). The grammar of a
     /// certain request places them in the object of an order or a look (`order`).
     pub object_words: BTreeSet<String>,
+    /// When an order of the action may end with `now` (`order_ends`; `runs_now` of the language
+    /// file): `None` never, else when every listed choice holds one of its listed values (`service_action`:
+    /// start, stop or restart run at once, enable and disable set what happens at boot).
+    pub runs_now: Option<BTreeMap<String, BTreeSet<String>>>,
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
     pub confirm_word: Option<String>,
@@ -297,14 +301,13 @@ const ENGLISH: &str = include_str!("../../../data/templates/en.json");
 
 #[derive(Deserialize)]
 struct StructureFile {
-    #[serde(deserialize_with = "unique_keys")]
     actions: BTreeMap<String, StructAction>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StructAction {
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     args: BTreeMap<String, StructArg>,
     confirm_target: Option<String>,
     readback: Option<Value>,
@@ -370,19 +373,21 @@ struct LangFile {
     look_openings: Vec<String>,
     #[serde(default)]
     look_glue: Vec<String>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     object_words: BTreeMap<String, Vec<String>>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
+    runs_now: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    #[serde(default)]
     irregular_verbs: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     suffixed_base_forms: Vec<String>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     modules: BTreeMap<String, String>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     ui: BTreeMap<String, String>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     actions: BTreeMap<String, LangAction>,
 }
 
@@ -394,7 +399,7 @@ struct LangAction {
     sentence_by: BTreeMap<String, String>,
     consequence: Option<Value>,
     confirm_word: Option<String>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     args: BTreeMap<String, LangArg>,
 }
 
@@ -408,7 +413,7 @@ struct LangArg {
     noun: Option<String>,
     unset: Option<String>,
     lead: Option<String>,
-    #[serde(default, deserialize_with = "unique_keys")]
+    #[serde(default)]
     values: BTreeMap<String, LangValue>,
     #[serde(default)]
     neutral_verbs: Vec<String>,
@@ -423,31 +428,55 @@ struct LangValue {
     verbs: Vec<String>,
 }
 
-/// A map of the language file that refuses a key written twice: JSON keeps the last one without a
-/// word (`set_hostname` twice in `object_words` lost `machine`).
-fn unique_keys<'de, D, V>(d: D) -> Result<BTreeMap<String, V>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    V: Deserialize<'de>,
-{
-    struct Unique<V>(std::marker::PhantomData<V>);
-    impl<'de, V: Deserialize<'de>> serde::de::Visitor<'de> for Unique<V> {
-        type Value = BTreeMap<String, V>;
-        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("an object with each key once")
-        }
-        fn visit_map<M: serde::de::MapAccess<'de>>(self, mut m: M) -> Result<Self::Value, M::Error> {
-            let mut out = BTreeMap::new();
-            while let Some((k, v)) = m.next_entry::<String, V>()? {
-                if out.contains_key(&k) {
-                    return Err(serde::de::Error::custom(format!("the key {k:?} is written twice")));
-                }
-                out.insert(k, v);
-            }
-            Ok(out)
+/// A data file read as `T`, refused when any map of it, at any level, holds a key twice: JSON
+/// keeps the last one without a word (`set_hostname` twice in `object_words` lost `machine`).
+pub fn read_data<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    struct Once;
+    impl<'de> Deserialize<'de> for Once {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Once, D::Error> {
+            d.deserialize_any(Once)
         }
     }
-    d.deserialize_map(Unique(std::marker::PhantomData))
+    impl<'de> serde::de::Visitor<'de> for Once {
+        type Value = Once;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("JSON with each key of a map once")
+        }
+        fn visit_bool<E>(self, _: bool) -> Result<Once, E> {
+            Ok(Once)
+        }
+        fn visit_i64<E>(self, _: i64) -> Result<Once, E> {
+            Ok(Once)
+        }
+        fn visit_u64<E>(self, _: u64) -> Result<Once, E> {
+            Ok(Once)
+        }
+        fn visit_f64<E>(self, _: f64) -> Result<Once, E> {
+            Ok(Once)
+        }
+        fn visit_str<E>(self, _: &str) -> Result<Once, E> {
+            Ok(Once)
+        }
+        fn visit_unit<E>(self) -> Result<Once, E> {
+            Ok(Once)
+        }
+        fn visit_seq<S: serde::de::SeqAccess<'de>>(self, mut q: S) -> Result<Once, S::Error> {
+            while q.next_element::<Once>()?.is_some() {}
+            Ok(Once)
+        }
+        fn visit_map<M: serde::de::MapAccess<'de>>(self, mut m: M) -> Result<Once, M::Error> {
+            let mut seen = BTreeSet::new();
+            while let Some(k) = m.next_key::<String>()? {
+                if !seen.insert(k.clone()) {
+                    return Err(serde::de::Error::custom(format!("the key {k:?} is written twice")));
+                }
+                m.next_value::<Once>()?;
+            }
+            Ok(Once)
+        }
+    }
+    serde_json::from_str::<Once>(text).map_err(|e| e.to_string())?;
+    serde_json::from_str(text).map_err(|e| e.to_string())
 }
 
 /// The key under which a choice value is written in the data files: strings as they are,
@@ -716,14 +745,19 @@ impl Catalog {
     /// data satisfies the contract is for `rules`.
     pub fn from_json(tools: &str, structure: &str, language: &str) -> Result<Catalog, Vec<String>> {
         let tools: Vec<toolgen::Tool> =
-            serde_json::from_str(tools).map_err(|e| vec![format!("tools.json: {e}")])?;
+            read_data(tools).map_err(|e| vec![format!("tools.json: {e}")])?;
         let structure: StructureFile =
-            serde_json::from_str(structure).map_err(|e| vec![format!("structure.json: {e}")])?;
+            read_data(structure).map_err(|e| vec![format!("structure.json: {e}")])?;
         let lang: LangFile =
-            serde_json::from_str(language).map_err(|e| vec![format!("language file: {e}")])?;
+            read_data(language).map_err(|e| vec![format!("language file: {e}")])?;
         let mut errors = Vec::new();
-        for (field, names) in [("verb_families", &lang.verb_families), ("object_words", &lang.object_words)] {
-            for name in names.keys().filter(|n| !tools.iter().any(|t| &t.action == *n)) {
+        let runs_now: BTreeSet<&String> = lang.runs_now.keys().collect();
+        for (field, names) in [
+            ("verb_families", lang.verb_families.keys().collect::<BTreeSet<_>>()),
+            ("object_words", lang.object_words.keys().collect()),
+            ("runs_now", runs_now),
+        ] {
+            for name in names.into_iter().filter(|n| !tools.iter().any(|t| &t.action == *n)) {
                 errors.push(format!("{field}: {name} is no action of the tool list"));
             }
         }
@@ -842,6 +876,10 @@ impl Catalog {
                     .get(&t.action)
                     .map(|f| f.iter().map(|w| w.to_lowercase()).collect())
                     .unwrap_or_default(),
+                runs_now: lang
+                    .runs_now
+                    .get(&t.action)
+                    .map(|m| m.iter().map(|(k, v)| (k.clone(), v.iter().cloned().collect())).collect()),
                 confirm_target: s.and_then(|s| s.confirm_target.clone()),
                 confirm_word: l.and_then(|l| l.confirm_word.clone()),
             };
@@ -1194,6 +1232,7 @@ pub const UI_KEYS: &[&str] = &[
     "destructive_notice",
     "type_to_confirm",
     "confirm_intro",
+    "fill_action",
     "confirm_options",
     "confirm_options_typed",
     "void_expired",
@@ -1317,9 +1356,34 @@ const ADDITIONS: &str = include_str!("../../../data/destructive-additions.json")
 /// (`data/destructive-additions.json`, each with its reason). With the ones that ursine marks they
 /// are the destructive set.
 pub fn destructive_additions() -> Vec<String> {
-    serde_json::from_str::<Vec<Value>>(ADDITIONS)
+    read_data::<Vec<Value>>(ADDITIONS)
         .expect("data/destructive-additions.json is a list")
         .iter()
         .filter_map(|e| e["action"].as_str().map(String::from))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every JSON file of `data/` (the case sets aside) holds each key of each map once, at every level.
+    #[test]
+    fn every_data_file_holds_each_key_once() {
+        let mut todo = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"))];
+        let mut n = 0;
+        while let Some(d) = todo.pop() {
+            for e in std::fs::read_dir(&d).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() && !p.ends_with("cases") {
+                    todo.push(p);
+                } else if p.extension().is_some_and(|x| x == "json") {
+                    let text = std::fs::read_to_string(&p).unwrap();
+                    super::read_data::<serde_json::Value>(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+                    n += 1;
+                }
+            }
+        }
+        assert!(n > 50, "{n} files");
+        let deep = super::read_data::<serde_json::Value>(r#"{"a": [{"b": {"c": 1, "c": 2}}]}"#);
+        assert!(deep.unwrap_err().contains("the key \"c\" is written twice"));
+    }
 }

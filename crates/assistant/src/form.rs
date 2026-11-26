@@ -664,6 +664,13 @@ impl<'a> Form<'a> {
         self.chars_cut.set(0);
         let options = self.options(fill, arg);
         let mut lines: Vec<String> = note.into_iter().collect();
+        // the question names the action it is for: `preview or for real?` alone names none
+        let call = Call {
+            action: a.name.clone(),
+            args: fill.args.clone(),
+        };
+        let sentence = self.cat.render_shown(&call, &self.opts);
+        lines.push(self.cat.say("fill_action", &[("sentence", &sentence)]));
         lines.push(match &fill.part {
             Part::CursorOffset(_) => self.cat.say("cursor_offset_ask", &[]),
             Part::SettingsValue(k) => self.cat.say("setting_value_ask", &[("key", k)]),

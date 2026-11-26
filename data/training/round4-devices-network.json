@@ -1223,7 +1223,7 @@
       "=firewall-cmd --complete-reload",
       "=firewalld reload pls",
       "=refresh firewall",
-      "=apply the firewall config",
+      "=reapply the firewall config",
       "=reread firewall config",
       "=can you reload the firewall",
       "=firewall needs a reload",

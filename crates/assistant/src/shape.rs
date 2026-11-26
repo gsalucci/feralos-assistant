@@ -185,6 +185,7 @@ mod tests {
             ("path", "/usr/bin/g++", "/mnt/$(id)"),
             ("path", "/srv/a-b_c.d", "/mnt/my folder"),
             ("word_or_path", "home", "home/../root"),
+            ("word_or_path", "root-home", "-x"),
             ("word", "guest-net", "usb drive"),
             ("crontab", "0 3 * * * /usr/bin/backup", "new crontab"),
             ("job_id", "9e1d44c07fa2b3a8", "the install job"),

@@ -28,6 +28,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("modules", modules),
     ("verb_families", verb_families),
     ("verb_values", verb_values),
+    ("order_words", order_words),
 ];
 
 pub fn check_all(cat: &Catalog) -> Vec<String> {
@@ -284,6 +285,39 @@ fn verb_families(cat: &Catalog) -> Vec<String> {
 /// off choice, for a choice that lists any verb, and for a choice one of whose cue words is an entry
 /// of the family (`delete` is a cue of deleting the files of a user and the verb that deletes the
 /// user): the verb then says the value only where the data says so.
+/// The words of an order: an object word holds no cue word of a value of one of the action's choices
+/// (`at boot` of `service_action` would say "enable" while it is placed as the object, so `start nginx at
+/// boot` starts it now), and `runs_now` names choices of the action and values they have.
+fn order_words(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions() {
+        for arg in &a.args {
+            let Kind::Choice(cs) = &arg.kind else { continue };
+            for o in &a.object_words {
+                for c in cs.iter().filter(|c| o.split_whitespace().any(|w| c.cues.iter().any(|x| x.to_lowercase() == w))) {
+                    out.push(format!(
+                        "{}: the object word {o:?} holds a cue word of the value {} of {}",
+                        a.name,
+                        crate::catalog::value_key(&c.value),
+                        arg.name
+                    ));
+                }
+            }
+        }
+        for (name, values) in a.runs_now.iter().flatten() {
+            match a.arg(name).map(|x| &x.kind) {
+                Some(Kind::Choice(cs)) => {
+                    for v in values.iter().filter(|v| !cs.iter().any(|c| crate::catalog::value_key(&c.value) == **v)) {
+                        out.push(format!("{}: runs_now: {v:?} is no value of {name}", a.name));
+                    }
+                }
+                _ => out.push(format!("{}: runs_now: {name} is no choice of the action", a.name)),
+            }
+        }
+    }
+    out
+}
+
 fn verb_values(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     for a in cat.actions().iter().filter(|a| !a.read_only) {

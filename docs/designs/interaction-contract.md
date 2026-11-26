@@ -1042,7 +1042,13 @@ unfilled slot (see "Picking is not confirming").
    white space; on a line the redaction rewrote, the grammar reads the redacted line together with the record of the
    redaction (`secret::Hidden`), never the secret.
    - **A change** (a confirmation, or the question for a value the request did not give) is certain only when the whole
-     request is `[OPENING] VERB-PHRASE OBJECT-PART [END]`:
+     request is `[OPENING] VERB-PHRASE OBJECT-PART [END]`, and only for one action of its module (since the third critic
+     round): when the request is also such an order of another change of the module, with values that change could take
+     from it (none, the value of the same name or system list the call sends, a name of its list the request says, any
+     value of a choice, digits the request says, a text the call sends), it names neither and asks, the way a question of
+     two reads does; a change that would ask for a value still takes the request (`nix remove`: the unused store files,
+     a repository, the packages of a pattern or old generations; `firewall delete ssh`). The question for a value names
+     the action it is for (`Action: …` above it), so it is never only `preview or for real?`:
      - OPENING: one entry of `order_openings` (`please`, `can you`, `could you`, `would you`, each of the three with
        `please` after it; `will you` asks whether the assistant would, since the second critic round), or the module's
        own name as the first word when a verb follows (`apk install htop`). Nothing else stands before the verb.
@@ -1059,7 +1065,16 @@ unfilled slot (see "Picking is not confirming").
        Wi-Fi or Bluetooth); values; and an argument's lead, with the preposition its sentence puts before it (`of the
        printer`, `to the last`), and its cue words (`as` before a file system, `on` before a device, `of the user`
        before a user; a determiner may stand among them after the first), directly followed by that argument's value. A
-       lead is no object: `delete the source subvolumes root` and `close the firewall zone public` ask.
+       lead is no object: `delete the source subvolumes root` and `close the firewall zone public` ask. An argument whose
+       sentence puts `of` before it or its lead names the owner of what changes, not the thing itself (`the queued print
+       jobs of the printer {printer}`, `partition number {number} of {device}`): an order of such an action says the object
+       in an object word of its own (`cancel the printer hp` and `delete /dev/sda 1` ask), and `of` never comes right after
+       the verb (`cancel of the printer hp`). The object is said once: at most one object word that opens with no
+       preposition and one that opens with one (`the nix package htop into my profile`; `reboot the machine computer`
+       asks), and a determiner stands alone, never before another determiner, a preposition or the end (`reboot the
+       computer my` asks). An object word holds no cue word of a value of the action's choices (data rule
+       `order_words`: `at boot` was an object of `service_action` while `boot` says enable, so `start nginx at boot`
+       started it now).
      - Each value the call sends is said once: by the verb, or in the object part. A choice said only by a word the
        grammar placed as something else (the verb `delete` is a cue of deleting the files of a user) is asked; any other
        value that is not said, or said twice, makes the request ask.
@@ -1069,7 +1084,9 @@ unfilled slot (see "Picking is not confirming").
        the argument is a size in that unit (`end_mib`: `2000 mib`). A free text (a multi-line or free argument: the
        crontab) cannot say where it ends, so it must be the last thing the request says, whole, and the confirmation
        shows it exactly. An argument the request does not give is asked and stands for no word: a proposed value that
-       grounding did not find, or a word that is only a part of a listed name, leaves its words unplaced. A fixed value
+       grounding did not find, or a word that is only a part of a listed name, leaves its words unplaced. A free text comes
+       right after its lead or a cue word of its argument (`set the crontab to …`, `replace the crontab with …`); a
+       colon is a sign and is not taken (`set the crontab: …` asks). A fixed value
        is settled by a whole cue word, never by a name without its number (`ext` is no `ext4`: data rule `cues`). A path
        is letters, digits and `/ . _ - + @` after `/` or `~/`, with no `..` segment (`shape::path`).
      - A hidden marker is the value of a secret argument only when it covers exactly one raw token and stands right
@@ -1077,9 +1094,13 @@ unfilled slot (see "Picking is not confirming").
        argument; a line on which the redaction dropped or split something the person typed (a sign, a comma, an
        apostrophe) asks; the record compares the redacted words with the tokens as typed, so a letter that folding
        changed (`sét`) asks there too.
-     - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text.
+     - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text and
+       runs at once: `runs_now` of the language file lists those actions, and for `service_action` the values that do
+       (start, stop, restart: `enable sshd now` asks, since enabling sets what happens at boot and with systemd `enable
+       --now` would also start it).
      Outside a value only words of these closed lists can be placed, so any other character (an emoji, `#`, `//`, `>`,
-     `~`, a question mark of any script, quotes, combining or zero-width characters, letters outside ASCII) and any other
+     `~`, a question mark of any script, quotes, combining or zero-width characters, letters outside ASCII, which are
+     compared as typed and never folded: the Kelvin sign is no `k`) and any other
      word (`and`, `not`, `don't`, `if`, `tomorrow`, `now` before the end, `that`, `their`, `a`, `it`, a subject) asks by
      construction.
      The extra checks of a destructive action stay (its verb family, condition 5; the typed confirmation of its target).

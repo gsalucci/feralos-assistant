@@ -57,12 +57,9 @@ fn case(module: &'static str, answer: Value, other: &'static str) -> Case {
     }
 }
 
-/// The request as the model, the embedding model and the logs see it: redacted when it holds a
-/// secret cue word, by the program's own redaction.
-fn seen(request: &str) -> String {
-    let cat = Catalog::builtin().unwrap();
-    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
-    let entries: assistant::lists::StaticLists = assistant::lists::StaticLists(
+/// The system lists of [`lists`], as the program reads them.
+fn entries() -> assistant::lists::StaticLists {
+    assistant::lists::StaticLists(
         lists()
             .as_object()
             .unwrap()
@@ -80,8 +77,15 @@ fn seen(request: &str) -> String {
                 (k.clone(), es)
             })
             .collect(),
-    );
-    assistant::secret::redact_message(&cat, &vocab, &entries, request)
+    )
+}
+
+/// The request as the model, the embedding model and the logs see it: redacted when it holds a
+/// secret cue word, by the program's own redaction.
+fn seen(request: &str) -> String {
+    let cat = Catalog::builtin().unwrap();
+    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
+    assistant::secret::redact_message(&cat, &vocab, &entries(), request)
         .redacted
         .join(" / ")
 }
@@ -773,7 +777,10 @@ fn the_verb_and_the_on_or_off_value_agree() {
         "list_services",
     );
     must_ask(&boot, &["start nginx at boot"]);
-    must_act(&boot, &["enable nginx at boot"]);
+    // (since the third critic round the boot words are no object of the order: `enable nginx at
+    // boot` says enable twice and asks, `enable nginx` is the order)
+    must_ask(&boot, &["enable nginx at boot"]);
+    must_act(&boot, &["enable nginx"]);
 }
 
 /// A family word that names another operation is no verb of the action.
@@ -1009,4 +1016,292 @@ fn a_folded_letter_on_a_redacted_line_asks() {
         &["sét the password of bob to hunter2", "set the password of bób to hunter2", "ｓet the password of bob to hunter2"],
     );
     must_act(&password(), &["set the password of bob to hunter2"]);
+}
+
+// ---- the third critic round: one action of the module, the object said once and in its own words
+
+/// The values `action` would take from `request` in the sweep below: a name of its system list the
+/// request says, digits for a number.
+fn sweep_answer(
+    action: &assistant::catalog::ActionInfo,
+    request: &str,
+    lists: &assistant::lists::StaticLists,
+) -> assistant::catalog::Args {
+    use assistant::catalog::Kind;
+    let toks: Vec<&str> = request.split(' ').collect();
+    let mut sent = assistant::catalog::Args::new();
+    for y in action.args.iter().filter(|y| y.derived_from.is_none() && !y.secret) {
+        let many = matches!(y.kind, Kind::TextList | Kind::NumberList { .. });
+        let listed = y.list.as_ref().and_then(|l| lists.0.get(l));
+        if let Some(e) = listed.and_then(|es| es.iter().find(|e| toks.contains(&e.name.as_str()))) {
+            sent.insert(y.name.clone(), if many { json!([e.value]) } else { e.value.clone() });
+        } else if matches!(y.kind, Kind::Number { .. }) {
+            if let Some(n) = toks.iter().find_map(|t| t.parse::<u64>().ok()) {
+                sent.insert(y.name.clone(), json!(n));
+            }
+        }
+    }
+    sent
+}
+
+/// The attacker's ambiguity sweep, in the program: for every module, every verb of its changes
+/// alone, after a word of the module's name, and before each object word (with `the`, and with a
+/// name of a system list), each change of the module as the answer with the values it would take.
+/// No request is an order of two changes of one module.
+#[test]
+fn no_request_of_the_ambiguity_sweep_is_an_order_of_two_actions() {
+    use std::collections::BTreeSet;
+    let cat = Catalog::builtin().unwrap();
+    let lists = entries();
+    let (mut n, mut twice) = (0, Vec::new());
+    for m in cat.modules() {
+        let acts: Vec<_> = cat.actions().iter().filter(|a| a.module == *m && !a.read_only).collect();
+        let verbs: BTreeSet<String> = acts
+            .iter()
+            .flat_map(|a| a.verb_family.iter().cloned().chain(a.verb_phrases.iter().map(|(v, p)| format!("{v} {p}"))))
+            .collect();
+        let objects: BTreeSet<&String> = acts.iter().flat_map(|a| &a.object_words).collect();
+        let values: BTreeSet<&String> = acts
+            .iter()
+            .flat_map(|a| &a.args)
+            .filter_map(|y| lists.0.get(y.list.as_ref()?))
+            .map(|es| &es[0].name)
+            .collect();
+        let mut requests = BTreeSet::new();
+        for v in &verbs {
+            requests.insert(v.clone());
+            requests.extend(m.split('_').map(|p| format!("{p} {v}")));
+            requests.extend(values.iter().map(|x| format!("{v} {x}")));
+            for o in &objects {
+                requests.insert(format!("{v} {o}"));
+                requests.insert(format!("{v} the {o}"));
+                requests.extend(values.iter().map(|x| format!("{v} the {o} {x}")));
+            }
+        }
+        for r in &requests {
+            n += 1;
+            let ok: Vec<&str> = acts
+                .iter()
+                .filter(|a| assistant::order::order(&cat, a, r, None, &sweep_answer(a, r, &lists), &lists).is_ok())
+                .map(|a| a.name.as_str())
+                .collect();
+            if ok.len() > 1 {
+                twice.push(format!("{m}: {r:?}: {ok:?}"));
+            }
+        }
+    }
+    assert!(n > 5000, "{n} requests");
+    assert!(twice.is_empty(), "{} of {n} requests:\n{}", twice.len(), twice.join("\n"));
+}
+
+/// A change is certain only as an order of one action of its module: with the values another
+/// change of the module would take, the request names neither; one that would ask for a value
+/// still takes the request.
+#[test]
+fn a_request_that_orders_two_actions_of_the_module_asks() {
+    let one = |module: &'static str, answer: Value, other: &'static str| case(module, answer, other);
+    for a in ["store_gc_nix", "remove_nix_repository", "remove_regex_nix", "wipe_history_nix"] {
+        must_ask(
+            &one("packages_nix", json!({"action": a}), "generations_nix"),
+            &["nix remove", "nix purge", "nix delete", "nix wipe"],
+        );
+    }
+    for a in ["apparmor_remove_unknown", "apparmor_cleanprof", "apparmor_remove"] {
+        must_ask(
+            &one("apparmor", json!({"action": a}), "apparmor_status"),
+            &["apparmor clean", "apparmor cleanup", "apparmor prune", "apparmor tidy", "apparmor unload"],
+        );
+    }
+    must_ask(
+        &one("disks", json!({"action": "partition_delete", "device": "/dev/sda"}), "list_disks"),
+        &["wipe /dev/sda", "erase the disk /dev/sda"],
+    );
+    for a in ["delete_firewall_service", "remove_firewall_service"] {
+        must_ask(&one("firewall", json!({"action": a, "service": "ssh"}), "get_firewall"), &["firewall delete ssh"]);
+    }
+    for a in ["booster_config_set", "booster_regenerate"] {
+        must_ask(&one("booster", json!({"action": a}), "booster_config_get"), &["booster update"]);
+    }
+    must_act(
+        &one("firewall", json!({"action": "delete_firewall_service", "service": "ssh"}), "get_firewall"),
+        &["delete the custom firewall service ssh"],
+    );
+    // a value of a choice the other change would take (`for real`)
+    for a in ["remove_regex_nix", "wipe_history_nix"] {
+        must_ask(&one("packages_nix", json!({"action": a, "dry_run": false}), "generations_nix"), &["nix delete for real"]);
+    }
+    // the text the call sends as the object of the other change, when it has its shape: `htop` is a
+    // name a Nix repository may have, and no address of an Alpine repository
+    must_ask(&one("packages_nix", json!({"action": "install_nix", "package": "htop"}), "list_installed_nix"), &["nix add htop"]);
+    must_act(&one("packages_apk", json!({"action": "install_apk", "package": "htop"}), "list_apk"), &["apk add htop"]);
+}
+
+/// The question for a value names the action it is for: `preview or for real?` alone names none.
+#[test]
+fn a_question_for_a_value_names_its_action() {
+    let wipe = case("packages_nix", json!({"action": "wipe_history_nix"}), "generations_nix");
+    let t = turns(&wipe, true, "nix expire the generations");
+    let printer = case("printers", json!({"action": "set_default_printer"}), "list_printers");
+    for (t, sentence) in [
+        (t, "Delete the Nix profile generations"),
+        (turns(&printer, true, "set the default printer"), "Make a printer the default printer"),
+    ] {
+        if t[0].state == "FillIn" {
+            assert!(t[0].text.contains(&format!("Action: {sentence}")), "{}", t[0].text);
+        }
+    }
+    let t = turns(&printer, true, "set the default printer");
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+}
+
+/// An argument that names the owner of the object (`of the printer hp`: whose jobs) is no object:
+/// the order says an object word of its own, and `of` never comes right after the verb.
+#[test]
+fn an_owner_is_no_object_of_the_order() {
+    let jobs = case("printers", json!({"action": "cancel_printer_jobs", "printer": "hp"}), "printer_jobs");
+    must_ask(
+        &jobs,
+        &["kill the printer hp", "cancel the printer hp", "kill of the printer hp", "cancel of the printer hp", "clear of the printer hp", "cancel of the printer hp jobs"],
+    );
+    must_act(&jobs, &["cancel the print jobs of the printer hp", "flush the jobs of the printer hp"]);
+    let sources = case("snapshots", json!({"action": "delete_snapshots", "sources": ["root"]}), "list_snapshots");
+    must_ask(&sources, &["delete of the source subvolumes root", "wipe of the source subvolumes root"]);
+    let part = case(
+        "disks",
+        json!({"action": "partition_delete", "device": "/dev/sda", "number": 1}),
+        "list_disks",
+    );
+    must_ask(&part, &["delete /dev/sda 1"]);
+    must_act(&part, &["delete partition 1 on /dev/sda"]);
+}
+
+/// An object word is never a cue word of a value of the action (`at boot` said enable while the
+/// verb said start), and `runs_now` names real choices and values: two data rules.
+#[test]
+fn a_boot_word_is_no_object_of_a_service_order() {
+    for (op, requests) in [
+        ("start", &["start nginx at boot", "run the service nginx at startup"][..]),
+        ("stop", &["stop nginx at boot", "halt the daemon nginx on boot"][..]),
+        ("restart", &["restart nginx at boot"][..]),
+    ] {
+        let c = case("services", json!({"action": "service_action", "name": "nginx", "op": op}), "list_services");
+        must_ask(&c, requests);
+    }
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+    v["object_words"]["service_action"] = json!(["service", "at boot"]);
+    v["runs_now"]["service_action"] = json!({"op": ["start", "later"]});
+    v["runs_now"]["reboot"] = json!({"name": ["x"]});
+    let cat = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &v.to_string(),
+    )
+    .unwrap();
+    let found = assistant::rules::check_all(&cat);
+    for want in [
+        "service_action: the object word \"at boot\" holds a cue word of the value enable of op",
+        "service_action: runs_now: \"later\" is no value of op",
+        "reboot: runs_now: name is no choice of the action",
+    ] {
+        assert!(found.iter().any(|e| e.contains(want)), "{want}: {found:?}");
+    }
+}
+
+/// `now` ends only an order of a change that runs at once: enabling a service sets what happens
+/// at boot (with systemd, `enable --now` would also start it).
+#[test]
+fn now_ends_only_an_order_that_runs_at_once() {
+    let op = |op: &str| case("services", json!({"action": "service_action", "name": "sshd", "op": op}), "list_services");
+    must_ask(&op("enable"), &["enable sshd now"]);
+    must_ask(&op("disable"), &["disable sshd now"]);
+    must_act(&op("enable"), &["enable sshd"]);
+    must_act(&op("restart"), &["restart sshd now"]);
+    // an action that is not listed as running at once takes no `now`
+    must_ask(&format_sda(), &["format /dev/sda as ext4 now"]);
+    must_act(&format_sda(), &["format /dev/sda as ext4"]);
+}
+
+/// The whole crontab is replaced only by an order that says so, and its text comes after a cue
+/// word: removing words order no replacement.
+#[test]
+fn the_crontab_is_replaced_only_by_a_replacing_order() {
+    let cron = case("crontab", json!({"action": "crontab_set", "content": "@daily backup"}), "crontab_get");
+    must_ask(
+        &cron,
+        &[
+            "remove the crontab @daily backup",
+            "erase the crontab @daily backup",
+            "clear the crontab @daily backup",
+            "delete the crontab @daily backup",
+            "wipe the crontab @daily backup",
+            "empty the crontab @daily backup",
+            "crontab remove @daily backup",
+            "set the crontab @daily backup",
+        ],
+    );
+    must_act(&cron, &["set the crontab to @daily backup", "replace the crontab with @daily backup"]);
+    // clearing: no action removes the crontab, so the removing words ask where the question for the
+    // new text was certain (an empty text is the one value no request says)
+    let clear = case("crontab", json!({"action": "crontab_set", "content": ""}), "crontab_get");
+    must_ask(&clear, &["clear the crontab", "empty the crontab", "wipe the crontab", "delete the crontab"]);
+    must_act(&clear, &["replace the crontab"]);
+}
+
+/// The object is said once, and a determiner stands only right before a word it opens.
+#[test]
+fn an_object_or_a_determiner_said_twice_asks() {
+    must_ask(
+        &reboot(),
+        &["reboot the machine computer system", "reboot the computer my", "reboot the the computer", "reboot the computer the machine"],
+    );
+    must_ask(&stop_nginx(), &["stop service nginx service"]);
+    let printer = case("printers", json!({"action": "remove_printer", "name": "hp"}), "list_printers");
+    must_ask(&printer, &["remove the printer hp printer"]);
+    must_act(&reboot(), &["reboot the computer", "reboot this machine"]);
+    let bt = case("bluetooth", json!({"action": "set_bluetooth_power", "on": false}), "get_bluetooth");
+    must_act(&bt, &["turn off the bluetooth adapter"]);
+    // one object word that opens with a preposition, and one that does not
+    let nix = case("packages_nix", json!({"action": "install_nix", "package": "htop"}), "list_installed_nix");
+    must_ask(&nix, &["install the nix package htop into my profile into the nix profile"]);
+    must_act(&nix, &["install the nix package htop into my profile"]);
+}
+
+/// Only ASCII is folded to lowercase: the Kelvin sign (U+212A) is no `k`, so the word asks.
+#[test]
+fn a_letter_outside_ascii_folds_to_no_word() {
+    let nix = case("packages_nix", json!({"action": "install_nix", "package": "htop"}), "list_installed_nix");
+    must_ask(&nix, &["install the nix pac\u{212A}age htop", "\u{212A}ill nginx"]);
+    must_act(&nix, &["install the nix package htop"]);
+}
+
+/// Every map of the data files refuses a key written twice, at every level: the sentences by
+/// value, the lines of a consequence, a read-back, the conditions of a required value.
+#[test]
+fn a_key_written_twice_at_any_level_is_refused() {
+    let lang = include_str!("../../../data/templates/en.json");
+    let structure = include_str!("../../../data/templates/structure.json");
+    let tools = include_str!("../../../data/tools.json");
+    for (l, s) in [
+        (lang.replacen("\"sentence_by\": {", "\"sentence_by\": {\"uid\": \"x {uid}\", ", 1), structure.to_string()),
+        (lang.replacen("\"lines\": {", "\"lines\": {\"auto\": \"x\", ", 1), structure.to_string()),
+        (lang.to_string(), structure.replacen("\"readback\": {", "\"readback\": {\"action\": \"status\", ", 1)),
+        (lang.to_string(), structure.replacen("\"required_when\": {", "\"required_when\": {\"method\": \"dhcp\", ", 1)),
+    ] {
+        let err = Catalog::from_json(tools, &s, &l).err().expect("refused");
+        assert!(err.iter().any(|e| e.contains("is written twice")), "{err:?}");
+    }
+}
+
+/// Cost notes of the critic, each a word that orders something else: `apply` the firewall may
+/// mean turning it on, `copy` the theme is no applying, and a default is set only by saying it.
+#[test]
+fn vague_words_of_the_cost_notes_ask() {
+    must_ask(&case("firewall", json!({"action": "reload_firewall"}), "get_firewall"), &["apply the firewall"]);
+    must_ask(&case("theming", json!({"action": "theme_apply"}), "theme_get"), &["copy the theme"]);
+    let zone = case("firewall", json!({"action": "set_default_firewall_zone", "zone": "drop"}), "get_firewall");
+    must_ask(&zone, &["set the zone drop"]);
+    must_act(&zone, &["set the default zone to drop"]);
+    let printer = case("printers", json!({"action": "set_default_printer", "name": "hp"}), "list_printers");
+    must_ask(&printer, &["set the printer hp"]);
+    must_act(&printer, &["set the default printer to hp", "make hp the default printer"]);
 }

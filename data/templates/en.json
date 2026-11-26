@@ -11,6 +11,17 @@
   "order_openings": ["please", "can you", "could you", "would you", "can you please", "could you please", "would you please"],
   "determiners": ["the", "my"],
   "order_ends": ["now"],
+  "runs_now": {
+    "reboot": {},
+    "poweroff": {},
+    "service_action": {"op": ["start", "stop", "restart"]},
+    "create_snapshot": {},
+    "set_bluetooth_power": {},
+    "set_wifi_enabled": {},
+    "set_firewall_enabled": {},
+    "connect_network": {},
+    "disconnect_network": {}
+  },
   "look_openings": ["what", "which", "who", "where", "when", "how", "is", "are", "does", "show", "list", "print", "display", "tell me", "give me", "get me"],
   "look_glue": ["the", "my", "me", "all", "of", "on", "in", "for"],
   "preposition_words": ["with", "on", "in", "into", "onto", "to", "from", "of", "at", "by", "via", "using", "under", "as", "named", "called"],
@@ -50,7 +61,9 @@
   "object_words": {
     "bluetooth_action": ["device", "bluetooth device", "headphones", "speaker"],
     "create_snapshot": ["snapshot", "a snapshot", "a new snapshot"],
-    "service_action": ["service", "at boot", "on boot", "at startup"],
+    "partition_delete": ["partition"],
+    "set_default_firewall_zone": ["default zone", "default firewall zone"],
+    "service_action": ["service"],
     "remove_nix": ["from my nix profile", "from my profile", "from the nix profile"],
     "apparmor_features_abi": ["features", "kernel features", "abi", "apparmor features", "kernel"],
     "apparmor_profile_get": ["profile", "content", "profile content"],
@@ -87,7 +100,7 @@
     "poweroff": ["machine", "computer", "system", "this computer", "this machine"],
     "set_timezone": ["machine", "time zone"],
     "init": ["machine"],
-    "set_network_connection": ["profile", "saved connection"],
+    "set_network_connection": ["profile", "saved connection", "saved connection profile"],
     "connect_network": ["network device"],
     "disconnect_network": ["network device"],
     "remove_printer": ["printer"],
@@ -96,7 +109,7 @@
     "set_hostname": ["machine", "hostname", "host name"],
     "theme_apply": ["theme", "desktop theme", "current desktop theme"],
     "create_user": ["a user", "a new user", "new user"],
-    "set_bluetooth_power": ["radio", "bluetooth", "adapter", "bluetooth radio"],
+    "set_bluetooth_power": ["radio", "bluetooth", "adapter", "bluetooth radio", "bluetooth adapter"],
     "set_groups": ["groups"],
     "set_password": ["password", "new password", "a new password"],
     "cancel_printer_jobs": ["jobs", "print jobs", "queued print jobs", "queue", "print queue"],
@@ -162,7 +175,7 @@
     "remove_firewall_port": ["block","close","delete","deny","disable","drop","remove","revoke","shut","stop"],
     "set_firewall_enabled": ["activate","deactivate","disable","enable","flip","set","start","stop","switch","toggle","turn"],
     "delete_firewall_service": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
-    "reload_firewall": ["apply","reapply","refresh","reload","reread"],
+    "reload_firewall": ["reapply","refresh","reload","reread"],
     "format_disk": ["erase","format","mkfs","reformat","wipe"],
     "partition_create": ["add","allocate","build","carve","create","define","make"],
     "partition_delete": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
@@ -175,8 +188,8 @@
     "delete_user": ["delete","destroy","discard","drop","erase","purge","remove","rid","terminate","wipe"],
     "set_password": ["alter","assign","change","edit","modify","replace","reset","rotate","set","update"],
     "set_groups": ["change","overwrite","replace","set"],
-    "theme_apply": ["apply","copy","propagate","push","refresh","sync","synchronise","synchronize","update"],
-    "crontab_set": ["change","clear","delete","empty","erase","overwrite","remove","replace","reset","set","wipe"],
+    "theme_apply": ["apply","propagate","push","refresh","sync","synchronise","synchronize","update"],
+    "crontab_set": ["change","overwrite","replace","set"],
     "booster_regenerate": ["build","create","generate","make","rebuild","recreate","redo","refresh","regenerate","remake","update"],
     "apparmor_set_mode": ["change","complain","configure","disable","enable","enforce","flip","make","put","set","switch","toggle","turn"],
     "apparmor_remove_unknown": ["clean","cleanup","clear","delete","discard","drop","erase","flush","forget","prune","purge","remove","rid","tidy","unload"],
@@ -270,6 +283,7 @@
     "destructive_notice": "This change cannot be undone.",
     "type_to_confirm": "Type {value} to confirm",
     "confirm_intro": "Please check this action.",
+    "fill_action": "Action: {sentence}",
     "confirm_options": "Answer: do it, not this, or rephrase.",
     "confirm_options_typed": "Type the string above to confirm, or answer: not this, or rephrase.",
     "void_expired": "That confirmation is too old and was dropped. Nothing was run. Start again.",
@@ -2426,8 +2440,7 @@
           "noun": "a zone",
           "ask": "Which firewall zone?",
           "cues": [
-            "zone",
-            "default"
+            "to"
           ]
         }
       }

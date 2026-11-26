@@ -350,10 +350,11 @@ fn a_typed_answer_without_the_shape_of_its_parameter_is_asked_again() {
     let s = form.begin(call, vec!["addresses".into()], None, false, 1);
     assert!(s.text.contains("192.168.1.20/24"), "{}", s.text);
     let s = form.answer("not an address", 2);
+    // (the line that names the action stands between the reason and the question since the third
+    // critic round on the grammar)
     assert!(
-        s.text.starts_with(
-            "Not accepted: that does not have the form the question asks for.\nFixed addresses"
-        ),
+        s.text.starts_with("Not accepted: that does not have the form the question asks for.\nAction: ")
+            && s.text.contains("\nFixed addresses"),
         "{}",
         s.text
     );

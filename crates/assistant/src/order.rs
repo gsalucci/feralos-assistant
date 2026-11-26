@@ -14,9 +14,14 @@
 //! - OBJECT-PART: determiners (`the`, `my`), the action's object words (an object word another
 //!   action also has, whose family holds the same verb, names neither: `turn the radio off`),
 //!   values, and an argument's lead (with the preposition its sentence gives it: `of the printer`)
-//!   and cue words followed directly by its value (`as ext4`, `on /dev/sda`, `to Europe/Rome`).
-//! - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) unless the action
-//!   takes a free text.
+//!   and cue words followed directly by its value (`as ext4`, `on /dev/sda`, `to Europe/Rome`). The
+//!   object is said once (one object word without a preposition, one with), a determiner stands
+//!   alone, an argument after `of` is an owner and no object (the order says an object word of its
+//!   own), and a free text follows its lead or a cue word.
+//! - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action runs at
+//!   once (`runs_now` of the language file) and takes no free text.
+//!
+//! A change is certain only as an order of one action of its module (`takes`).
 //!
 //! A value is a run of the request's tokens equal to the value the call sends, as typed: the
 //! name a system list holds, the digits of a number, a cue word of the chosen fixed value, a text
@@ -61,7 +66,8 @@ fn tokens(line: &str, hidden: Option<&Hidden>, ends: &[char]) -> Result<Vec<Tok>
             let marker = hidden.is_some() && t == HIDDEN;
             Tok {
                 text: t.to_string(),
-                low: t.to_lowercase(),
+                // only ASCII is folded, so a letter outside it matches no word (U+212A is no `k`)
+                low: if t.is_ascii() { t.to_ascii_lowercase() } else { t.to_string() },
                 covers: if marker {
                     Some(covers.next().unwrap_or(0))
                 } else {
@@ -258,15 +264,7 @@ fn objects(cat: &Catalog, action: &ActionInfo) -> Vec<Vec<String>> {
 /// right before its value: `delete the source subvolumes root` says no snapshots.
 fn lead_cue(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo) -> Option<Vec<String>> {
     let lead = arg.lead.as_deref()?.trim().to_lowercase();
-    let before = std::iter::once(&action.segments)
-        .chain(action.alt.iter().map(|x| &x.1))
-        .find_map(|segs| {
-            segs.windows(2).find_map(|w| match (&w[0], &w[1]) {
-                (Segment::Text(t), Segment::Slot(s)) if *s == arg.name => Some(t.to_lowercase()),
-                _ => None,
-            })
-        })?;
-    let prefix = before.trim_end().strip_suffix(&lead)?;
+    let prefix = before_slot(action, arg)?.trim_end().strip_suffix(&lead)?.to_string();
     let name: Vec<String> = words(lead.split([',', ':', ';']).next().unwrap_or(""))
         .into_iter()
         .filter(|w| !cat.determiners.contains(w))
@@ -274,10 +272,34 @@ fn lead_cue(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo) -> Option<Vec<Str
     if name.is_empty() {
         return None;
     }
-    let prep = words(prefix)
+    let prep = words(&prefix)
         .pop()
         .filter(|w| cat.preposition_words.contains(w));
     Some(prep.into_iter().chain(name).collect())
+}
+
+/// The sentence's text right before the slot of `arg`, lowercase.
+fn before_slot(action: &ActionInfo, arg: &ArgInfo) -> Option<String> {
+    std::iter::once(&action.segments)
+        .chain(action.alt.iter().map(|x| &x.1))
+        .find_map(|segs| {
+            segs.windows(2).find_map(|w| match (&w[0], &w[1]) {
+                (Segment::Text(t), Segment::Slot(s)) if *s == arg.name => Some(t.to_lowercase()),
+                _ => None,
+            })
+        })
+}
+
+/// Does `arg` name the owner of what the action changes, not the thing itself: its sentence puts `of`
+/// right before it or its lead (`the queued print jobs of the printer {printer}`, `partition number
+/// {number} of {device}`)? Then the order must say the object in an object word of its own.
+fn owner(action: &ActionInfo, arg: &ArgInfo) -> bool {
+    before_slot(action, arg).is_some_and(|t| {
+        let t = t.trim_end();
+        let lead = arg.lead.as_deref().map(|l| l.trim().to_lowercase());
+        let t = lead.as_deref().and_then(|l| t.strip_suffix(l)).unwrap_or(t);
+        words(t).last().is_some_and(|w| w == "of")
+    })
 }
 
 /// The end of the lead `cue` at `k` (determiners of the request may stand anywhere in it).
@@ -305,7 +327,8 @@ pub struct Reading {
 }
 
 /// The OBJECT-PART of an order, `toks[from..end]`: every token placed, or the first one that is
-/// not. `placed[i]` is set for each value of `vals` the part says.
+/// not. `placed[i]` is set for each value of `vals` the part says. `Ok(true)` when it says the
+/// object in an object word that opens with no preposition (`jobs`, not `into my profile`).
 #[allow(clippy::too_many_arguments)]
 fn object_part(
     cat: &Catalog,
@@ -316,7 +339,7 @@ fn object_part(
     vals: &[Val<'_>],
     placed: &mut [bool],
     objects: &[Vec<String>],
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let secrets: Vec<&ArgInfo> = action
         .args
         .iter()
@@ -325,10 +348,24 @@ fn object_part(
     let mut secret_used = vec![false; secrets.len()];
     let leads: Vec<Option<Vec<String>>> = vals.iter().map(|v| lead_cue(cat, action, v.arg)).collect();
     let cue_of = |a: &ArgInfo, w: &str| a.cues.iter().any(|c| c.to_lowercase() == w);
+    let det = |j: usize| toks[j].covers.is_none() && cat.determiners.contains(&toks[j].low);
+    let prep = |j: usize| toks[j].covers.is_none() && cat.preposition_words.contains(&toks[j].low);
+    // at most one determiner, and only right before a word it can stand before: never before another
+    // determiner, a preposition or the end (`reboot the computer my`)
+    if let Some(j) = (from..end).find(|&j| det(j) && (j + 1 == end || det(j + 1) || prep(j + 1))) {
+        return Err(toks[j].text.clone());
+    }
+    // `of` ties a value to the word before it, never to the verb (`delete of the source subvolumes root`)
+    if from < end && toks[from].covers.is_none() && toks[from].low == "of" {
+        return Err(toks[from].text.clone());
+    }
+    // the object is said once: one object word that opens with no preposition, one that does
+    // (`the nix package htop into my profile`); `reboot the machine computer` asks
+    let (mut plain, mut with_prep) = (false, false);
     let mut k = from;
     'next: while k < end {
         let t = &toks[k];
-        if t.covers.is_none() && cat.determiners.contains(&t.low) {
+        if det(k) {
             k += 1;
             continue;
         }
@@ -341,11 +378,18 @@ fn object_part(
                         .all(|(t, w)| t.covers.is_none() && t.low == *w)
             })
         }) {
+            let said = if cat.preposition_words.contains(&o[0]) { &mut with_prep } else { &mut plain };
+            if *said {
+                return Err(t.text.clone());
+            }
+            *said = true;
             k += o.len();
             continue;
         }
         // a value, after its argument's lead and cue words (a determiner may stand among them
-        // after the first: `of the user 1001`), or alone; each value once (`delete snapshot x x` asks)
+        // after the first: `of the user 1001`), or alone; each value once (`delete snapshot x x` asks).
+        // A free text comes only after its lead or a cue word (`set the crontab to 0 3 * * * backup`)
+        let free = |v: &Val<'_>| v.arg.multiline || v.arg.valid == Some(Valid::Free);
         for (i, v) in vals.iter().enumerate() {
             if placed[i] {
                 continue;
@@ -358,6 +402,9 @@ fn object_part(
                 };
                 while j < end && toks[j].covers.is_none() && cue_or_det(j) {
                     j += 1;
+                }
+                if free(v) && j == k {
+                    continue;
                 }
                 if let Some(n) = value_at(cat, toks, j, end, v) {
                     placed[i] = true;
@@ -385,7 +432,7 @@ fn object_part(
         }
         return Err(t.text.clone());
     }
-    Ok(())
+    Ok(plain)
 }
 
 /// The order grammar of a change: `Ok` when the whole request is an order of `action` that says
@@ -398,6 +445,11 @@ fn object_part(
 /// no order (`activate the firewall off`), and an unsent one is read from it. Any other sent value
 /// of a choice is said by a cue word of its own in the object part, or it is asked
 /// ([`Reading::unstated`]); any other value is said in the object part, or the request asks.
+///
+/// A change is certain only as an order of one action of its module: when the request is also an
+/// order of another change of the module, with values that change would take from the request, it
+/// names neither (`nix remove`: the unused store files or a repository; `wipe /dev/sda`: format
+/// it or delete a partition). An action that would ask for a value still takes the request.
 pub fn order(
     cat: &Catalog,
     action: &ActionInfo,
@@ -407,6 +459,96 @@ pub fn order(
     lists: &dyn SystemLists,
 ) -> Result<Reading, String> {
     let toks = tokens(line, hidden, &['.', '!'])?;
+    let reading = order_of(cat, action, &toks, sent, lists)?;
+    let other = cat.actions().iter().find(|b| {
+        !b.read_only
+            && b.module == action.module
+            && b.name != action.name
+            && takes(cat, b, &toks, sent, lists)
+    });
+    match other {
+        Some(b) => Err(format!("(also an order of {})", b.name)),
+        None => Ok(reading),
+    }
+}
+
+/// Is the request an order of `b` with some values `b` could take from it: for each argument, none
+/// (asked), a name of its system list the request says, any value of a choice, or, for the object of `b` (the first argument of its sentence that is no choice), a text
+/// the call sends that has its shape (`nix add htop`: a package or a repository named htop; `apk add
+/// htop` names no repository address).
+fn takes(cat: &Catalog, b: &ActionInfo, toks: &[Tok], sent: &Args, lists: &dyn SystemLists) -> bool {
+    let said = |name: &str| {
+        let w: Vec<&str> = name.split_whitespace().collect();
+        !w.is_empty() && toks.windows(w.len()).any(|run| run.iter().zip(&w).all(|(t, x)| t.text == *x))
+    };
+    let texts: Vec<&Value> = sent
+        .values()
+        .flat_map(|v| v.as_array().map_or_else(|| vec![v], |a| a.iter().collect()))
+        .filter(|v| v.is_string())
+        .collect();
+    let object = b.segments.iter().find_map(|s| match s {
+        Segment::Slot(n) => b.arg(n).filter(|y| !matches!(y.kind, Kind::Choice(_))),
+        Segment::Text(_) => None,
+    });
+    let fits = |y: &ArgInfo, v: &Value| match (&y.valid, v.as_str()) {
+        (Some(Valid::Shape(s)), Some(t)) => crate::shape::ok(s, t),
+        _ => true,
+    };
+    let mut options: Vec<(&str, Vec<Value>)> = Vec::new();
+    for y in b.args.iter().filter(|y| y.derived_from.is_none() && !y.secret) {
+        let mut vs: Vec<Value> = Vec::new();
+        let list = y.list.clone().or_else(|| {
+            b.args.iter().filter(|z| y.one_of.contains(&z.name)).find_map(|z| z.list.clone())
+        });
+        let many = matches!(y.kind, Kind::TextList | Kind::NumberList { .. });
+        let one = |v: Value| if many { Value::Array(vec![v]) } else { v };
+        if let Some(l) = &list {
+            for e in lists.entries(l).into_iter().flatten().filter(|e| said(&e.name)) {
+                vs.push(one(e.value.clone()));
+            }
+        }
+        match &y.kind {
+            Kind::Choice(cs) => vs.extend(cs.iter().map(|c| c.value.clone())),
+            _ if list.is_none() && object.is_some_and(|o| o.name == y.name) => {
+                vs.extend(texts.iter().filter(|v| fits(y, v)).map(|v| one((*v).clone())))
+            }
+            _ => {}
+        }
+        vs.dedup();
+        options.push((&y.name, vs));
+    }
+    // shortcut: a number of `b` that is no listed name is only ever left out (asked); no two changes of a
+    // module share a verb where one takes a number the other does not, offer the digits the request
+    // says once two do
+    // every combination, each argument also left out; a few arguments with few values each
+    let mut pick = vec![0usize; options.len()];
+    for _ in 0..4096 {
+        let call: Args = options
+            .iter()
+            .zip(&pick)
+            .filter(|(_, &p)| p > 0)
+            .map(|((n, vs), &p)| (n.to_string(), vs[p - 1].clone()))
+            .collect();
+        if order_of(cat, b, toks, &call, lists).is_ok() {
+            return true;
+        }
+        let Some(i) = (0..pick.len()).find(|&i| pick[i] < options[i].1.len()) else {
+            return false;
+        };
+        pick[i] += 1;
+        pick[..i].iter_mut().for_each(|p| *p = 0);
+    }
+    // more combinations than were tried: not known to be no order of `b`, so the request asks
+    true
+}
+
+fn order_of(
+    cat: &Catalog,
+    action: &ActionInfo,
+    toks: &[Tok],
+    sent: &Args,
+    lists: &dyn SystemLists,
+) -> Result<Reading, String> {
     let low = |i: usize| {
         toks.get(i)
             .filter(|t| t.covers.is_none())
@@ -426,9 +568,11 @@ pub fn order(
     let at = i;
     let verb = low(at);
     let mut end = toks.len();
-    // END: one word that says the order runs now (`reboot now`), unless a free text could end with it
+    // END: one word that says the order runs now (`reboot now`), unless a free text could end with it;
+    // only an order of a change that runs at once takes it (checked below, with the values)
     let free = action.args.iter().any(|a| a.multiline || a.valid == Some(Valid::Free));
-    if !free && end > at + 1 && cat.order_ends.contains(low(end - 1)) {
+    let now = !free && end > at + 1 && cat.order_ends.contains(low(end - 1));
+    if now {
         end -= 1;
     }
     if verb.is_empty() {
@@ -490,9 +634,21 @@ pub fn order(
             })
         })
         .collect();
+    // `now` only where every call of the action runs at once, or the values sent do (`restart`,
+    // not `enable`, which sets what happens at boot: `enable sshd now` asks)
+    let at_once = action.runs_now.as_ref().is_some_and(|m| {
+        m.iter().all(|(arg, ok)| sent.get(arg).is_some_and(|v| ok.contains(&crate::catalog::value_key(v))))
+    });
+    if now && !at_once {
+        return Err(toks[end].text.clone());
+    }
     let vals = values(action, &sent, lists);
     let mut placed: Vec<bool> = vals.iter().map(|v| by_verb.contains(&v.arg.name.as_str())).collect();
-    object_part(cat, action, &toks, i, end, &vals, &mut placed, &objects)?;
+    let object = object_part(cat, action, toks, i, end, &vals, &mut placed, &objects)?;
+    // an argument that names the owner of the object is no object: `cancel the printer hp` says no jobs
+    if !object && action.args.iter().any(|a| owner(action, a)) {
+        return Err("(the object is not said)".into());
+    }
     // every value is said once in its own words; a choice the verb's own cue settled is asked
     for (v, p) in vals.iter().zip(&placed) {
         if *p || v.said.is_empty() {

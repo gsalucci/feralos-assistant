@@ -184,7 +184,7 @@ pub const RUNS_UNCONFIRMED: &str = include_str!("../../../data/runs-unconfirmed.
 
 /// The action names of the data file.
 pub fn runs_unconfirmed_list() -> BTreeSet<String> {
-    let v: Value = serde_json::from_str(RUNS_UNCONFIRMED).expect("data/runs-unconfirmed.json");
+    let v: Value = crate::catalog::read_data(RUNS_UNCONFIRMED).expect("data/runs-unconfirmed.json");
     v["actions"]
         .as_array()
         .map(|a| {
@@ -437,8 +437,11 @@ const STOP_WORDS: [&str; 6] = [
     "abort",
 ];
 
-/// Lines of a question around its list that the page of a result does not have (`set_screen`).
-const FORM_LINES: usize = 4;
+/// Lines of a question around its list that the page of a result does not have (`set_screen`),
+/// with two rows for the line that names the action.
+// shortcut: an action line longer than two rows of the terminal pushes the list past the screen; fit
+// it to the width when a sentence that long is asked on a narrow terminal
+const FORM_LINES: usize = 6;
 
 /// The words among [`STOP_WORDS`] that go back one question where there is one before.
 const BACK_WORDS: [&str; 2] = ["back", "go back"];
@@ -840,8 +843,8 @@ impl<'a> Dialogue<'a> {
     pub fn set_screen(&mut self, lines: usize, columns: usize) {
         self.page = lines.max(1);
         self.width = columns.max(20);
-        // around the list of a question stand the rule, the question, the line about the rest
-        // of the list and up to three lines of hints: the list takes what is left of the screen
+        // around the list of a question stand the rule, the action, the question, the line about the
+        // rest of the list and up to three lines of hints: the list takes what is left of the screen
         self.form
             .set_page(self.page.saturating_sub(FORM_LINES).max(3));
     }

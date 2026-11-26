@@ -209,7 +209,7 @@ pub struct Markers {
 
 impl Markers {
     pub fn builtin() -> Markers {
-        let v: Value = serde_json::from_str(PASTE_MARKERS).expect("data/paste-markers.json");
+        let v: Value = crate::catalog::read_data(PASTE_MARKERS).expect("data/paste-markers.json");
         let pats: Vec<String> = v["patterns"]
             .as_array()
             .map(|a| {

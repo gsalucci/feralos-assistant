@@ -59,7 +59,7 @@ pub struct ActionHints {
 
 pub fn hints() -> &'static Hints {
     static READ: OnceLock<Hints> = OnceLock::new();
-    READ.get_or_init(|| serde_json::from_str(HINTS).expect("data/templates/results.json"))
+    READ.get_or_init(|| crate::catalog::read_data(HINTS).expect("data/templates/results.json"))
 }
 
 /// The plain sentence for a message of the daemon that the data file knows.
