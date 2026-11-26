@@ -1161,7 +1161,25 @@ unfilled slot (see "Picking is not confirming").
        and no `.` or `:` at its end (`Cafe and then reboot`, `Cafe now`, `JBL Charge and then forget`, `Cafe.` ask);
        and a listed name asks when another name of the same list is said over words that overlap the ones that say
        it (`connect to wifi Cafe` with the networks `Cafe` and `wifi Cafe`; `connect the speaker JBL` with the devices
-       `JBL` and `speaker JBL`), also when the other name holds the chosen one. Another change or read tried for the
+       `JBL` and `speaker JBL`), also when the other name holds the chosen one. **Names another device controls
+       (Rule N, since the eighth critic round).** Every system list declares where its names come from (`list_sources` of
+       `structure.json`, data rule `list_sources`): `trusted` (the system's own lists: saved connections, users,
+       installed packages, services, zones, disks), `broadcast` (names another device controls: the scanned Wi-Fi
+       networks `get_network.wifi`, the nearby Bluetooth devices `get_bluetooth.devices`), or `detail` (a list
+       that only tells two entries apart on a choice: the signal of a network, the name a device gives itself). An
+       entry of a broadcast list that its trusted list holds by the same name (a scanned network that is a saved
+       connection, `get_network.connections`; a device already paired, `get_bluetooth.paired`) is trusted. A value
+       that is any other entry of a broadcast list is never made certain by the request's words, whatever word it
+       is (`new`, `home`, `later`, `not`, `if possible`): the order is read, and the value is asked
+       (`Reading::unstated`; after a pick from a list, `ground::ask_broadcast`), the question offering every entry a
+       word of the request is part of by its look, each shown with what tells it apart (`‹home› (not saved: a nearby
+       network gives this name; signal ‹91›)`, `‹MyHomeNet› (saved; signal ‹40›)`); a read takes no such value and
+       no such entry of its own answer. Names of trusted lists keep the grammar. Across every list of the module
+       (`order::module_lists`): a name said over words that overlap another listed name of any of them asks (the
+       saved connection `Home WiFi` said while the model sends the scanned network `Home`), and two names of any of
+       them that look the same ("Look-alike characters": a Cyrillic letter, a full-width letter, a zero-width space,
+       a soft hyphen, an accent, `secret::look_key`) name neither. The name-safe check above stays as an extra guard;
+       nothing rests on it. Another change or read tried for the
        rule of one action is tried without these checks: a value no request says for certain makes its own call
        ask, never another call certain (`deactivate eth0` with the devices `eth0` and `eth0 ` asks). Shapes: the age of a Nix generation is digits and `d` (`shape::age`: `30d`, so
        `30d, then delete the user bob` asks); a Wi-Fi network name a request says is at most 32 bytes of letters,
@@ -1176,14 +1194,28 @@ unfilled slot (see "Picking is not confirming").
        apostrophe) asks; the record compares the redacted words with the tokens as typed, so a letter that folding
        changed (`sét`) asks there too. The order grammar takes the marker only after these openers: `with` and
        `using` open a value for the redaction (below and "Prompt injection", item 5) but not for the grammar, so
-       `set the password of bob with [hidden]` asks. A message that names a secret object and gives no value for it
-       (after its last secret word no hidden word but stopwords: `set the password of bob to`, `… with`, `… bob
-       please`, `the new password of bob`, `change my password`) makes the next message that value, whole: unless a
-       hidden prompt asks for it, the dialogue reads the marker `[hidden]` in its place, and no model, log or screen
-       receives the text (`Redaction::awaits`, `Dialogue::secret_next`); the reply carries it (`Reply::secret_next`)
-       and both front ends read that line hidden, the terminal of `chat` and `ask` (`cli::asks_secret`) and the
-       window (`Input::Hidden`, the options of a choice then stay in its text). A message that gave the value, on
-       any of its lines, awaits nothing (`my wifi password is:` and a line with the value).
+       `set the password of bob with [hidden]` asks. **The hidden prompt (Rule S, since the eighth critic round,
+       `docs/designs/dialogue-result.md`).** A message that holds a secret word, where the closed secret grammar finds
+       no value in the value position, gets an explicit hidden prompt as its reply (`Tag::Secret`): `Type the
+       password for ‹bob›; it will not be shown. An empty line, or the cancel button, stops.` The value position is
+       one word, the last of the message, after the secret object (`of` or `for`, `the`, `user` and one name, a
+       name with signs being one name matched whole against the users list: `john.doe`, `www-data`) and one opener
+       (`is`, `to`, `with`, `using`, `will be`, the other words of `SECRET_OPENERS`, `:` or `=` after it, or
+       alone), or after `with` or `using` and the secret word (`with the password X`). Any other word after the
+       object (`now`, `quickly`, `again`, `asap`, `ok`, `here it comes`, `follows`) and more than one word after
+       the opener (`to the following`) is no value. The prompt comes whatever was open: an open confirmation, choice
+       or question is cancelled first and the reply says so; the string a confirmation asks to be typed and the
+       answer to the form's own hidden question are never read for a secret word. Both front ends read the next line
+       hidden (`Reply::secret_next`: `cli::asks_secret` in the terminal of `chat` and `ask`, `Input::Hidden` in
+       the window). At the prompt an empty line (the terminal) or the cancel button (the window, sent as a signal,
+       `Dialogue::cancel_hidden`, never as text) stops it and nothing is kept; any other line is the value: no model,
+       embedding model, log or screen receives it. The request is then read again as it was (the model and the
+       embedding model get the same redacted text), the grammar reading the value where the message ended (`set the
+       password of bob to [hidden]`), and the value answers the form's hidden question for the secret argument the
+       request leads to; a value no such question takes is dropped, and the reply says so. Nothing is hidden silently
+       any more: the person always sees why the next line is hidden. A secret word inside a name of the system's own
+       lists said in full (the user `keycloak`, the package `pinentry`) is no secret word, for the prompt and for the
+       redaction, unless the whole name is a secret word itself (`pass`, `passwd`).
      - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text and
        runs at once: `runs_now` of the language file lists those actions, and for `service_action` the values that do
        (start, stop, restart: `enable sshd now` asks, since enabling sets what happens at boot and with systemd `enable
@@ -1540,8 +1572,15 @@ Defences, each one a property of the code, each with a test:
      please` hides `please`. One opener word only: a second (`to as`) is the value. A cue word met again after the
      first starts the grammar over (`… to office and the new password`): its value is still to come. A request typed
      after a secret word on a later line (`set the password of bob` / `list the users`) is lost to the model and
-     costs a question, which is accepted: over-hiding is the price of never under-hiding. The message awaits its
-     value (`Redaction::awaits`, contract item 6) when no word after its last cue word was replaced but stopwords.
+     costs a question, which is accepted: over-hiding is the price of never under-hiding. When the grammar finds no
+     value (`Redaction::prompt`, contract item 6), the reply is the explicit hidden prompt for it (Rule S). Since the
+     eighth critic round the grammar also starts at a verb of a change whose sentence opens its secret argument with
+     `with` (`connect`, `join`: `secret::Vocabulary::secret_verbs`): words of the vocabulary, then the name of the
+     network or device (one token as typed, or a listed name), then the cue words of the other arguments; a word in
+     the password's place (`join CafeGuest hunter2`) and every word after `with` or `using` (`connect to CafeGuest
+     with admin`) is hidden. A line of such a verb that hides nothing is left as typed. A secret word is also read
+     with its signs and digits as letters (`p@ssw0rd`, `pa$word`, `P@55w0rd`, `pa55`), and `psw`, `otp`,
+     `totp` are secret words.
    - **No vocabulary on the line.** Before the first cue word, every word and symbol of a line that holds no
      vocabulary word other than stopwords and linking words is replaced.
    - **Otherwise**, before the first cue word, a vocabulary word or symbol is kept and every other word is replaced.
@@ -1599,7 +1638,9 @@ Defences, each one a property of the code, each with a test:
 7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message (4000 characters,
    `text::MAX_CHARS`; since the seventh critic round a message over it is refused whole, as a request or as an
    answer, with a plain line that says so, and an open question stays open: the part that would be cut is never
-   read and may change what the rest means, `stop nginx`, spaces, `if it crashes`); (b) the raw
+   read and may change what the rest means, `stop nginx`, spaces, `if it crashes`; since the eighth critic round such a
+   message is echoed as a fixed note, `[a message over 4000 characters: not read, not shown]`, never its text, which
+   the redaction would have read only in part); (b) the raw
    message is split into lines at every line break, which is line feed, carriage return, carriage return
    plus line feed (one break), vertical tab, form feed, U+0085, U+2028 and U+2029; (c) in each line, control
    characters (including tab, which becomes a space) are removed and the line is trimmed; (d) a line is
