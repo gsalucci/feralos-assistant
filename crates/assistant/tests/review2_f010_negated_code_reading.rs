@@ -91,7 +91,10 @@ fn plain_instructions_stay_certain() {
         let t = service(request, name, op);
         assert_eq!(t.state, "Confirm", "{request}: {}", t.text);
     }
-    // a time, `now` included, has no place in an order (certain under the accounting rule)
+    // a time has no place in an order; `now` is the one END word of an order since the second
+    // critic round, so `please restart sshd now` is certain again and a later time still asks
     let t = service("please restart sshd now", "sshd", "restart");
+    assert_eq!(t.state, "Confirm", "{}", t.text);
+    let t = service("please restart sshd tonight", "sshd", "restart");
     assert_ne!(t.state, "Confirm", "{}", t.text);
 }

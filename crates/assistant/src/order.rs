@@ -9,15 +9,21 @@
 //!   module's own name as the first word when a verb follows (`apk install htop`).
 //! - VERB-PHRASE: a verb of the action's family in its base form, or a phrase of the family with
 //!   its particle right after the verb (`power off`), or the verb with its particle as the last
-//!   word (`turn the computer off`).
-//! - OBJECT-PART: determiners (`the`, `my`), the action's object words, values, and cue words of
-//!   an argument followed directly by its value (`as ext4`, `on /dev/sda`, `to Europe/Rome`).
-//! - END: nothing, or one `.` or `!`.
+//!   word (`turn the computer off`). It says the value of a choice only where the language file
+//!   lists the verb in that value's `verbs` (`deactivate`: off); a sent value it contradicts asks.
+//! - OBJECT-PART: determiners (`the`, `my`), the action's object words (an object word another
+//!   action also has, whose family holds the same verb, names neither: `turn the radio off`),
+//!   values, and an argument's lead (with the preposition its sentence gives it: `of the printer`)
+//!   and cue words followed directly by its value (`as ext4`, `on /dev/sda`, `to Europe/Rome`).
+//! - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) unless the action
+//!   takes a free text.
 //!
 //! A value is a run of the request's tokens equal to the value the call sends, as typed: the
 //! name a system list holds, the digits of a number, a cue word of the chosen fixed value, a text
-//! the model proposed and grounding found. An argument the request does not give is asked and
-//! stands for no word. A hidden marker is the value of a secret argument only when it hides one
+//! the model proposed and grounding found. Each value the call sends is said once, by the verb
+//! or in the object part; a choice said only in a word used as something else (the verb `delete`
+//! is a cue of deleting a user's files) is asked. An argument the request does not give is asked
+//! and stands for no word. A hidden marker is the value of a secret argument only when it hides one
 //! raw token and stands right after a cue of that argument or a word that opens a secret value.
 //! Outside a value only a word of these closed lists of the language file can be placed (letters and
 //! digits, a hyphen inside some: `wi-fi`), so any other sign or letter asks.
@@ -26,7 +32,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::catalog::{ActionInfo, ArgInfo, Args, Catalog, Kind, Valid};
+use crate::catalog::{ActionInfo, ArgInfo, Args, Catalog, Kind, Segment, Valid};
 use crate::lists::SystemLists;
 use crate::secret::{Hidden, HIDDEN};
 
@@ -211,38 +217,33 @@ fn value_at(cat: &Catalog, toks: &[Tok], k: usize, end: usize, v: &Val<'_>) -> O
     })
 }
 
+/// The strip of a name: the words up to the first `,` `:` `;`, without the determiners it opens with
+/// and without a preposition or determiner it ends with (`the flatpak remotes of`).
+fn name_words(cat: &Catalog, s: &str) -> Option<Vec<String>> {
+    let w = words(s.split([',', ':', ';']).next().unwrap_or(""));
+    let mut rest: Vec<String> = w
+        .iter()
+        .skip_while(|x| cat.determiners.contains(*x))
+        .cloned()
+        .collect();
+    while rest
+        .last()
+        .is_some_and(|x| cat.preposition_words.contains(x) || cat.determiners.contains(x))
+    {
+        rest.pop();
+    }
+    (rest.len() < w.len() && !rest.is_empty()).then_some(rest)
+}
+
 /// The phrases that name the object of an action, each as its words, longest first: its
-/// `object_words`, the noun phrase an argument's sentence puts before its slot when it opens with
-/// a determiner (`the saved network connection`, `the service`: the action's own words for it), and
-/// for a read its own name, its sentence up to the first slot or sign (`the disks and
-/// partitions`). The determiner they open with is a word of its own.
+/// `object_words`, and for a read its own name, its sentence up to the first slot or sign (`the
+/// disks and partitions`). The determiner they open with is a word of its own. An argument's lead
+/// is no object: it is a cue of its value ([`lead_cue`]).
 fn objects(cat: &Catalog, action: &ActionInfo) -> Vec<Vec<String>> {
-    let strip = |s: &str| -> Option<Vec<String>> {
-        let w = words(s.split([',', ':', ';']).next().unwrap_or(""));
-        let mut rest: Vec<String> = w
-            .iter()
-            .skip_while(|x| cat.determiners.contains(*x))
-            .cloned()
-            .collect();
-        // a preposition the slot came after is no part of the name (`the flatpak remotes of`)
-        while rest
-            .last()
-            .is_some_and(|x| cat.preposition_words.contains(x) || cat.determiners.contains(x))
-        {
-            rest.pop();
-        }
-        (rest.len() < w.len() && !rest.is_empty()).then_some(rest)
-    };
     let mut out: Vec<Vec<String>> = action.object_words.iter().map(|w| words(w)).collect();
-    out.extend(
-        action
-            .args
-            .iter()
-            .filter_map(|a| a.lead.as_deref())
-            .filter_map(strip),
-    );
     if action.read_only {
-        out.extend(strip(
+        out.extend(name_words(
+            cat,
             action.sentence.split(['{', '.']).next().unwrap_or(""),
         ));
     }
@@ -251,24 +252,78 @@ fn objects(cat: &Catalog, action: &ActionInfo) -> Vec<Vec<String>> {
     out
 }
 
-/// The OBJECT-PART of an order, `toks[from..end]`: every token placed, or the first one that is not.
+/// The lead of an argument as the sentence says it right before the slot, without determiners:
+/// with the preposition it comes after (`of the source subvolumes`, `in the firewall zone`), or alone
+/// when it is the object of the sentence's verb (`Remove the printer`). It names the argument only
+/// right before its value: `delete the source subvolumes root` says no snapshots.
+fn lead_cue(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo) -> Option<Vec<String>> {
+    let lead = arg.lead.as_deref()?.trim().to_lowercase();
+    let before = std::iter::once(&action.segments)
+        .chain(action.alt.iter().map(|x| &x.1))
+        .find_map(|segs| {
+            segs.windows(2).find_map(|w| match (&w[0], &w[1]) {
+                (Segment::Text(t), Segment::Slot(s)) if *s == arg.name => Some(t.to_lowercase()),
+                _ => None,
+            })
+        })?;
+    let prefix = before.trim_end().strip_suffix(&lead)?;
+    let name: Vec<String> = words(lead.split([',', ':', ';']).next().unwrap_or(""))
+        .into_iter()
+        .filter(|w| !cat.determiners.contains(w))
+        .collect();
+    if name.is_empty() {
+        return None;
+    }
+    let prep = words(prefix)
+        .pop()
+        .filter(|w| cat.preposition_words.contains(w));
+    Some(prep.into_iter().chain(name).collect())
+}
+
+/// The end of the lead `cue` at `k` (determiners of the request may stand anywhere in it).
+fn lead_at(cat: &Catalog, toks: &[Tok], k: usize, end: usize, cue: &[String]) -> Option<usize> {
+    let mut j = k;
+    for w in cue {
+        while j < end && toks[j].covers.is_none() && cat.determiners.contains(&toks[j].low) {
+            j += 1;
+        }
+        (j < end && toks[j].covers.is_none() && toks[j].low == *w).then_some(())?;
+        j += 1;
+    }
+    Some(j)
+}
+
+/// What the grammar read of a change besides the values sent (`order`).
+#[derive(Debug, Default, PartialEq)]
+pub struct Reading {
+    /// Values of a choice the verb of the order says (`deactivate bluetooth`: off) that the call
+    /// did not send: they are sent.
+    pub implied: Vec<(String, Value)>,
+    /// Choice arguments whose sent value the request says only in a word the grammar used for
+    /// something else (the verb `delete` is a cue of deleting the files of a user): they are asked.
+    pub unstated: Vec<String>,
+}
+
+/// The OBJECT-PART of an order, `toks[from..end]`: every token placed, or the first one that is
+/// not. `placed[i]` is set for each value of `vals` the part says.
+#[allow(clippy::too_many_arguments)]
 fn object_part(
     cat: &Catalog,
     action: &ActionInfo,
     toks: &[Tok],
     from: usize,
     end: usize,
-    sent: &Args,
-    lists: &dyn SystemLists,
+    vals: &[Val<'_>],
+    placed: &mut [bool],
+    objects: &[Vec<String>],
 ) -> Result<(), String> {
-    let vals = values(action, sent, lists);
     let secrets: Vec<&ArgInfo> = action
         .args
         .iter()
         .filter(|a| a.secret && a.derived_from.is_none())
         .collect();
     let mut secret_used = vec![false; secrets.len()];
-    let objects = objects(cat, action);
+    let leads: Vec<Option<Vec<String>>> = vals.iter().map(|v| lead_cue(cat, action, v.arg)).collect();
     let cue_of = |a: &ArgInfo, w: &str| a.cues.iter().any(|c| c.to_lowercase() == w);
     let mut k = from;
     'next: while k < end {
@@ -289,19 +344,26 @@ fn object_part(
             k += o.len();
             continue;
         }
-        // a value, after the cue words of its argument (a determiner may stand among them after the
-        // first: `of the user 1001`) or alone
-        for v in &vals {
-            let mut j = k;
-            let cue_or_det = |j: usize| {
-                cue_of(v.arg, &toks[j].low) || (j > k && cat.determiners.contains(&toks[j].low))
-            };
-            while j < end && toks[j].covers.is_none() && cue_or_det(j) {
-                j += 1;
+        // a value, after its argument's lead and cue words (a determiner may stand among them
+        // after the first: `of the user 1001`), or alone; each value once (`delete snapshot x x` asks)
+        for (i, v) in vals.iter().enumerate() {
+            if placed[i] {
+                continue;
             }
-            if let Some(n) = value_at(cat, toks, j, end, v) {
-                k = j + n;
-                continue 'next;
+            let led = leads[i].as_deref().and_then(|c| lead_at(cat, toks, k, end, c));
+            for start in [led, Some(k)].into_iter().flatten() {
+                let mut j = start;
+                let cue_or_det = |j: usize| {
+                    cue_of(v.arg, &toks[j].low) || (j > k && cat.determiners.contains(&toks[j].low))
+                };
+                while j < end && toks[j].covers.is_none() && cue_or_det(j) {
+                    j += 1;
+                }
+                if let Some(n) = value_at(cat, toks, j, end, v) {
+                    placed[i] = true;
+                    k = j + n;
+                    continue 'next;
+                }
             }
         }
         // a hidden marker: the secret value right after a cue of its argument or a word that
@@ -327,8 +389,15 @@ fn object_part(
 }
 
 /// The order grammar of a change: `Ok` when the whole request is an order of `action` that says
-/// no more than the values in `sent`; otherwise the first token the grammar does not place.
-/// `line` is the request as typed, or as the redaction wrote it when `hidden` says what it did.
+/// no more than the values in `sent`, and says each of them once in its own words; otherwise the
+/// first token the grammar does not place. `line` is the request as typed, or as the redaction
+/// wrote it when `hidden` says what it did.
+///
+/// The verb says a value of a choice only where the language file lists it in that value's
+/// `verbs` (`deactivate`: off, `restart`: restart): a sent value it does not say makes the request
+/// no order (`activate the firewall off`), and an unsent one is read from it. Any other sent value
+/// of a choice is said by a cue word of its own in the object part, or it is asked
+/// ([`Reading::unstated`]); any other value is said in the object part, or the request asks.
 pub fn order(
     cat: &Catalog,
     action: &ActionInfo,
@@ -336,7 +405,7 @@ pub fn order(
     hidden: Option<&Hidden>,
     sent: &Args,
     lists: &dyn SystemLists,
-) -> Result<(), String> {
+) -> Result<Reading, String> {
     let toks = tokens(line, hidden, &['.', '!'])?;
     let low = |i: usize| {
         toks.get(i)
@@ -354,17 +423,24 @@ pub fn order(
     if i == 0 && module.contains(low(0)) {
         i = 1;
     }
-    let verb = low(i);
+    let at = i;
+    let verb = low(at);
     let mut end = toks.len();
+    // END: one word that says the order runs now (`reboot now`), unless a free text could end with it
+    let free = action.args.iter().any(|a| a.multiline || a.valid == Some(Valid::Free));
+    if !free && end > at + 1 && cat.order_ends.contains(low(end - 1)) {
+        end -= 1;
+    }
     if verb.is_empty() {
         return Err(toks.get(i).map_or("(no verb)".into(), |t| t.text.clone()));
     }
-    if action
+    let entry = if action
         .verb_phrases
         .iter()
         .any(|(v, p)| v == verb && low(i + 1) == p)
     {
         i += 2;
+        format!("{verb} {}", low(i - 1))
     } else if action
         .verb_phrases
         .iter()
@@ -373,23 +449,79 @@ pub fn order(
         // a separable phrase: its particle is the last word (`turn the computer off`)
         end -= 1;
         i += 1;
+        format!("{verb} {}", low(end))
     } else if action.verb_family.contains(verb) {
         i += 1;
+        verb.to_string()
     } else {
         return Err(toks[i].text.clone());
+    };
+    // the values the verb says, and the sent values it contradicts
+    let mut sent = sent.clone();
+    let mut reading = Reading::default();
+    let mut by_verb: Vec<&str> = Vec::new();
+    for a in &action.args {
+        let Kind::Choice(cs) = &a.kind else { continue };
+        let Some(c) = cs.iter().find(|c| c.verbs.contains(&entry)) else {
+            continue;
+        };
+        match sent.get(&a.name) {
+            Some(v) if *v != c.value => return Err(toks[at].text.clone()),
+            Some(_) => {}
+            None => {
+                sent.insert(a.name.clone(), c.value.clone());
+                reading.implied.push((a.name.clone(), c.value.clone()));
+            }
+        }
+        by_verb.push(&a.name);
     }
-    object_part(cat, action, &toks, i, end, sent, lists)
+    // an object word another action also has, whose family holds this verb, names neither of them
+    // (`turn the radio off`: Wi-Fi or Bluetooth)
+    let objects: Vec<Vec<String>> = objects(cat, action)
+        .into_iter()
+        .filter(|o| {
+            let phrase = o.join(" ");
+            !cat.actions().iter().any(|b| {
+                b.name != action.name
+                    && !b.read_only
+                    && b.object_words.contains(&phrase)
+                    && (b.verb_family.contains(&entry)
+                        || b.verb_phrases.iter().any(|(v, p)| format!("{v} {p}") == entry))
+            })
+        })
+        .collect();
+    let vals = values(action, &sent, lists);
+    let mut placed: Vec<bool> = vals.iter().map(|v| by_verb.contains(&v.arg.name.as_str())).collect();
+    object_part(cat, action, &toks, i, end, &vals, &mut placed, &objects)?;
+    // every value is said once in its own words; a choice the verb's own cue settled is asked
+    for (v, p) in vals.iter().zip(&placed) {
+        if *p || v.said.is_empty() {
+            continue;
+        }
+        if !v.word {
+            return Err(format!("(the value of {} is not said)", v.arg.name));
+        }
+        if !reading.unstated.contains(&v.arg.name) {
+            reading.unstated.push(v.arg.name.clone());
+        }
+    }
+    Ok(reading)
 }
 
 /// The question grammar of a read: `Ok` when every token is a word that opens a look
 /// (`look_openings`: `what`, `show`, `tell me`), a word of `look_glue` (`the`, `of`), a word of
-/// the read's module name or object words, the read's own name whole (its sentence up to the first
-/// slot: `the disks and partitions`), or a value the read takes exactly as proposed; a
-/// preposition of the glue only before an object word, a module word or a value. The request opens
-/// the look with one of its words or names an object of the read (`flatpak remotes`); the name of
-/// the module alone (`bluetooth`, `nix packages`) is no question. An opening of an order may come
-/// first (`could you list the users`). The end may also be one `?` (ASCII). A read takes no secret: a
-/// hidden marker is no word of a look and no value, so it asks.
+/// the read's module name, an object word of the read, the read's own name whole (its sentence up
+/// to the first slot: `the disks and partitions`), or a value the read takes exactly as proposed,
+/// alone or right after its argument's lead (`the jobs of the printer hp`); a preposition of the
+/// glue only before one of these words of the object. The request opens the look with one of its
+/// words or names an object of the read (`flatpak remotes`): the name of the module alone
+/// (`bluetooth`, `nix packages`) is no question. An opening of an order may come first (`could you
+/// list the users`). The end may also be one `?` (ASCII). A read takes no secret: a hidden marker is
+/// no word of a look and no value, so it asks. A question that is also a question of another read of
+/// the module, with the same values, names neither of them (`show the bluetooth devices`: the known
+/// ones or the nearby ones). A word of the module's name, which every read of the module takes,
+/// names no read (`show nix`, `show the apk packages`), unless it is an object word of the read
+/// (`users` of `list_users`), which still opens no look alone.
 pub fn look(
     cat: &Catalog,
     action: &ActionInfo,
@@ -397,16 +529,37 @@ pub fn look(
     hidden: Option<&Hidden>,
     sent: &Args,
     lists: &dyn SystemLists,
-) -> Result<(), String> {
+) -> Result<Reading, String> {
     let toks = tokens(line, hidden, &['.', '!', '?'])?;
+    look_of(cat, action, &toks, sent, lists)?;
+    let other = cat.actions().iter().find(|b| {
+        b.read_only
+            && b.module == action.module
+            && b.name != action.name
+            && look_of(cat, b, &toks, sent, lists).is_ok()
+    });
+    match other {
+        Some(b) => Err(format!("(also a question of {})", b.name)),
+        None => Ok(Reading::default()),
+    }
+}
+
+fn look_of(
+    cat: &Catalog,
+    action: &ActionInfo,
+    toks: &[Tok],
+    sent: &Args,
+    lists: &dyn SystemLists,
+) -> Result<(), String> {
     let vals = values(action, sent, lists);
+    let leads: Vec<Option<Vec<String>>> = vals.iter().map(|v| lead_cue(cat, action, v.arg)).collect();
     let module: BTreeSet<String> = action.module.split('_').map(str::to_string).collect();
     let objects = objects(cat, action);
     let end = toks.len();
     // what each token is: an object (an object word, a module word or a value) or anything else
     let mut object = vec![false; end];
     let mut placed = vec![false; end];
-    let mut opened = false;
+    let (mut opened, mut named) = (false, false);
     // the courtesy of an order may open a look too (`could you list the users`)
     let mut k = cat
         .order_openings
@@ -416,7 +569,7 @@ pub fn look(
         .max()
         .unwrap_or(0);
     placed[..k].iter_mut().for_each(|p| *p = true);
-    while k < end {
+    'next: while k < end {
         let low = toks[k].low.as_str();
         if let Some(o) = cat
             .look_openings
@@ -435,22 +588,32 @@ pub fn look(
             for j in k..k + o.len() {
                 (placed[j], object[j]) = (true, true);
             }
-            // an object of the read names it: `flatpak remotes` is a look, `flatpak` alone is not
-            opened = true;
+            // an object of the read names it, and opens the look unless it is the module's name:
+            // `flatpak remotes` is a look, `flatpak` and `users` alone are not
+            named = true;
+            opened |= !o.iter().all(|w| module.contains(w));
             k += o.len();
             continue;
         }
         if module.contains(low) {
+            // a word of the module names no read: every read of the module takes it. A preposition
+            // of the glue attaches to it (`which ports are open in the firewall`)
             (placed[k], object[k]) = (true, true);
             k += 1;
             continue;
         }
-        if let Some(n) = vals.iter().find_map(|v| value_at(cat, &toks, k, end, v)) {
-            for j in k..k + n {
-                (placed[j], object[j]) = (true, true);
+        for (i, v) in vals.iter().enumerate() {
+            let led = leads[i].as_deref().and_then(|c| lead_at(cat, toks, k, end, c));
+            for start in [led, Some(k)].into_iter().flatten() {
+                if let Some(n) = value_at(cat, toks, start, end, v) {
+                    for j in k..start + n {
+                        (placed[j], object[j]) = (true, true);
+                    }
+                    named = true;
+                    k = start + n;
+                    continue 'next;
+                }
             }
-            k += n;
-            continue;
         }
         placed[k] = cat.look_glue.contains(low);
         k += 1;
@@ -468,7 +631,7 @@ pub fn look(
             return Err(toks[k].text.clone());
         }
     }
-    if !opened {
+    if !(opened && named) {
         return Err(toks.first().map_or("(nothing)".into(), |t| t.text.clone()));
     }
     Ok(())

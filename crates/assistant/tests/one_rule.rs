@@ -255,15 +255,17 @@ fn the_plain_and_courteous_restarts_stay_certain() {
             "could you restart nginx",
             "can you please restart nginx",
             "would you restart nginx",
-            "will you restart nginx",
+            // `will you restart nginx` asks since the second critic round: `will you` asks whether
+            // the assistant would, it opens no order (`order_grammar::will_you_opens_no_order`)
         ],
     );
     // certain under the accounting rule, questions under the grammar of a certain request: a question
-    // mark ends no order, `please` opens one only alone, a time (`now`) and a comma with a word
-    // after the order have no place in it
+    // mark ends no order, `please` opens one only alone, a comma with a word after the order has no
+    // place in it (`restart nginx now` is certain again since the second critic round: `now` is an
+    // END word of an order, `order_grammar::plain_orders_with_now_and_to_are_certain`)
     must_choose(
         &restart(),
-        &["could you restart nginx?", "can you please restart nginx?", "please could you restart nginx?", "restart nginx now", "restart nginx, thanks"],
+        &["could you restart nginx?", "can you please restart nginx?", "please could you restart nginx?", "restart nginx, thanks", "will you restart nginx"],
     );
 }
 
@@ -280,10 +282,12 @@ fn only_can_could_would_and_will_you_are_courtesy_before_a_destructive_action() 
             "shall you reboot the computer?",
         ],
     );
+    // (`will you reboot the computer` asks since the second critic round: `will you` opens no order)
     must_act(
         &reboot,
-        &["will you reboot the computer", "could you reboot the computer", "would you please reboot the computer"],
+        &["could you reboot the computer", "would you please reboot the computer"],
     );
+    must_choose(&reboot, &["will you reboot the computer"]);
     // a question mark ends no order, after the courtesy opening too (certain under the accounting rule)
     must_choose(&reboot, &["could you reboot the computer?"]);
     let delete = case(
@@ -393,7 +397,9 @@ fn the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for() {
     );
     must_act(
         &scanner,
-        &["add the manual scanner named hallscan at http://192.168.1.77/eSCL using the eSCL protocol"],
+        // (`using the eSCL protocol` asks since the second critic round: the lead of an argument names it
+        // only right before its value, `using the protocol eSCL`)
+        &["add the manual scanner named hallscan at http://192.168.1.77/eSCL using the protocol eSCL"],
     );
     let profile = case(
         "network",
@@ -713,7 +719,7 @@ fn a_secret_argument_accounts_for_one_marker() {
     // the grammar reads the redacted line, each marker covering the raw tokens given
     let left = |line: &str, covers: &[usize]| {
         let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true };
-        assistant::order::order(&cat, action, line, Some(&hidden), &sent, &none)
+        assistant::order::order(&cat, action, line, Some(&hidden), &sent, &none).map(|_| ())
     };
     assert_eq!(left("change the password of bob to [hidden]", &[1]), Ok(()));
     // two markers, each where a value opens, for the one secret argument

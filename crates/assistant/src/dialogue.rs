@@ -1882,6 +1882,21 @@ impl<'a> Dialogue<'a> {
                     Mutant::MarginOnly | Mutant::NoAccounting | Mutant::NoVerbNoAccounting
                 ) || parsed.is_ok()
                 {
+                    // the value the verb says is sent; a choice the request does not state in its
+                    // own words is asked
+                    let reading = parsed.unwrap_or_default();
+                    for (name, value) in reading.implied {
+                        ev.fill.retain(|n| *n != name);
+                        ev.sent.insert(name, value);
+                    }
+                    for name in reading.unstated {
+                        ev.sent.remove(&name);
+                        if !ev.fill.contains(&name) {
+                            let place = |n: &String| action.args.iter().position(|a| a.name == *n);
+                            let at = ev.fill.partition_point(|n| place(n) < place(&name));
+                            ev.fill.insert(at, name);
+                        }
+                    }
                     return Verdict::One(o, ev);
                 }
             }

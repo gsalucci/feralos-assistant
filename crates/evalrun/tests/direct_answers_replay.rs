@@ -88,11 +88,13 @@ fn the_live_requests_get_no_wrong_direct_answer() {
     // 11 direct answers (9 reads) under the accounting rule, 3 (2 reads) since the grammar of a certain request
     // (2026-11-26): `is bluetooth on?`, `firewall status pls`, `do i have any printers`, `what's in my crontab`
     // and the like hold a word a look has no place for, and each is a choice that offers the right read first
-    assert!(state("RunRead") >= 2, "{v}");
-    assert!(
-        state("RunRead") + state("Confirm") + state("FillIn") >= 3,
-        "{v}"
-    );
+    // and one since the second critic round (`show me my snapshots`): `printer queue` names its read
+    // by the lead of an argument, which names it only right before its value (the measured figures,
+    // exact)
+    assert_eq!(state("RunRead"), 1, "{v}");
+    assert_eq!(state("Confirm"), 1, "{v}");
+    assert_eq!(state("FillIn"), 0, "{v}");
+    assert_eq!(state("Choose"), 20, "{v}");
     assert_eq!(state("OutOfScope"), 0, "{v}");
     assert_eq!(
         n(&v, "act"),
@@ -128,6 +130,11 @@ fn the_requests_of_round_three_reach_their_module() {
     // (3 reads ran before the grammar of a certain request of 2026-11-26, none since: `is my wifi on` ends in a
     // particle, `what version of ursine is this` holds `this` and an `of` before no object of the read, and
     // `scan` opens no look; each is a choice that offers the right read first)
+    // The first screens as measured, exact: one confirmation, three questions for a value, eleven choices.
+    assert_eq!(state("RunRead"), 0, "{v}");
+    assert_eq!(state("Confirm"), 1, "{v}");
+    assert_eq!(state("FillIn"), 3, "{v}");
+    assert_eq!(state("Choose"), 11, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

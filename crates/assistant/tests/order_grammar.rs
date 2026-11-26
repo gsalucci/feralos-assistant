@@ -18,15 +18,27 @@ const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 fn lists() -> Value {
     json!({
         "list_disks.devices": [{"name": "/dev/sda", "value": "/dev/sda"}],
-        "list_users.users": [{"name": "alice", "value": 1001}, {"name": "bob", "value": 1002}],
-        "list_printers.printers": [{"name": "hp", "value": "hp"}],
+        "list_users.users": [
+            {"name": "alice", "value": 1001}, {"name": "bob", "value": 1002}, {"name": "root", "value": 0},
+        ],
+        "list_printers.printers": [{"name": "hp", "value": "hp"}, {"name": "office", "value": "office"}],
         "list_snapshots.snapshots": [{"name": "root.20261101", "value": "root.20261101"}],
+        "list_snapshots.sources": [{"name": "root", "value": "root"}, {"name": "home", "value": "home"}],
+        "get_firewall.zones": [
+            {"name": "public", "value": "public"}, {"name": "trusted", "value": "trusted"},
+            {"name": "home", "value": "home"}, {"name": "drop", "value": "drop"}, {"name": "block", "value": "block"},
+        ],
+        "get_firewall.services": [
+            {"name": "ssh", "value": "ssh"}, {"name": "http", "value": "http"}, {"name": "https", "value": "https"},
+        ],
+        "get_network.connections": [{"name": "eth0", "value": "eth0"}, {"name": "Home WiFi", "value": "Home WiFi"}],
         "list_services.services": [
             {"name": "nginx", "value": "nginx"}, {"name": "sshd", "value": "sshd"},
             {"name": "systemd-networkd", "value": "systemd-networkd"}, {"name": "cups-browsed", "value": "cups-browsed"},
             {"name": "cupsd", "value": "cupsd"},
         ],
         "list_apk.packages": [{"name": "htop", "value": "htop"}],
+        "apparmor_status.profiles": [{"name": "/etc/apparmor.d/usr.bin.foo", "value": "/etc/apparmor.d/usr.bin.foo"}],
     })
 }
 
@@ -433,7 +445,8 @@ fn a_word_the_grammar_has_no_place_for_asks() {
             "reboot and",
             "reboot and the",
             "reboot, and you",
-            "reboot the computer now",
+            // `reboot the computer now` is certain since the second critic round: `now` is an END word
+            // (`plain_orders_with_now_and_to_are_certain`)
             "please could you reboot",
         ],
     );
@@ -507,7 +520,9 @@ fn a_read_never_answers_a_request_that_sets_a_state() {
 fn a_plain_question_is_a_certain_read() {
     must_act(
         &case("bluetooth", json!({"action": "get_bluetooth"}), "status"),
-        &["show the bluetooth"],
+        // `show the bluetooth` asks since the second critic round: the module's name names neither of its
+        // two reads (`a_read_is_named_by_its_own_words_only`)
+        &["show the bluetooth adapter"],
     );
     must_act(
         &case("services", json!({"action": "list_services"}), "status"),
@@ -595,7 +610,7 @@ fn the_grammar_accepts_plain_orders_that_an_older_rule_still_asks() {
     let ok = |action: &str, line: &str, sent: Value| {
         let sent: assistant::catalog::Args =
             sent.as_object().unwrap().clone().into_iter().collect();
-        assistant::order::order(&cat, cat.action(action).unwrap(), line, None, &sent, &none)
+        assistant::order::order(&cat, cat.action(action).unwrap(), line, None, &sent, &none).map(|_| ())
     };
     assert_eq!(ok("poweroff", "power off", json!({})), Ok(()));
     assert_eq!(
@@ -617,4 +632,381 @@ fn the_grammar_accepts_plain_orders_that_an_older_rule_still_asks() {
         "list_users",
     );
     assert_eq!(first(&bob, true, "delete user bob"), "Choose");
+}
+
+// ---- the second critic round: grammatical requests that mean something else
+
+/// The verb is used once, as the verb: a cue word of a choice that orders the action (`delete`,
+/// `apply`) states no value of the choice, which is then asked.
+#[test]
+fn a_choice_said_only_by_the_verb_is_asked() {
+    let files = case(
+        "users",
+        json!({"action": "delete_user", "name": "bob", "remove_files": true}),
+        "list_users",
+    );
+    for r in ["delete the user named bob", "remove the user named bob"] {
+        let t = turns(&files, true, r);
+        assert_eq!(t[0].state, "FillIn", "{r}: {}", t[0].text);
+        assert!(t[0].text.contains("Delete the files of the user too"), "{r}: {}", t[0].text);
+    }
+    // the value the verb seemed to say is not sent: left unset, the files are kept
+    let r = "delete the user named bob";
+    let p = json!({"module": "users", "request": r, "answer": files.answer});
+    let rank = json!({"request": r, "ranking": ["delete_user"]});
+    let t = ask_ranked(BIN, &format!("{p}\n"), Some(&format!("{rank}\n")), &lists().to_string(), &format!("{r}\nleave it unset\n"));
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].text.contains("and keep their files"), "{}", t[1].text);
+    let restore = case(
+        "snapshots",
+        json!({"action": "restore_snapshot", "snapshot": "root.20261101", "target": "/mnt/restore", "dry_run": false}),
+        "list_snapshots",
+    );
+    let t = turns(&restore, true, "apply the snapshot root.20261101 to /mnt/restore");
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert!(t[0].text.contains("Only preview what would happen"), "{}", t[0].text);
+    // said in the object part, the value is certain
+    must_act(&restore, &["restore the snapshot root.20261101 to /mnt/restore for real"]);
+}
+
+/// An argument's lead is no object of the order: it names the argument only right before its
+/// value, with the preposition the sentence gives it (`of the printer hp`).
+#[test]
+fn a_lead_names_its_argument_only_right_before_its_value() {
+    let sources = case(
+        "snapshots",
+        json!({"action": "delete_snapshots", "sources": ["root"]}),
+        "list_snapshots",
+    );
+    must_ask(&sources, &["delete the source subvolumes root"]);
+    let all_sources = case("snapshots", json!({"action": "delete_snapshots"}), "list_snapshots");
+    must_ask(&all_sources, &["delete the source subvolumes"]);
+    let snap = case("snapshots", json!({"action": "create_snapshot"}), "list_snapshots");
+    must_ask(&snap, &["create the btrbk volume"]);
+    let close = case(
+        "firewall",
+        json!({"action": "remove_firewall_service", "zone": "public"}),
+        "get_firewall",
+    );
+    must_ask(&close, &["close the firewall zone public"]);
+    let prune = case(
+        "packages_nix",
+        json!({"action": "prune_generations_nix", "keep": 3}),
+        "generations_nix",
+    );
+    // pruning the last three removes them
+    must_ask(&prune, &["nix prune the last 3", "prune the newest 3"]);
+    must_act(&prune, &["nix prune to the last 3"]);
+    let jobs = case(
+        "printers",
+        json!({"action": "cancel_printer_jobs", "printer": "hp"}),
+        "printer_jobs",
+    );
+    must_ask(
+        &jobs,
+        &["delete the printer hp", "remove the printer hp", "purge the printer hp", "delete printer hp"],
+    );
+    must_ask(&case("printers", json!({"action": "cancel_printer_jobs"}), "printer_jobs"), &["delete the printer"]);
+    must_act(&jobs, &["cancel the print jobs of the printer hp"]);
+    let remove = case(
+        "printers",
+        json!({"action": "remove_printer", "name": "hp"}),
+        "list_printers",
+    );
+    must_act(&remove, &["remove the printer hp"]);
+}
+
+/// An object word of two actions whose families both hold the verb names neither.
+#[test]
+fn an_object_word_two_actions_share_with_the_verb_asks() {
+    let wifi = case(
+        "network",
+        json!({"action": "set_wifi_enabled", "enabled": false}),
+        "get_network",
+    );
+    let bt = case(
+        "bluetooth",
+        json!({"action": "set_bluetooth_power", "on": false}),
+        "get_bluetooth",
+    );
+    must_ask(&wifi, &["turn the radio off"]);
+    must_ask(&bt, &["turn the radio off"]);
+    must_act(&wifi, &["turn the wifi radio off"]);
+    must_act(&bt, &["turn the bluetooth radio off"]);
+}
+
+/// The verb of a two-valued change says its value (`activate`: on), and the value sent must be it.
+#[test]
+fn the_verb_and_the_on_or_off_value_agree() {
+    let fw = |on: bool| case("firewall", json!({"action": "set_firewall_enabled", "enabled": on}), "get_firewall");
+    must_ask(&fw(false), &["start the firewall off", "activate the firewall off"]);
+    must_ask(&fw(true), &["deactivate the firewall on", "stop the firewall on"]);
+    let bt = |on: bool| case("bluetooth", json!({"action": "set_bluetooth_power", "on": on}), "get_bluetooth");
+    must_ask(&bt(true), &["deactivate bluetooth on"]);
+    must_ask(&bt(false), &["activate bluetooth off"]);
+    let eth = |up: bool| {
+        case(
+            "network",
+            json!({"action": "set_network_connection", "connection": "eth0", "up": up}),
+            "get_network",
+        )
+    };
+    must_ask(&eth(true), &["deactivate eth0 on"]);
+    must_ask(&eth(false), &["bring up eth0 off"]);
+    let wifi = |on: bool| case("network", json!({"action": "set_wifi_enabled", "enabled": on}), "get_network");
+    must_ask(&wifi(true), &["deactivate wifi on"]);
+    must_ask(&wifi(false), &["activate wifi off"]);
+    // the verb alone says the value: the confirmation shows it
+    for r in ["deactivate bluetooth", "disable bluetooth", "turn bluetooth off"] {
+        let t = turns(&bt(false), true, r);
+        assert_eq!(t[0].state, "Confirm", "{r}: {}", t[0].text);
+        assert!(t[0].text.contains("‹off›"), "{r}: {}", t[0].text);
+    }
+    // also when the model sent the other value: the words decide
+    let t = turns(&bt(true), true, "deactivate bluetooth");
+    assert!(t[0].state != "Confirm" || t[0].text.contains("‹off›"), "{}", t[0].text);
+    must_act(&eth(false), &["deactivate eth0", "turn eth0 off"]);
+    // the verb says start, the call sends enable (the boot words of grounding): they do not agree
+    let boot = case(
+        "services",
+        json!({"action": "service_action", "name": "nginx", "op": "enable"}),
+        "list_services",
+    );
+    must_ask(&boot, &["start nginx at boot"]);
+    must_act(&boot, &["enable nginx at boot"]);
+}
+
+/// A family word that names another operation is no verb of the action.
+#[test]
+fn a_family_word_of_another_operation_is_no_verb_of_the_action() {
+    let back = case(
+        "packages_nix",
+        json!({"action": "rollback_nix", "generation": 5}),
+        "generations_nix",
+    );
+    // (the first also asks by its lead, which needs its `to`)
+    must_ask(&back, &["nix undo the generation 5", "nix undo to the generation 5"]);
+    must_act(&back, &["nix roll back to the generation 5"]);
+    let mode = case(
+        "apparmor",
+        json!({"action": "apparmor_set_mode", "path": "/etc/apparmor.d/usr.bin.foo", "mode": "complain"}),
+        "apparmor_status",
+    );
+    must_ask(
+        &mode,
+        &[
+            "move the apparmor profile /etc/apparmor.d/usr.bin.foo to the mode complain",
+            "update the apparmor profile /etc/apparmor.d/usr.bin.foo to the mode complain",
+        ],
+    );
+    must_act(&mode, &["set the apparmor profile /etc/apparmor.d/usr.bin.foo to the mode complain"]);
+    let restart = case(
+        "services",
+        json!({"action": "service_action", "name": "nginx", "op": "restart"}),
+        "list_services",
+    );
+    must_ask(&restart, &["reload the service nginx", "reload nginx"]);
+    let stop = case(
+        "services",
+        json!({"action": "service_action", "name": "nginx", "op": "stop"}),
+        "list_services",
+    );
+    must_ask(&stop, &["kill nginx"]);
+}
+
+/// A read is named by its own words: the module's name names none of its reads, and a question
+/// that another read of the module also answers names neither.
+#[test]
+fn a_read_is_named_by_its_own_words_only() {
+    let read = |module: &'static str, action: &str, other: &'static str| {
+        case(module, json!({"action": action}), other)
+    };
+    must_ask(&read("packages_apk", "list_apk_repositories", "list_apk"), &["show the apk packages"]);
+    must_ask(&read("packages_nix", "list_installed_nix", "status"), &["show nix"]);
+    must_ask(&read("packages_nix", "generations_nix", "status"), &["show nix"]);
+    // `do` opens no question: `do the apk updates` orders them
+    must_ask(&read("packages_apk", "list_apk_updates", "upgrade_apk"), &["do the apk updates"]);
+    must_ask(&read("bluetooth", "get_bluetooth", "status"), &["show the bluetooth devices"]);
+    must_ask(&read("bluetooth", "scan_bluetooth", "status"), &["show the bluetooth devices"]);
+    must_act(&read("packages_apk", "list_apk", "status"), &["show the installed apk packages"]);
+    must_act(&read("packages_apk", "list_apk_repositories", "status"), &["show the apk repositories"]);
+    must_act(&read("bluetooth", "get_bluetooth", "status"), &["show the known devices"]);
+    // the module name names no read, also in a module of one read; an object word that is the
+    // module name names its read and opens no look alone
+    must_ask(&read("booster", "booster_config_get", "status"), &["show booster"]);
+    must_act(&read("users", "list_users", "status"), &["list users", "show the users"]);
+    must_ask(&read("users", "list_users", "status"), &["users"]);
+    // a lead names its argument right before its value in a question too
+    let jobs = case("printers", json!({"action": "printer_jobs", "printer": "hp"}), "list_printers");
+    must_act(&jobs, &["show the jobs of the printer hp"]);
+}
+
+/// A path is letters, digits and `/ . _ - + @`, never a parent folder; a fixed value is settled by
+/// a whole cue word, never by the start of its name.
+#[test]
+fn a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask() {
+    let restore = |target: &str| {
+        case(
+            "snapshots",
+            json!({"action": "restore_snapshot", "snapshot": "root.20261101", "target": target, "dry_run": false}),
+            "list_snapshots",
+        )
+    };
+    for target in ["/mnt/../etc", "/mnt/r;rm", "/mnt/r*"] {
+        must_ask(
+            &restore(target),
+            &[&format!("restore the snapshot root.20261101 to {target} for real")],
+        );
+    }
+    must_act(&restore("/mnt/restore"), &["restore the snapshot root.20261101 to /mnt/restore for real"]);
+    must_ask(&format_sda(), &["format /dev/sda as ext"]);
+}
+
+/// `will you` asks whether the assistant would; it orders nothing.
+#[test]
+fn will_you_opens_no_order() {
+    must_ask(&reboot(), &["will you reboot", "will you please reboot"]);
+    must_act(&reboot(), &["would you reboot", "can you please reboot"]);
+}
+
+/// The data rules hold the words of the verbs and the cues: a family verb of an on or off change
+/// says a value or none, and a cue is never a name without its number.
+#[test]
+fn the_data_rules_hold_the_values_of_the_verbs_and_whole_cues() {
+    let mut v: Value = serde_json::from_str(include_str!("../../../data/templates/en.json")).unwrap();
+    let on = &mut v["actions"]["set_bluetooth_power"]["args"]["on"];
+    on["values"]["false"].as_object_mut().unwrap().remove("verbs");
+    on["neutral_verbs"] = json!(["power", "switch", "toggle", "turn", "bring"]);
+    v["actions"]["format_disk"]["args"]["fstype"]["values"]["ext4"]["cues"] = json!(["ext4", "ext"]);
+    v["actions"]["delete_user"]["args"]["remove_files"]
+        .as_object_mut()
+        .unwrap()
+        .remove("neutral_verbs");
+    let cat = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &v.to_string(),
+    )
+    .unwrap();
+    let found = assistant::rules::check_all(&cat);
+    for want in [
+        "set_bluetooth_power.on: the verb \"deactivate\" says no value and is not neutral",
+        "set_bluetooth_power.on: \"bring\" is no entry of the verb family",
+        "format_disk.fstype: the cue word \"ext\" is the start of \"ext4\"",
+        "delete_user.remove_files: the verb \"delete\" says no value and is not neutral",
+    ] {
+        assert!(found.iter().any(|e| e.contains(want)), "{want}: {found:?}");
+    }
+}
+
+/// Each value once: a value said twice is a word the grammar has no place for.
+#[test]
+fn a_value_said_twice_asks() {
+    let snap = case(
+        "snapshots",
+        json!({"action": "delete_snapshot", "snapshot": "root.20261101"}),
+        "list_snapshots",
+    );
+    must_ask(&snap, &["delete snapshot root.20261101 root.20261101"]);
+    let bt = case("bluetooth", json!({"action": "set_bluetooth_power", "on": false}), "get_bluetooth");
+    // the verb says off already
+    must_ask(&bt, &["deactivate bluetooth off"]);
+    // a sent value the grammar placed as something else is not said: `machine` is the object
+    let host = case("system", json!({"action": "set_hostname", "name": "machine"}), "status");
+    must_ask(&host, &["rename the machine"]);
+    must_act(&host, &["rename the machine to machine"]);
+}
+
+/// Plain orders the second round makes certain: `now` as the last word of an order that takes no
+/// free text, `to` before a printer and before a mode, `enable` before a port.
+#[test]
+fn plain_orders_with_now_and_to_are_certain() {
+    must_act(&reboot(), &["reboot now", "please reboot the computer now"]);
+    must_act(&poweroff(), &["shut down now", "turn the computer off now"]);
+    let restart = case(
+        "services",
+        json!({"action": "service_action", "name": "nginx", "op": "restart"}),
+        "list_services",
+    );
+    must_act(&restart, &["restart nginx now", "restart the nginx service now"]);
+    must_ask(&restart, &["restart nginx now now", "restart nginx not now", "now restart nginx"]);
+    // a free text could end with the word: the crontab text is the rest of the request
+    let cron = case(
+        "crontab",
+        json!({"action": "crontab_set", "content": "0 3 * * * backup"}),
+        "crontab_get",
+    );
+    must_ask(&cron, &["set the crontab to 0 3 * * * backup now"]);
+    let printer = case("printers", json!({"action": "set_default_printer", "name": "hp"}), "list_printers");
+    must_act(&printer, &["set the default printer to hp"]);
+    let mode = case(
+        "apparmor",
+        json!({"action": "apparmor_set_mode", "path": "/etc/apparmor.d/usr.bin.foo", "mode": "complain"}),
+        "apparmor_status",
+    );
+    must_act(&mode, &["set the profile /etc/apparmor.d/usr.bin.foo to complain"]);
+    let port = case(
+        "firewall",
+        json!({"action": "add_firewall_port", "port": "8080/tcp"}),
+        "get_firewall",
+    );
+    must_act(&port, &["enable port 8080/tcp"]);
+}
+
+/// The vote-routed read and the status question pass the question grammar like any read: a
+/// question about what something is, or an unfinished one, asks.
+#[test]
+fn the_vote_routed_read_and_the_status_question_pass_the_question_grammar() {
+    let snapshots = json!({"action": "list_snapshots"});
+    for r in ["list my backups", "show the backups"] {
+        let p = json!({"module": "snapshots", "request": r, "answer": snapshots});
+        let rank = json!({"request": r, "ranking": ["list_snapshots", "delete_snapshot"]});
+        let t = ask_ranked(BIN, &format!("{p}\n"), Some(&format!("{rank}\n")), &lists().to_string(), &format!("{r}\n"));
+        assert_eq!(t[0].state, "RunRead", "{r}: {}", t[0].text);
+    }
+    let status = case("apparmor", json!({"action": "apparmor_status"}), "apparmor_reload_all");
+    must_ask(&status, &["is apparmor", "what is apparmor"]);
+    // the embedding reading does not agree: the status question stands in for it
+    assert_eq!(first(&status, false, "which apparmor profiles"), "RunRead");
+    let version = case("system", json!({"action": "status"}), "reboot");
+    assert_eq!(first(&version, false, "what is the system version"), "RunRead");
+}
+
+/// A key written twice in the language file is refused when the data is read: JSON keeps the last
+/// one without a word.
+#[test]
+fn a_key_written_twice_in_the_language_file_is_refused() {
+    let text = include_str!("../../../data/templates/en.json");
+    let twice = text.replacen(
+        "\"object_words\": {",
+        "\"object_words\": {\n    \"set_hostname\": [\"box\"],",
+        1,
+    );
+    let err = Catalog::from_json(
+        include_str!("../../../data/tools.json"),
+        include_str!("../../../data/templates/structure.json"),
+        &twice,
+    )
+    .err()
+    .expect("refused");
+    assert!(err.iter().any(|e| e.contains("\"set_hostname\" is written twice")), "{err:?}");
+    let cat = Catalog::builtin().unwrap();
+    assert!(cat.action("set_hostname").unwrap().object_words.contains("machine"));
+}
+
+/// On a line with a secret the grammar reads the words as typed, not as the redaction folded them:
+/// a letter outside ASCII asks there as it does on any other line.
+#[test]
+fn a_folded_letter_on_a_redacted_line_asks() {
+    let cat = Catalog::builtin().unwrap();
+    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
+    let none = assistant::lists::StaticLists::default();
+    let record = |r: &str| assistant::secret::redact_message(&cat, &vocab, &none, r).hidden[0].clone();
+    assert!(!record("sét the password to hunter2").expect("redacted").plain);
+    assert!(record("set the password to hunter2").expect("redacted").plain);
+    must_ask(
+        &password(),
+        &["sét the password of bob to hunter2", "set the password of bób to hunter2", "ｓet the password of bob to hunter2"],
+    );
+    must_act(&password(), &["set the password of bob to hunter2"]);
 }

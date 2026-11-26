@@ -33,8 +33,17 @@ fn ip(s: &str) -> bool {
     ipv4(s) || ipv6(s)
 }
 
+/// An absolute or home path of letters, digits and `/ . _ - + @` only (no shell sign, glob, space
+/// or control character), with no `..` segment.
 fn path(s: &str) -> bool {
-    (s.starts_with('/') || s.starts_with("~/")) && s.len() > 1 && !s.chars().any(char::is_control)
+    let rest = s.strip_prefix("~/").or_else(|| s.strip_prefix('/'));
+    rest.is_some_and(|r| {
+        !r.is_empty() && r.chars().all(|c| c.is_ascii_alphanumeric() || "/._-+@".contains(c))
+    }) && no_parent(s)
+}
+
+fn no_parent(s: &str) -> bool {
+    !s.split('/').any(|x| x == "..")
 }
 
 fn crontab(s: &str) -> bool {
@@ -75,7 +84,7 @@ pub fn ok(name: &str, value: &str) -> bool {
                     && v.chars()
                         .all(|c| c.is_ascii_alphanumeric() || "._@+-#:/~?=&%".contains(c)))
         }
-        "word_or_path" => word_chars(v, "._@+-/") || path(v),
+        "word_or_path" => (word_chars(v, "._@+-/") && no_parent(v)) || path(v),
         "username" => {
             !v.is_empty()
                 && v.len() <= 32
@@ -170,6 +179,12 @@ mod tests {
             ("ip", "10.1.2.1", "gateway"),
             ("reverse_domain", "org.gnome.Gimp", "gimp"),
             ("path", "/etc/apparmor.d/usr.bin.foo", "my profile"),
+            ("path", "/mnt/restore", "/mnt/../etc"),
+            ("path", "/mnt/@home", "/mnt/r;rm"),
+            ("path", "~/backup", "/mnt/r*"),
+            ("path", "/usr/bin/g++", "/mnt/$(id)"),
+            ("path", "/srv/a-b_c.d", "/mnt/my folder"),
+            ("word_or_path", "home", "home/../root"),
             ("word", "guest-net", "usb drive"),
             ("crontab", "0 3 * * * /usr/bin/backup", "new crontab"),
             ("job_id", "9e1d44c07fa2b3a8", "the install job"),

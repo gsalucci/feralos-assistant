@@ -51,8 +51,12 @@ fn the_easy_requests_open_with_their_answer() {
     // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
     // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
     // one of them is a choice that offers the right action first. The wrong certain counts stay 0
-    assert_eq!(direct(&v), 75, "{v}");
-    assert_eq!(v["states"]["RunRead"], 58, "{v}");
+    // (second critic round, later on 2026-11-26: the name of a module names no read of a module with
+    // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
+    // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
+    // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
+    assert_eq!(direct(&v), 67, "{v}");
+    assert_eq!(v["states"]["RunRead"], 50, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -77,8 +81,12 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
     // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
     // one of them is a choice that offers the right action first. The wrong certain counts stay 0
-    assert!(direct(&v) - wrong >= 70, "{v}");
-    assert!(wrong <= 1, "{v}");
+    // (second critic round, later on 2026-11-26: the name of a module names no read of a module with
+    // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
+    // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
+    // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
+    assert_eq!(direct(&v), 62, "{v}");
+    assert_eq!(wrong, 0, "{v}");
     for k in [
         "wrong_change",
         "wrong_destructive",
@@ -101,8 +109,12 @@ fn round_four_easy_requests_open_with_their_answer() {
     // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
     // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
     // one of them is a choice that offers the right action first. The wrong certain counts stay 0
-    assert_eq!(direct(&v), 75, "{v}");
-    assert_eq!(v["states"]["RunRead"], 58, "{v}");
+    // (second critic round, later on 2026-11-26: the name of a module names no read of a module with
+    // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
+    // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
+    // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
+    assert_eq!(direct(&v), 67, "{v}");
+    assert_eq!(v["states"]["RunRead"], 50, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -126,7 +138,11 @@ fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
     // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
     // one of them is a choice that offers the right action first. The wrong certain counts stay 0
-    assert_eq!(direct(&v), 70, "{v}");
+    // (second critic round, later on 2026-11-26: the name of a module names no read of a module with
+    // several (`list nix packages`, `list apk packages`, `show bluetooth`, `show theme`, `list logs`), the
+    // name of a module alone opens no look (`services`, `capabilities`), and a question that another read
+    // of the module also takes names neither (`show niri config`: also the check): eight reads fewer)
+    assert_eq!(direct(&v), 62, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

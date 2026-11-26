@@ -104,11 +104,12 @@ fn a_time_a_condition_a_question_or_an_undo_makes_a_restart_a_choice() {
             "cancel the nginx restart",
             "undo the nginx restart",
             "restart nginx, just kidding",
-            // the grammar of an order has no place for a time, `now` included (it was certain under the
-            // accounting rule, as a word of courtesy): `restart nginx` says the same
-            "restart nginx now",
+            // the grammar of an order has no place for a time other than `now`, which is an END word
+            // of an order since the second critic round (`restart nginx now` is certain again)
+            "restart nginx tonight",
         ],
         &[
+            "restart nginx now",
             "restart nginx",
             "please restart nginx",
             "could you restart nginx",

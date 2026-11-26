@@ -8,9 +8,10 @@
   "auxiliary_words": ["am", "is", "are", "was", "were", "been", "being", "has", "have", "had", "do", "does", "did"],
   "obligation_words": ["should", "must", "shall", "ought", "need", "needs", "to"],
   "particle_words": ["up", "down", "off", "out", "back"],
-  "order_openings": ["please", "can you", "could you", "would you", "will you", "can you please", "could you please", "would you please", "will you please"],
+  "order_openings": ["please", "can you", "could you", "would you", "can you please", "could you please", "would you please"],
   "determiners": ["the", "my"],
-  "look_openings": ["what", "which", "who", "where", "when", "how", "is", "are", "does", "do", "show", "list", "print", "display", "tell me", "give me", "get me"],
+  "order_ends": ["now"],
+  "look_openings": ["what", "which", "who", "where", "when", "how", "is", "are", "does", "show", "list", "print", "display", "tell me", "give me", "get me"],
   "look_glue": ["the", "my", "me", "all", "of", "on", "in", "for"],
   "preposition_words": ["with", "on", "in", "into", "onto", "to", "from", "of", "at", "by", "via", "using", "under", "as", "named", "called"],
   "unit_families": [["b", "byte", "bytes"], ["kb", "kilobyte", "kilobytes"], ["kib", "kibibyte", "kibibytes"], ["mb", "megabyte", "megabytes"], ["mib", "mebibyte", "mebibytes"], ["gb", "gigabyte", "gigabytes"], ["gib", "gibibyte", "gibibytes"], ["tb", "terabyte", "terabytes"], ["tib", "tebibyte", "tebibytes"], ["percent"]],
@@ -49,25 +50,25 @@
   "object_words": {
     "bluetooth_action": ["device", "bluetooth device", "headphones", "speaker"],
     "create_snapshot": ["snapshot", "a snapshot", "a new snapshot"],
-    "service_action": ["at boot", "on boot", "at startup"],
+    "service_action": ["service", "at boot", "on boot", "at startup"],
     "remove_nix": ["from my nix profile", "from my profile", "from the nix profile"],
     "apparmor_features_abi": ["features", "kernel features", "abi", "apparmor features", "kernel"],
     "apparmor_profile_get": ["profile", "content", "profile content"],
     "apparmor_unconfined": ["unconfined processes", "processes", "unconfined"],
     "booster_config_get": ["booster configuration", "booster config", "configuration", "config", "file", "configuration file", "config file"],
-    "crontab_get": ["cron jobs", "jobs", "scheduled jobs"],
+    "crontab_get": ["crontab", "cron jobs", "jobs", "scheduled jobs"],
     "log_list": ["log files", "files"],
     "theme_detect": ["theme", "theme source", "source"],
     "get_niri_config": ["niri config", "configuration", "config", "settings", "current", "current niri configuration"],
     "list_groups": ["groups", "system groups", "user groups"],
-    "list_users": ["accounts", "user accounts", "human users", "human", "human accounts"],
+    "list_users": ["users", "accounts", "user accounts", "human users", "human", "human accounts"],
     "get_btrbk_config": ["btrbk", "btrbk configuration", "btrbk config", "configuration", "config", "file", "config file", "contents", "config file contents"],
     "stats": ["stats", "statistics", "snapshot stats", "snapshot statistics", "btrbk", "btrbk statistics", "btrbk stats"],
-    "list_snapshots": ["backups", "snapshot"],
+    "list_snapshots": ["snapshots", "backups", "snapshot"],
     "scan_bluetooth": ["nearby", "devices", "nearby devices", "bluetooth devices"],
     "get_scanner_config": ["scanner configuration", "scanner config", "configuration", "config", "scanner"],
-    "list_scanners": ["scanner"],
-    "list_printers": ["default printer", "printer"],
+    "list_scanners": ["scanners", "scanner"],
+    "list_printers": ["printers", "default printer", "printer"],
     "get_flatpak_info": ["info", "information", "details"],
     "list_flatpak_updates": ["updates", "flatpak updates"],
     "list_flatpak_remotes": ["remotes", "flatpak remotes"],
@@ -84,22 +85,24 @@
     "unmount_disk": ["drive", "partition", "disk", "device"],
     "reboot": ["machine", "computer", "system", "this computer", "this machine"],
     "poweroff": ["machine", "computer", "system", "this computer", "this machine"],
-    "set_hostname": ["machine"],
     "set_timezone": ["machine", "time zone"],
     "init": ["machine"],
-    "set_network_connection": ["profile"],
+    "set_network_connection": ["profile", "saved connection"],
+    "connect_network": ["network device"],
+    "disconnect_network": ["network device"],
+    "remove_printer": ["printer"],
     "get_bluetooth": ["adapter", "bluetooth adapter", "devices", "known devices", "state", "bluetooth state", "known"],
     "set_default_printer": ["default printer"],
-    "set_hostname": ["hostname", "host name"],
+    "set_hostname": ["machine", "hostname", "host name"],
     "theme_apply": ["theme", "desktop theme", "current desktop theme"],
     "create_user": ["a user", "a new user", "new user"],
-    "set_bluetooth_power": ["radio", "bluetooth", "adapter"],
+    "set_bluetooth_power": ["radio", "bluetooth", "adapter", "bluetooth radio"],
     "set_groups": ["groups"],
     "set_password": ["password", "new password", "a new password"],
     "cancel_printer_jobs": ["jobs", "print jobs", "queued print jobs", "queue", "print queue"],
     "crontab_set": ["crontab", "this text", "with this text"],
     "partition_create": ["partition", "a partition", "a new partition"],
-    "set_wifi_enabled": ["wifi", "radio"],
+    "set_wifi_enabled": ["wifi", "radio", "wifi radio", "wi-fi radio"],
     "connect_wifi": ["wifi"],
     "refresh": ["run", "detection", "detect", "rescan", "scan", "feature", "features"],
     "printer_jobs": ["queue", "waiting", "pending", "jobs", "print jobs", "queued", "queued print jobs"],
@@ -110,13 +113,13 @@
     "upgrade_apk": ["packages", "alpine packages"],
     "store_gc_nix": ["store", "nix store"],
     "validate_niri_config": ["valid", "mistakes", "config", "niri config"],
-    "get_firewall": ["open", "status", "rules", "ports", "open ports"],
+    "get_firewall": ["firewall", "open", "status", "rules", "ports", "open ports"],
     "job_output": ["poll", "job", "background job", "progress", "output", "job output"],
     "apparmor_decode": ["convert"],
-    "list_services": ["init", "running", "running services", "disabled services", "enabled services", "failed services", "background", "background services"],
+    "list_services": ["services", "init", "running", "running services", "disabled services", "enabled services", "failed services", "background", "background services"],
     "diff_closures_nix": ["difference", "differences", "diff", "closure diff"],
-    "list_disks": ["drive", "drives", "attached", "partitions", "disk", "block devices", "devices"],
-    "get_network": ["cards", "card", "range", "networks", "wifi networks", "connections", "devices", "network devices", "active", "active connections"],
+    "list_disks": ["disks", "drive", "drives", "attached", "partitions", "disk", "block devices", "devices"],
+    "get_network": ["network", "cards", "card", "range", "networks", "wifi networks", "connections", "devices", "network devices", "active", "active connections"],
     "log_read": ["recent", "forward"],
     "theme_get": ["fonts", "font", "colours", "colors", "theme", "current theme", "desktop theme"],
     "list": ["box", "capabilities", "capability", "features", "ursine capabilities", "available"],
@@ -135,7 +138,7 @@
     "remove_all_nix": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","uninstall","wipe"],
     "remove_regex_nix": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","uninstall","wipe"],
     "upgrade_regex_nix": ["bump","update","upgrade"],
-    "rollback_nix": ["restore","revert","roll back","rollback","undo"],
+    "rollback_nix": ["restore","revert","roll back","rollback"],
     "wipe_history_nix": ["clean","cleanup","clear","delete","drop","erase","expire","purge","remove","wipe"],
     "store_gc_nix": ["clean","cleanup","clear","collect","delete","empty","gc","prune","purge","reclaim","remove","sweep"],
     "prune_generations_nix": ["keep","prune","reduce","shrink","trim"],
@@ -153,13 +156,13 @@
     "update_flatpak_app": ["bump","update","upgrade"],
     "remove_flatpak_orphans": ["clean","cleanup","clear","collect","delete","drop","prune","purge","remove","rid","sweep","tidy","uninstall"],
     "remove_printer": ["delete","discard","drop","erase","forget","purge","remove","rid","uninstall","unregister"],
-    "cancel_printer_jobs": ["abort","cancel","clear","delete","discard","drop","empty","flush","kill","purge","remove"],
+    "cancel_printer_jobs": ["abort","cancel","clear","empty","flush","kill"],
     "remove_scanner_device": ["delete","discard","drop","erase","forget","purge","remove","rid","uninstall","unregister"],
-    "remove_firewall_service": ["block","close","delete","deny","disable","drop","remove","revoke","shut","stop"],
+    "remove_firewall_service": ["block","close","delete","deny","drop","remove","revoke"],
     "remove_firewall_port": ["block","close","delete","deny","disable","drop","remove","revoke","shut","stop"],
     "set_firewall_enabled": ["activate","deactivate","disable","enable","flip","set","start","stop","switch","toggle","turn"],
     "delete_firewall_service": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
-    "reload_firewall": ["apply","reapply","refresh","reload","reread","restart"],
+    "reload_firewall": ["apply","reapply","refresh","reload","reread"],
     "format_disk": ["erase","format","mkfs","reformat","wipe"],
     "partition_create": ["add","allocate","build","carve","create","define","make"],
     "partition_delete": ["clear","delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
@@ -175,7 +178,7 @@
     "theme_apply": ["apply","copy","propagate","push","refresh","sync","synchronise","synchronize","update"],
     "crontab_set": ["change","clear","delete","empty","erase","overwrite","remove","replace","reset","set","wipe"],
     "booster_regenerate": ["build","create","generate","make","rebuild","recreate","redo","refresh","regenerate","remake","update"],
-    "apparmor_set_mode": ["change","complain","configure","disable","enable","enforce","flip","make","move","put","set","switch","toggle","turn","update"],
+    "apparmor_set_mode": ["change","complain","configure","disable","enable","enforce","flip","make","put","set","switch","toggle","turn"],
     "apparmor_remove_unknown": ["clean","cleanup","clear","delete","discard","drop","erase","flush","forget","prune","purge","remove","rid","tidy","unload"],
     "apparmor_cleanprof": ["clean","cleanup","compact","normalise","normalize","prune","sanitise","sanitize","scrub","strip","tidy","trim"],
     "reboot": ["cycle","reboot","restart"],
@@ -187,9 +190,9 @@
     "set_module_switch": ["activate","change","deactivate","disable","enable","set","switch","toggle","turn"],
     "set_update_auto": ["activate","deactivate","disable","enable","set","switch","toggle","turn"],
     "add_nix_repository": ["add","append","include","register"],
-    "install_nix": ["add","install","reinstall","set up","setup"],
-    "install_apk": ["add","install","reinstall","set up","setup"],
-    "install_flatpak": ["add","install","reinstall","set up","setup"],
+    "install_nix": ["add","install","set up","setup"],
+    "install_apk": ["add","install","set up","setup"],
+    "install_flatpak": ["add","install","set up","setup"],
     "upgrade_nix": ["bump","update","upgrade"],
     "add_apk_repository": ["add","append","include","register"],
     "add_flatpak_remote": ["add","append","include","register"],
@@ -202,9 +205,9 @@
     "set_scanner_discovery": ["activate","deactivate","disable","enable","set","switch","toggle","turn"],
     "set_default_firewall_zone": ["change","choose","designate","make","pick","select","set","switch"],
     "add_firewall_service": ["add","allow","open","permit","unblock"],
-    "add_firewall_port": ["add","allow","open","permit","unblock"],
+    "add_firewall_port": ["add","allow","enable","open","permit","unblock"],
     "create_firewall_service": ["add","create","define","make","register"],
-    "service_action": ["autostart","bounce","disable","enable","halt","kill","launch","reboot","reload","restart","run","shut down","start","stop"],
+    "service_action": ["autostart","bounce","disable","enable","halt","launch","reboot","restart","run","shut down","start","stop"],
     "mount_disk": ["attach","mount"],
     "set_bluetooth_power": ["activate","deactivate","disable","enable","power","switch","toggle","turn"],
     "bluetooth_action": ["connect","disconnect","distrust","forget","pair","trust","unpair","untrust"],
@@ -218,8 +221,8 @@
     "create_user": ["add","create","make","register"],
     "set_niri_section": ["adjust","alter","change","configure","disable","edit","enable","modify","set","update"],
     "booster_config_set": ["adjust","alter","change","configure","disable","edit","enable","modify","set","update"],
-    "apparmor_load": ["activate","apply","enable","load","reload","replace"],
-    "apparmor_remove": ["deactivate","disable","unload"],
+    "apparmor_load": ["activate","apply","load","reload","replace"],
+    "apparmor_remove": ["deactivate","unload"],
     "apparmor_reload_all": ["reapply","refresh","reload"],
     "apparmor_profile_set": ["alter","change","edit","modify","save","set","update","write"],
     "apparmor_notifications_enable": ["activate","enable","start","switch","turn"],
@@ -610,6 +613,7 @@
         "value": {
           "noun": "automatic, on or off",
           "ask": "Set it to automatic, on or off?",
+          "neutral_verbs": ["change", "set", "switch", "toggle", "turn"],
           "values": {
             "auto": {
               "label": "automatic",
@@ -627,7 +631,8 @@
                 "enable",
                 "enabled",
                 "activate"
-              ]
+              ],
+              "verbs": ["activate", "enable"]
             },
             "false": {
               "label": "off",
@@ -636,7 +641,8 @@
                 "disable",
                 "disabled",
                 "deactivate"
-              ]
+              ],
+              "verbs": ["deactivate", "disable"]
             }
           }
         }
@@ -682,6 +688,7 @@
         "enabled": {
           "noun": "on or off",
           "ask": "Turn the automatic check on or off?",
+          "neutral_verbs": ["set", "switch", "toggle", "turn"],
           "values": {
             "true": {
               "label": "on",
@@ -689,7 +696,8 @@
                 "on",
                 "enable",
                 "enabled"
-              ]
+              ],
+              "verbs": ["activate", "enable"]
             },
             "false": {
               "label": "off",
@@ -697,7 +705,8 @@
                 "off",
                 "disable",
                 "disabled"
-              ]
+              ],
+              "verbs": ["deactivate", "disable"]
             }
           }
         }
@@ -1151,10 +1160,7 @@
           "noun": "a number of the last",
           "ask": "How many of the newest generations do you keep? (1 to 1000)",
           "cues": [
-            "keep",
-            "last",
-            "newest",
-            "latest"
+            "keep"
           ]
         },
         "dry_run": {
@@ -2203,7 +2209,8 @@
           "cues": [
             "printer",
             "named",
-            "called"
+            "called",
+            "to"
           ]
         }
       }
@@ -2266,7 +2273,8 @@
                 "pause",
                 "hold",
                 "suspend"
-              ]
+              ],
+              "verbs": ["hold", "pause", "suspend"]
             },
             "false": {
               "label": "Resume",
@@ -2274,7 +2282,8 @@
                 "resume",
                 "continue",
                 "unpause"
-              ]
+              ],
+              "verbs": ["continue", "resume", "unpause"]
             }
           }
         }
@@ -2381,6 +2390,7 @@
         "enabled": {
           "noun": "on or off",
           "ask": "Turn the automatic search on or off?",
+          "neutral_verbs": ["set", "switch", "toggle", "turn"],
           "values": {
             "true": {
               "label": "on",
@@ -2388,7 +2398,8 @@
                 "on",
                 "enable",
                 "enabled"
-              ]
+              ],
+              "verbs": ["activate", "enable"]
             },
             "false": {
               "label": "off",
@@ -2396,7 +2407,8 @@
                 "off",
                 "disable",
                 "disabled"
-              ]
+              ],
+              "verbs": ["deactivate", "disable"]
             }
           }
         }
@@ -2540,6 +2552,7 @@
         "enabled": {
           "noun": "on or off",
           "ask": "Turn the filtering on or off?",
+          "neutral_verbs": ["flip", "set", "switch", "toggle", "turn"],
           "values": {
             "true": {
               "label": "on",
@@ -2547,7 +2560,8 @@
                 "on",
                 "enable",
                 "enabled"
-              ]
+              ],
+              "verbs": ["activate", "enable", "start"]
             },
             "false": {
               "label": "off",
@@ -2555,7 +2569,8 @@
                 "off",
                 "disable",
                 "disabled"
-              ]
+              ],
+              "verbs": ["deactivate", "disable", "stop"]
             }
           }
         }
@@ -2642,25 +2657,26 @@
                 "start",
                 "launch",
                 "run"
-              ]
+              ],
+              "verbs": ["launch", "run", "start"]
             },
             "stop": {
               "label": "Stop",
               "cues": [
                 "stop",
-                "kill",
                 "halt",
                 "shut"
-              ]
+              ],
+              "verbs": ["halt", "shut down", "stop"]
             },
             "restart": {
               "label": "Restart",
               "cues": [
                 "restart",
                 "reboot",
-                "reload",
                 "bounce"
-              ]
+              ],
+              "verbs": ["bounce", "reboot", "restart"]
             },
             "enable": {
               "label": "Enable at boot",
@@ -2669,14 +2685,16 @@
                 "boot",
                 "autostart",
                 "startup"
-              ]
+              ],
+              "verbs": ["autostart", "enable"]
             },
             "disable": {
               "label": "Disable at boot",
               "cues": [
                 "disable",
                 "noboot"
-              ]
+              ],
+              "verbs": ["disable"]
             }
           }
         }
@@ -2705,8 +2723,7 @@
             "ext4": {
               "label": "ext4",
               "cues": [
-                "ext4",
-                "ext"
+                "ext4"
               ]
             },
             "xfs": {
@@ -2863,6 +2880,7 @@
         "on": {
           "noun": "on or off",
           "ask": "Turn the adapter on or off?",
+          "neutral_verbs": ["power", "switch", "toggle", "turn"],
           "values": {
             "true": {
               "label": "on",
@@ -2870,7 +2888,8 @@
                 "on",
                 "enable",
                 "enabled"
-              ]
+              ],
+              "verbs": ["activate", "enable"]
             },
             "false": {
               "label": "off",
@@ -2878,7 +2897,8 @@
                 "off",
                 "disable",
                 "disabled"
-              ]
+              ],
+              "verbs": ["deactivate", "disable"]
             }
           }
         }
@@ -2924,32 +2944,37 @@
               "cues": [
                 "pair",
                 "pairing"
-              ]
+              ],
+              "verbs": ["pair"]
             },
             "connect": {
               "label": "Connect",
               "cues": [
                 "connect"
-              ]
+              ],
+              "verbs": ["connect"]
             },
             "disconnect": {
               "label": "Disconnect",
               "cues": [
                 "disconnect"
-              ]
+              ],
+              "verbs": ["disconnect"]
             },
             "trust": {
               "label": "Trust",
               "cues": [
                 "trust"
-              ]
+              ],
+              "verbs": ["trust"]
             },
             "untrust": {
               "label": "Stop trusting",
               "cues": [
                 "untrust",
                 "distrust"
-              ]
+              ],
+              "verbs": ["distrust", "untrust"]
             },
             "forget": {
               "label": "Forget",
@@ -2957,7 +2982,8 @@
                 "forget",
                 "unpair",
                 "delete"
-              ]
+              ],
+              "verbs": ["forget", "unpair"]
             }
           }
         }
@@ -2980,6 +3006,7 @@
         "enabled": {
           "noun": "on or off",
           "ask": "Turn the Wi-Fi radio on or off?",
+          "neutral_verbs": ["switch", "toggle", "turn"],
           "values": {
             "true": {
               "label": "on",
@@ -2987,7 +3014,8 @@
                 "on",
                 "enable",
                 "enabled"
-              ]
+              ],
+              "verbs": ["activate", "enable"]
             },
             "false": {
               "label": "off",
@@ -2995,7 +3023,8 @@
                 "off",
                 "disable",
                 "disabled"
-              ]
+              ],
+              "verbs": ["deactivate", "disable"]
             }
           }
         }
@@ -3087,6 +3116,7 @@
         "up": {
           "noun": "on or off",
           "ask": "Turn the connection on or off?",
+          "neutral_verbs": ["switch", "toggle", "turn"],
           "values": {
             "true": {
               "label": "on",
@@ -3094,7 +3124,8 @@
                 "on",
                 "enable",
                 "enabled"
-              ]
+              ],
+              "verbs": ["activate", "bring up", "enable"]
             },
             "false": {
               "label": "off",
@@ -3102,7 +3133,8 @@
                 "off",
                 "disable",
                 "disabled"
-              ]
+              ],
+              "verbs": ["bring down", "deactivate", "disable"]
             }
           }
         }
@@ -3247,6 +3279,7 @@
         "dry_run": {
           "noun": "as a preview only or for real",
           "ask": "Only preview what would happen, or do it for real?",
+          "neutral_verbs": ["apply", "recover", "restore", "revert", "roll back", "rollback"],
           "values": {
             "true": {
               "label": "as a preview only",
@@ -3421,6 +3454,7 @@
         "remove_files": {
           "unset": "and keep their files",
           "ask": "Delete the files of the user too, or keep them?",
+          "neutral_verbs": ["delete", "destroy", "discard", "drop", "erase", "purge", "remove", "rid", "terminate", "wipe"],
           "default_effect": "The files of the user stay on the disk.",
           "values": {
             "true": {
@@ -3770,6 +3804,8 @@
           "lead": "the mode",
           "noun": "a mode",
           "ask": "Which mode?",
+          "cues": ["to"],
+          "neutral_verbs": ["change", "configure", "flip", "make", "put", "set", "switch", "toggle", "turn"],
           "values": {
             "enforce": {
               "label": "enforce",
@@ -3777,7 +3813,8 @@
                 "enforce",
                 "enforcing",
                 "block"
-              ]
+              ],
+              "verbs": ["enforce"]
             },
             "complain": {
               "label": "complain",
@@ -3785,7 +3822,8 @@
                 "complain",
                 "complaining",
                 "log"
-              ]
+              ],
+              "verbs": ["complain"]
             },
             "disable": {
               "label": "disable",
@@ -3793,7 +3831,8 @@
                 "disable",
                 "off",
                 "unload"
-              ]
+              ],
+              "verbs": ["disable"]
             },
             "enable": {
               "label": "enable",
@@ -3801,7 +3840,8 @@
                 "enable",
                 "on",
                 "reenable"
-              ]
+              ],
+              "verbs": ["enable"]
             }
           }
         }

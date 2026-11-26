@@ -24,6 +24,9 @@ pub struct Choice {
     pub label: String,
     /// The listed cue words and the words of the label, minus the stopwords.
     pub cues: Vec<String>,
+    /// The entries of the action's verb family that say this value as they order the action
+    /// (`deactivate`, `bring down`: off), from `verbs` of the language file (`order::order`).
+    pub verbs: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -133,6 +136,10 @@ pub struct ArgInfo {
     /// The arguments of which a call names exactly one, this one among them (`uid`, `name`); empty
     /// for any other argument. The first is the one the guided form asks about.
     pub one_of: Vec<String>,
+    /// The entries of the verb family that say no value of this choice (`turn`, `set`; `delete`
+    /// for the files of a deleted user), from `neutral_verbs` of the language file: the data rule
+    /// `verb_values` holds every family entry to one value's `verbs` or to this list.
+    pub neutral_verbs: Vec<String>,
 }
 
 impl ArgInfo {
@@ -246,6 +253,9 @@ pub struct Catalog {
     pub order_openings: Vec<Vec<String>>,
     /// The determiners an order may hold before its object (`the`, `my`).
     pub determiners: BTreeSet<String>,
+    /// Words an order may end with that say only when it runs (`now`): never in an order that takes
+    /// a free text, which could hold the word.
+    pub order_ends: BTreeSet<String>,
     /// The words that open a look (`what`, `show`, `tell me`), each as its words (`order::look`).
     pub look_openings: Vec<Vec<String>>,
     /// The other words a look may hold besides its objects (`the`, `all`, `of`).
@@ -287,13 +297,14 @@ const ENGLISH: &str = include_str!("../../../data/templates/en.json");
 
 #[derive(Deserialize)]
 struct StructureFile {
+    #[serde(deserialize_with = "unique_keys")]
     actions: BTreeMap<String, StructAction>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StructAction {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     args: BTreeMap<String, StructArg>,
     confirm_target: Option<String>,
     readback: Option<Value>,
@@ -354,22 +365,24 @@ struct LangFile {
     #[serde(default)]
     determiners: Vec<String>,
     #[serde(default)]
+    order_ends: Vec<String>,
+    #[serde(default)]
     look_openings: Vec<String>,
     #[serde(default)]
     look_glue: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     verb_families: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     object_words: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     irregular_verbs: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     suffixed_base_forms: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     modules: BTreeMap<String, String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     ui: BTreeMap<String, String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     actions: BTreeMap<String, LangAction>,
 }
 
@@ -381,7 +394,7 @@ struct LangAction {
     sentence_by: BTreeMap<String, String>,
     consequence: Option<Value>,
     confirm_word: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     args: BTreeMap<String, LangArg>,
 }
 
@@ -395,8 +408,10 @@ struct LangArg {
     noun: Option<String>,
     unset: Option<String>,
     lead: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unique_keys")]
     values: BTreeMap<String, LangValue>,
+    #[serde(default)]
+    neutral_verbs: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -404,6 +419,35 @@ struct LangValue {
     label: Option<String>,
     #[serde(default)]
     cues: Vec<String>,
+    #[serde(default)]
+    verbs: Vec<String>,
+}
+
+/// A map of the language file that refuses a key written twice: JSON keeps the last one without a
+/// word (`set_hostname` twice in `object_words` lost `machine`).
+fn unique_keys<'de, D, V>(d: D) -> Result<BTreeMap<String, V>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    V: Deserialize<'de>,
+{
+    struct Unique<V>(std::marker::PhantomData<V>);
+    impl<'de, V: Deserialize<'de>> serde::de::Visitor<'de> for Unique<V> {
+        type Value = BTreeMap<String, V>;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("an object with each key once")
+        }
+        fn visit_map<M: serde::de::MapAccess<'de>>(self, mut m: M) -> Result<Self::Value, M::Error> {
+            let mut out = BTreeMap::new();
+            while let Some((k, v)) = m.next_entry::<String, V>()? {
+                if out.contains_key(&k) {
+                    return Err(serde::de::Error::custom(format!("the key {k:?} is written twice")));
+                }
+                out.insert(k, v);
+            }
+            Ok(out)
+        }
+    }
+    d.deserialize_map(Unique(std::marker::PhantomData))
 }
 
 /// The key under which a choice value is written in the data files: strings as they are,
@@ -620,6 +664,7 @@ fn kind_of(
                     value: v,
                     label,
                     cues,
+                    verbs: l.map(|l| l.verbs.clone()).unwrap_or_default(),
                 }
             })
             .collect();
@@ -753,6 +798,7 @@ impl Catalog {
                     } else {
                         Vec::new()
                     },
+                    neutral_verbs: la.neutral_verbs.clone(),
                 });
             }
             let sentence = l.map(|l| l.sentence.clone()).unwrap_or_default();
@@ -839,6 +885,7 @@ impl Catalog {
                 .collect(),
             order_openings: lang.order_openings.iter().map(|w| w.split_whitespace().map(str::to_lowercase).collect()).collect(),
             determiners: lang.determiners.iter().map(|w| w.to_lowercase()).collect(),
+            order_ends: lang.order_ends.iter().map(|w| w.to_lowercase()).collect(),
             look_openings: lang.look_openings.iter().map(|w| w.split_whitespace().map(str::to_lowercase).collect()).collect(),
             look_glue: lang.look_glue.iter().map(|w| w.to_lowercase()).collect(),
             filler_words: lang

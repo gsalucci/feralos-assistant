@@ -359,9 +359,25 @@ fn the_code_reading_stands_in_when_the_router_chose_the_module() {
     let request = "install the nix package ripgrep";
     let r = first(request, says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
-    // the same request routed by the easy case (the threshold above its score): a choice
+    // the same request routed by the easy case (the threshold above its score): a choice. (Changed
+    // in the second critic round: a nix request under the threshold is placed by the manager's name,
+    // which the vote condition already refuses for a change, so it never reached the clause of the
+    // easy case; the request below does, and is certain without that clause.)
+    let ranking = [
+        "get_bluetooth",
+        "scan_bluetooth",
+        "bluetooth_action",
+        "list_printers",
+        "get_network",
+        "status",
+        "set_bluetooth_power",
+    ];
+    let says = json!({"action": "set_bluetooth_power", "on": false});
+    let request = "turn bluetooth off";
+    let r = first(request, says.clone(), &ranking);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
     let params = Params {
-        router_threshold: 30.0,
+        router_threshold: 20.0,
         ..Params::default()
     };
     let r = first_params(request, says, &ranking, StaticLists::default(), params);

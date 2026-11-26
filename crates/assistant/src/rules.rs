@@ -27,6 +27,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("ui", ui),
     ("modules", modules),
     ("verb_families", verb_families),
+    ("verb_values", verb_values),
 ];
 
 pub fn check_all(cat: &Catalog) -> Vec<String> {
@@ -271,6 +272,58 @@ fn verb_families(cat: &Catalog) -> Vec<String> {
             let form_of = verbs.iter().find(|b| *b != w && cat.forms_of(b).contains(*w));
             if form_of.is_some() || !base_form(cat, w) {
                 out.push(format!("{}: {w:?} in the verb family is no base form", a.name));
+            }
+        }
+    }
+    out
+}
+
+/// What the verb of an order says about a choice (`order::order`): each entry of the family is
+/// listed in the `verbs` of the one value it says (`deactivate`: off) or in `neutral_verbs` (`turn`),
+/// never in two, and only entries of the family are listed. Every entry is sorted so for an on or
+/// off choice, for a choice that lists any verb, and for a choice one of whose cue words is an entry
+/// of the family (`delete` is a cue of deleting the files of a user and the verb that deletes the
+/// user): the verb then says the value only where the data says so.
+fn verb_values(cat: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in cat.actions().iter().filter(|a| !a.read_only) {
+        let family: Vec<String> = a
+            .verb_family
+            .iter()
+            .cloned()
+            .chain(a.verb_phrases.iter().map(|(v, p)| format!("{v} {p}")))
+            .collect();
+        for arg in &a.args {
+            let Kind::Choice(cs) = &arg.kind else {
+                if !arg.neutral_verbs.is_empty() {
+                    out.push(format!("{}.{}: neutral_verbs on no choice", a.name, arg.name));
+                }
+                continue;
+            };
+            let listed: Vec<&String> = cs
+                .iter()
+                .flat_map(|c| &c.verbs)
+                .chain(&arg.neutral_verbs)
+                .collect();
+            for w in listed.iter().filter(|w| !family.contains(**w)) {
+                out.push(format!("{}.{}: {w:?} is no entry of the verb family", a.name, arg.name));
+            }
+            let on_off = arg.kind.is_flag()
+                && cs.iter().any(|c| c.label == "on")
+                && cs.iter().any(|c| c.label == "off");
+            let cued = family.iter().any(|w| cs.iter().any(|c| c.cues.contains(w)));
+            if !(on_off || cued || !listed.is_empty()) {
+                continue;
+            }
+            for w in &family {
+                match listed.iter().filter(|x| **x == w).count() {
+                    1 => {}
+                    0 => out.push(format!(
+                        "{}.{}: the verb {w:?} says no value and is not neutral",
+                        a.name, arg.name
+                    )),
+                    _ => out.push(format!("{}.{}: the verb {w:?} is listed twice", a.name, arg.name)),
+                }
             }
         }
     }
@@ -588,6 +641,21 @@ fn cues(cat: &Catalog) -> Vec<String> {
             let labels: BTreeSet<&str> = cs.iter().map(|c| c.label.as_str()).collect();
             if labels.len() != cs.len() {
                 out.push(format!("{}.{}: two values share a label", a.name, x.name));
+            }
+            // a cue is a whole name, never a name without its number (`ext` is ext2, ext3 or ext4)
+            let label_words: Vec<String> = cs
+                .iter()
+                .flat_map(|c| c.label.split(|ch: char| !ch.is_alphanumeric()))
+                .map(str::to_lowercase)
+                .collect();
+            for w in cs.iter().flat_map(|c| &c.cues) {
+                let numbered = |l: &&String| {
+                    l.strip_prefix(w.as_str())
+                        .is_some_and(|r| r.starts_with(|ch: char| ch.is_ascii_digit()))
+                };
+                if let Some(l) = label_words.iter().find(numbered) {
+                    out.push(format!("{}.{}: the cue word {w:?} is the start of {l:?}", a.name, x.name));
+                }
             }
         }
     }

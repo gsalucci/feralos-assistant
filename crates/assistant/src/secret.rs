@@ -328,6 +328,8 @@ struct Line {
     raw_of: Vec<Option<usize>>,
     /// The raw tokens of the folded line, lowercased.
     raw: Vec<String>,
+    /// The raw tokens of the line as typed (cut at white space, lowercased, not folded).
+    typed: Vec<String>,
 }
 
 fn read_line(line: &str) -> Line {
@@ -354,7 +356,9 @@ fn read_line(line: &str) -> Line {
         }
         last_space = ch.c.is_whitespace();
     }
-    Line { r, d, has_inv, raw_of, raw }
+    // the tokens as typed: a word that folding changed (`café`) is no word of the redacted line
+    let typed = line.split_whitespace().map(str::to_lowercase).collect();
+    Line { r, d, has_inv, raw_of, raw, typed }
 }
 
 impl Line {
@@ -602,9 +606,9 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
             }
             parts.push(item);
         }
-        let plain = (0..l.raw.len()).all(|k| match (hidden_in[k], kept_in[k].as_slice()) {
+        let plain = l.typed.len() == l.raw.len() && (0..l.raw.len()).all(|k| match (hidden_in[k], kept_in[k].as_slice()) {
             (true, kept) => kept.is_empty(),
-            (false, [j]) => !t[*j].sym && t[*j].text == l.raw[k],
+            (false, [j]) => !t[*j].sym && l.typed.get(k) == Some(&t[*j].text),
             (false, _) => false,
         });
         // every line of a redacted request is rewritten from its words, a cue line or not
