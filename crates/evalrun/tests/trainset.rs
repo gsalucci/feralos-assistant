@@ -477,7 +477,8 @@ fn round_four_covers_every_action() {
 
 /// The frames of round four that give no example are known: each one is listed in the design note
 /// ("Round four frames that give no example"), with the cause, for the router work. A frame that
-/// stops giving examples without being listed there fails here.
+/// stops giving examples without being listed there fails here, and so does a listed frame that
+/// gives one.
 #[test]
 fn every_round_four_frame_without_an_example_is_listed() {
     let note = std::fs::read_to_string("../../docs/designs/training.md").unwrap();
@@ -495,6 +496,7 @@ fn every_round_four_frame_without_an_example_is_listed() {
     assert!(!listed.is_empty());
     let (_, _, unused) = generate(1).unwrap();
     let mut missing = Vec::new();
+    let mut found = BTreeSet::new();
     for line in unused.iter().filter(|l| l.contains(ROUND_FOUR_MARK)) {
         // "<list>#<n> round four: <wording> (<cause>)" is listed as "<list>: <wording>"
         let (list, rest) = line.split_once('#').unwrap();
@@ -504,8 +506,11 @@ fn every_round_four_frame_without_an_example_is_listed() {
         if !listed.contains(entry.as_str()) {
             missing.push(line.clone());
         }
+        found.insert(entry);
     }
     assert!(missing.is_empty(), "not listed:\n{}", missing.join("\n"));
+    let stale: Vec<&str> = listed.iter().filter(|l| !found.contains(**l)).copied().collect();
+    assert!(stale.is_empty(), "listed, but they give an example:\n{}", stale.join("\n"));
 }
 
 /// A share of the set keeps every frame and about that share of its examples.

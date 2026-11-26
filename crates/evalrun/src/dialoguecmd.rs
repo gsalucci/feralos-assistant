@@ -319,20 +319,6 @@ fn sim(f: &Flags) -> Result<String, String> {
                 s.push_str(&group_rows(&env, &outs, reg, |o| o.register == reg));
             }
         }
-        // one line per request: its first screen and the action shown first (lost and gained
-        // direct answers are compared from these files)
-        if let Some(path) = f.get("trace") {
-            let text: String = outs
-                .iter()
-                .map(|o| {
-                    let request = env.reqs.iter().find(|r| r.id == o.id).map_or("", |r| r.request.as_str());
-                    let row = json!({"person": name, "id": o.id, "request": request, "first": format!("{:?}", o.first),
-                        "action": o.offered.first(), "gold": o.gold_action});
-                    format!("{row}\n")
-                })
-                .collect();
-            std::fs::write(path, text).map_err(|e| format!("{path}: {e}"))?;
-        }
         let t = totals(&env.cat, &outs.iter().collect::<Vec<_>>());
         json_out[name] = json!({
             "wrong_read": t.wrong_read, "wrong_change": t.wrong_change, "wrong_destructive": t.wrong_destructive, "wrong_unconfirmed_change": t.wrong_unconfirmed_change,

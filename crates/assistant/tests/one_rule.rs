@@ -1,7 +1,8 @@
-//! One accounting rule for every change, whatever routed it (`docs/designs/dialogue-result.md`,
-//! "one accounting rule, 2026-11-25"): every action that changes something has a verb family; a
-//! change is certain only when every word of the request is accounted for; a read gives way to a
-//! request that orders a change or that holds a word nothing in the system knows. The model's
+//! One rule for every change, whatever routed it (`docs/designs/dialogue-result.md`; written for the
+//! accounting rule of 2026-11-25, which the grammar of a certain request replaced on 2026-11-26,
+//! `order::order` and `order::look`): every action that changes something has a verb family; a
+//! change is certain only when the whole request is an order of it that says no more than its
+//! values; a read only when the request is a question of the closed shape of a look. The model's
 //! answers and the embedding rankings come from files; no model, clock or network.
 //!
 //! Each request that must ask runs twice, with the embedding agreeing with the answer and with it
@@ -251,14 +252,18 @@ fn the_plain_and_courteous_restarts_stay_certain() {
         &[
             "restart nginx",
             "please restart nginx",
-            "could you restart nginx?",
-            "can you please restart nginx?",
+            "could you restart nginx",
+            "can you please restart nginx",
             "would you restart nginx",
             "will you restart nginx",
-            "please could you restart nginx?",
-            "restart nginx now",
-            "restart nginx, thanks",
         ],
+    );
+    // certain under the accounting rule, questions under the grammar of a certain request: a question
+    // mark ends no order, `please` opens one only alone, a time (`now`) and a comma with a word
+    // after the order have no place in it
+    must_choose(
+        &restart(),
+        &["could you restart nginx?", "can you please restart nginx?", "please could you restart nginx?", "restart nginx now", "restart nginx, thanks"],
     );
 }
 
@@ -277,23 +282,25 @@ fn only_can_could_would_and_will_you_are_courtesy_before_a_destructive_action() 
     );
     must_act(
         &reboot,
-        &["will you reboot the computer", "could you reboot the computer?", "would you please reboot the computer"],
+        &["will you reboot the computer", "could you reboot the computer", "would you please reboot the computer"],
     );
+    // a question mark ends no order, after the courtesy opening too (certain under the accounting rule)
+    must_choose(&reboot, &["could you reboot the computer?"]);
     let delete = case(
         "disks",
         json!({"action": "partition_delete", "device": "/dev/sda", "number": 1}),
         "list_disks",
     );
     must_choose(&delete, &["should you delete partition 1 on /dev/sda?", "may you delete partition 1 on /dev/sda"]);
-    must_act(&delete, &["delete partition 1 on /dev/sda", "could you delete partition 1 on /dev/sda?"]);
+    must_act(&delete, &["delete partition 1 on /dev/sda", "could you delete partition 1 on /dev/sda"]);
 }
 
-/// A question mark is accepted only after a courtesy opening with nothing else unaccounted.
+/// A question mark ends no order, after a courtesy opening too (the accounting rule accepted it there).
 #[test]
-fn a_question_mark_is_accepted_only_after_a_courtesy_opening() {
+fn a_question_mark_ends_no_order() {
     let zone = case("system", json!({"action": "set_timezone", "zone": "Europe/Rome"}), "status");
-    must_choose(&zone, &["set the time zone to Europe/Rome?", "should the time zone be Europe/Rome?"]);
-    must_act(&zone, &["set the time zone to Europe/Rome", "could you set the time zone to Europe/Rome?"]);
+    must_choose(&zone, &["set the time zone to Europe/Rome?", "should the time zone be Europe/Rome?", "could you set the time zone to Europe/Rome?"]);
+    must_act(&zone, &["set the time zone to Europe/Rome", "could you set the time zone to Europe/Rome"]);
 }
 
 /// A unit accounts for a number only for an argument whose name ends in that exact unit.
@@ -311,26 +318,29 @@ fn a_unit_is_the_unit_of_its_argument_and_no_other() {
             "create a partition on /dev/sda from 1 mib to 2000mb",
             "create a partition on /dev/sda from 1 mib to 2000 gib",
             "create a partition on /dev/sda from 1 mib to 2000gb",
+            // a value is a run of whole tokens: a number glued to its unit is no value (certain under the
+            // accounting rule, which split words into parts)
+            "create a partition on /dev/sda from 1 mib to 2000mib",
         ],
     );
     must_act(
         &create,
         &[
             "create a partition on /dev/sda from 1 mib to 2000 mib",
-            "create a partition on /dev/sda from 1 mib to 2000mib",
             "create a partition on /dev/sda from 1 to 2000 mebibytes",
         ],
     );
 }
 
-/// `something` leaves the choice to the assistant for a change that asks for the value, never
-/// for a destructive action.
+/// `something` and `anything` have no place in an order: they ask, for every action (the accounting
+/// rule let `something` stand for a value a change that destroys nothing asks for).
 #[test]
-fn a_vague_word_never_accounts_for_a_destructive_action() {
+fn a_vague_word_asks() {
     let crontab = case("crontab", json!({"action": "crontab_set"}), "crontab_get");
     must_choose(&crontab, &["wipe something in the crontab", "replace anything in the crontab"]);
     let hostname = case("system", json!({"action": "set_hostname"}), "status");
-    must_act(&hostname, &["set something as the hostname"]);
+    must_choose(&hostname, &["set something as the hostname"]);
+    must_act(&hostname, &["set the hostname"]);
 }
 
 /// The module's description words (`print` of the printers line, `print jobs`) account for no change.
@@ -354,10 +364,13 @@ fn the_strict_form_applies_to_a_change_the_embedding_placed_too() {
     must_act(&wifi, &["disable the wifi radio", "turn off wifi", "turn the wifi off"]);
     must_choose(&wifi, &["turn the wifi off every night", "turn off wifi and bluetooth"]);
     let apk = case("packages_apk", json!({"action": "install_apk", "package": "htop"}), "list_apk");
-    must_act(&apk, &["install htop with apk", "install the htop package with apk"]);
-    must_choose(&apk, &["install htop neofetch with apk", "install htop with apk, then neofetch"]);
+    must_act(&apk, &["apk install htop", "install the alpine package htop"]);
+    // the name of the manager after the order and a helper verb before the verb have no place in an
+    // order (both were certain under the accounting rule)
+    must_choose(&apk, &["install htop neofetch with apk", "install htop with apk, then neofetch", "install htop with apk", "install the htop package with apk"]);
     let booster = case("booster", json!({"action": "booster_regenerate"}), "booster_config_get");
-    must_act(&booster, &["rebuild the initramfs with booster", "run the initramfs rebuild for booster"]);
+    must_act(&booster, &["rebuild the initramfs", "booster rebuild the initramfs"]);
+    must_choose(&booster, &["rebuild the initramfs with booster", "run the initramfs rebuild for booster"]);
 }
 
 /// The other nouns the language file gives for what an action acts on (`object_words`), and the
@@ -380,34 +393,41 @@ fn the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for() {
     );
     must_act(
         &scanner,
-        &["add a manual scanner named hallscan at http://192.168.1.77/eSCL using the eSCL protocol"],
+        &["add the manual scanner named hallscan at http://192.168.1.77/eSCL using the eSCL protocol"],
     );
     let profile = case(
         "network",
         json!({"action": "set_network_connection", "connection": "home", "up": false}),
         "get_network",
     );
-    must_act(&profile, &["deactivate the saved connection profile home"]);
+    // the system lists no connection `home` here, so the connection is asked, and an argument that is
+    // asked stands for no word of the request: the request asks (the accounting rule let the proposed
+    // value of an asked argument account for its words)
+    must_choose(&profile, &["deactivate the saved connection profile home"]);
+    must_act(&profile, &["deactivate the saved connection profile"]);
 }
 
-/// A particle after a verb of the action's family is part of the verb.
+/// A particle after a verb of the action's family is part of the verb. (`bring up a network device`
+/// was certain under the accounting rule; `a` has no place in an order.)
 #[test]
 fn a_particle_after_the_verb_is_part_of_it() {
     let connect = case("network", json!({"action": "connect_network"}), "get_network");
-    must_act(&connect, &["bring up a network device"]);
-    must_choose(&connect, &["bring a network device down", "bring up a network device again"]);
+    must_act(&connect, &["bring up the network device"]);
+    must_choose(&connect, &["bring a network device down", "bring up a network device again", "bring up a network device"]);
 }
 
-/// A word of the request that is a whole word of an entry of the list an asked value is read from.
-/// (Until 2026-11-26 any piece of an entry pointed at it: `stop the ngin service` was certain, and
-/// `system` of `stop the network service and the system` pointed at `systemd-networkd`.)
+/// A word of the request that is a part of an entry of the list an asked value is read from settles
+/// nothing and has no place in an order: the request asks. (Until 2026-11-26 any piece of an entry
+/// pointed at it; the accounting rule of that day still took a whole word of an entry, `cups` of
+/// `cups-browsed`, so `stop the cups service` was certain.)
 #[test]
-fn a_word_that_points_at_a_listed_value_is_accounted_for() {
+fn a_part_of_a_listed_name_asks() {
     let stop = case("services", json!({"action": "service_action", "op": "stop"}), "list_services");
-    must_act(&stop, &["stop the cups service"]);
+    must_act(&stop, &["stop the service"]);
     must_choose(
         &stop,
         &[
+            "stop the cups service",
             "stop the cups service every day",
             "stop the ngin service",
             "stop the network service and the system",
@@ -428,32 +448,43 @@ fn a_plain_look_runs_the_read() {
         "list users",
         "list the users",
         "show all users",
-        "which users are there?",
         "could you list the users?",
     ]);
+    // `there` has no place in a look (a read under the accounting rule)
+    must_choose_read(&case("users", json!({"action": "list_users"}), "create_user"), &["which users are there?"]);
     must_read(&case("disks", json!({"action": "list_disks"}), "mount_disk"), &["show disks", "list the disks"]);
     must_read(&case("firewall", json!({"action": "get_firewall"}), "add_firewall_port"), &[
         "which ports are open in the firewall",
-        "list firewall zones and their open ports",
+        // (`list firewall zones and their open ports` was a read under the accounting rule: `and` and
+        // `their` have no place in a look)
     ]);
     must_read(&case("services", json!({"action": "list_services"}), "service_action"), &[
         "which services are running",
         "list disabled services",
-        "list the services and whether they start at boot",
+        // (`list the services and whether they start at boot` was a read under the accounting rule:
+        // `and`, `whether`, `they` have no place in a look)
     ]);
     must_read(&case("packages_apk", json!({"action": "list_apk"}), "install_apk"), &["show installed apk packages"]);
     // the name of the read, another form of a word the system knows, a word the language file gives
     // for what the read shows, a neutral word of a question
     must_read(&case("system", json!({"action": "status"}), "reboot"), &["show system status"]);
-    must_read(&case("niri", json!({"action": "validate_niri_config"}), "set_niri_section"), &["validate niri config", "is my niri config valid"]);
-    must_read(&case("config", json!({"action": "get_config"}), "set_module_switch"), &["which modules are switched on"]);
-    must_read(&case("crontab", json!({"action": "crontab_get"}), "crontab_set"), &["what's in my crontab"]);
-    must_read(&case("users", json!({"action": "list_users"}), "create_user"), &["who has an account on this computer"]);
-    must_read(&case("packages_apk", json!({"action": "list_apk_repositories"}), "add_apk_repository"), &["which alpine repositories do i use"]);
+    must_read(&case("niri", json!({"action": "validate_niri_config"}), "set_niri_section"), &["is my niri config valid"]);
+    // `validate` opens no look (a read under the accounting rule)
+    must_choose_read(&case("niri", json!({"action": "validate_niri_config"}), "set_niri_section"), &["validate niri config"]);
+    // reads under the accounting rule that ask under the grammar of a certain request: a verb form of a
+    // change and a particle (`switched on`), a contraction (`what's`), words a look has no place for
+    // (`has an account`, `do i use`)
+    must_choose_read(&case("config", json!({"action": "get_config"}), "set_module_switch"), &["which modules are switched on"]);
+    must_choose_read(&case("crontab", json!({"action": "crontab_get"}), "crontab_set"), &["what's in my crontab"]);
+    must_read(&case("crontab", json!({"action": "crontab_get"}), "crontab_set"), &["what is in my crontab", "show my crontab"]);
+    must_choose_read(&case("users", json!({"action": "list_users"}), "create_user"), &["who has an account on this computer"]);
+    must_choose_read(&case("packages_apk", json!({"action": "list_apk_repositories"}), "add_apk_repository"), &["which alpine repositories do i use"]);
     must_read(&case("printers", json!({"action": "printer_jobs"}), "pause_printer"), &["print queue"]);
     must_read(&case("disks", json!({"action": "list_disks"}), "mount_disk"), &["give me the list of disks"]);
-    // `window` and `manager` are words of the module's line only
-    must_read(&case("niri", json!({"action": "get_niri_config"}), "set_niri_section"), &["show the niri window manager configuration"]);
+    must_read(&case("niri", json!({"action": "get_niri_config"}), "set_niri_section"), &["show the niri configuration"]);
+    // `window` and `manager` are words of the module's line only, which a look has no place for (a
+    // read under the accounting rule, which took the words of the module's line)
+    must_choose_read(&case("niri", json!({"action": "get_niri_config"}), "set_niri_section"), &["show the niri window manager configuration"]);
 }
 
 /// A read does not answer a request that orders a change, with any verb of any change action and
@@ -553,7 +584,9 @@ fn a_report_of_a_past_event_or_a_statement_is_no_order() {
         &["my wifi turned off"],
     );
     // the same orders in the imperative stay certain
-    must_act(&reboot, &["reboot the computer", "please reboot the computer", "could you please reboot the machine?"]);
+    must_act(&reboot, &["reboot the computer", "please reboot the computer", "could you please reboot the machine"]);
+    // a question mark ends no order (certain under the accounting rule)
+    must_choose(&reboot, &["could you please reboot the machine?"]);
     must_act(&disks(json!({"action": "unmount_disk", "device": "/dev/sda"})), &["unmount /dev/sda"]);
 }
 
@@ -563,7 +596,10 @@ fn a_report_of_a_past_event_or_a_statement_is_no_order() {
 fn a_pronoun_object_gives_no_certain_destructive_action() {
     let reboot = case("system", json!({"action": "reboot"}), "status");
     must_choose(&reboot, &["reboot that", "reboot them", "reboot it", "reboot that now"]);
-    must_act(&reboot, &["reboot this computer", "reboot that computer"]);
+    must_act(&reboot, &["reboot this computer"]);
+    // `that` is no determiner of an order (`this computer` is the action's own phrase): certain under
+    // the accounting rule
+    must_choose(&reboot, &["reboot that computer"]);
 }
 
 /// A request with no verb names something; it orders nothing.
@@ -591,7 +627,9 @@ fn a_phrasal_verb_is_the_order_only_with_its_own_particle() {
     must_act(&off, &["power off the computer", "shut down the computer", "turn the computer off", "switch off the computer"]);
     let connect = case("network", json!({"action": "connect_network"}), "get_network");
     must_choose(&connect, &["bring down a network device"]);
-    must_act(&connect, &["bring up a network device", "bring a network device up"]);
+    must_act(&connect, &["bring up the network device", "bring the network device up"]);
+    // `a` has no place in an order (certain under the accounting rule)
+    must_choose(&connect, &["bring up a network device", "bring a network device up"]);
 }
 
 /// A verb of another change of the module, or a form of the family's own verb, after the order is a
@@ -620,7 +658,8 @@ fn a_second_operation_of_the_module_is_never_accounted() {
 #[test]
 fn a_question_mark_of_any_script_asks() {
     must_choose(&restart(), &["restart nginx？", "restart nginx ¿", "¿restart nginx?", "restart nginx﹖"]);
-    must_act(&restart(), &["could you restart nginx？"]);
+    // after the courtesy opening too (certain under the accounting rule)
+    must_choose(&restart(), &["could you restart nginx？"]);
 }
 
 // ---- F: a hidden marker accounts only for the secret value
@@ -669,12 +708,19 @@ fn a_hidden_marker_accounts_only_for_the_secret_value() {
 fn a_secret_argument_accounts_for_one_marker() {
     let cat = Catalog::builtin().unwrap();
     let action = cat.action("set_password").unwrap();
-    let bob = json!("bob");
-    let left = |line: &str| assistant::ground::unaccounted(&cat, action, line, &[("name", &bob)], &|_| false, &[]);
-    assert!(left("change the password of bob to [hidden]").is_empty(), "{:?}", left("change the password of bob to [hidden]"));
+    let sent: assistant::catalog::Args = [("name".to_string(), json!("bob"))].into();
+    let none = assistant::lists::StaticLists::default();
+    // the grammar reads the redacted line, each marker covering the raw tokens given
+    let left = |line: &str, covers: &[usize]| {
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true };
+        assistant::order::order(&cat, action, line, Some(&hidden), &sent, &none)
+    };
+    assert_eq!(left("change the password of bob to [hidden]", &[1]), Ok(()));
     // two markers, each where a value opens, for the one secret argument
-    assert_eq!(left("change the password of bob to [hidden] to [hidden]"), vec!["[hidden]"]);
-    assert_eq!(left("change the password of bob [hidden]"), vec!["[hidden]"]);
+    assert_eq!(left("change the password of bob to [hidden] to [hidden]", &[1, 1]), Err("to".into()));
+    assert_eq!(left("change the password of bob [hidden]", &[1]), Err("[hidden]".into()));
+    // a marker that hides more than one raw token hides words of the request too
+    assert_eq!(left("change the password of bob to [hidden]", &[2]), Err("to".into()));
 }
 
 // ---- G: a word inside a carried value supplies no choice
@@ -781,7 +827,10 @@ fn a_read_gives_way_to_an_on_or_off_value_outside_a_question() {
     let bt = case("bluetooth", json!({"action": "get_bluetooth"}), "set_bluetooth_power");
     must_choose_read(&bt, &["bluetooth off", "bluetooth off now please"]);
     must_choose_read(&case("firewall", json!({"action": "get_firewall"}), "set_firewall_enabled"), &["the firewall off please"]);
-    must_read(&bt, &["is bluetooth off?", "show the bluetooth state", "show bluetooth on or off"]);
+    must_read(&bt, &["show the bluetooth state", "what is the bluetooth state?"]);
+    // `on` and `off` outside the slot of a preposition are particles, which a look has no place for,
+    // in a question too (reads under the accounting rule)
+    must_choose_read(&bt, &["is bluetooth off?", "show bluetooth on or off"]);
 }
 
 /// A read takes no secret: a hidden marker in its request hides words the read cannot carry.
@@ -805,13 +854,29 @@ fn a_phrasal_verb_counts_for_the_code_reading_only_with_its_particle() {
     assert!(!scorer.names(&cat, "printers", at("set_printer_options"), &req("set up the labjet printer option Duplex=DuplexNoTumble"), 1));
 }
 
-/// A helper verb (`do`, `run`) orders the action only with a verb of the family after it: `do
-/// something with the sshd service` names no operation.
+/// A helper verb (`do`, `run`) has no place before the verb of an order: `do something with the sshd
+/// service` names no operation, and `run the initramfs rebuild for booster` (certain under the
+/// accounting rule, which took a verb of the family after a helper) asks too.
 #[test]
-fn a_helper_verb_orders_only_with_a_verb_of_the_family_after_it() {
+fn a_helper_verb_is_no_order() {
     let service = case("services", json!({"action": "service_action", "name": "sshd"}), "list_services");
     must_choose(&service, &["do something with the sshd service"]);
     let booster = case("booster", json!({"action": "booster_regenerate"}), "booster_config_get");
-    must_act(&booster, &["run the initramfs rebuild for booster"]);
-    must_choose(&booster, &["run the initramfs for booster"]);
+    must_choose(&booster, &["run the initramfs for booster", "run the initramfs rebuild for booster"]);
+    must_act(&booster, &["rebuild the initramfs"]);
+}
+
+/// The base-form check of the families, both ways: a regular past, participle or third person and
+/// a listed irregular form are refused (`halts`, `drove`), a base form that only ends like one is
+/// taken (`shred`, `ping`, `embed`), and so is every base form of the irregular table.
+#[test]
+fn the_base_form_check_holds_both_ways() {
+    let cat = Catalog::builtin().unwrap();
+    let base = |w: &str| assistant::rules::base_form(&cat, w);
+    for w in ["halts", "drove", "driven", "rebooted", "restarting", "restarts", "built", "went", "deleted", "installs"] {
+        assert!(!base(w), "{w} was taken as a base form");
+    }
+    for w in ["shred", "ping", "embed", "mkfs", "bring", "build", "drive", "reboot", "halt", "press", "access", "reset"] {
+        assert!(base(w), "{w} was refused as a base form");
+    }
 }

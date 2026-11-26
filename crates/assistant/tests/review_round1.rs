@@ -7,8 +7,10 @@ const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 const WIFI_OFF: &str = r#"{"module":"network","request":"disable the wifi radio","answer":{"action":"set_wifi_enabled","enabled":false}}"#;
 // a pasted line is marked by a pattern (`WARN`, `Error:`) or by its length; a pattern word is a word nothing
 // accounts for, so since the one accounting rule such a line is a choice before it is a paste: the line
-// here is marked by its length (over 200 characters of `please`) and is otherwise fully understood
-const READ: &str = r#"{"module":"network","request":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please show the network devices and wifi networks","answer":{"action":"get_network"}}"#;
+// here is marked by its length (over 200 characters, most of them white space between two words, which the
+// grammar of a certain request reads as one break; it was thirty `please`, of which the grammar takes one)
+// and is otherwise fully understood
+const READ: &str = r#"{"module":"network","request":"show                                                                                                                                                                                                        the network devices","answer":{"action":"get_network"}}"#;
 
 /// The embedding reading cannot be switched off: the ranking puts each scripted answer first.
 fn rankings_of(proposals: &[&str]) -> String {
@@ -63,7 +65,7 @@ fn a_confirmed_read_between_two_identical_changes_keeps_the_repeat_line() {
         &[
             "disable the wifi radio",
             "do it",
-            "please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please show the network devices and wifi networks",
+            "show                                                                                                                                                                                                        the network devices",
             "do it",
             "disable the wifi radio",
         ],

@@ -164,8 +164,10 @@ fn a_line_with_a_paste_marker_is_confirmed_even_when_listed_and_a_plain_one_is_n
     let mut r = rig(Params::default(), &[WIFI_ACTION]);
     // marked by its length (over 200 characters): a pasted line carries words nothing accounts for
     // (`error`, `unreachable`, `continue` of the wording this test had), and such a line is a choice
-    // before it is ever a paste; this one is fully understood, and only the marker confirms it
-    let marked = format!("{}{WIFI}", "please ".repeat(30));
+    // before it is ever a paste; this one is fully understood (white space between its words, which
+    // the grammar of a certain request reads as one break: thirty `please` before it), and only the
+    // marker confirms it
+    let marked = WIFI.replacen(' ', &" ".repeat(201), 1);
     let marked = marked.as_str();
     r.teach(
         "network",
@@ -365,19 +367,19 @@ fn the_rate_limit_confirms_the_fourth_unconfirmed_change_and_refuses_the_sixth_o
     assert_eq!(r.d.message("do it", 4).tag, Tag::Executed);
     r.teach(
         "network",
-        "disable wifi now please",
+        "please disable the wifi",
         json!({"action": WIFI_ACTION, "enabled": false}),
     );
-    let fifth = r.d.message("disable wifi now please", 5);
+    let fifth = r.d.message("please disable the wifi", 5);
     assert_eq!(fifth.tag, Tag::Confirm);
     assert_eq!(r.d.message("do it", 6).tag, Tag::Executed);
     assert_eq!(r.calls(), 5);
     r.teach(
         "network",
-        "enable wifi now please",
+        "please enable the wifi",
         json!({"action": WIFI_ACTION, "enabled": true}),
     );
-    r.d.message("enable wifi now please", 7);
+    r.d.message("please enable the wifi", 7);
     let sixth = r.d.message("do it", 8);
     assert_eq!(sixth.tag, Tag::Refused, "{}", sixth.text);
     assert!(

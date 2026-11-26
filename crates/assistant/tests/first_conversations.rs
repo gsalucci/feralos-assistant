@@ -299,7 +299,7 @@ fn a_read_that_ursine_refuses_is_titled_as_failed() {
     )
     .unwrap();
     d.set_ranker(Box::new(Network));
-    let r = d.message("which wifi networks are there", 1);
+    let r = d.message("show the wifi networks", 1);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
     assert!(!r.text.contains("Showing:"), "{}", r.text);
     assert_eq!(
@@ -323,7 +323,7 @@ fn a_failed_login_is_shown_alone_and_not_as_a_refusal_of_the_action() {
     )
     .unwrap();
     d.set_ranker(Box::new(Network));
-    let r = d.message("which wifi networks are there", 1);
+    let r = d.message("show the wifi networks", 1);
     assert_eq!(r.tag, Tag::Refused, "{}", r.text);
     assert!(r.executed.is_empty());
     assert_eq!(
@@ -448,31 +448,37 @@ fn the_update_list_is_a_read_and_says_why_it_is_asked_only_when_it_refreshes_the
     );
 }
 
-const UPDATES: &str = r#"{"module":"packages_apk","request":"which alpine packages can be updated","answer":{"action":"list_apk_updates"}}
+const UPDATES: &str = r#"{"module":"packages_apk","request":"show the apk updates","answer":{"action":"list_apk_updates"}}
 {"module":"packages_apk","request":"refresh the alpine package index and show which packages can be updated","answer":{"action":"list_apk_updates","refresh":true}}"#;
 
 /// "which packages can be updated" runs at once, without a refresh; the same list with a refresh
 /// of the index is a change of this call and is asked with "do it".
 #[test]
 fn the_plain_update_list_runs_directly_and_the_refreshing_one_is_confirmed() {
-    let t = ask(BIN, UPDATES, "{}", "which alpine packages can be updated\n");
+    // (`which alpine packages can be updated` before the grammar of a certain request: a form of a verb
+    // of a change, `updated`, has no place in a look)
+    let t = ask(BIN, UPDATES, "{}", "show the apk updates\n");
     assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
     assert_eq!(t[0].calls, vec![r#"{"action":"list_apk_updates"}"#]);
     let t = ask(
         BIN,
         UPDATES,
         "{}",
-        "refresh the alpine package index and show which packages can be updated\ndo it\n",
+        "refresh the alpine package index and show which packages can be updated\n1\ndo it\n",
     );
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
-    assert!(t[0].calls.is_empty());
+    // a read that refreshes is no question (`refresh` opens no look) and no order (a read has no verb
+    // family): the request is a choice first, then the confirmation (before the grammar of a certain
+    // request the confirmation came first)
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].calls.is_empty());
     assert!(
-        t[0].text.contains("that is why it is asked"),
+        t[1].text.contains("that is why it is asked"),
         "{}",
-        t[0].text
+        t[1].text
     );
     assert_eq!(
-        t[1].calls,
+        t[2].calls,
         vec![r#"{"action":"list_apk_updates","refresh":true}"#]
     );
 }
@@ -584,7 +590,7 @@ fn a_result_is_readable_and_nothing_inside_nested_values_can_imitate_the_assista
         (hostile): "a key",
     });
     let mut d = network_dialogue(answer.to_string());
-    let mut r = d.message("which wifi networks are there", 1);
+    let mut r = d.message("show the wifi networks", 1);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
     // the result page by page to its end, without the line of the assistant under each page
     let more = "\nSay more for the rest, or type a part of a name to see its lines.";
@@ -626,7 +632,7 @@ fn more_shows_the_next_page_of_a_result_that_was_cut() {
         .map(|i| serde_json::json!({"name": format!("service{i}"), "running": i % 2 == 0}))
         .collect();
     let mut d = network_dialogue(serde_json::Value::Array(services).to_string());
-    let r = d.message("which wifi networks are there", 1);
+    let r = d.message("show the wifi networks", 1);
     let lines: Vec<&str> = r.text.lines().collect();
     // a screen of 24 rows: the title, the names of the columns and 18 rows, the count of the
     // entries that are left, the way to see more, and two rows for the empty line and the prompt

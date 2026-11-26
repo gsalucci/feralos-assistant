@@ -99,7 +99,7 @@ fn calls(turns: &[Turn]) -> usize {
 
 const DISKS: &str = r#"{"module":"disks","request":"list the disks and partitions","answer":{"action":"list_disks"}}
 "#;
-const APK: &str = r#"{"module":"packages_apk","request":"install ripgrep with apk","answer":{"action":"install_apk","package":"ripgrep"}}
+const APK: &str = r#"{"module":"packages_apk","request":"apk install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
 "#;
 
 #[test]
@@ -112,7 +112,7 @@ fn a_read_found_at_once_runs_in_one_turn_and_shows_its_sentence() {
 
 #[test]
 fn a_change_waits_for_do_it_and_a_second_do_it_runs_nothing() {
-    let t = ask(APK, None, "install ripgrep with apk\ndo it\ndo it\n");
+    let t = ask(APK, None, "apk install ripgrep\ndo it\ndo it\n");
     assert_eq!(t[0].state, "Confirm");
     assert!(t[0].calls.is_empty());
     assert_eq!(t[1].state, "Executed");
@@ -122,10 +122,10 @@ fn a_change_waits_for_do_it_and_a_second_do_it_runs_nothing() {
 #[test]
 fn not_this_rephrase_another_message_and_age_each_leave_zero_calls() {
     for script in [
-        "install ripgrep with apk\nnot this\n",
-        "install ripgrep with apk\nrephrase\n",
-        "install ripgrep with apk\nhello there\ndo it\n",
-        "install ripgrep with apk\n@wait 130\ndo it\n",
+        "apk install ripgrep\nnot this\n",
+        "apk install ripgrep\nrephrase\n",
+        "apk install ripgrep\nhello there\ndo it\n",
+        "apk install ripgrep\n@wait 130\ndo it\n",
     ] {
         let t = ask(APK, None, script);
         assert_eq!(calls(&t), 0, "{script:?}");
@@ -151,7 +151,7 @@ fn a_number_in_words_or_not_in_the_request_is_not_grounded() {
 }
 
 #[test]
-fn swapped_positions_are_fill_in_and_the_right_order_is_grounded() {
+fn swapped_positions_ask_and_the_right_order_is_grounded() {
     let p = r#"{"module":"disks","request":"create a partition on sda from 100 to 2000 MiB","answer":{"action":"partition_create","device":"sda","start_mib":2000,"end_mib":100}}
 {"module":"disks","request":"create a partition on sda from 100 to 2000 MiB.","answer":{"action":"partition_create","device":"sda","start_mib":100,"end_mib":2000}}
 "#;
@@ -160,7 +160,10 @@ fn swapped_positions_are_fill_in_and_the_right_order_is_grounded() {
         Some(LISTS),
         "create a partition on sda from 100 to 2000 MiB\ncancel\ncreate a partition on sda from 100 to 2000 MiB.\n",
     );
-    assert_eq!(t[0].state, "FillIn");
+    // swapped values are no values of the request: both are asked, and the words they would have been
+    // are no part of the order, so the request is a choice (a question for the two values before the
+    // grammar of an order)
+    assert_eq!(t[0].state, "Choose");
     assert_eq!(t[1].state, "Cancelled");
     assert_eq!(t[2].state, "Confirm", "{}", t[2].text);
     assert_eq!(calls(&t), 0);
@@ -340,7 +343,7 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         APK,
-        "install ripgrep with apk\n",
+        "apk install ripgrep\n",
     );
     assert_eq!(t[0].state, "RunChange", "{}", t[0].text);
     assert_eq!(t[0].calls.len(), 1);
@@ -358,7 +361,7 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive"],
         APK,
-        "install ripgrep with apk\n",
+        "apk install ripgrep\n",
     );
     assert_eq!(t[0].state, "Confirm");
     assert_eq!(calls(&t), 0);
@@ -376,7 +379,7 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         APK,
-        "@multi who painted the mona lisa\\ninstall ripgrep with apk\n",
+        "@multi who painted the mona lisa\\napk install ripgrep\n",
     );
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
 }
@@ -413,13 +416,16 @@ fn a_value_that_is_in_the_request_but_not_on_the_systems_list_is_not_certain() {
     let lists = r#"{"list_disks.devices":[{"name":"/dev/sda","value":"/dev/sda"},{"name":"/dev/sdd1","value":"/dev/sdd1"}]}"#;
     let wrong = r#"{"module":"disks","request":"mount my external drive","answer":{"action":"mount_disk","device":"my external drive"}}
 "#;
-    // the span is the person's own words, but it is no device of the machine: fill in, nothing runs
-    let t = ask(wrong, Some(lists), "mount my external drive\n");
-    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    // the span is the person's own words, but it is no device of the machine: the device is asked,
+    // and since the grammar of an order (2026-11-26) the words it would have been are no part of the
+    // order, so the request is a choice first; after the pick the real values are offered, nothing runs
+    let t = ask(wrong, Some(lists), "mount my external drive\n1\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
     assert!(
-        t[0].text.contains("/dev/sda"),
+        t[1].text.contains("/dev/sda"),
         "the real values are offered: {}",
-        t[0].text
+        t[1].text
     );
     assert_eq!(calls(&t), 0);
     // a listed device named in the request is grounded

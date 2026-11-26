@@ -231,8 +231,8 @@ fn hygiene(cat: &Catalog) -> Vec<String> {
     out
 }
 
-/// Every action that changes something has a verb family (the accounting rule of a change counts
-/// the words of the family as its own, and a read gives way to a request that holds one); a family
+/// Every action that changes something has a verb family (the grammar of a certain change opens with
+/// a word of the family, and a read gives way to a request that holds one); a family
 /// holds verb forms only: one lowercase word of letters per entry; a read has none.
 fn verb_families(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
@@ -269,14 +269,24 @@ fn verb_families(cat: &Catalog) -> Vec<String> {
         // a report, not an order (`the computer restarted`)
         for w in verbs.iter().filter(|w| letters(w)) {
             let form_of = verbs.iter().find(|b| *b != w && cat.forms_of(b).contains(*w));
-            let irregular = cat.irregular_verbs.values().flatten().any(|f| f == *w);
-            let ending = (w.ends_with("ed") || w.ends_with("ing")) && !cat.irregular_verbs.contains_key(*w);
-            if form_of.is_some() || irregular || ending {
+            if form_of.is_some() || !base_form(cat, w) {
                 out.push(format!("{}: {w:?} in the verb family is no base form", a.name));
             }
         }
     }
     out
+}
+
+/// Is `w` the base form of a verb: a verb of the irregular table is one (`bring`, `build`); one of
+/// its listed forms is not (`built`, `drove`); a word that ends as a regular past or participle
+/// (`-ed`), a present participle (`-ing`) or a third person (`-s`, not `-ss`) is not, unless the
+/// language lists it as a base form that ends so (`suffixed_base_forms`: `shred`, `ping`, `mkfs`).
+pub fn base_form(cat: &Catalog, w: &str) -> bool {
+    if cat.irregular_verbs.contains_key(w) || cat.suffixed_base_forms.contains(w) {
+        return true;
+    }
+    let ending = w.ends_with("ed") || w.ends_with("ing") || (w.ends_with('s') && !w.ends_with("ss"));
+    !ending && !cat.irregular_verbs.values().flatten().any(|f| f == w)
 }
 
 fn destructive(cat: &Catalog) -> Vec<String> {

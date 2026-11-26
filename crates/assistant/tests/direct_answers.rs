@@ -58,29 +58,31 @@ fn offered(r: &Reply) -> Vec<&str> {
 #[test]
 fn a_read_runs_from_the_second_place_behind_a_change_of_its_module() {
     let says = json!({"action": "get_bluetooth"});
+    // (`is the bluetooth adapter on?` before the grammar of a certain request: `on` at the end is a
+    // particle, which a look has no place for, so that request asks whatever the ranking)
     let r = first(
-        "is the bluetooth adapter on?",
+        "show the bluetooth adapter",
         says.clone(),
         &["set_bluetooth_power", "get_bluetooth"],
     );
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
     // behind a change of another module the two readings do not agree on the module
     let r = first(
-        "is the bluetooth adapter on?",
+        "show the bluetooth adapter",
         says.clone(),
         &["set_wifi_enabled", "get_bluetooth"],
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     // behind another read the embedding reading names a different answer to the question
     let r = first(
-        "is the bluetooth adapter on?",
+        "show the bluetooth adapter",
         says.clone(),
         &["list_disks", "get_bluetooth"],
     );
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     // the third place is not the second
     let r = first(
-        "is the bluetooth adapter on?",
+        "show the bluetooth adapter",
         says,
         &["set_bluetooth_power", "bluetooth_action", "get_bluetooth"],
     );
@@ -105,7 +107,7 @@ fn a_change_is_never_certain_from_the_second_place() {
 }
 
 #[test]
-fn a_request_the_vote_routed_runs_a_read() {
+fn a_request_the_vote_routed_is_a_read_only_as_a_question() {
     // (the wording was `any snapshots from last week`: `week` is a word nothing in the system knows,
     // a time the read cannot apply, so that request is a choice since the one accounting rule)
     // the router declines this one (one word that only one module has, four content words, so
@@ -117,7 +119,10 @@ fn a_request_the_vote_routed_runs_a_read() {
         says.clone(),
         &["list_snapshots", "delete_snapshot"],
     );
-    assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
+    // since the grammar of a certain request (2026-11-26) a read is certain only as a question of
+    // the closed shape of a look: `any`, `from` and `system` have no place in it, so the request the
+    // vote routes asks; the vote rule stays, a request it routes still passes the grammar too
+    assert_eq!(r.tag, Tag::Choose, "{}", r.text);
     // without the vote the request stays declined: the model is not asked, the person chooses
     let r = first(
         "any snapshots from the system",

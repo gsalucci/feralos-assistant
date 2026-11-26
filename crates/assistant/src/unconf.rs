@@ -65,6 +65,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
             include_str!("ground.rs"),
             include_str!("lists.rs"),
             include_str!("model.rs"),
+            include_str!("order.rs"),
             include_str!("render.rs"),
             include_str!("result.rs"),
             include_str!("router.rs"),

@@ -86,9 +86,12 @@ fn plain_instructions_stay_certain() {
     for (request, name, op) in [
         ("stop nginx", "nginx", "stop"),
         ("restart sshd", "sshd", "restart"),
-        ("please restart sshd now", "sshd", "restart"),
+        ("please restart sshd", "sshd", "restart"),
     ] {
         let t = service(request, name, op);
         assert_eq!(t.state, "Confirm", "{request}: {}", t.text);
     }
+    // a time, `now` included, has no place in an order (certain under the accounting rule)
+    let t = service("please restart sshd now", "sshd", "restart");
+    assert_ne!(t.state, "Confirm", "{}", t.text);
 }

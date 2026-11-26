@@ -347,9 +347,11 @@ fn a_list_ursine_cannot_provide_never_makes_a_candidate_certain() {
     let mut r = rig();
     r.teach("printers", req, answer.clone());
     let a = r.d.message(req, 1);
+    // the name is asked, and an asked argument stands for no word of the request, so `Epson` leaves
+    // the order unplaced: a choice (the question for the name before the grammar of a certain request)
     assert_eq!(
         a.tag,
-        Tag::FillIn,
+        Tag::Choose,
         "the name was taken without a list: {}",
         a.text
     );

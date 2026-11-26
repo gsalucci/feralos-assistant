@@ -60,14 +60,17 @@ fn the_embedding_agreeing_does_not_make_the_dropped_name_certain() {
 /// One name next to words the templates know ("and then show the list") names no second object,
 /// but it is a second clause: `then`, `show` and `list` are words no part of the install accounts
 /// for (one accounting rule for every change, 2026-11-25), so the request is no certain install.
-/// The plain request, with or without a closing courtesy, stays one.
+/// The plain request stays one; since the grammar of a certain request (2026-11-26) the name of the
+/// manager after the order and a closing courtesy after a comma ask (they were certain before).
 #[test]
 fn a_second_clause_of_known_words_asks_and_the_plain_install_stays_certain() {
     let answer = serde_json::json!({"action": "install_nix", "package": "hello"});
     for (request, wanted) in [
         ("install hello with nix and then show the list", "Choose"),
-        ("install hello with nix", "Confirm"),
-        ("install hello with nix, thanks", "Confirm"),
+        ("nix install hello", "Confirm"),
+        ("install the nix package hello", "Confirm"),
+        ("install hello with nix", "Choose"),
+        ("install hello with nix, thanks", "Choose"),
     ] {
         let p = proposal("packages_nix", request, answer.clone());
         let t = ask(BIN, &p, "{}", &format!("{request}\n"));

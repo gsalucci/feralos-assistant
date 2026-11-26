@@ -62,9 +62,10 @@ fn parse(module: &str, answer: Value) -> Proposal {
 
 #[test]
 fn a_certain_question_goes_to_the_fill_in_of_its_action() {
+    // (`restart a service` before the grammar of a certain request: `a` has no place in an order)
     let says = json!({"action": "service_action", "ask": "name", "op": "restart"});
     let (mut d, daemon) = dialogue(says, &["service_action"]);
-    let r = d.message("restart a service", 1);
+    let r = d.message("restart the service", 1);
     assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
     assert_eq!(r.asked.as_deref(), Some("name"));
     // the value the request states came along with the question
@@ -111,7 +112,7 @@ fn a_value_given_for_the_parameter_asked_is_not_taken() {
         }
     );
     let (mut d, _) = dialogue(says, &["service_action"]);
-    let r = d.message("restart a service", 1);
+    let r = d.message("restart the service", 1);
     assert_eq!(r.asked.as_deref(), Some("name"), "{}", r.text);
 }
 
@@ -129,7 +130,7 @@ fn an_uncertain_question_goes_to_the_choice() {
     // where the router chose the module by its score and the request holds two words of the
     // action alone, the code reading stands in for the embedding reading: the question is asked
     let (mut d, daemon) = dialogue(says, &["list_services", "service_action"]);
-    let r = d.message("restart a service", 1);
+    let r = d.message("restart the service", 1);
     assert_eq!(r.asked.as_deref(), Some("name"), "{}", r.text);
     assert!(daemon.0.borrow().is_empty());
 }
@@ -156,7 +157,7 @@ fn a_question_for_a_parameter_the_action_does_not_have_is_no_answer() {
     // at the screen: the same choice as when the model declines
     let first = |answer: Value| {
         let (mut d, _) = dialogue(answer, &["service_action"]);
-        d.message("restart a service", 1)
+        d.message("restart the service", 1)
     };
     let (r, declined) = (first(foreign), first(json!({"action": "none"})));
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
@@ -167,7 +168,7 @@ fn a_question_for_a_parameter_the_action_does_not_have_is_no_answer() {
 fn a_destructive_action_reached_by_a_question_needs_its_typed_confirmation() {
     let says = json!({"action": "remove_printer", "ask": "name"});
     let (mut d, daemon) = dialogue(says.clone(), &["remove_printer"]);
-    let r = d.message("remove a printer", 1);
+    let r = d.message("remove the printer", 1);
     assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
     assert_eq!(r.asked.as_deref(), Some("name"));
     let r = d.message("office", 2);
@@ -180,7 +181,7 @@ fn a_destructive_action_reached_by_a_question_needs_its_typed_confirmation() {
 
     // the typed string runs it
     let (mut d, daemon) = dialogue(says.clone(), &["remove_printer"]);
-    d.message("remove a printer", 1);
+    d.message("remove the printer", 1);
     d.message("office", 2);
     let r = d.message("office", 3);
     assert_eq!(r.tag, Tag::Executed, "{}", r.text);

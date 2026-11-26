@@ -1,6 +1,6 @@
-//! The accounting rule of a change (`ground::unaccounted`, `docs/designs/interaction-contract.md`):
-//! a change is certain only when every word of the request is accounted for by the action, its
-//! module, the values it carries, a word of courtesy or a preposition that attaches one of those.
+//! What makes a change certain (`order::order`, the grammar of a certain request,
+//! `docs/designs/interaction-contract.md`; these tests were written for the accounting rule it
+//! replaced): the whole request is an order of the action that says no more than its values.
 //! A time, a condition, a question, an undo, a report of a failure or a second object is a
 //! meaning the candidate does not carry: the request is a choice, never a certain change. The
 //! model's answers and the embedding rankings come from files; no model, clock or network.
@@ -104,10 +104,12 @@ fn a_time_a_condition_a_question_or_an_undo_makes_a_restart_a_choice() {
             "cancel the nginx restart",
             "undo the nginx restart",
             "restart nginx, just kidding",
+            // the grammar of an order has no place for a time, `now` included (it was certain under the
+            // accounting rule, as a word of courtesy): `restart nginx` says the same
+            "restart nginx now",
         ],
         &[
             "restart nginx",
-            "restart nginx now",
             "please restart nginx",
             "could you restart nginx",
         ],
@@ -170,11 +172,11 @@ fn a_statement_or_a_question_about_the_time_zone_is_no_change_of_it() {
             "someone set the time zone to Europe/Rome",
             "my time zone is Europe/Rome",
             "the time zone is set to Europe/Rome",
-        ],
-        &[
-            "set the time zone to Europe/Rome",
+            // a comma and a word after the value: the grammar places neither (certain under the
+            // accounting rule, which let courtesy through anywhere)
             "set the time zone to Europe/Rome, thanks",
         ],
+        &["set the time zone to Europe/Rome"],
     );
 }
 
@@ -194,8 +196,12 @@ fn a_second_object_makes_a_choice() {
             "install htop with apk; install neofetch with apk",
             "install htop with apk. and neofetch",
             "install htop with apk, then neofetch",
+            // the name of the manager after the order is no part of it (the grammar takes the name of
+            // the module only as the first word): certain under the accounting rule
+            "install htop with apk",
+            "install the htop package with apk",
         ],
-        &["install htop with apk", "install the htop package with apk"],
+        &["apk install htop"],
     );
     let nix = Case {
         module: "packages_nix",
@@ -205,8 +211,8 @@ fn a_second_object_makes_a_choice() {
     };
     check(
         &nix,
-        &["install hello cowsay with nix", "install hello with nix + cowsay"],
-        &["install hello with nix"],
+        &["install hello cowsay with nix", "install hello with nix + cowsay", "install hello with nix"],
+        &["nix install hello"],
     );
 }
 
@@ -325,12 +331,19 @@ fn a_modal_question_is_no_change() {
     check(
         &system("reboot", &["status"]),
         &["could the computer reboot?", "would the computer reboot", "can the computer reboot"],
-        &["could you reboot the computer?", "can you please reboot the computer", "please reboot the computer"],
+        // a question mark ends no order, after the courtesy opening too (certain under the accounting rule)
+        &["can you please reboot the computer", "please reboot the computer"],
+    );
+    check(&system("reboot", &["status"]), &["could you reboot the computer?"], &[]);
+    check(
+        &system("reboot", &["status"]),
+        &[],
+        &["could you reboot the computer"],
     );
     check(
         &firewall_off(&["set_firewall_enabled"]),
-        &["could the firewall disable my services?"],
-        &["could you disable the firewall?"],
+        &["could the firewall disable my services?", "could you disable the firewall?"],
+        &["could you disable the firewall"],
     );
     check(
         &partition_delete(),
@@ -388,8 +401,11 @@ fn the_weak_form_form_keeps_negations_questions_reversals_and_second_objects() {
             "restart nginx and the network",
             "restart nginx and reboot",
             "restart nginx and sshd",
+            // a question mark or a comma and a word after the order: certain under the accounting rule
+            "could you restart nginx?",
+            "restart nginx, thanks",
         ],
-        &["restart nginx", "please restart nginx", "could you restart nginx?", "restart nginx, thanks"],
+        &["restart nginx", "please restart nginx", "could you restart nginx"],
     );
     let zone = Case {
         module: "system",
@@ -448,16 +464,20 @@ fn a_read_runs_only_for_a_request_that_asks_for_one() {
         &["RunRead"],
         false,
     );
-    check_state(&users, &["list the users", "show all users", "which users are there?"], &["RunRead"], true);
+    check_state(&users, &["list the users", "show all users", "which users"], &["RunRead"], true);
+    // `there` has no place in a look (a closed list of words): a read under the accounting rule
+    check_state(&users, &["which users are there?"], &["RunRead"], false);
 }
 
-/// A helper verb that opens the request says only that the action is done; `do you`, `do i` ask.
+/// A helper verb before the verb of the order has no place in its grammar: the request asks, and so
+/// do `do you`, `do i`. (The accounting rule took `run restart nginx` and `please do restart nginx`
+/// as orders; the plain order says the same.)
 #[test]
-fn a_helper_verb_says_nothing_but_a_question_with_it_asks() {
+fn a_helper_verb_before_the_verb_asks() {
     let restart = Case { ranking: vec!["service_action"], ..restart() };
     check(
         &restart,
-        &["do you restart nginx", "do i restart nginx", "run nginx and do restart sshd"],
-        &["run restart nginx", "please do restart nginx"],
+        &["do you restart nginx", "do i restart nginx", "run nginx and do restart sshd", "run restart nginx", "please do restart nginx"],
+        &["restart nginx"],
     );
 }

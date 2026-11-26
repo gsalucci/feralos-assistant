@@ -452,17 +452,19 @@ pub fn ask_ranked(
     let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let dir = std::env::temp_dir().join(format!("assistant-turns-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let rankings: String = rankings.map(str::to_string).unwrap_or_else(|| proposals
-        .lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .filter_map(|v| {
-            let action = v["answer"]["action"].as_str()?.to_string();
-            Some(format!(
-                "{}\n",
-                json!({"request": v["request"], "ranking": [action]})
-            ))
-        })
-        .collect());
+    let rankings: String = rankings.map(str::to_string).unwrap_or_else(|| {
+        proposals
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter_map(|v| {
+                let action = v["answer"]["action"].as_str()?.to_string();
+                Some(format!(
+                    "{}\n",
+                    json!({"request": v["request"], "ranking": [action]})
+                ))
+            })
+            .collect()
+    });
     let file = |name: &str, text: &str| {
         let p = dir.join(name);
         std::fs::write(&p, text).unwrap();

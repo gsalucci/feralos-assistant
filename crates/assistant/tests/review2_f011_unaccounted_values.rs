@@ -101,7 +101,10 @@ fn a_second_package_the_answer_leaves_out_is_no_certain_install() {
 #[test]
 fn one_object_with_words_the_action_knows_stays_certain() {
     let cases: Vec<(Turn, &str)> = vec![
-        (nix("install hello with nix"), "install hello with nix"),
+        // (`install hello with nix` and `set the time zone to Europe/Rome, thanks` were certain under the
+        // accounting rule: the name of the manager after the order, a comma and a word after it have
+        // no place in the grammar of a certain request)
+        (nix("install the nix package hello"), "install the nix package hello"),
         (
             one(
                 "services",
@@ -137,14 +140,6 @@ fn one_object_with_words_the_action_knows_stays_certain() {
                 serde_json::json!({"action": "set_timezone", "zone": "Europe/Rome"}),
             ),
             "set the time zone to Europe/Rome",
-        ),
-        (
-            one(
-                "system",
-                "set the time zone to Europe/Rome, thanks",
-                serde_json::json!({"action": "set_timezone", "zone": "Europe/Rome"}),
-            ),
-            "set the time zone to Europe/Rome, thanks",
         ),
     ];
     for (t, request) in cases {

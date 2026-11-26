@@ -282,7 +282,7 @@ fn back_asks_the_question_before_again_and_cancels_at_the_first_question() {
     assert!(r.calls.borrow().is_empty());
 }
 
-// ---- item 9: a name the request says whole wins over the entries a part of it points at
+// ---- item 9: a name the request says whole is offered before the entries a part of it points at
 
 #[test]
 fn a_listed_name_said_whole_with_its_dash_is_not_shortened_to_a_part() {
@@ -296,7 +296,12 @@ fn a_listed_name_said_whole_with_its_dash_is_not_shortened_to_a_part() {
             answer["name"] = json!(proposed);
         }
         let mut r = rig(answer, all);
-        let c = r.ask("make ssh-keygen start at boot", "service_action");
+        // the redacted line says `ssh keygen`, which is not the name as typed: the name is offered as the
+        // one entry, never settled (until the grammar of a certain request it went to the confirmation)
+        let q = r.ask("make ssh-keygen start at boot", "service_action");
+        assert_eq!(q.tag, Tag::FillIn, "{proposed:?}: {}", q.text);
+        assert!(q.text.contains("1. ‹ssh-keygen›\n1 of 3"), "{proposed:?}: {}", q.text);
+        let c = r.say("1");
         assert_eq!(c.tag, Tag::Confirm, "{proposed:?}: {}", c.text);
         assert!(
             c.text.contains("‹Enable at boot› the service ‹ssh-keygen›"),

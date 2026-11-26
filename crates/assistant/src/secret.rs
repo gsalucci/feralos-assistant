@@ -104,6 +104,23 @@ pub struct Redaction {
     pub lines: Vec<String>,
     /// Some line holds a secret cue word; the request was redacted.
     pub cue_found: bool,
+    /// Line for line, what the redaction did to the person's words: `None` for a line it left as
+    /// typed.
+    pub hidden: Vec<Option<Hidden>>,
+}
+
+/// What the redaction of one line did to the raw tokens of the line (its words as typed, cut at
+/// white space), so that the grammar of an order can read the redacted line as the person typed
+/// it without ever reading the secret.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Hidden {
+    /// For each hidden marker of the redacted line, in order: how many raw tokens it covers.
+    pub covers: Vec<usize>,
+    /// Every raw token outside the markers is one word the redacted line keeps as it was typed
+    /// (lowercased), and every raw token a marker touches is hidden whole. Otherwise the redacted
+    /// line dropped or split something the person typed (a sign, a comma, an apostrophe) and no
+    /// token of it stands for one of the person's.
+    pub plain: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -306,6 +323,11 @@ struct Line {
     r: Vec<Tok>,
     d: Vec<Tok>,
     has_inv: bool,
+    /// For each character of the folded line, the raw token (a run of characters between white
+    /// space) it belongs to; `None` for white space.
+    raw_of: Vec<Option<usize>>,
+    /// The raw tokens of the folded line, lowercased.
+    raw: Vec<String>,
 }
 
 fn read_line(line: &str) -> Line {
@@ -318,7 +340,28 @@ fn read_line(line: &str) -> Line {
     } else {
         r.clone()
     };
-    Line { r, d, has_inv }
+    let (mut raw_of, mut raw) = (Vec::new(), Vec::<String>::new());
+    let mut last_space = true;
+    for ch in &chs {
+        if ch.c.is_whitespace() {
+            raw_of.push(None);
+        } else {
+            if last_space {
+                raw.push(String::new());
+            }
+            raw.last_mut().expect("a raw token").extend(ch.c.to_lowercase());
+            raw_of.push(Some(raw.len() - 1));
+        }
+        last_space = ch.c.is_whitespace();
+    }
+    Line { r, d, has_inv, raw_of, raw }
+}
+
+impl Line {
+    /// The raw tokens a word of the replace reading lies in.
+    fn raw_tokens(&self, t: &Tok) -> BTreeSet<usize> {
+        (t.lo..t.hi).filter_map(|i| self.raw_of.get(i).copied().flatten()).collect()
+    }
 }
 
 /// Latin letters outside ASCII that survive folding stand for every ASCII letter (a word is only
@@ -502,6 +545,7 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
         return Redaction {
             lines: lines.to_vec(),
             cue_found: false,
+            hidden: vec![None; lines.len()],
         };
     }
     let local: BTreeSet<String> = names.iter().flat_map(|n| words_of(n)).collect();
@@ -510,6 +554,7 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
     let opener = |t: &Tok| SECRET_OPENERS.contains(&t.text.as_str());
     let mut carry = false;
     let mut out = Vec::new();
+    let mut hidden = Vec::new();
     for (i, l) in read.iter().enumerate() {
         let t = &l.r;
         let mut value_start = t.len();
@@ -533,19 +578,46 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
                 && !vocab.plain.contains(&x.text)
         });
         let mut parts: Vec<&str> = Vec::new();
+        // per raw token: the words of it that are kept and that are hidden
+        let mut kept_in: Vec<Vec<usize>> = vec![Vec::new(); l.raw.len()];
+        let mut hidden_in: Vec<bool> = vec![false; l.raw.len()];
+        let mut groups: Vec<BTreeSet<usize>> = Vec::new();
         for (j, x) in t.iter().enumerate() {
             let kept = j < value_start && content && (x.sym || in_vocab(&x.text));
             let item = if kept { x.text.as_str() } else { HIDDEN };
+            let raw = l.raw_tokens(x);
+            for &k in &raw {
+                if kept {
+                    kept_in[k].push(j);
+                } else {
+                    hidden_in[k] = true;
+                }
+            }
             if item == HIDDEN && parts.last() == Some(&HIDDEN) {
+                groups.last_mut().expect("a marker").extend(raw);
                 continue;
+            }
+            if item == HIDDEN {
+                groups.push(raw);
             }
             parts.push(item);
         }
+        let plain = (0..l.raw.len()).all(|k| match (hidden_in[k], kept_in[k].as_slice()) {
+            (true, kept) => kept.is_empty(),
+            (false, [j]) => !t[*j].sym && t[*j].text == l.raw[k],
+            (false, _) => false,
+        });
+        // every line of a redacted request is rewritten from its words, a cue line or not
+        hidden.push(Some(Hidden {
+            covers: groups.iter().map(BTreeSet::len).collect(),
+            plain,
+        }));
         out.push(parts.join(" "));
     }
     Redaction {
         lines: out,
         cue_found: true,
+        hidden,
     }
 }
 
@@ -556,6 +628,8 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
 pub struct Message {
     pub lines: Vec<String>,
     pub redacted: Vec<String>,
+    /// Line for line, what the redaction did to the words of the line (`None`: nothing).
+    pub hidden: Vec<Option<Hidden>>,
 }
 
 /// One function for the dialogue, the measurements and the tests, so that all of them key on the
@@ -577,6 +651,7 @@ pub fn redact_message(
     if !has_cue(&raw_lines, vocab) {
         return Message {
             redacted: lines.clone(),
+            hidden: vec![None; lines.len()],
             lines,
         };
     }
@@ -596,9 +671,10 @@ pub fn redact_message(
             }
         }
     }
-    let all = redact(&raw_lines, vocab, &names).lines;
+    let all = redact(&raw_lines, vocab, &names);
     Message {
-        redacted: keep.iter().map(|&i| all[i].clone()).collect(),
+        redacted: keep.iter().map(|&i| all.lines[i].clone()).collect(),
+        hidden: keep.iter().map(|&i| all.hidden[i].clone()).collect(),
         lines,
     }
 }

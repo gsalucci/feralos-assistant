@@ -1033,45 +1033,58 @@ is named `hidden`, so the parser reads `[name]` in a slot's place as "no value";
 "Rendering is code" includes options with unfilled slots. A pick of such an option goes to "Fill in" for each
 unfilled slot (see "Picking is not confirming").
 
-6. **Every word of the request is accounted for (2026-11-25, `docs/designs/dialogue-result.md`, "One accounting rule").** A
-   candidate that does not understand the whole request is not certain, whatever routed it: the embedding reading, a
-   code reading or a listed value, and whether or not the action is destructive. There is no weaker form.
-   - **A change is an order (2026-11-26, `docs/designs/dialogue-result.md`, "A change is certain only as an
-     order").** The request opens with a verb of the action's family in its base form, or with a phrasal verb of
-     the family together with its own particle (`power off`, `turn the computer off`; `power up` and `turn on` are no
-     power off), or with a helper verb (`run`, `do`, `perform`, `execute`) followed by a verb of the family (`run the
-     initramfs rebuild`). Before the verb only `please`, the courtesy opening `can you`, `could you`, `would you` or
-     `will you` (then `please` again) and the name of the module (`apk install htop`) may stand. Families hold base
-     forms only (a data rule), so a report of a past event or a third-person statement (`the computer restarted`, `my
-     computer restarts`), a subject, owner or greeting before the verb (`my`, `the`, `that`, `you`, `thanks`, `hi`)
-     and a bare noun phrase (`the printer hp`) are never a certain change.
-   - **A change** is certain only when, besides the order, every content word of the request is accounted for by the
-     action (its sentence, its `object_words`, the lead, noun and cues of an argument it carries or asks, the label of
-     the carried choice), by its module's name (never its label or description
-     line), by a value it carries, by a unit that the argument carrying the number is named by (`end_mib`: `mib`,
-     `mebibytes`; not `mb`), by a closed function word (an article, `please`, `thanks`), by a preposition that attaches
-     a word accounted for, by a word that is a whole word of an entry of the system list an asked value is read from
-     (`cups` of `cups-browsed`; two words pointing at two entries name two objects and account for nothing), by
-     `something` or `anything` where the candidate asks the value of a change that is not destructive, or by a hidden
-     marker where a secret value of the action stands (after a cue of the secret and a word or sign that opens its
-     value, at most one marker for each secret argument; any other marker hides words of the request). A question mark
-     of any script (`?`, `？`, `¿`) is accepted only after the courtesy opening. A pronoun object (`it`, `them`, `that`
-     with no noun after it) never accounts for a destructive action. A form of a verb of the family after the order, a
-     form of a verb of another change of the module and a form of a cue of a choice the candidate does not carry are
-     never accounted for (`and switch off the computer`, `start nginx, it stopped`). A cue of a choice is read outside
-     the carried values (names, quoted text, listed entries): `create the user admin` takes no administrator choice.
-     Every action that changes something has a verb family (a data rule); a word of no action's family, no module, no
-     value and no function list is a meaning the candidate does not carry (a time, a condition, a question, a
-     refusal, an undo, a second object, another verb).
-   - **A read** is certain only for a plain look: no clause of the request opens with a verb form of a change of the
-     read's module that the read does not use itself (also after a colon, or after `be` behind an obligation), no
-     value of an on or off choice of a change of the module stands in a request that is no question and no look
-     (`bluetooth off`; not `is bluetooth off?` or `show ...`, the look verbs being the closed list `look_words`), no
-     hidden marker stands in it (a read takes no secret), and no word of the request is one that nothing in the system
-     knows (no template, module line, label, function word or word of the read itself).
-   Words that name the same thing in the language file (`object_words`: `wifi`, `machine`, `drive`) and the neutral
-   words of a question (`filler_words`) are the only way a word is added; a word that is an object or an operation
-   is never added to make a request pass. The cost in direct answers is measured in the dialogue result document.
+6. **The grammar of a certain request (2026-11-26, `crates/assistant/src/order.rs`, `docs/designs/dialogue-result.md`,
+   "The grammar of a certain request").** It replaces the accounting rule of 2026-11-25, which said a
+   request is certain unless some word is left unaccounted; three critic rounds in a row found new ways through it. The
+   default is now to ask: a candidate is certain only when the whole request matches a positive shape, whatever routed
+   it (the embedding reading, a code reading or a listed value), and whether or not the action is destructive. No list
+   of words that make a request uncertain is kept: a word the grammar has no place for is enough. The request is cut at
+   white space; on a line the redaction rewrote, the grammar reads the redacted line together with the record of the
+   redaction (`secret::Hidden`), never the secret.
+   - **A change** (a confirmation, or the question for a value the request did not give) is certain only when the whole
+     request is `[OPENING] VERB-PHRASE OBJECT-PART [END]`:
+     - OPENING: one entry of `order_openings` (`please`, `can you`, `could you`, `would you`, `will you`, each of the
+       four with `please` after it), or the module's own name as the first word when a verb follows (`apk install
+       htop`). Nothing else stands before the verb.
+     - VERB-PHRASE: a verb of the action's family in its base form, or a phrase of the family with its particle right
+       after the verb (`power off`), or a separable phrase with its particle as the last word (`turn the computer
+       off`). A particle anywhere else belongs to no phrase.
+     - OBJECT-PART: only the determiners `the` and `my` (`determiners`); the phrases that name the object
+       (`object_words`, and the noun phrase an argument's `lead` gives after a determiner: `the saved network
+       connection`, `the service`); values; and cue words of an argument (`as` before a file system, `on` before a
+       device, `of the user` before a user; a determiner may stand among them after the first) directly followed by
+       that argument's value.
+     - VALUE: a run of whole tokens equal to the value the call sends, as typed: the name a system list holds (never a
+       part of it), the digits of a number (so `-1`, `~1`, `$1`, `1+` are no number), a cue word of the chosen fixed
+       value, a text the model proposed and grounding found. A number may take a unit of its own family after it when
+       the argument is a size in that unit (`end_mib`: `2000 mib`). A free text (a multi-line or free argument: the
+       crontab) cannot say where it ends, so it must be the last thing the request says, whole, and the confirmation
+       shows it exactly. An argument the request does not give is asked and stands for no word: a proposed value that
+       grounding did not find, or a word that is only a part of a listed name, leaves its words unplaced.
+     - A hidden marker is the value of a secret argument only when it covers exactly one raw token and stands right
+       after a cue of that argument or a word that opens a secret value (`to`, `is`, `:`), once for each secret
+       argument; a line on which the redaction dropped or split something the person typed (a sign, a comma, an
+       apostrophe) asks.
+     - END: nothing, or one `.` or `!`.
+     Outside a value only words of these closed lists can be placed, so any other character (an emoji, `#`, `//`, `>`,
+     `~`, a question mark of any script, quotes, combining or zero-width characters, letters outside ASCII) and any other
+     word (`and`, `not`, `don't`, `if`, `tomorrow`, `now`, `that`, `their`, `a`, `it`, a subject) asks by construction.
+     The extra checks of a destructive action stay (its verb family, condition 5; the typed confirmation of its target).
+   - **A read** is certain only when every token is a word that opens a look (`look_openings`: `what`, `which`, `who`,
+     `where`, `when`, `how`, `is`, `are`, `does`, `do`, `show`, `list`, `print`, `display`, `tell me`, `give me`, `get
+     me`), a word of `look_glue` (`the`, `my`, `me`, `all`, `of`, `on`, `in`, `for`), a word of the read's module name,
+     an object phrase of the read (as for a change, and the read's own name whole: its sentence up to the first slot,
+     `the disks and partitions`), or a value it takes exactly as proposed. An opening of an order may come first (`could
+     you list the users`); the end may also be one ASCII `?`. A preposition of the glue stands only before an object, so
+     `on`, `off`, `up` and `down` outside that slot ask (`bluetooth down`, `get bluetooth off`, `is bluetooth on`). The
+     request opens the look with one of its words or names an object of the read: the module's name alone (`bluetooth`,
+     `nix packages`) is no question. A read takes no secret: a hidden marker asks.
+   - A word of the system list an asked value is read from never settles that value: the question offers the entries
+     it points at (`ground::near_listed`), also when only one entry matches and also for a name of several words said
+     without its signs (`kern log` for `kern.log`).
+   The words of the closed lists and the object phrases are data of the language file; a word that is an operation, a
+   time, a condition or a second object is never added to make a request pass. The cost in direct answers is measured
+   in the dialogue result document.
 
 ## Rendering is code, not the model
 

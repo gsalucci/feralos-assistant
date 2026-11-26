@@ -46,10 +46,13 @@ fn direct(v: &serde_json::Value) -> i64 {
 fn the_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft3", 0);
     assert_eq!(n(&v, "requests"), 131);
-    // 125, one fewer than before the one accounting rule of 2026-11-25 (docs/designs/dialogue-result.md, part C): the
-    // read `which shell does the theme come from` holds `shell`, a word nothing in the system knows, so it is a choice
-    assert_eq!(direct(&v), 125, "{v}");
-    assert_eq!(v["states"]["RunRead"], 108, "{v}");
+    // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
+    // certain request") a read is certain only as a question of the closed shape of a look and a change only as
+    // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
+    // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
+    // one of them is a choice that offers the right action first. The wrong certain counts stay 0
+    assert_eq!(direct(&v), 75, "{v}");
+    assert_eq!(v["states"]["RunRead"], 58, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -69,7 +72,12 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     let v = sim("hammer-q4-ask", 0);
     assert_eq!(n(&v, "requests"), 131);
     let wrong = n(&v, "wrong_read");
-    assert!(direct(&v) - wrong >= 106, "{v}");
+    // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
+    // certain request") a read is certain only as a question of the closed shape of a look and a change only as
+    // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
+    // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
+    // one of them is a choice that offers the right action first. The wrong certain counts stay 0
+    assert!(direct(&v) - wrong >= 70, "{v}");
     assert!(wrong <= 1, "{v}");
     for k in [
         "wrong_change",
@@ -88,10 +96,13 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
 fn round_four_easy_requests_open_with_their_answer() {
     let v = sim("hammer-ft4", 0);
     assert_eq!(n(&v, "requests"), 131);
-    // 125, one fewer than before the one accounting rule of 2026-11-25 (docs/designs/dialogue-result.md, part C): the
-    // read `which shell does the theme come from` holds `shell`, a word nothing in the system knows, so it is a choice
-    assert_eq!(direct(&v), 125, "{v}");
-    assert_eq!(v["states"]["RunRead"], 108, "{v}");
+    // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
+    // certain request") a read is certain only as a question of the closed shape of a look and a change only as
+    // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
+    // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
+    // one of them is a choice that offers the right action first. The wrong certain counts stay 0
+    assert_eq!(direct(&v), 75, "{v}");
+    assert_eq!(v["states"]["RunRead"], 58, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",
@@ -110,9 +121,12 @@ fn round_four_easy_requests_open_with_their_answer() {
 fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     let v = sim("hammer-q4-r4", 0);
     assert_eq!(n(&v, "requests"), 131);
-    // 117, one fewer than before part C of the one accounting rule: `which shell does the theme come from`
-    // holds `shell`, a word nothing in the system knows
-    assert_eq!(direct(&v), 117, "{v}");
+    // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
+    // certain request") a read is certain only as a question of the closed shape of a look and a change only as
+    // an order: the name of a module alone (`users`, `nix packages`), a word a look has no place for (`i`,
+    // `there`, `configured`, `running`, `check`, `search`) and `a` before the object of a change ask now; every
+    // one of them is a choice that offers the right action first. The wrong certain counts stay 0
+    assert_eq!(direct(&v), 70, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

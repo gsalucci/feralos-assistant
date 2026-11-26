@@ -8,9 +8,9 @@ use support::ask;
 
 const BIN: &str = env!("CARGO_BIN_EXE_assistant");
 
-const PROPOSALS: &str = r#"{"module":"packages_apk","request":"install ripgrep with apk","answer":{"action":"install_apk","package":"ripgrep"}}
+const PROPOSALS: &str = r#"{"module":"packages_apk","request":"apk install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
 {"module":"packages_apk","request":"remove the alpine package","answer":{"action":"remove_apk","package":"sshd"}}
-{"module":"disks","request":"create a partition on sda from 100 to 2000 MiB","answer":{"action":"partition_create","device":"sda","start_mib":2000,"end_mib":100}}
+{"module":"disks","request":"create a partition on sda","answer":{"action":"partition_create","device":"sda"}}
 {"module":"services","request":"do something with the sshd service","answer":{"action":"service_action","ask":"op","name":"sshd"}}
 "#;
 
@@ -24,8 +24,8 @@ const STATES: [(&str, &str); 6] = [
     ("", "idle"),
     ("remove the alpine package\n", "Choose"),
     ("remove the alpine package\nnone of these\n", "Info"),
-    ("create a partition on sda from 100 to 2000 MiB\n", "FillIn"),
-    ("install ripgrep with apk\n", "Confirm"),
+    ("create a partition on sda\n", "FillIn"),
+    ("apk install ripgrep\n", "Confirm"),
     ("guided form\n", "GuidedForm"),
 ];
 
@@ -52,7 +52,7 @@ fn a_word_that_stops_is_control_in_every_state() {
 /// After the word nothing is open: the next message is a new request.
 #[test]
 fn after_the_word_the_next_message_is_a_new_request() {
-    let script = "remove the alpine package\nnone of these\ncancel\ninstall ripgrep with apk\n";
+    let script = "remove the alpine package\nnone of these\ncancel\napk install ripgrep\n";
     let t = ask(BIN, PROPOSALS, LISTS, script);
     assert_eq!(t[3].state, "Confirm", "{}", t[3].text);
 }

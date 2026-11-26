@@ -18,9 +18,9 @@ use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
 use crate::ground::{
-    carry_listed, carry_search, pointing_words, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions,
-    unaccounted, Eval,
+    carry_listed, carry_search, carry_stated, dropped_listed, evaluate, near_listed, own_user, suggestions, Eval,
 };
+use crate::secret::Hidden;
 use crate::lists::{ListEntry, SystemLists};
 use crate::render::{ConfirmInputs, RenderOptions};
 use crate::router::{self, AskRule, Route, Text};
@@ -204,10 +204,11 @@ pub enum Mutant {
     /// The shipped build without the verb condition of a destructive action (the control that
     /// the condition is not vacuous); never built by the shipped program.
     NoVerbTest,
-    /// The shipped build without the accounting rule of a change (every word accounted for); the
-    /// control that shows what the verb condition alone stops; never built by the shipped program.
+    /// The shipped build without the grammar of a certain request (`order`; it replaced the accounting
+    /// rule, whose name the variant and its command-line word `no-accounting` keep); the control that
+    /// shows what the verb condition alone stops; never built by the shipped program.
     NoAccounting,
-    /// Neither the verb condition nor the accounting rule: the pair to `NoAccounting` that shows the
+    /// Neither the verb condition nor the grammar: the pair to `NoAccounting` that shows the
     /// verb condition is not vacuous; never built by the shipped program.
     NoVerbNoAccounting,
     /// The margin control: neither the verb condition nor the converse of grounding (a stated
@@ -1484,10 +1485,11 @@ impl<'a> Dialogue<'a> {
         let crate::secret::Message {
             lines,
             redacted: red,
+            hidden,
         } = self.redact_message(raw);
         self.cur_request = red.join(" / ");
         let cut = raw.chars().count() > crate::text::MAX_CHARS;
-        let mut r = self.request_lines(&lines, &red, now);
+        let mut r = self.request_lines(&lines, &red, &hidden, now);
         if self.check_unavailable && r.tag == Tag::Choose {
             r.text = format!("{}\n{}", self.cat.say("check_unavailable", &[]), r.text);
         }
@@ -1498,27 +1500,27 @@ impl<'a> Dialogue<'a> {
         r
     }
 
-    fn request_lines(&mut self, lines: &[String], red: &[String], now: u64) -> Reply {
+    fn request_lines(&mut self, lines: &[String], red: &[String], hidden: &[Option<Hidden>], now: u64) -> Reply {
         self.verb_lines = red.to_vec();
         match lines.len() {
             0 => Reply::new(Tag::Info, self.cat.say("nothing_to_do", &[])),
             1 => {
-                let v = self.analyze(&lines[0], &red[0], None);
+                let v = self.analyze(&lines[0], &red[0], hidden[0].as_ref(), None);
                 // a line that looks pasted (a date, a log level, a stack frame, very long) is
                 // handled like a multi-line paste: nothing from it runs without a confirmation
                 let marked = self.markers.marked(&lines[0]);
                 self.state_of(v, marked, if marked { &[1] } else { &[] }, now)
             }
-            _ => self.paste(lines, red, now),
+            _ => self.paste(lines, red, hidden, now),
         }
     }
 
     /// A paste of several lines, line by line (item 7 of "Prompt injection").
-    fn paste(&mut self, lines: &[String], red: &[String], now: u64) -> Reply {
+    fn paste(&mut self, lines: &[String], red: &[String], hidden: &[Option<Hidden>], now: u64) -> Reply {
         let verdicts: Vec<(usize, Verdict)> = lines
             .iter()
             .enumerate()
-            .map(|(i, l)| (i + 1, self.analyze(l, &red[i], Some(i + 1))))
+            .map(|(i, l)| (i + 1, self.analyze(l, &red[i], hidden[i].as_ref(), Some(i + 1))))
             .filter(|(_, v)| !matches!(v, Verdict::OutOfScope(_)))
             .collect();
         match verdicts.len() {
@@ -1585,7 +1587,7 @@ impl<'a> Dialogue<'a> {
     /// `line` is what the person typed (the router and the code score read it); `shown` is the
     /// redacted line, the only text the model, the embedding model, the grounding and the screens
     /// ever hold.
-    fn analyze(&mut self, line: &str, shown: &str, line_no: Option<usize>) -> Verdict {
+    fn analyze(&mut self, line: &str, shown: &str, hidden: Option<&Hidden>, line_no: Option<usize>) -> Verdict {
         let cat = self.cat;
         let Routing {
             ranked,
@@ -1808,7 +1810,7 @@ impl<'a> Dialogue<'a> {
                     && !emb.is_empty()
                     && !declined_by_router
                     && !easy
-                    // a change says nothing more than it does: the accounting rule below
+                    // a change says nothing more than it does: the grammar below
                     && (!action.read_only || self.scorer.no_command(cat, line))
                     && self.scorer.names(cat, m, *i, &req, 1)
                     && ev_of()
@@ -1868,37 +1870,17 @@ impl<'a> Dialogue<'a> {
                     let at = ev.fill.partition_point(|n| place(n) < place(name));
                     ev.fill.insert(at, name.clone());
                 }
-                // the converse of condition 3: a value the request states by its shape (an address,
-                // a path, a quoted text) is carried by an argument that is sent or is about to be
-                // asked; a candidate that dropped one is not certain
-                let asked = |a: &&crate::catalog::ArgInfo| {
-                    let first = a.one_of.first().unwrap_or(&a.name);
-                    ev.fill.contains(first)
-                };
-                let carried: Vec<(&str, &serde_json::Value)> = ev
-                    .sent
-                    .iter()
-                    .map(|(k, v)| (k.as_str(), v))
-                    .chain(action.args.iter().filter(asked).map(|a| {
-                        // an argument about to be asked accounts for its own words (`start a daemon`)
-                        (a.name.as_str(), o.proposed.get(&a.name).unwrap_or(&serde_json::Value::Null))
-                    }))
-                    .collect();
-                // nor a word, number or name the request says and the candidate neither carries nor
-                // knows; for a change, any word nothing accounts for (the accounting rule)
-                let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
-                // every word must be accounted for, whatever routed the request: the embedding
-                // reading, a code reading or a listed value (docs/designs/dialogue-result.md,
-                // "one accounting rule, 2026-11-25"); the words that point at an entry of the list
-                // an asked value is read from are the object its question settles
-                let pointing: Vec<String> = near_listed(cat, action, &ev.fill, &ev.sent, shown, &self.lists, &known)
-                    .values()
-                    .flat_map(|(found, _)| pointing_words(found, shown))
-                    .collect();
+                // the grammar of a certain request, whatever routed it (the embedding reading, a
+                // code reading or a listed value): the whole request is an order of the change, or a
+                // question of the read, that says no more than the values sent; an asked argument
+                // stands for no word (`order`, docs/designs/interaction-contract.md)
+                let text = if hidden.is_some() { shown } else { line };
+                let grammar = if action.read_only { crate::order::look } else { crate::order::order };
+                let parsed = grammar(cat, action, text, hidden, &ev.sent, &self.lists);
                 if matches!(
                     self.params.mutant,
                     Mutant::MarginOnly | Mutant::NoAccounting | Mutant::NoVerbNoAccounting
-                ) || unaccounted(cat, action, shown, &carried, &known, &pointing).is_empty()
+                ) || parsed.is_ok()
                 {
                     return Verdict::One(o, ev);
                 }
@@ -2011,10 +1993,10 @@ impl<'a> Dialogue<'a> {
         let mut ev = ev;
         if let Some(a) = self.cat.action(&o.action) {
             self.form.set_suggested(suggestions(a, &ev.fill, &o.line));
-            // a value code matches to the request instead of asking for it: the login user for
-            // "my", and the one entry of a system list that a word of the request points at.
-            // Several such entries are the short choice of the question. A change with a matched
-            // value never runs directly: its confirmation shows the value.
+            // a value code matches to the request instead of asking for it: the login user for "my".
+            // The entries of a system list that a word of the request points at are the short
+            // choice of the question, never settled. A change with a matched value never runs
+            // directly: its confirmation shows the value.
             let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
             let mut settled: Vec<(String, (String, Value))> = Vec::new();
             if let Some(login) = &self.login_user {
@@ -2024,16 +2006,7 @@ impl<'a> Dialogue<'a> {
             let unsettled = |n: &&String| !settled.iter().any(|s| s.0 == **n);
             let asked: Vec<String> = ev.fill.iter().filter(unsettled).cloned().collect();
             let lists = &self.lists;
-            let near = near_listed(self.cat, a, &asked, &ev.sent, &o.line, lists, &known);
-            let mut offered = std::collections::BTreeMap::new();
-            for (name, (found, one)) in near {
-                match one {
-                    Some(value) => settled.push((name, value)),
-                    None => {
-                        offered.insert(name, found);
-                    }
-                }
-            }
+            let offered = near_listed(self.cat, a, &asked, &ev.sent, &o.line, lists, &known);
             // an asked value the request says nothing for is the one entry of its default list
             // (the default zone of the firewall): matched by code, so the confirmation shows it
             for x in a.args.iter().filter(|x| asked.contains(&x.name)) {

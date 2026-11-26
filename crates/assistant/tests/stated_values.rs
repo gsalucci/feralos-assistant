@@ -32,7 +32,9 @@ fn fixed_without_address(request: &str) -> String {
 /// least one address"), so such a call is not complete: the address is asked, and cannot be left out.
 #[test]
 fn a_fixed_setup_without_an_address_asks_for_the_address() {
-    let request = "set Wired connection 1 to a fixed address (static)";
+    // (`set Wired connection 1 to a fixed address (static)` before the grammar of a certain request: `a`
+    // and the brackets have no place in an order)
+    let request = "set Wired connection 1 to static";
     let t = ask(
         BIN,
         &fixed_without_address(request),
@@ -51,7 +53,7 @@ fn a_fixed_setup_without_an_address_asks_for_the_address() {
 /// The automatic setup takes no address: nothing more is asked.
 #[test]
 fn an_automatic_setup_is_complete_without_an_address() {
-    let request = "set Wired connection 1 to automatic addresses (dhcp)";
+    let request = "set Wired connection 1 to dhcp";
     let p = proposal(
         request,
         serde_json::json!({"action": "set_network_ipv4", "connection": "Wired connection 1", "method": "dhcp"}),
@@ -101,7 +103,7 @@ fn a_path_no_argument_carries_makes_the_candidate_a_choice() {
 /// A candidate that carries the stated value stays certain.
 #[test]
 fn an_address_the_candidate_carries_keeps_it_certain() {
-    let request = "set the fixed address 10.0.0.5/24 (static) on Wired connection 1";
+    let request = "set the static address 10.0.0.5/24 on Wired connection 1";
     let p = proposal(
         request,
         serde_json::json!({"action": "set_network_ipv4", "connection": "Wired connection 1", "method": "static", "addresses": ["10.0.0.5/24"]}),

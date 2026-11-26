@@ -134,9 +134,15 @@ fn the_name_of_a_read_passes_the_similar_pair_rule() {
 fn a_request_that_is_the_name_of_a_read_runs_under_the_threshold() {
     let says = json!({"action": "list_users"});
     let ranking = ["create_user", "list_disks", "list_users"];
-    for request in ["list users", "users", "what users do i have"] {
+    for request in ["list users", "show the users"] {
         let r = first(request, says.clone(), &ranking);
         assert_eq!(r.tag, Tag::RunRead, "{request}: {}", r.text);
+    }
+    // the name of the module alone is no question, and `i`, `have` have no place in a look: both ran
+    // the read before the grammar of a certain request (2026-11-26)
+    for request in ["users", "what users do i have"] {
+        let r = first(request, says.clone(), &ranking);
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
     }
     // not the name of a read and no module named in three words: declined as before
     let r = first("who can log in on this computer today", says, &ranking);
@@ -227,8 +233,10 @@ fn a_change_only_a_manager_name_placed_is_not_certain() {
         let r = first(request, says.clone(), &ranking);
         assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
     }
-    // a name with the words of the request above the threshold is as certain as before
-    let r = first("install hut from alpine", says, &ranking);
+    // a name with the words of the request above the threshold is as certain as before (`install hut
+    // from alpine` asks since the grammar of a certain request: the name of the manager after the
+    // order is no part of it)
+    let r = first("install the alpine package hut", says, &ranking);
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
 }
 
@@ -295,8 +303,9 @@ fn a_read_never_passes_behind_a_change_for_an_order() {
     let ranking = ["create_user", "list_users"];
     let r = first("add user maria", says.clone(), &ranking);
     assert_ne!(r.tag, Tag::RunRead, "{}", r.text);
-    // a question about the users still runs the read
-    let r = first("which users are there", says, &ranking);
+    // a question about the users still runs the read (`which users are there` asks since the
+    // grammar of a certain request: `there` has no place in a look)
+    let r = first("show the users", says, &ranking);
     assert_eq!(r.tag, Tag::RunRead, "{}", r.text);
 }
 
@@ -345,12 +354,14 @@ fn the_code_reading_stands_in_when_the_router_chose_the_module() {
         "install_nix",
     ];
     let says = json!({"action": "install_nix", "package": "ripgrep"});
-    let request = "install ripgrep with nix";
+    // (`install ripgrep with nix` before the grammar of a certain request: the name of the manager
+    // after the order is no part of it)
+    let request = "install the nix package ripgrep";
     let r = first(request, says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
     // the same request routed by the easy case (the threshold above its score): a choice
     let params = Params {
-        router_threshold: 9.0,
+        router_threshold: 30.0,
         ..Params::default()
     };
     let r = first_params(request, says, &ranking, StaticLists::default(), params);
@@ -394,20 +405,15 @@ fn the_code_reading_never_replaces_the_verb_of_a_destructive_action() {
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
     let r = first("the nix store", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
-    // since 2026-11-26 the accounting rule asks for the verb as the order too (`the nix store` has
-    // none), so the control removes both
-    let params = Params {
-        mutant: Mutant::NoVerbNoAccounting,
-        ..Params::default()
+    // the grammar of a certain request asks for the verb as the order too (`the nix store` has none):
+    // without the grammar the verb condition still stops the request on its own, and only without
+    // both is it certain
+    let with = |mutant: Mutant| {
+        let params = Params { mutant, ..Params::default() };
+        first_params("the nix store", says.clone(), &ranking, StaticLists::default(), params).tag
     };
-    let r = first_params(
-        "the nix store",
-        says,
-        &ranking,
-        StaticLists::default(),
-        params,
-    );
-    assert_eq!(r.tag, Tag::Confirm, "control: {}", r.text);
+    assert_eq!(with(Mutant::NoAccounting), Tag::Choose, "the verb condition alone");
+    assert_eq!(with(Mutant::NoVerbNoAccounting), Tag::Confirm, "control");
 }
 
 /// A machine that lists the made-up service `zorbd`.
@@ -488,9 +494,16 @@ fn a_destructive_action_with_a_listed_value_names_no_module() {
 fn a_status_question_runs_the_status_read() {
     let says = json!({"action": "apparmor_status"});
     let ranking = ["apparmor_set_mode", "apparmor_status"];
-    for request in ["is apparmor on", "are my apparmor profiles enforcing"] {
+    for request in ["show the apparmor state", "what is the apparmor state"] {
         let r = first(request, says.clone(), &ranking);
         assert_eq!(r.tag, Tag::RunRead, "{request}: {}", r.text);
+    }
+    // the rule still names the read, but since the grammar of a certain request a state word is no
+    // part of a look (`on` is a particle, `enforcing` a word it has no place for): these ask
+    for request in ["is apparmor on", "are my apparmor profiles enforcing"] {
+        assert!(assistant::router::status_question(&builtin_tools(), request).is_some(), "{request}");
+        let r = first(request, says.clone(), &ranking);
+        assert_eq!(r.tag, Tag::Choose, "{request}: {}", r.text);
     }
     // an extra word that is neither the module, its sentence nor a state: not this rule
     assert!(assistant::router::status_question(

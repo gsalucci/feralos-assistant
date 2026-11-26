@@ -150,7 +150,7 @@ fn the_verb_of_another_action_does_not_certify_a_destructive_action() {
 
 #[test]
 fn a_request_that_orders_the_destructive_action_is_still_confirmed() {
-    let r = "run the initramfs rebuild for booster";
+    let r = "rebuild the initramfs";
     let t = ask(&booster(r), &format!("{r}\nrebuildboot\n"));
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
     assert!(t[0].text.contains("rebuildboot"), "{}", t[0].text);
@@ -172,7 +172,7 @@ fn a_word_of_the_family_certifies_the_action() {
 #[test]
 fn the_rule_holds_under_both_confirmation_policies() {
     let look = "list the files inside the current initramfs image";
-    let order = "run the initramfs rebuild for booster";
+    let order = "rebuild the initramfs";
     for flags in POLICIES {
         let t = ask_with(flags, &booster(look), &format!("{look}\n"));
         assert_eq!(t[0].state, "Choose", "{flags:?}: {}", t[0].text);
@@ -191,9 +191,9 @@ fn a_read_and_a_non_destructive_change_are_not_tested_for_the_verb() {
     let t = ask(&read, &format!("{r}\n"));
     assert_eq!(t[0].state, "RunRead", "{}", t[0].text);
     // a change that is not destructive is confirmed or run as before, with no verb of a family
-    let apk = r#"{"module":"packages_apk","request":"install ripgrep with apk","answer":{"action":"install_apk","package":"ripgrep"}}
+    let apk = r#"{"module":"packages_apk","request":"apk install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
 "#;
-    let t = ask(apk, "install ripgrep with apk\n");
+    let t = ask(apk, "apk install ripgrep\n");
     assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
 }
 
@@ -399,14 +399,16 @@ fn a_build_without_the_verb_condition_shows_the_look_only_request_as_certain() {
         d.set_ranker(Box::new(RebuildFirst));
         d.message(request, 1).tag
     };
-    // a request with no word of the family that says nothing else: the verb condition stops it, and
-    // since 2026-11-26 the accounting rule too (no verb opens it as the order), so the control removes both
+    // a request with no word of the family that says nothing else: the verb condition stops it, and so
+    // does the grammar of a certain request (no verb of the family opens it). Each stops it on its own:
+    // without the grammar the verb condition still does, without both the request is certain
     for r in ["the initramfs image", "the boot image"] {
         assert_eq!(tag_of(Mutant::None, r), Tag::Choose, "{r}");
         assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Choose, "{r}");
+        assert_eq!(tag_of(Mutant::NoAccounting, r), Tag::Choose, "{r}");
         assert_eq!(tag_of(Mutant::NoVerbNoAccounting, r), Tag::Confirm, "{r}");
     }
-    // a request that says more (a look, another verb) is stopped by the accounting rule as well
+    // a request that says more (a look, another verb) is stopped by the grammar as well
     for r in [
         "list the files inside the current initramfs image",
         "delete the initramfs image",
@@ -414,7 +416,7 @@ fn a_build_without_the_verb_condition_shows_the_look_only_request_as_certain() {
         assert_eq!(tag_of(Mutant::None, r), Tag::Choose, "{r}");
         assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Choose, "{r}");
     }
-    let order = "run the initramfs rebuild for booster";
+    let order = "rebuild the initramfs";
     assert_eq!(tag_of(Mutant::None, order), Tag::Confirm);
 }
 

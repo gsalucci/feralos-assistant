@@ -424,14 +424,19 @@ fn a_word_of_the_request_that_begins_listed_names_offers_only_those() {
 }
 
 #[test]
-fn the_one_entry_a_word_points_at_is_proposed_and_a_change_with_it_is_confirmed() {
+fn the_one_entry_a_word_points_at_is_offered_and_never_settled() {
     let one: Vec<ListEntry> = services()
         .into_iter()
         .filter(|e| e.name != "cups-browsed")
         .collect();
     let answer = json!({"action": "service_action", "op": "stop"});
     let mut r = rig(answer, lists(&[("list_services.services", one)]));
-    let c = r.ask("stop the cups service", "service_action");
+    // `cups` is a part of the name `cupsd`, never the name: the question offers the one entry (until the
+    // grammar of a certain request it settled the entry and went to the confirmation)
+    let q = r.ask("stop the cups service", "service_action");
+    assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+    assert!(q.text.contains("1. ‹cupsd›"), "{}", q.text);
+    let c = r.say("1");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(c.text.contains("‹Stop› the service ‹cupsd›"), "{}", c.text);
     assert!(r.calls.borrow().is_empty());
@@ -449,13 +454,15 @@ fn the_one_entry_a_word_points_at_is_proposed_and_a_change_with_it_is_confirmed(
         "{}",
         q.text
     );
-    // a read with the one entry runs; a word of the action's own texts ("log") points at nothing
+    // a read with the one entry runs after its question offers it (a part of a name settles nothing);
+    // a word of the action's own texts ("log") points at nothing
     let files = entries(&["messages", "auth.log", "dinit/sshd.log", "kern.log"]);
     let answer = json!({"action": "log_read", "cursor": {"mode": "end"}});
     let mut r = rig(answer, lists(&[("log_list.files", files)]));
     let a = r.ask("show the end of the kern log", "log_read");
-    // the file is not asked for; where in the file may be
-    let a = if a.tag == Tag::FillIn { r.say("1") } else { a };
+    assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
+    assert!(a.text.contains("1. ‹kern.log›"), "{}", a.text);
+    let a = r.say("1");
     assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
     assert_eq!(r.calls.borrow()[0].args["file"], json!("kern.log"));
 }

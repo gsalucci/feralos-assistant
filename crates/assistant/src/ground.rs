@@ -136,26 +136,6 @@ fn plain_words(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// The parts of a word, cut at every character that is no letter or digit and between letters and
-/// digits (`2000mib` is `2000`, `mib`), lowercase.
-fn letters_and_digits(s: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut last: Option<bool> = None;
-    for c in s.to_lowercase().chars() {
-        if !c.is_alphanumeric() {
-            last = None;
-            continue;
-        }
-        let digit = c.is_ascii_digit();
-        match (last == Some(digit), out.last_mut()) {
-            (true, Some(part)) => part.push(c),
-            _ => out.push(c.to_string()),
-        }
-        last = Some(digit);
-    }
-    out
-}
-
 fn ground_choice(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G {
     let have: BTreeSet<String> = words_at(line).into_iter().map(|w| w.0).collect();
     let only = |i: usize| -> Vec<String> {
@@ -581,23 +561,6 @@ fn value_texts(v: &Value, out: &mut Vec<String>) {
     }
 }
 
-/// The converse of condition 3: the values the line states by their shape (`stated_values`: an
-/// address, a hardware address, a number with a unit, a quoted text, a path) that none of these
-/// argument values carries, as a whole span one way or the other. A hidden secret is no such value.
-pub fn unclaimed<'v>(line: &str, values: impl Iterator<Item = &'v Value>) -> Vec<String> {
-    let mut texts = Vec::new();
-    values.for_each(|v| value_texts(v, &mut texts));
-    crate::text::stated_values(line)
-        .into_iter()
-        .filter(|s| !s.contains(crate::secret::HIDDEN))
-        .filter(|s| {
-            !texts
-                .iter()
-                .any(|t| !spans(t, s).is_empty() || !spans(s, t).is_empty())
-        })
-        .collect()
-}
-
 /// A pick of an action the model gave no value for: an argument that would be asked takes the one
 /// name of its system list that the line says, as if the model had emitted it, so that condition
 /// 3 can ground it (`evaluate` decides, with every rule it has). Nothing is taken when the line
@@ -844,35 +807,14 @@ fn said_by_actions(cat: &Catalog) -> BTreeSet<String> {
         .collect()
 }
 
-/// The words of the line that point at one of these entries (three letters or more, a whole word of
-/// its name: `cups` of `cups-browsed`, not `system` of `systemd-networkd`): the words that name the
-/// object an asked value will be, which the question for it settles. Two words that point at
-/// different entries name two objects (`the network service and the cups service`), and none of
-/// them is the one object the question settles.
-pub fn pointing_words(entries: &[ListEntry], line: &str) -> Vec<String> {
-    let hits: Vec<(String, Vec<usize>)> = plain_words(line)
-        .into_iter()
-        .filter(|w| w.chars().count() >= 3 && !w.chars().all(|c| c.is_ascii_digit()))
-        .map(|w| {
-            let at: Vec<usize> = (0..entries.len()).filter(|&i| plain_words(&entries[i].name).contains(&w)).collect();
-            (w, at)
-        })
-        .filter(|h| !h.1.is_empty())
-        .collect();
-    if hits.iter().any(|h| h.1 != hits[0].1) {
-        return Vec::new();
-    }
-    hits.into_iter().map(|h| h.0).collect()
-}
-
 /// For each asked argument with a system list, the entries the words of the line point at
 /// without naming one whole: "cups" points at `cupsd` and `cups-browsed`. A word counts when it
 /// has three letters or more, is no stopword, no word of the action's own texts, no number and no
 /// word of a value that is sent; a word the templates know (`known`) points only at an entry that
 /// begins with it, any other also at one that holds it. Two asked arguments that read one list
-/// get nothing. The entries are ordered as `crate::lists::matching` orders them; with each
-/// asked argument goes the argument and value its one entry would be sent as, when a word that
-/// no action has as a verb or a cue points at it.
+/// get nothing. The entries are ordered as `crate::lists::matching` orders them. They are offered,
+/// never settled: a word that is part of a name, or the words of a name of several words without
+/// its signs (`kern log` for `kern.log`), is not the name.
 pub fn near_listed(
     cat: &Catalog,
     action: &ActionInfo,
@@ -881,7 +823,7 @@ pub fn near_listed(
     line: &str,
     lists: &dyn SystemLists,
     known: &dyn Fn(&str) -> bool,
-) -> std::collections::BTreeMap<String, (Vec<ListEntry>, Option<Settled>)> {
+) -> std::collections::BTreeMap<String, Vec<ListEntry>> {
     let (own, carried) = (own_words(action), carried_words(sent));
     let words: Vec<(String, bool)> = tokens(line)
         .into_iter()
@@ -894,20 +836,20 @@ pub fn near_listed(
             (w, begins)
         })
         .collect();
-    let slots: Vec<(&ArgInfo, String, &ArgInfo, bool)> = fill
+    let slots: Vec<(&ArgInfo, String)> = fill
         .iter()
         .filter_map(|n| action.arg(n))
-        .filter_map(|x| listed_slot(action, x).map(|(key, to, by_name)| (x, key, to, by_name)))
+        .filter_map(|x| listed_slot(action, x).map(|(key, _, _)| (x, key)))
         .collect();
-    let said = said_by_actions(cat);
     let mut out = std::collections::BTreeMap::new();
-    for (x, key, to, by_name) in &slots {
+    for (x, key) in &slots {
         if words.is_empty() || slots.iter().filter(|s| s.1 == *key).count() != 1 {
             continue;
         }
         let entries = lists.entries(key).unwrap_or_default();
         // a name of several words the line says whole (`ssh-keygen`, which the redaction of a
-        // line with a cue word writes as two words) wins over every entry a part points at
+        // line with a cue word writes as two words) is the one entry offered, before every entry a
+        // part points at
         let said_words = plain_words(line);
         let whole: Vec<ListEntry> = entries
             .iter()
@@ -917,26 +859,9 @@ pub fn near_listed(
             })
             .cloned()
             .collect();
-        if let [e] = whole.as_slice() {
-            let one = Some((to.name.clone(), slot_value(e, *by_name)));
-            out.insert(x.name.clone(), (whole, one));
-            continue;
-        }
-        let found = crate::lists::matching(&entries, &words);
-        // a word that some action knows as a verb or as a cue settles no value by itself: it is
-        // as likely a word of the request ("block every connection") as a name (the zone `block`)
-        let names: Vec<(String, bool)> = words
-            .iter()
-            .filter(|w| !said.contains(&w.0))
-            .cloned()
-            .collect();
-        let sure = crate::lists::matching(&entries, &names);
-        let one = match (found.as_slice(), sure.as_slice()) {
-            ([e], [_]) => Some((to.name.clone(), slot_value(e, *by_name))),
-            _ => None,
-        };
+        let found = if whole.len() == 1 { whole } else { crate::lists::matching(&entries, &words) };
         if !found.is_empty() {
-            out.insert(x.name.clone(), (found, one));
+            out.insert(x.name.clone(), found);
         }
     }
     out
@@ -1034,469 +959,3 @@ pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], l
     changed
 }
 
-/// The words that join two objects a request names (`install hello and ripgrep`, `hello as well as
-/// ripgrep`, `hello along with ripgrep`).
-const JOINERS: [&str; 7] = ["and", "or", "plus", "&", ",", "well", "along"];
-
-/// The converse of condition 3 for everything the line names: the values and objects of the request
-/// that the candidate neither carries nor knows. `unclaimed` gives the values stated by their
-/// shape (an address, a quoted text, a path); on top of those, every word of the line that looks
-/// like a value (a number, a path, a word no template knows) must be carried by an argument or be
-/// a word of the action (its own texts, a stopword, a word of courtesy), whole or in each of its
-/// parts (`1-3`, `100mib`); and a plural noun whose singular is a word of the action, with no
-/// carried list of two or more to go with it (`partitions`, `accounts`, `packages` next to one
-/// carried value), says more than one object. A request that says more than the candidate carries
-/// is not certain, whatever the action: `delete partition 1 and partition 2` answered by the
-/// delete of partition 1, `install hello and also ripgrep` answered by hello, `delete partitions 1
-/// to 3`. General: no action, argument or module is named here.
-///
-/// A change goes by the accounting rule instead ([`unaccounted_by_change`]): every word of the line
-/// must be accounted for, whatever routed the request (the embedding reading, a code reading, a
-/// listed value).
-pub fn unaccounted(
-    cat: &Catalog,
-    action: &ActionInfo,
-    line: &str,
-    carried: &[(&str, &Value)],
-    known: &dyn Fn(&str) -> bool,
-    pointing: &[String],
-) -> Vec<String> {
-    if !action.read_only {
-        return unaccounted_by_change(cat, action, line, carried, known, pointing);
-    }
-    let values: Vec<&Value> = carried.iter().map(|c| c.1).collect();
-    let values = values.as_slice();
-    let mut out = unclaimed(line, values.iter().copied());
-    let mut texts = Vec::new();
-    values.iter().for_each(|v| value_texts(v, &mut texts));
-    let carried: BTreeSet<String> = texts
-        .iter()
-        .flat_map(|t| plain_words(t).into_iter().chain([t.to_lowercase()]))
-        .collect();
-    let mut own = own_words(action);
-    // the words of the action's name are its own too (`status`, `stats`, `diff`)
-    own.extend(action.name.split('_').map(str::to_string));
-    let hidden = crate::secret::HIDDEN.to_lowercase();
-    let accounted = |t: &str| {
-        carried.contains(t)
-            || texts
-                .iter()
-                .any(|c| !spans(c, t).is_empty() || !spans(t, c).is_empty())
-    };
-    // the words of the modules' names, labels and description lines name this system's things too
-    let module_known: BTreeSet<String> = cat
-        .module_labels
-        .iter()
-        .flat_map(|(m, l)| {
-            let name = plain_words(&m.replace('_', " "));
-            let desc = plain_words(crate::router::description(m));
-            name.into_iter().chain(plain_words(l)).chain(desc)
-        })
-        .collect();
-    // a word of the action, of courtesy or of the language's function words names no object
-    let plain = |t: &str| {
-        own.contains(t) || own.contains(crate::choose::singular(t)) || own.contains(&format!("{t}s")) || own.contains(&format!("{t}es"))
-            || cat.politeness_words.contains(t)
-            || cat.filler_words.contains(t)
-            || cat.stopwords.contains(t)
-            || [
-                &cat.courtesy_words, &cat.question_words, &cat.preposition_words,
-                &cat.auxiliary_words, &cat.all_words, &cat.series_words, &cat.pronoun_words,
-                &cat.helper_words, &cat.particle_words, &cat.modal_words, &cat.vague_words,
-            ]
-            .iter()
-            .any(|set| set.contains(t))
-    };
-    // a number or a path is always a value; any other word is one unless something in the system
-    // knows it: a template, a module line or label, a function word. A request that holds one
-    // (`the users of my github account`) asks for something this system has no word for.
-    // (a word in another form of one the system knows: `switched` for `switch`, `queued`, `waiting`)
-    let know = |t: &str| {
-        let forms = [
-            Some(t),
-            Some(crate::choose::singular(t)),
-            t.strip_suffix("es"),
-            t.strip_suffix("ed"),
-            t.strip_suffix("d"),
-            t.strip_suffix("ing"),
-            t.strip_suffix("ly"),
-        ];
-        forms.into_iter().flatten().filter(|w| w.len() >= 3).any(|w| {
-            known(w) || module_known.contains(w) || known(&format!("{w}e")) || module_known.contains(&format!("{w}e"))
-        })
-    };
-    // a read takes no secret: a hidden marker hides words of the request, which the read cannot carry
-    let value_like = |t: &str| {
-        t.contains(&hidden)
-            || (!plain(t) && (t.chars().any(|c| c.is_ascii_digit()) || t.contains('/') || !know(t)))
-    };
-    // the parts of a word, split at every non-alphanumeric character and between letters and digits
-    let parts = |t: &str| -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
-        let mut last: Option<bool> = None;
-        for c in t.chars() {
-            if !c.is_alphanumeric() {
-                last = None;
-                continue;
-            }
-            let digit = c.is_ascii_digit();
-            if last == Some(digit) {
-                out.last_mut().expect("a part").push(c);
-            } else {
-                out.push(c.to_string());
-            }
-            last = Some(digit);
-        }
-        out
-    };
-    // the words as typed, a comma standing for a joiner of its own
-    let toks: Vec<String> = line
-        .split_whitespace()
-        .flat_map(|t| t.split_inclusive(','))
-        .flat_map(|t| {
-            let (w, comma) = t.strip_suffix(',').map_or((t, false), |w| (w, true));
-            [Some(w), comma.then_some(",")]
-        })
-        .flatten()
-        .map(|t| {
-            let t = t
-                .trim_matches(|c: char| ".;:!?\"'`()".contains(c))
-                .to_lowercase();
-            // `what's` is `what`, a possessive is its owner
-            let one = t.strip_suffix("'s").or_else(|| t.strip_suffix("\u{2019}s"));
-            one.map_or(t.clone(), str::to_string)
-        })
-        .filter(|t| !t.is_empty())
-        .collect();
-    let joiner = |t: &str| JOINERS.contains(&t);
-    let pending = |t: &str| value_like(t) && !accounted(t);
-    // every word the request says must be accounted for: a number or a path the candidate does not
-    // carry, a second object, a word nothing in the system knows
-    for t in &toks {
-        if joiner(t) || !pending(t) {
-            continue;
-        }
-        let ps = parts(t);
-        if ps.len() > 1 && ps.iter().all(|p| !value_like(p) || accounted(p)) {
-            continue;
-        }
-        out.push(t.clone());
-    }
-    out
-}
-
-/// The accounting rule of a change: the words of the line that nothing accounts for. A change is
-/// certain only when it is ordered and every word is accounted for, whatever routed the request.
-///
-/// The order: the request opens with a verb of the action's family in its base form (`reboot`,
-/// `delete`), or with a phrase of the family with its own particle (`power off`, `turn the computer
-/// off`; not `power up`), or with a helper verb and a verb of the family after it (`run the initramfs
-/// rebuild`). Before it only `please` and the courtesy opening `can you`, `could you`, `would you`,
-/// `will you` (then `please` again) may stand. A past or third-person form (`the computer restarted`,
-/// `my computer restarts`), a subject or an owner before the verb (`my`, `the`, `that`, `you`,
-/// `thanks`, `hi`) and a request with no verb (`the printer hp`) are reports or names, not orders.
-///
-/// After the order, a word is accounted for by one of these:
-/// - a word of the action: its sentence, its `object_words`, the lead, noun and cues of an
-///   argument the candidate carries, the label of the carried choice (its cue words only when the
-///   line says no word of the label: `bounce nginx`, but `restart nginx on reboot` leaves `reboot`);
-/// - a word of its module's name (never of its label or description line: `off` and `computer` of
-///   the system's line do not account for `and switch off the computer`);
-/// - a word that points at an entry of the system list an asked value is read from (`stop the cups
-///   service` points at `cups-browsed`): the question for the value settles it;
-/// - a value the candidate carries, whole or a word of it, and a unit after a carried number that
-///   the argument carrying it is named by (`end_mib`: `mib` and `mebibytes`, not `mb`);
-/// - a word of courtesy or an article (the closed list `courtesy_words`); a pronoun object (`it`,
-///   `them`, `that` with no noun after it) never for a destructive action, whose object the request
-///   must name;
-/// - a hidden marker where a secret value of the action stands: after a cue of the secret and a
-///   word or sign that opens its value (`password of bob to [hidden]`), at most one per secret
-///   argument; any other marker hides words of the request (`[hidden] change the password`);
-/// - `something` where the candidate asks for the value (not for a destructive action);
-/// - a preposition (`preposition_words`) that attaches a word accounted for (`on /dev/sda`).
-///
-/// A form of a verb of the family outside the order, a form of a verb of another change of the
-/// module and a form of a cue of a choice the candidate does not carry are never accounted for:
-/// they order a second operation (`and switch off the computer`) or report one (`start nginx, it
-/// stopped`). Anything else is a meaning the candidate does not carry: a time (`next week`), a
-/// condition (`if it crashes`), a question (`should i`, a question mark of any script without the
-/// courtesy opening), a refusal or an undo (`cancel`), a second object (`and bob`). General: no
-/// action, argument or module is named here.
-///
-/// A plural of a word of the action or of its module beside one carried value says more than one
-/// object (`install the packages hello`, `delete the accounts alice`); `known` says whether a template
-/// knows a word (`initramfs` is no plural).
-fn unaccounted_by_change(
-    cat: &Catalog,
-    action: &ActionInfo,
-    line: &str,
-    carried: &[(&str, &Value)],
-    known: &dyn Fn(&str) -> bool,
-    pointing: &[String],
-) -> Vec<String> {
-    use unicode_normalization::UnicodeNormalization;
-    let low_words = |s: &str| -> Vec<String> {
-        // a slot of a sentence (`{name}`) is no word of it
-        let mut out = String::new();
-        let mut inside = false;
-        for c in s.chars() {
-            match c {
-                '{' => inside = true,
-                '}' => inside = false,
-                c if !inside => out.push(c),
-                _ => {}
-            }
-        }
-        plain_words(&out)
-    };
-    let mut texts = Vec::new();
-    carried.iter().for_each(|c| value_texts(c.1, &mut texts));
-    let line_words: BTreeSet<String> = plain_words(line).into_iter().collect();
-    // the words of an action that say what it does, and of a choice
-    let choice_words = |c: &crate::catalog::Choice| -> Vec<String> {
-        let label = low_words(&c.label);
-        if label.iter().any(|w| line_words.contains(w)) {
-            label
-        } else {
-            label.into_iter().chain(c.cues.iter().map(|w| w.to_lowercase())).collect()
-        }
-    };
-    let is_carried = |x: &ArgInfo| carried.iter().find(|c| c.0 == x.name).map(|c| c.1);
-    let mut own: BTreeSet<String> = low_words(&action.sentence).into_iter().collect();
-    own.extend(action.object_words.iter().cloned());
-    // the operations the candidate does not carry: the other values of its choices
-    let mut foreign: BTreeSet<String> = BTreeSet::new();
-    for x in &action.args {
-        let value = is_carried(x);
-        match &x.kind {
-            Kind::Choice(cs) => {
-                for c in cs {
-                    if value == Some(&c.value) {
-                        own.extend(choice_words(c));
-                    } else {
-                        foreign.extend(c.cues.iter().map(|w| w.to_lowercase()));
-                    }
-                }
-                own.extend(x.lead.iter().flat_map(|t| low_words(t)));
-            }
-            _ if value.is_some() => {
-                own.extend(x.cues.iter().map(|w| w.to_lowercase()));
-                own.extend([&x.lead, &x.noun].into_iter().flatten().flat_map(|t| low_words(t)));
-            }
-            _ => {}
-        }
-    }
-    // the verbs of the module's other changes: the first word of the sentence, the verb family and
-    // the cues of a choice (`restart` is the system's word for its reboot, not for its time zone)
-    for other in cat
-        .actions()
-        .iter()
-        .filter(|a| a.module == action.module && a.name != action.name && !a.read_only)
-    {
-        foreign.extend(low_words(&other.sentence).into_iter().take(1));
-        foreign.extend(other.verb_forms.iter().cloned());
-        for x in &other.args {
-            if let Kind::Choice(cs) = &x.kind {
-                foreign.extend(cs.iter().flat_map(|c| c.cues.iter().map(|w| w.to_lowercase())));
-            }
-        }
-    }
-    // every form of those words and of the verbs of the action's own family: outside the order they
-    // say a second operation or report one, and no other rule accounts for them (`and switch off the
-    // computer`, `start nginx, it stopped`, `on` of a switch beside `drop the connection`)
-    let mut operations: BTreeSet<String> = action.verb_forms.clone();
-    for w in &foreign {
-        operations.extend(cat.forms_of(w));
-    }
-    let module_name: BTreeSet<String> = low_words(&action.module.replace('_', " ")).into_iter().collect();
-    // the label and the description line name the objects of the module's other actions: they
-    // tell a plural apart below, they account for no word
-    let module_full: BTreeSet<String> = module_name
-        .iter()
-        .cloned()
-        .chain(cat.module_labels.get(&action.module).map(|l| low_words(l)).unwrap_or_default())
-        .chain(low_words(crate::router::description(&action.module)))
-        .collect();
-    let by_value = |t: &str| texts.iter().any(|c| c.to_lowercase() == t || !spans(c, t).is_empty());
-    // the singular of a word of the action says one of it (`a fixed address`, `addresses`)
-    // (not through the verb family: `reboots` of the services' family says no `reboot`)
-    let own_or_plural = |t: &str| {
-        own.contains(t)
-            || [format!("{t}s"), format!("{t}es")]
-                .iter()
-                .any(|p| own.contains(p) && !action.verb_forms.contains(p))
-    };
-    let word_ok = |t: &str| {
-        own_or_plural(t) || (module_name.contains(t) && !operations.contains(t)) || by_value(t)
-            || cat.courtesy_words.contains(t)
-            || pointing.iter().any(|w| w == t)
-    };
-    // a unit after a carried number (`2000 MiB`) is part of the value, when the argument that
-    // carries the number is a size in that unit (its name ends in the unit: `end_mib`); a number
-    // that is an index or a count (`partition 1`) has none (`the 1 gb partition`)
-    let unit_of = |num: &str, unit: &str| {
-        num.chars().all(|c| c.is_ascii_digit())
-            && carried.iter().any(|(name, v)| {
-                let kind = name.rsplit('_').next().unwrap_or("");
-                let mut own_texts = Vec::new();
-                value_texts(v, &mut own_texts);
-                own_texts.iter().any(|x| x == num)
-                    && cat.unit_families.iter().any(|f| f.contains(kind) && f.contains(unit))
-            })
-    };
-    // a word of several parts (`root.20261101`, `100mib`) is accounted for when it is whole or
-    // when every part is
-    let token_ok = |t: &str| word_ok(t) || {
-        let ps = letters_and_digits(t);
-        ps.len() > 1
-            && ps.iter().enumerate().all(|(k, p)| {
-                word_ok(p) || (k > 0 && unit_of(&ps[k - 1], p))
-            })
-    };
-    // the words as typed, a hidden marker kept apart, with whether a `:` or `=` stands before each
-    let (mut toks, mut marker, mut sign) = (Vec::<String>::new(), Vec::<bool>::new(), Vec::<bool>::new());
-    let mut pending = false;
-    for raw in line.split_whitespace() {
-        if raw.contains(crate::secret::HIDDEN) {
-            toks.push(crate::secret::HIDDEN.to_string());
-            marker.push(true);
-            sign.push(pending);
-            pending = false;
-            continue;
-        }
-        let t = raw.trim_matches(|c: char| !c.is_alphanumeric() && c != '/').to_lowercase();
-        // a possessive is its owner (`alice's`)
-        let t = t.strip_suffix("'s").or_else(|| t.strip_suffix("\u{2019}s")).map_or(t.clone(), str::to_string);
-        if t.chars().any(char::is_alphanumeric) {
-            toks.push(t);
-            marker.push(false);
-            sign.push(pending);
-            pending = raw.ends_with(':') || raw.ends_with('=');
-        } else {
-            pending = raw.contains(':') || raw.contains('=');
-        }
-    }
-    // the courtesy opening: `please`, then `can you`, `could you`, `would you` or `will you`, then
-    // `please`; any other modal (`should you`, `may i`) asks, and so does a question mark without it
-    let at = toks.iter().take_while(|t| t.as_str() == "please").count();
-    let opening = toks.get(at).is_some_and(|m| cat.modal_words.contains(m))
-        && toks.get(at + 1).is_some_and(|n| n == "you");
-    let start = if opening {
-        at + 2 + toks.iter().skip(at + 2).take_while(|t| t.as_str() == "please").count()
-    } else {
-        at
-    };
-    // the name of the module may stand before the verb, as on a command line (`apk install htop`)
-    let start = start + toks.iter().skip(start).take_while(|t| module_name.contains(t.as_str())).count();
-    // the order and its particle, or a helper verb and the family's verb after it
-    let particle_of = |v: &str| {
-        action
-            .verb_phrases
-            .iter()
-            .filter(|(pv, _)| pv == v)
-            .find_map(|(_, p)| (start + 1..toks.len()).find(|&j| toks[j] == *p))
-    };
-    let order: Vec<usize> = match toks.get(start) {
-        None => Vec::new(),
-        Some(v) => match particle_of(v) {
-            Some(j) => vec![start, j],
-            None if action.verb_family.contains(v) => vec![start],
-            None if cat.helper_words.contains(v)
-                && toks.get(start + 1).is_some_and(|n| !cat.pronoun_words.contains(n)) =>
-            {
-                (start + 1..toks.len())
-                    .find(|&k| action.verb_family.contains(&toks[k]))
-                    .map_or(Vec::new(), |k| vec![start, k])
-            }
-            None => Vec::new(),
-        },
-    };
-    // where a secret value of the action stands: after a cue of the secret and a word or sign that
-    // opens its value
-    let secrets = action.args.iter().filter(|x| x.secret && x.derived_from.is_none()).count();
-    let secret_cue = |t: &String| {
-        action.args.iter().any(|x| x.secret && x.cues.contains(t))
-            || crate::rules::stem_hit(std::slice::from_ref(t))
-    };
-    let value_slot = |i: usize| {
-        i > 0
-            && (sign[i] || crate::rules::SECRET_OPENERS.contains(&toks[i - 1].as_str()))
-            && toks[..i].iter().any(secret_cue)
-    };
-    // a pronoun object (`reboot it`, `delete them`, `reboot that`): a determiner has its noun after it
-    let pronoun = |i: usize| {
-        ["it", "them", "they"].contains(&toks[i].as_str())
-            || (["this", "that", "these", "those"].contains(&toks[i].as_str())
-                && toks.get(i + 1).is_none_or(|n| {
-                    cat.courtesy_words.contains(n) || cat.preposition_words.contains(n)
-                }))
-    };
-    // `something` leaves the choice to the assistant: it is what a candidate that asks for the value
-    // does, but never for an action that destroys something
-    let vague_ok = !action.destructive && carried.iter().any(|c| c.1.is_null());
-    let mut out = Vec::new();
-    let mut markers = 0;
-    for (i, t) in toks.iter().enumerate() {
-        if i < start || order.contains(&i) {
-            continue;
-        }
-        if i == start {
-            // no order opens the request
-            out.push(t.clone());
-            continue;
-        }
-        if marker[i] {
-            if markers < secrets && value_slot(i) {
-                markers += 1;
-            } else {
-                out.push(t.clone());
-            }
-            continue;
-        }
-        if (action.destructive && pronoun(i)) || (operations.contains(t) && !own.contains(t) && !by_value(t)) {
-            out.push(t.clone());
-            continue;
-        }
-        let attached = cat.preposition_words.contains(t)
-            && toks[i + 1..]
-                .iter()
-                .find(|n| !cat.courtesy_words.contains(*n))
-                .is_some_and(|n| !cat.preposition_words.contains(n) && token_ok(n));
-        // the word that opens a secret value (`to [hidden]`)
-        let opens_secret = marker.get(i + 1) == Some(&true) && value_slot(i + 1);
-        let unit = i > 0 && unit_of(&toks[i - 1], t);
-        if opens_secret {
-            continue;
-        }
-        if !(attached || unit || (vague_ok && cat.vague_words.contains(t)) || token_ok(t)) {
-            out.push(t.clone());
-        }
-    }
-    // a question mark of any script (`？`, `¿`) asks unless the courtesy opening comes first
-    if !opening && line.nfkc().any(|c| matches!(c, '?' | '¿' | '\u{2E2E}')) {
-        out.push("?".to_string());
-    }
-    // a plural of a word of the action or its module beside one carried value says more than one
-    // object (`install the packages hello`, `delete partitions 1 to 3`)
-    // (nothing is carried when the value is asked: `upgrade nix packages` names no second object)
-    let one_value = carried.iter().any(|c| match c.1 {
-        Value::Null | Value::Bool(_) => false,
-        Value::Array(a) => a.len() == 1,
-        _ => true,
-    }) && !carried
-        .iter()
-        .any(|c| matches!(c.1, Value::Array(a) if a.len() >= 2));
-    for t in &toks {
-        let one = crate::choose::singular(t);
-        if one_value
-            && one != t.as_str()
-            && t.chars().all(char::is_alphabetic)
-            && !own.contains(t.as_str())
-            && (own.contains(one) || module_full.contains(one) || (module_full.contains(t.as_str()) && known(one)))
-            && !out.contains(t)
-        {
-            out.push(t.clone());
-        }
-    }
-    out
-}

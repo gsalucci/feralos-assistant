@@ -203,7 +203,7 @@ pub struct ActionInfo {
     /// The verbs a person orders the action with (`verb_families` of the language file), in their
     /// base form, one word each (`reboot`, `delete`): the data rule `verb_families` holds them to
     /// lowercase letters and to the base form. A change is certain only when its request opens with
-    /// one of them, or with a phrase of `verb_phrases` (`ground::unaccounted`).
+    /// one of them, or with a phrase of `verb_phrases` (`order::order`).
     pub verb_family: BTreeSet<String>,
     /// The phrasal verbs of the family (`power off`, `shut down`): a verb and its particle, the
     /// order only with that particle (`power up` is no power off).
@@ -213,7 +213,8 @@ pub struct ActionInfo {
     /// to and which no other part of a change's request may hold.
     pub verb_forms: BTreeSet<String>,
     /// Other nouns for the object of the action (`object_words` of the language file): `initramfs`
-    /// for the boot image. The accounting rule counts them as words of the action.
+    /// for the boot image; a phrase of several words is matched whole (`a partition`). The grammar of a
+    /// certain request places them in the object of an order or a look (`order`).
     pub object_words: BTreeSet<String>,
     /// An argument name or `confirm_word`; destructive actions only.
     pub confirm_target: Option<String>,
@@ -232,47 +233,45 @@ pub struct Catalog {
     /// and a value of a choice in it (`show the wifi state, on or off`) sets nothing.
     pub look_words: BTreeSet<String>,
     /// Words of courtesy, articles and the pronouns of a request (`please`, `could`, `you`, `the`,
-    /// `my`): the closed set the accounting rule of a change lets through (`ground::unaccounted`).
+    /// `my`): a clause may open with them before the verb that orders a change (`choose::orders_change`).
     pub courtesy_words: BTreeSet<String>,
-    /// The modals of the courtesy opening (`can`, `could`, `would`, `will`): courtesy only directly
-    /// before `you` at the start of a request, after `please` (`could you restart nginx`); any other use
-    /// (`should you`, `could the computer`) asks a question or states a condition.
+    /// Modal verbs (`can`, `could`, `would`, `will`): a clause may open with them before the verb that
+    /// orders a change (`choose::orders_change`).
     pub modal_words: BTreeSet<String>,
-    /// Verbs that only say that an action is done (`run`, `do`, `perform`): at the start of a
-    /// request, before anything but a pronoun, they carry no meaning of their own (`run the
-    /// initramfs rebuild`); `do you`, `do i` ask.
-    pub helper_words: BTreeSet<String>,
     /// Words that make what follows an obligation (`should`, `must`, `need to`): a verb form after
     /// `be` after one of them orders the change (`all users should be deleted`).
     pub obligation_words: BTreeSet<String>,
-    /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): accounted
-    /// for when they stand directly after a word of the verb family.
+    /// The openings of an order (`please`, `could you please`), each as its words: nothing else may
+    /// stand before the verb of a certain change (`order::order`).
+    pub order_openings: Vec<Vec<String>>,
+    /// The determiners an order may hold before its object (`the`, `my`).
+    pub determiners: BTreeSet<String>,
+    /// The words that open a look (`what`, `show`, `tell me`), each as its words (`order::look`).
+    pub look_openings: Vec<Vec<String>>,
+    /// The other words a look may hold besides its objects (`the`, `all`, `of`).
+    pub look_glue: BTreeSet<String>,
+    /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): the
+    /// second word of every phrase of a verb family.
     pub particle_words: BTreeSet<String>,
-    /// Subject pronouns (`i`, `you`, `it`): after a helper verb they make a question.
-    pub pronoun_words: BTreeSet<String>,
-    /// Words that leave the choice to the assistant (`something`, `anything`): accounted for when the
-    /// candidate asks for the value.
-    pub vague_words: BTreeSet<String>,
     /// Forms of be, have and do (`has`, `did`): a clause that opens with one states or asks, it
     /// does not order (`i have forgotten which tools`).
     pub auxiliary_words: BTreeSet<String>,
-    /// Prepositions (`with`, `on`, `to`): the accounting rule lets one through when it attaches a
-    /// word the candidate accounts for (`on /dev/sda`, `with nix`).
+    /// Prepositions (`with`, `on`, `to`): in a look (`order::look`), one of its glue words only before
+    /// an object of the read (`on /dev/sda`); anywhere else it is a particle (`bluetooth on`).
     pub preposition_words: BTreeSet<String>,
-    /// Units of a size, one set per kind (`MiB`, `mebibytes`, `mb`): a unit after a carried number is
-    /// accounted for only when the argument that carries the number is named by a unit of the same
+    /// Units of a size, one set per kind (`MiB`, `mebibytes`, `mb`): a unit after a number value is
+    /// part of the value only when the argument that carries the number is named by a unit of the same
     /// set (`start_mib`), never for an index, a count or an identifier.
     pub unit_families: Vec<BTreeSet<String>>,
-    /// Words of courtesy (`thanks`, `please`): they name no object.
-    pub politeness_words: BTreeSet<String>,
     /// Function words of an ordinary request (`could`, `want`, `just`): they name no object.
     pub filler_words: BTreeSet<String>,
-    /// Words a list of objects runs over between its joiner and the next object (`the`, `also`, `as`).
-    pub series_words: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
     /// The forms of a verb that no rule of the language makes (`irregular_verbs` of the language
     /// file): base form to forms (`build`: `built`).
     pub irregular_verbs: BTreeMap<String, Vec<String>>,
+    /// Base forms of verbs that end as a regular past, participle or third person does (`shred`,
+    /// `ping`, `mkfs`; `suffixed_base_forms` of the language file): `rules::base_form` takes them.
+    pub suffixed_base_forms: BTreeSet<String>,
     /// Every sentence and word of the screens that is not an action's own.
     pub ui: BTreeMap<String, String>,
     pub(crate) actions: Vec<ActionInfo>,
@@ -339,15 +338,9 @@ struct LangFile {
     #[serde(default)]
     modal_words: Vec<String>,
     #[serde(default)]
-    helper_words: Vec<String>,
-    #[serde(default)]
     obligation_words: Vec<String>,
     #[serde(default)]
     particle_words: Vec<String>,
-    #[serde(default)]
-    pronoun_words: Vec<String>,
-    #[serde(default)]
-    vague_words: Vec<String>,
     #[serde(default)]
     auxiliary_words: Vec<String>,
     #[serde(default)]
@@ -355,17 +348,23 @@ struct LangFile {
     #[serde(default)]
     unit_families: Vec<Vec<String>>,
     #[serde(default)]
-    politeness_words: Vec<String>,
-    #[serde(default)]
     filler_words: Vec<String>,
     #[serde(default)]
-    series_words: Vec<String>,
+    order_openings: Vec<String>,
+    #[serde(default)]
+    determiners: Vec<String>,
+    #[serde(default)]
+    look_openings: Vec<String>,
+    #[serde(default)]
+    look_glue: Vec<String>,
     #[serde(default)]
     verb_families: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     object_words: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     irregular_verbs: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    suffixed_base_forms: Vec<String>,
     #[serde(default)]
     modules: BTreeMap<String, String>,
     #[serde(default)]
@@ -825,11 +824,8 @@ impl Catalog {
             look_words: lang.look_words.iter().map(|w| w.to_lowercase()).collect(),
             courtesy_words: lang.courtesy_words.iter().map(|w| w.to_lowercase()).collect(),
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
-            helper_words: lang.helper_words.iter().map(|w| w.to_lowercase()).collect(),
             obligation_words: lang.obligation_words.iter().map(|w| w.to_lowercase()).collect(),
             particle_words: lang.particle_words.iter().map(|w| w.to_lowercase()).collect(),
-            pronoun_words: lang.pronoun_words.iter().map(|w| w.to_lowercase()).collect(),
-            vague_words: lang.vague_words.iter().map(|w| w.to_lowercase()).collect(),
             auxiliary_words: lang.auxiliary_words.iter().map(|w| w.to_lowercase()).collect(),
             unit_families: lang
                 .unit_families
@@ -841,23 +837,18 @@ impl Catalog {
                 .iter()
                 .map(|w| w.to_lowercase())
                 .collect(),
-                series_words: lang
-                .series_words
-                .iter()
-                .map(|w| w.to_lowercase())
-                .collect(),
+            order_openings: lang.order_openings.iter().map(|w| w.split_whitespace().map(str::to_lowercase).collect()).collect(),
+            determiners: lang.determiners.iter().map(|w| w.to_lowercase()).collect(),
+            look_openings: lang.look_openings.iter().map(|w| w.split_whitespace().map(str::to_lowercase).collect()).collect(),
+            look_glue: lang.look_glue.iter().map(|w| w.to_lowercase()).collect(),
             filler_words: lang
                 .filler_words
                 .iter()
                 .map(|w| w.to_lowercase())
                 .collect(),
-        politeness_words: lang
-                .politeness_words
-                .iter()
-                .map(|w| w.to_lowercase())
-                .collect(),
             module_labels: lang.modules,
             irregular_verbs: lang.irregular_verbs,
+            suffixed_base_forms: lang.suffixed_base_forms.iter().map(|w| w.to_lowercase()).collect(),
             ui: lang.ui,
             actions,
             modules,

@@ -80,8 +80,10 @@ fn a_profile_that_is_no_module_profile_runs_no_read_whatever_the_model_answers()
 /// name (the path of its program).
 #[test]
 fn an_apparmor_profile_is_still_an_apparmor_profile() {
+    // (`which apparmor profiles are enforcing` ran the read before the grammar of a certain request:
+    // `enforcing` has no place in a look)
     for request in [
-        "which apparmor profiles are enforcing",
+        "which apparmor profiles",
         "show the apparmor profiles",
     ] {
         let p = format!(
