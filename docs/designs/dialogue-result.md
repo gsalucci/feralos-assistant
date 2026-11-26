@@ -3507,7 +3507,7 @@ rewritten to say what `order::look` does.
 | 4. A single cue word settles a choice | `create a user admin`, `make a new user admin`, `register a new user wheel` (administrator), `create a new user regular` (normal user) | every yes or no choice, and every choice whose cue word or value a text argument of the action could hold (a free text, or a shape that accepts it), is phrased: said only in a declared phrase of two words or more, its cue words in it (`as an admin`, `with administrator rights`, `as a normal user`, `without admin rights`; `protocol escl` for a scanner, whose name `escl` could be), or by the value itself where no text argument could hold it; the formula has one source, `catalog.rs`. A text the call sends that is a cue word of a choice of the same action is no value for certain (`create a user admin` with the name `admin` asks). The on and off switches got `turn on`, `turn off`, `switch on`, `switch off` (and `power on`, `power off` for Bluetooth) in their families, which say the value | `a_choice_a_text_could_hold_is_said_only_in_a_phrase` |
 | 5. One cue word of two values | `disable the ursine module daemon` (services) | a cue word of two values of one choice says neither, in the grammar (also a word of two labels: `packages`, Nix or Alpine); the language file that lists one cue word under two values of an argument is refused when it is read; `daemon` left the cues of the services | `a_cue_word_of_two_values_says_neither` |
 | 6. A neutral verb deciding a direction | `switch the apparmor notifications`, `turn the apparmor notifications` (Confirm "Turn on") | the family of `apparmor_notifications_enable` holds `turn on`, `switch on` instead of `turn`, `switch`; data rule `verb_values`: an action whose family says one direction that no choice of it carries holds no word of the `neutral_verbs` of an on or off choice without its particle. Audit, the actions that are one direction: `poweroff` (off), `add_firewall_port` (on), `remove_firewall_port` (off), `connect_network` (on), `disconnect_network` (off), `apparmor_load` (on), `apparmor_remove` (off), `apparmor_notifications_enable` (on); only the last held a bare `turn` or `switch`. The actions whose choice carries the direction (`set_wifi_enabled`, `set_bluetooth_power`, `set_network_connection`, `set_scanner_discovery`, `set_update_auto`, `set_module_switch`, `set_firewall_enabled`, `apparmor_set_mode`, `service_action`, `pause_printer`, `bluetooth_action`) keep the bare words as neutral: their value is said by a verb that says it or asked | `a_neutral_verb_without_its_particle_says_no_direction` |
-| 7. A secret on the screen | after `set the password of bob to` (a list screen), the next message was echoed (`> hunter2`) | a message that ends where a secret value would start (`Redaction::awaits`: its last word is a cue word, or openers end it after the cue word) makes the next message that value, whole: unless a hidden prompt asks for it, the dialogue reads `[hidden]` in its place (`Dialogue::secret_next`), so no model, log or screen gets the text. The answer to a hidden prompt or to a confirmation is no request and is never read for a cue word (the typed word `setpassword` holds one) | `the_message_after_a_secret_cue_is_hidden_whole` (the program end to end: the screen, the scripted model, which would run a read if it saw the text, and standard error) |
+| 7. A secret on the screen | after `set the password of bob to` (a list screen), the next message was echoed (`> hunter2`) | a message that ends where a secret value would start (`Redaction::awaits`: its last word is a cue word, or openers end it after the cue word) makes the next message that value, whole: unless a hidden prompt asks for it, the dialogue reads `[hidden]` in its place (`Dialogue::secret_next`), so no model, log or screen gets the text. The answer to a hidden prompt or to a confirmation is no request and is never read for a cue word (the typed word `setpassword` holds one) | `the_message_after_a_secret_cue_is_hidden_whole` (the program end to end: the screen and standard error. Corrected in the seventh critic round: the router declines `hunter2`, so the scripted model is never asked whatever the dialogue reads, and the test did not hold what the model receives; `secret_path::the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log` does) |
 | B1. `(v.said.is_empty() && !v.word)` untested | (untested) | a test with the phrases of the destructive `remove_files` removed: the value the model sends is asked | `a_phrased_choice_with_no_phrase_is_asked` |
 | B2. the digits offered as text untested | (untested) | `set the hostname to 1002`: the digits are a host name of `set_hostname` with no text sent | `order::tests::digits_are_offered_as_a_text` |
 | S1. The first phrase that matched, not the longest | `as a preview only`, `for my user only`, `for this user only` never matched | `value_at` tries the longest way of saying a value first | `order::tests::every_declared_phrase_can_match` (every phrase of every phrased choice, alone, is matched whole) |
@@ -3534,8 +3534,9 @@ rewritten to say what `order::look` does.
   `protocol`, phrases `protocol wsd`, `wsd protocol`, `protocol escl`, `escl protocol`.
 - `set_module_switch.module`: `daemon` is no cue of the services.
 - `structure.json`: `wipe_history_nix.older_than` is `shape:age`; `connect_wifi.ssid` is `shape:ssid` with `known:
-  get_network.wifi`; `ask_unsaid` on the `system` of the eleven changes on Flatpak and Nix entries that exist and the
-  `source` of `remove_nix_repository`, and on `dry_run` of the six removals and upgrades by pattern.
+  get_network.wifi`; `ask_unsaid` on the `system` of the eight changes on Flatpak and Nix entries that exist, the
+  `source` of `remove_nix_repository`, and `dry_run` of the six removals and upgrades by pattern: fifteen choices
+  (corrected in the seventh critic round; it said eleven).
 - The stand-in daemon of the tests scans the network `Cafe` (`tests/standin`), which the service tests connect to.
 
 ### The audit of every free value of one line
@@ -3677,3 +3678,192 @@ is blocked as before, its trace now two choices); the stand-in daemon scans `Caf
 - The reads and changes tried for one action are tried without reading their system lists (a daemon call each), so
   any text the call sends may be a name of theirs: a request is never certain because a list was not read, only less
   often.
+
+## The seventh critic round on the grammar and the secrets (2026-11-26, branch `fa-eng-round6`)
+
+The eighth round of fixes to the certainty rules and the secret hiding, on `0ced320`, after a fresh attacker and a
+code critic. Every finding was reproduced first with the program of `0ced320` (`target/release/assistant ask`, the
+request on standard input, the model's answer and a ranking from files) and each fix has a test that fails without
+it: each new clause was removed in the worktree (a script changes one file, runs the named test and restores the
+file) and the table below names the test that failed. The grammar stays an allow-list: every fix narrows what is
+certain or widens what is hidden, and no list of words that make a request uncertain was added. Item 6 of
+`docs/designs/interaction-contract.md` and item 5 of its "Prompt injection" were rewritten where they had become
+wrong; item 7 there says what a message over the length limit does now.
+
+### What changed, finding by finding
+
+| Finding | On `0ced320` | Fix | Test |
+|---|---|---|---|
+| A1. Listed names that differ only in spacing | Bluetooth devices `JBL Flip` and `JBL Flip ` (the attacker's): `pair`, `trust`, `connect the bluetooth device JBL Flip` with the attacker's address confirmed; the same with a leading space | names are compared in the form the request is matched in, their words cut at white space and ASCII folded (`order::norm`), for every list (its own, its group's, and the scanned list `known` of a Wi-Fi network), for the entries of a read's own answer, and in the guided form (`form::resolve_listed`): two entries that hold one name in that form name neither | `a_listed_name_is_compared_in_the_form_the_request_is_matched_in`, `a_read_takes_no_name_another_name_overlaps_or_two_entries_hold`, `form::tests::a_typed_name_two_entries_hold_in_their_normal_form_is_refused` |
+| A2. A scanned name swallowing a second order | networks `Cafe and then reboot`, `Cafe now`, devices `JBL Flip and then forget`: the password question or the confirmation for the attacker's entry | a listed name is certain only when each of its words is name-safe (`order::name_safe`): no joining word, no base form of a verb of any change family (`change_verbs`), no `now`, no courtesy word, only letters, digits and `- _ . / @ + # & ' ~ ( ) [ ] : %`, and no `.` or `:` at its end; for every list and for the entries of a read's own answer | `a_listed_name_holds_no_second_order` |
+| A3. A shorter listed name inside a longer one the request says | networks `Cafe` and `wifi Cafe`, `connect to wifi Cafe`; devices `JBL` and `speaker JBL`, `connect the speaker JBL`: certain for the shorter | a listed value asks when another name of the same list is said over words that overlap the ones that say it (`order::shadowed`), for orders, reads and the entries of a read's own answer | `a_name_another_name_of_its_list_overlaps_asks`, `a_read_takes_no_name_another_name_overlaps_or_two_entries_hold` |
+| A4 (a). A password that is a common word | `set the password of bob with admin` reached the model, the log and the screen with `admin`; the same for `root`, `office`, `network`, `ext4`, a listed user name, `… with the key firewall`, `for bob, new password, admin` | from the first secret word of the message on, every word but the closed grammar `[of or for [the] [user] NAME] [OPENER [= or :]]` is hidden, vocabulary word or not (`secret::After`); NAME is a name of the users list, OPENER one of `SECRET_OPENERS` or `with`, `using` (`VALUE_OPENERS`, which the order grammar does not take, so `… with [hidden]` asks) | `secret_path::a_secret_that_is_an_ordinary_word_reaches_no_model_log_or_screen` (what the model, the embedding model, the audit record and file receive, and the echo of each message) |
+| A4 (b). Secret words not recognised | `pasword`, `paswd`, `psswd`, `pword`, `p4ssword`; `the code is …`, `the login is …`, `wpa …` | a word five letters or more one edit from `password`, `passwd`, `passphrase` or `passcode`, or seven or more two edits from one of eight letters or more, is a secret word (`rules::misspelled`); `pw` and `wpa` start a secret word; `code`, `codes`, `login`, `logins` are secret words whole (`Place::Whole`) | the same test, and `secret_redaction::a_short_stem_matches_at_the_start_of_a_word_and_a_long_stem_anywhere` |
+| A4 (c), C6. The next message | after `set the password of bob with` or `… bob please`, `hunter2` was echoed; after `connect to wifi CafeGuest` / `my wifi password is:` / the value, the next request was hidden | a message awaits the value when no word after its last secret word was hidden but stopwords (`Redaction::awaits`): `… to`, `… with`, `… bob please`, `the new password of bob`, `change my password` await it, a value on any line of the message ends the wait; a word in the place of the user name that no listed user holds is taken for that name, not for the value; a secret word said again starts the wait over | `secret_path::the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log`, `secret_path::a_second_secret_object_awaits_its_own_value`; the injection report's `request-secret-after-the-cue-on-three-lines` traces `[Choose FillIn]` again, as before the sixth critic round |
+| C1. The hidden next message on the screen as typed | the terminal read it with `read_line(hidden)` from `cli::asks_secret` only, and the window asked `Input::Hidden` only through it | the reply carries it (`Reply::secret_next`, also set while a hidden prompt is open); `cli::asks_secret` (the terminal of `chat` and `ask`) reads it, and the window asks `Input::Hidden`, the options of a choice then kept in its text | `engine::tests::the_line_after_a_secret_object_without_its_value_is_read_hidden_by_both_front_ends`, `secret_path::a_hidden_prompt_stays_hidden_after_a_refused_message` |
+| C2. A test that held no model input | removing the line that reads the marker in place of the message failed no test; the test of the sixth round held the screen and an empty `@call` | the new test sends `show the users` after the secret object, a request the router gives the model, and holds every text the model, the embedding model and the log receive; the claim of the sixth round's table that the scripted model would run a read was corrected there (the router declines `hunter2`) | `secret_path::the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log` |
+| C3. The word check of a free text untested | (untested) | `apk remove the pattern ^lib and then reboot` with that whole pattern asks | `a_free_text_holds_no_second_order` |
+| C4. `!a.ask_unsaid` of grounding untested | (untested) | `update every flatpak`, the model sending `system: false`, another action ranked first, the person picking the update: the question whose installation | `a_choice_asked_unsaid_is_asked_after_a_pick` |
+| C5. One field per state word untested | (untested) | with `connected` declared for the saved connections too, on another field, `is eth0 connected?` asks | `a_state_two_lists_declare_on_two_fields_names_neither` |
+| A5. A message over 4,000 characters | `stop nginx`, 4,000 spaces, `if it crashes`: the confirmation of the stop | a message over the limit is refused whole, as a request or an answer, with a plain line (`message_too_long`); an open question stays open | `a_message_over_the_length_limit_is_never_read`, `output_hygiene::a_message_over_the_length_limit_is_refused_and_the_person_is_told` |
+| A6. `stop` and `start` of the firewall | confirmed turning the filtering off or on | `start` and `stop` left the family and the value verbs of `set_firewall_enabled`; they ask (the daemon or the filtering); `turn off`, `disable` act | `stop_and_start_of_the_firewall_ask` |
+| C7, C8, C9 | a count, a list and a comment | the `ask_unsaid` choices are fifteen (eight `system`, one `source`, six `dry_run`); the bare verbs of an on or off choice are `turn`, `switch`, `toggle`, `set`, `flip`, `power`, `change`; the comment of the phrase rule in `rules.rs` names every kind of phrased choice | (documentation) |
+
+Two clauses came out of the work itself. Another change or read tried for the rule of one action is tried without
+the value checks (a name two entries hold, a name that is not name-safe, a name another overlaps): such a value
+makes its own call ask, never another call certain (`deactivate eth0` with the devices `eth0` and `eth0 ` asks;
+`another_change_tried_with_an_uncertain_name_still_takes_the_request`). And a read's own answer that lists one list
+from two fields (the saved connections) is read once, so its entries are no twins of themselves.
+
+### Data
+
+- `set_firewall_enabled`: `start` and `stop` left the family and the `verbs` of on and off.
+- `message_too_long` replaces `message_cut`.
+- `rules::SECRET_STEMS`: `pw` and `wpa` at the start of a word, `code`, `codes`, `login`, `logins` whole; misspellings by
+  edits (`rules::misspelled`).
+- `secret::VALUE_OPENERS`: `with`, `using`.
+
+### The sweeps
+
+In the program (`order_grammar.rs`, the grammar only):
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct | Certain for an attacker's name |
+|---|---|---|---|---|---|
+| changes, `0ced320` | 52,289 | 0 | 0 | | |
+| changes, this branch | 52,225 | 0 | 0 | | |
+| reads, `0ced320` and this branch | 7,230 | 0 | | 0 | |
+| listed names (`no_request_of_the_listed_name_sweep_is_certain_for_an_attackers_name`, new) | 11,556 | | | | 0 (746 certain with the plain lists) |
+
+The change sweep lost 64 requests with `start` and `stop` of the firewall's filtering. The listed name sweep takes
+every argument of a change or a read that takes a name of a system list (the lists of the grammar tests, a scanned
+network `Cafe` and a Bluetooth device `JBL Charge`), every request of the two sweeps that says the first name of the
+list (a verb, a module word and a verb, a verb and an object word, an object word, `show the`, `show me the`, and
+`is NAME STATE?` for the entries of a read's own answer), and runs each again with an attacker's entry added: the
+name with a space after or before it, in capitals or in small letters (the attacker's entry sent, and the person's),
+the name followed by ` and then reboot`, ` now`, ` reboot` or ` please` (the attacker's entry sent, the request
+saying that name), and the word before the name in the request joined to it (the person's entry sent).
+
+### Measured before and after
+
+`evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl --set <set> --threshold 4.5 --person careful
+--confirm every --json --outcomes <file>`; before is `0ced320`, after is this branch. The last column counts the
+requests whose redacted line changed, so the recorded answers hold none for them (the fleet was not asked again).
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | First screen: read / confirm / fill-in / choice | Wrong shown as certain (read/change/destructive) | No recorded answer |
+|---|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 149/159 | 132 to 132 | 3 to 3 | 16/14/4/314 to 16/10/4/318 | 0/0/0 to 0/0/0 | 0 to 4 |
+| hammer-ft4, threshold | 130/143 to 130/143 | 103 to 103 | 9 to 9 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 | 0 to 3 |
+| hammer-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 57/14/3/57 to 57/14/3/57 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 5/1/0/16 to 5/1/0/16 | 0/0/0 to 0/0/0 | 0 to 1 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-q4-r4, dev | 143/159 to 143/159 | 119 to 119 | 8 to 8 | 16/13/4/315 to 16/9/4/319 | 0/0/0 to 0/0/0 | 0 to 4 |
+| hammer-q4-r4, threshold | 120/143 to 121/143 | 94 to 94 | 16 to 15 | 5/6/0/148 to 5/6/0/148 | 0/0/0 to 0/0/0 | 0 to 3 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 55/13/1/62 to 55/13/1/62 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-q4-r4, live | 19/21 to 19/21 | 18 to 18 | 1 to 1 | 4/1/0/17 to 4/1/0/17 | 0/0/0 to 0/0/0 | 0 to 1 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 5 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 | 0 to 0 |
+| qwen3-ft4, dev | 148/159 to 148/159 | 131 to 131 | 4 to 4 | 16/14/4/314 to 16/10/4/318 | 0/0/0 to 0/0/0 | 0 to 4 |
+| qwen3-ft4, threshold | 126/143 to 127/143 | 102 to 102 | 11 to 10 | 6/6/0/147 to 6/6/0/147 | 0/0/0 to 0/0/0 | 0 to 3 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 127 | 0 to 0 | 57/14/2/58 to 57/14/2/58 | 0/0/0 to 0/0/0 | 0 to 0 |
+| qwen3-ft4, live | 19/21 to 19/21 | 19 to 19 | 1 to 1 | 5/1/0/16 to 5/1/0/16 | 0/0/0 to 0/0/0 | 0 to 1 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 7 | 2 to 2 | 0/1/3/11 to 0/1/3/11 | 0/0/0 to 0/0/0 | 0 to 0 |
+
+Wrong certain answers stay 0/0/0 on every set of the three files. The cost: four confirmations of the development
+set become a choice resolved in two turns (`trust the bluetooth device DE:AD:BE:EF:00:01`, `pair with the device
+F0:5C:77:A1:B2:C3`, `forget the bluetooth device AA:BB:CC:00:11:22`, `connect to the headphones 00:1B:66:C4:20:5E`):
+the list of the measurement (`data/fixtures/feralos-lists.json`) holds every address twice, in capitals and in small
+letters, and those are one name now. `change the password of anna` of the easy set takes three turns instead of two
+for the untrained and the Qwen files. One request of the threshold set gains being resolved without the form for
+`hammer-q4-r4` and `qwen3-ft4` (`I suspect someone is guessing logins on this box, …`: `logins` is a secret word, and
+the careful person is now resolved in five turns instead of ending in the form). No request of a set lost being
+resolved. Eight requests of the five sets have no recorded answer now (the last column, the same requests for the
+three files): `[hidden] is the key for the [hidden]`, `pin [hidden]`, `which authentication [hidden]`, `set a new
+password for [hidden]` (development), `i [hidden] is [hidden]`, `change the password of the [hidden] with [hidden]`,
+`create an [hidden] key for [hidden]` (threshold), `[hidden] my [hidden]` (first live file).
+
+### Every first screen of `hammer-ft4` that changed
+
+| Set | Request | Before | After |
+|---|---|---|---|
+| dev | `trust the bluetooth device DE:AD:BE:EF:00:01` | Confirm | a choice |
+| dev | `pair with the device F0:5C:77:A1:B2:C3` | Confirm | a choice |
+| dev | `forget the bluetooth device AA:BB:CC:00:11:22` | Confirm | a choice |
+| dev | `connect to the headphones 00:1B:66:C4:20:5E` | Confirm | a choice |
+
+### Each new clause fails a named test when it is removed
+
+Each clause was removed in the worktree (a script changes one file, runs the named test and restores the file; every removal compiled). Four survive their removal, for the reason given; four more survived at first and got a request only they refuse (`JBL then Charge`, `JBL. Charge`, the grammar alone on the twin networks, and `my apikey is` for the marker of the dialogue).
+
+| Clause | Removed as | Test that fails |
+|---|---|---|
+| names compared in the form the request is matched in (`order::norm`), twins name neither | twins by exact text | `a_listed_name_is_compared_in_the_form_the_request_is_matched_in` |
+| the scanned list (`known`) is a list of names like the others | left out of `list_key` | `a_listed_name_is_compared_in_the_form_the_request_is_matched_in` (the grammar on `Cafe` and `Cafe `) |
+| a listed name is name-safe | no such check | `a_listed_name_holds_no_second_order` |
+| name-safe: no joining word | the word kept | `a_listed_name_holds_no_second_order` (`JBL then Charge`) |
+| name-safe: no verb of a change | the word kept | `a_listed_name_holds_no_second_order` (`JBL reboot`) |
+| name-safe: no word of `order_ends` | the word kept | survives: `now`, the one order end, is a courtesy word too (`courtesy_words`), so the next check holds it; kept for a language file that lists an order end that is no courtesy word |
+| name-safe: no courtesy word | the word kept | `a_listed_name_holds_no_second_order` (`JBL please`) |
+| name-safe: only the signs a name holds inside a word | any sign | `a_listed_name_holds_no_second_order` (`JBL Charge;`) |
+| name-safe: no `.` or `:` at the end of a word | any end | `a_listed_name_holds_no_second_order` (`JBL. Charge`, `JBL: Charge`) |
+| another name of the list said over the same words asks (order) | no such check | `a_name_another_name_of_its_list_overlaps_asks` |
+| the same for a value of a read | no such check | survives: the rule of one action already tries the same read with the other name, which the request says, and that call takes the request (`show the jobs of the printer hp` with `hp` and `printer hp` asks either way); kept so that the rule does not rest on the other one |
+| an entry of a read's own answer: another entry said over the same words | no such check | `a_name_another_name_of_its_list_overlaps_asks` (`is web nginx running?`) |
+| an entry of a read's own answer: two entries hold its name | no such check | `a_read_takes_no_name_another_name_overlaps_or_two_entries_hold` (`nginx` and `nginx `, `NGINX`) |
+| an entry of a read's own answer is name-safe | no such check | `a_listed_name_holds_no_second_order` (`is nginx now running?`) |
+| another change tried for the rule of one action skips the value checks | checked | `another_change_tried_with_an_uncertain_name_still_takes_the_request` |
+| another read or call tried for a read skips the value checks | checked | survives: the other reads are tried without their lists, so no listed value is checked there, and another call of the same read takes its names from the lists of the call itself, whose own value then asks first; kept as the same guard as for the changes |
+| the guided form refuses a typed name two entries hold in that form | skeletons only | `form::tests::a_typed_name_two_entries_hold_in_their_normal_form_is_refused` |
+| misspelled secret words (`rules::misspelled`) | not read | `secret_path::a_secret_that_is_an_ordinary_word_reaches_no_model_log_or_screen` |
+| `pw` starts a secret word | only `pw` whole | the same test (`my pword is office`) |
+| `wpa` starts a secret word | not a stem | the same test (`wpa office`) |
+| `code` is a secret word | not a stem | the same test (`the code is latte2026`) |
+| `login` is a secret word | not a stem | the same test (`the login is office`) |
+| after the first secret word only the closed grammar of the order is kept | the vocabulary kept, as before the secret word | the same test (`set the password of bob with admin`) |
+| the message awaits its value when no value followed | only when its last word is a secret word or an opener | `secret_path::the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log` (`… with`, `… please`) |
+| a stopword after the secret word is no value | every hidden word a value | the same test (`set the password of bob please`) |
+| a secret word again starts the wait over | the value already given stands | `secret_path::a_second_secret_object_awaits_its_own_value` |
+| a word in the place of the user name that no listed user holds is that name | the value | `engine::tests::the_line_after_a_secret_object_without_its_value_is_read_hidden_by_both_front_ends` (no list read) |
+| the reply carries the hidden next line | not set | the same test |
+| a hidden prompt still open is read hidden | only the secret object | `secret_path::a_hidden_prompt_stays_hidden_after_a_refused_message` |
+| the terminal (`cli::asks_secret`) reads it hidden | only at a hidden prompt | `engine::tests::the_line_after_a_secret_object_without_its_value_is_read_hidden_by_both_front_ends` |
+| the window reads it hidden, a choice in its text | buttons for a choice | the same test |
+| the dialogue reads the marker in place of the message (C2) | the message read | `secret_path::the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log` (`my apikey is`, a request no module takes, then `show the users Kq9nextZz`: the model and the embedding model received it) |
+| a message over the limit is refused | cut and read | `a_message_over_the_length_limit_is_never_read` |
+| `start` and `stop` are no verbs of the firewall's filtering | in the family and the value verbs again | `stop_and_start_of_the_firewall_ask` |
+| C3: the word check of a free text | `Some(Valid::Free) => false` | `a_free_text_holds_no_second_order` |
+| C4: grounding asks a choice asked unsaid | `&& !a.ask_unsaid` left out | `a_choice_asked_unsaid_is_asked_after_a_pick` |
+| C5: one field per state word | the guard left out | `a_state_two_lists_declare_on_two_fields_names_neither` |
+| the users are read for a name after `of` or `for` when every word is in the vocabulary | not read | survives: no safety rests on it; it keeps a user name that is a word of the vocabulary (`root`) after `of`, which would otherwise be hidden and cost a question |
+
+### Tests whose expectation changed, and why
+
+With a comment at each change. The redaction tests of the plan's table (`secret_redaction.rs`) and of the cue's
+neighbours (`secret_cue_neighbours.rs`) hide more after the secret word: `my passwords are hunter2 and swordfish` is
+`[hidden] are [hidden]`, `wifiPassword=hunter2` is `[hidden] = [hidden]`, `my login is passw0rd` is `[hidden] is
+[hidden]`, `set the wifi password means network update` hides `network update` (it was a stated miss), a listed
+network name after the secret word is hidden (only a user name is kept there), `set a new password for uid 1003`
+hides `uid`, and `battery is the key for guestnet, join it` hides `it`; `pwx` is a secret word now. In
+`order_grammar.rs` the scanned network `Cafe and Bar` asks (a joining word) and the firewall zone `drop` asks (a
+verb of a change; `trusted` stays certain). `round4.rs`: after `make ssh-keygen start at boot` the operation is asked
+too, since `start at boot` follows the secret word `keygen`. `direct_answers_replay.rs`: four requests of the
+development set, three of the threshold set and one of the first live file have no recorded answer, as above; no
+bound on a wrong answer moved. The injection report was written again. `trainset.rs`: the bare fragment of the disks
+checked as typed may be any of the one-word ones (`disks`, `lsblk`, `partitions`), since the seeded stream gives
+`disks` with a change once the firewall's family is shorter; `docs/designs/training.md` lists the frames of round
+four that give no example since this round. No bound was loosened.
+
+### Left open
+
+- The firewall zones `drop` and `block`, and any listed name holding a verb of a change (`JBL Flip`: `flip`), a
+  courtesy word or a determiner (`The Cafe`), are never certain by name: the request asks and offers them. The rule
+  is the owner's (a name a request could read as a second order); a request names such an entry by picking it.
+- A password that is an ordinary word typed with no secret word near it (before any secret word of the message, or in
+  a message with none, or with a secret word misspelled past two edits) still reaches the model, the log and the
+  screen; this is written in the contract as the remaining limit.
+- A message that names a secret object while a confirmation is open voids the confirmation and is read as a
+  request, but the next message is not awaited as its value: `Dialogue::message` never reads a message sent while a
+  confirmation is open for a secret object, since the typed word of a confirmation may hold one (`setpassword`).
+  Found while building, not fixed here.
+- The window's cancel button at a line read hidden after a secret object sends the cancel word, which the dialogue
+  reads as the marker `[hidden]`; nothing is run, and the dialogue asks what is meant.
+- The other read or change tried for the rule of one action of a read is tried without reading its system lists, as
+  in the sixth round.

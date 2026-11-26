@@ -1127,8 +1127,8 @@ unfilled slot (see "Picking is not confirming").
        rights`), only a phrased choice has phrases, and `ask_unsaid` only on a phrased choice with a default.
        Grounding reads a phrased choice the same way first (a phrase said decides), then by its cue words, for a
        person who picked the action from a list (`firewall off`).
-     - A word that says no direction without its particle (`turn`, `switch`, `toggle`, `set`, `flip`: the
-       `neutral_verbs` of an on or off choice) never decides one: an action that is one direction itself (its family
+     - A word that says no direction without its particle (`turn`, `switch`, `toggle`, `set`, `flip`, `power`,
+       `change`: the `neutral_verbs` of an on or off choice) never decides one: an action that is one direction itself (its family
        says on or off and no choice of it carries the direction: `apparmor_notifications_enable`) holds them only
        with their particle (`turn on`), data rule `verb_values`; `switch the apparmor notifications` asks. The actions
        that are one direction: `poweroff`, `add_firewall_port`, `remove_firewall_port`, `connect_network`,
@@ -1145,12 +1145,25 @@ unfilled slot (see "Picking is not confirming").
        colon is a sign and is not taken (`set the crontab: …` asks). A fixed value
        is settled by a whole cue word, never by a name without its number (`ext` is no `ext4`: data rule `cues`). A path
        is letters, digits and `/ . _ - + @` after `/` or `~/`, with no `..` segment (`shape::path`). Since the sixth
-       critic round a value no request can say for certain asks (`Val::blocked`): a name two entries of its list hold
-       (two saved connections called `Home WiFi`); a value outside the scanned list of its argument when that list was
-       read (`known` of `structure.json`: a Wi-Fi network is one of `get_network.wifi`); and, not from that list, a
-       text that may hold white space (a free text of one line, or the shape `ssid`) holding a form of a verb of any
-       change or a word of `joining_words` (`and`, `then`, `also`, `but`, `or`, `plus`: `connect to the wifi network
-       cafe and then reboot` asks). Shapes: the age of a Nix generation is digits and `d` (`shape::age`: `30d`, so
+       critic round a value no request can say for certain asks (`Val::blocked`): a name two entries of its list hold;
+       a value outside the scanned list of its argument when that list was read (`known` of `structure.json`: a Wi-Fi
+       network is one of `get_network.wifi`); and, not from that list, a text that may hold white space (a free text of
+       one line, or the shape `ssid`) holding a form of a verb of any change or a word of `joining_words` (`and`,
+       `then`, `also`, `but`, `or`, `plus`: `connect to the wifi network cafe and then reboot` asks). Since the
+       seventh critic round, for every system list (its own, its group's, or the scanned list `known`), and for the
+       entries of a read's own answer as for its values: names are compared in the form the request is matched in,
+       their words cut at white space and ASCII folded (`order::norm`), so `JBL Charge`, `JBL Charge `, ` JBL Charge`
+       and `jbl charge` are one name, which two entries hold, and it names neither (the guided form refuses such a
+       typed name too); a listed name is certain only when each of its words is name-safe (`order::name_safe`): no
+       joining word, no base form of a verb of any change family (`change_verbs`: `reboot`, `forget`, `flip`, also
+       the firewall zones `drop` and `block`), no word of `order_ends` (`now`), no courtesy word (`courtesy_words`,
+       which holds the determiners and `please`), only letters, digits and the signs `- _ . / @ + # & ' ~ ( ) [ ] : %`,
+       and no `.` or `:` at its end (`Cafe and then reboot`, `Cafe now`, `JBL Charge and then forget`, `Cafe.` ask);
+       and a listed name asks when another name of the same list is said over words that overlap the ones that say
+       it (`connect to wifi Cafe` with the networks `Cafe` and `wifi Cafe`; `connect the speaker JBL` with the devices
+       `JBL` and `speaker JBL`), also when the other name holds the chosen one. Another change or read tried for the
+       rule of one action is tried without these checks: a value no request says for certain makes its own call
+       ask, never another call certain (`deactivate eth0` with the devices `eth0` and `eth0 ` asks). Shapes: the age of a Nix generation is digits and `d` (`shape::age`: `30d`, so
        `30d, then delete the user bob` asks); a Wi-Fi network name a request says is at most 32 bytes of letters,
        digits, spaces and `- _ ' @ # + &` (`shape::ssid`). The other free texts of one line stay free (search texts,
        patterns, printer descriptions, locations, drivers and options, a full name, the settings of btrbk, a value of
@@ -1161,10 +1174,16 @@ unfilled slot (see "Picking is not confirming").
        after a cue of that argument or a word that opens a secret value (`to`, `is`, `:`), once for each secret
        argument; a line on which the redaction dropped or split something the person typed (a sign, a comma, an
        apostrophe) asks; the record compares the redacted words with the tokens as typed, so a letter that folding
-       changed (`sét`) asks there too. A message that ends where a secret value would start (its last word is a cue
-       word, or openers end it after the cue word: `set the password of bob to`) makes the next message that value,
-       whole: unless a hidden prompt asks for it, the dialogue reads the marker `[hidden]` in its place, and no model,
-       log or screen receives the text (`Redaction::awaits`, `Dialogue::secret_next`).
+       changed (`sét`) asks there too. The order grammar takes the marker only after these openers: `with` and
+       `using` open a value for the redaction (below and "Prompt injection", item 5) but not for the grammar, so
+       `set the password of bob with [hidden]` asks. A message that names a secret object and gives no value for it
+       (after its last secret word no hidden word but stopwords: `set the password of bob to`, `… with`, `… bob
+       please`, `the new password of bob`, `change my password`) makes the next message that value, whole: unless a
+       hidden prompt asks for it, the dialogue reads the marker `[hidden]` in its place, and no model, log or screen
+       receives the text (`Redaction::awaits`, `Dialogue::secret_next`); the reply carries it (`Reply::secret_next`)
+       and both front ends read that line hidden, the terminal of `chat` and `ask` (`cli::asks_secret`) and the
+       window (`Input::Hidden`, the options of a choice then stay in its text). A message that gave the value, on
+       any of its lines, awaits nothing (`my wifi password is:` and a line with the value).
      - END: nothing, or one `.` or `!`, after one word of `order_ends` (`now`) when the action takes no free text and
        runs at once: `runs_now` of the language file lists those actions, and for `service_action` the values that do
        (start, stop, restart: `enable sshd now` asks, since enabling sets what happens at boot and with systemd `enable
@@ -1204,8 +1223,10 @@ unfilled slot (see "Picking is not confirming").
        for that object (`states`: object phrase, word of the module's name or list of the read's own answer, to state,
        to field): `is bluetooth on?`, `is the firewall enabled?`; `is the bluetooth adapter connected?` asks, since
        `connected` is said of devices. An entry of a list of the read's own answer may stand right before the state
-       (`is nginx running?`); an entry two lists of the answer hold takes the state only when every list that declares
-       the word declares the same field (`is eth0 connected?`: only the devices declare it). A question that asks
+       (`is nginx running?`), when it is name-safe and no other entry of its list is said over the same words
+       (`nginx` and `nginx `, `nginx` and `web nginx` ask); an entry two lists of the answer hold takes the state only
+       when every list that declares the word declares the same field (`is eth0 connected?`: only the devices
+       declare it). A question that asks
        which takes the state after `is` or `are`, and only a state of the entries of a list (`which services are
        running?`; `which firewall is running?` asks). After `what` or `which`, an opening that starts with `is`, `are`
        or `do` may close the question instead (`which users are there`, `what printers do i have`). Outside a question
@@ -1230,7 +1251,9 @@ unfilled slot (see "Picking is not confirming").
        that says each of its values and gives one a value the call does not send names neither (`show nix firefox`:
        the search text or the registry entry).
      The firewall's `on`, `off`, `enabled`, `disabled` are its filtering, the field its switch sets; `running` is the
-     daemon; `up`, `down`, `active` say neither for sure and ask. The data rule `states` refuses a key that is no
+     daemon; `up`, `down`, `active` say neither for sure and ask. For the same reason `start` and `stop` are no verbs
+     of the filtering since the seventh critic round (`stop the firewall` may mean the daemon, and asks); `turn off`,
+     `disable` and `deactivate` say it. The data rule `states` refuses a key that is no
      object of the read, an empty field, and a state of an entry that is no field of that entry; a test builds each
      answer from ursine's own types, its wrappers read from the daemon's source (`ursine-core/src/modules`), and walks
      every field.
@@ -1439,13 +1462,18 @@ Defences, each one a property of the code, each with a test:
    split at anything else (so `wifi_password` and `wifi-password` hold the words `wifi` and `password`, while
    `wifiPassword` stays one word of two parts, see below), and a run of three or more one-letter words (`k e y`) is
    joined into one word. A word is a cue word when one of the stems below is found in it by that stem's rule, when it
-   equals `pw` (or one of its parts does), or when it is a per-action cue from the templates data file (compared whole,
-   after the same foldings).
+   (or one of its parts) is a misspelled secret word (since the seventh critic round: five letters or more and one
+   edit, a letter added, removed, changed or two swapped, from `password`, `passwd`, `passphrase` or `passcode`, or
+   seven letters or more and two edits from one of eight letters or more: `pasword`, `paswd`, `psswd`, `p4ssword`,
+   `passwrod`; the cost is words like `postcode`), or when it is a per-action cue from the templates data file
+   (compared whole, after the same foldings).
 
    **Each stem carries a place.** A stem of four letters or fewer matches only at the start of a word or of a part of
    a word; a longer stem and the compounds match anywhere inside the word. Each stem holds its place in `SECRET_STEMS`
-   (`rules.rs`). Short stems, at the start of a word or part: `pass, pwd, key, psk, pin, cred, auth`. Long stems and
-   compounds, anywhere: `passwd, password, passphrase, passcode, token, secret, credential, apikey, sshkey`. The
+   (`rules.rs`). Short stems, at the start of a word or part: `pass, pw, pwd, wpa, key, psk, pin, cred, auth` (`pw` also finds
+   `pword`). Long stems and compounds, anywhere: `passwd, password, passphrase, passcode, token, secret, credential,
+   apikey, sshkey`. Whole words or whole parts only, since ordinary words start with them (`codec`, `logind`): `code,
+   codes, login, logins`. The
    limit of four letters and the list of long stems and compounds are starting values, awaiting the owner; they were
    set to stop the stem `pin` from hiding every request that says "alpine", "spinning" or "mapping" (containment as
    first written changed 45 of the 1300 request texts of the request files and the figures of step 2 fell). **What
@@ -1500,19 +1528,23 @@ Defences, each one a property of the code, each with a test:
    vocabulary is not kept, since a secret can itself hold a stem (`passw0rd`, `pin4821`). Code reads each
    line as words (runs of letters and digits, compared lowercased) and the symbols `=` and `:`; every other
    character is dropped. Three rules decide each word or symbol, in this order:
-   - **Value position.** On a line holding a secret cue word, the first of the openers `is, are, was, were, be, as, to, equals, becomes, =, :` (starting values, awaiting the
-     owner; a list of data in `SECRET_OPENERS`, `rules.rs`) that follows a
-     cue word opens the value position, together with any of the openers directly after it (`is:` opens once).
-     A secret typed after any other word (`means`, `named`, a dash) with only vocabulary words in it is a stated
-     miss, the same class as the vocabulary secret named below: "set the wifi password network update" reaches the
-     model. Named tests: "set the wifi password as network update" and "... be network update" are redacted after the opener
-     Every word and symbol after it, to the end of the line, is replaced, vocabulary word or not. When nothing
-     follows it on its line, the value position runs on through every following line up to the next line that
-     holds a secret cue word, or the end of the request; a request typed on such a line is lost to the model
-     and costs a question, which is accepted.
-   - **No vocabulary on the line.** Every word and symbol of a line that holds no vocabulary word other than
-     stopwords and linking words is replaced.
-   - **Otherwise** a vocabulary word or symbol is kept and every other word is replaced.
+   - **After the secret object** (rewritten in the seventh critic round; `secret::After`). From the first cue
+     word of the message on, on its line and every following line, a word or symbol is kept only where it fits the
+     closed grammar `[of|for [the] [user] NAME] [OPENER [= or :]]`, NAME a name of the system's user list said in
+     the request (the users are read for it when a line says `of` or `for`, even if every word is in the
+     vocabulary), OPENER one of `is, are, was, were, be, as, to, equals, becomes` (`SECRET_OPENERS`, `rules.rs`) or
+     `with`, `using` (`VALUE_OPENERS`, `secret.rs`), or the sign alone. Every other word and symbol is replaced,
+     vocabulary word, listed name or stopword alike, and every word after it too: `set the password of bob with
+     admin` is `set the password of bob with [hidden]`, `for bob, new password, admin` is `for bob new password
+     [hidden]`, `connect to the wifi network Cafe with the key firewall` hides `firewall`, `set the password of bob
+     please` hides `please`. One opener word only: a second (`to as`) is the value. A cue word met again after the
+     first starts the grammar over (`… to office and the new password`): its value is still to come. A request typed
+     after a secret word on a later line (`set the password of bob` / `list the users`) is lost to the model and
+     costs a question, which is accepted: over-hiding is the price of never under-hiding. The message awaits its
+     value (`Redaction::awaits`, contract item 6) when no word after its last cue word was replaced but stopwords.
+   - **No vocabulary on the line.** Before the first cue word, every word and symbol of a line that holds no
+     vocabulary word other than stopwords and linking words is replaced.
+   - **Otherwise**, before the first cue word, a vocabulary word or symbol is kept and every other word is replaced.
 
    A run of replaced items on one line becomes one `[hidden]`, and the redacted line is the kept items and
    markers joined by single spaces. The examples assume a vocabulary holding `set, change, create, wifi,
@@ -1532,14 +1564,14 @@ Defences, each one a property of the code, each with a test:
    | hunter2 / that is my wifi password | [hidden] / that is my wifi password |
    | my wifi password is: / hunter2 | my wifi password is : / [hidden] |
    | my passphrase is: / correct horse / battery staple, once as assumed and once with `battery` added | my passphrase is : / [hidden] / [hidden], both times |
-   | my passwords are hunter2 and swordfish (no vocabulary word but stopwords and linking words) | [hidden] |
+   | my passwords are hunter2 and swordfish (no vocabulary word but stopwords and linking words before the cue; the opener after it is kept) | [hidden] are [hidden] |
    | the passcode is 4821 | the passcode is [hidden] |
    | wifi_password hunter2 | wifi password [hidden] |
    | my pw is hunter2 | my pw is [hidden] |
    | pwd: hunter2 | pwd : [hidden] |
-   | wifiPassword=hunter2 (`wifipassword` is not in the vocabulary) | [hidden] |
+   | wifiPassword=hunter2 (`wifipassword` is not in the vocabulary) | [hidden] = [hidden] |
    | apikey abc123 | [hidden] |
-   | my login is passw0rd (`passw0rd` is a cue word but not in the vocabulary) | [hidden] |
+   | my login is passw0rd (`login` and `passw0rd` are cue words, neither in the vocabulary) | [hidden] is [hidden] |
 
    **Grounding scores the redacted lines of the request, in which the names code matched against the system
    lists are kept** (so "bob" is still grounded and nothing is lost); the word-overlap reading of "When is a
@@ -1555,13 +1587,19 @@ Defences, each one a property of the code, each with a test:
    log or saved state. A secret argument is never grounded from the request at all: it is always asked in the
    hidden prompt, so a secret in the request is never used and the best path stays at the two-turn figure.
    Stated limits: a secret typed with no cue word cannot be recognised, and that includes a cue word in
-   another language (passwort, contraseña), which no stem list is meant to cover. A secret word that is itself
-   a vocabulary word, or a listed system name, and stands outside a value position reaches the model and the
-   log: with `battery` in the vocabulary, "battery staple is my wifi password" is redacted to "battery [hidden]
-   is my wifi password". The vocabulary is public and finite, so this is accepted and named. The log keeps
-   the redacted request, and the request length limit applies.
+   another language (passwort, contraseña), which no stem list is meant to cover. **The remaining limit, stated
+   plainly:** a password that is an ordinary word (a word of the vocabulary, a listed name, a stopword) reaches the
+   model, the log and the screen when it is typed with no secret word near it: before any secret word of the
+   message (`battery staple is my wifi password` keeps `battery`, with `battery` in the vocabulary), or in a message
+   that holds no secret word at all (`bob signs in with office`, or a secret word misspelled past the edits above:
+   `the pss for bob is office`). Only a secret word tells the redaction that a value follows; after one, nothing but the closed
+   grammar above is kept. The vocabulary is public and finite, so this is accepted and named. The log keeps the
+   redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. The rate limit of "Settings" (3 unconfirmed and 5 changes of any kind in 60 seconds, over it nothing runs and nothing is queued) counts unconfirmed changes too.
-7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message; (b) the raw
+7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message (4000 characters,
+   `text::MAX_CHARS`; since the seventh critic round a message over it is refused whole, as a request or as an
+   answer, with a plain line that says so, and an open question stays open: the part that would be cut is never
+   read and may change what the rest means, `stop nginx`, spaces, `if it crashes`); (b) the raw
    message is split into lines at every line break, which is line feed, carriage return, carriage return
    plus line feed (one break), vertical tab, form feed, U+0085, U+2028 and U+2029; (c) in each line, control
    characters (including tab, which becomes a space) are removed and the line is trimmed; (d) a line is
