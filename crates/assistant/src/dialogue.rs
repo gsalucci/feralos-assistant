@@ -645,7 +645,7 @@ impl<'a> Dialogue<'a> {
         if let Some(a) = cat
             .actions()
             .iter()
-            .find(|a| a.destructive && a.verb_family.is_empty())
+            .find(|a| a.destructive && a.verb_family.is_empty() && a.verb_phrases.is_empty())
         {
             return Err(format!(
                 "{} is destructive and has no verb family in the language file (`verb_families`)",

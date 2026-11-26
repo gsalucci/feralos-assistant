@@ -37,7 +37,7 @@ impl Scorer {
             .actions()
             .iter()
             .filter(|a| !a.read_only)
-            .flat_map(|a| a.verb_family.iter().cloned())
+            .flat_map(|a| a.verb_forms.iter().cloned())
             .collect();
         Scorer {
             words,
@@ -159,7 +159,7 @@ impl Scorer {
     /// The words of the action: template and cue words with its verb family.
     fn own(&self, cat: &Catalog, i: usize) -> BTreeSet<String> {
         let mut w = self.words[i].clone();
-        w.extend(cat.actions()[i].verb_family.iter().cloned());
+        w.extend(cat.actions()[i].verb_forms.iter().cloned());
         w
     }
 
@@ -187,10 +187,19 @@ impl Scorer {
                     req.contains(w)
                 }
             };
+            // a phrasal verb counts only with its particle (`set up` is no `set`)
+            let a = &cat.actions()[j];
+            let verbs: BTreeSet<String> = a
+                .verb_family
+                .iter()
+                .chain(a.verb_phrases.iter().filter(|(_, p)| req.contains(p)).map(|(v, _)| v))
+                .flat_map(|v| cat.forms_of(v))
+                .collect();
             self.words[j].iter().filter(|w| has(w)).count()
-                + cat.actions()[j]
-                    .verb_family
+                + verbs
                     .iter()
+                    // folded, the third person of a verb is the verb itself (`cleans`, `clean`), not a second word
+                    .filter(|w| !(fold && singular(w) != w.as_str() && verbs.contains(singular(w))))
                     .filter(|w| has(w) && !self.words[j].contains(*w))
                     .count()
         };
@@ -301,7 +310,7 @@ impl Scorer {
             .actions()
             .iter()
             .filter(|a| &a.module == module && !a.read_only)
-            .flat_map(|a| a.verb_family.iter())
+            .flat_map(|a| a.verb_forms.iter())
             .collect();
         let verb = |w: &str| {
             verbs.contains(&w.to_string())
@@ -338,7 +347,30 @@ impl Scorer {
                 open = true;
             }
         }
-        false
+        // a value of an on or off choice of a change of the module (`bluetooth off`, `the firewall off please`)
+        // outside a question or a look (`is bluetooth off?`, `list disabled services`): the request
+        // sets a state, it does not ask for one
+        let words: Vec<String> = line
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect();
+        let look = asks(cat, line)
+            || words.iter().any(|w| cat.question_words.contains(w))
+            || words.iter().find(|w| !cat.courtesy_words.contains(*w)).is_some_and(|w| cat.look_words.contains(w));
+        let choices: BTreeSet<String> = cat
+            .actions()
+            .iter()
+            .filter(|a| &a.module == module && !a.read_only)
+            .flat_map(|a| a.args.iter())
+            .filter_map(|x| match &x.kind {
+                Kind::Choice(cs) if x.kind.is_flag() => Some(cs),
+                _ => None,
+            })
+            .flatten()
+            .flat_map(|c| c.cues.iter().map(|w| w.to_lowercase()))
+            .collect();
+        !look && words.iter().any(|w| choices.contains(w))
     }
 
     /// A read passes behind a change in the embedding ranking only when the request is no command:

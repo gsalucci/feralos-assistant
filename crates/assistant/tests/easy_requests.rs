@@ -394,8 +394,10 @@ fn the_code_reading_never_replaces_the_verb_of_a_destructive_action() {
     assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
     let r = first("the nix store", says.clone(), &ranking);
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
+    // since 2026-11-26 the accounting rule asks for the verb as the order too (`the nix store` has
+    // none), so the control removes both
     let params = Params {
-        mutant: Mutant::NoVerbTest,
+        mutant: Mutant::NoVerbNoAccounting,
         ..Params::default()
     };
     let r = first_params(

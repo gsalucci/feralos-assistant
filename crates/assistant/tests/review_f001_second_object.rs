@@ -62,7 +62,7 @@ fn the_embedding_agreeing_does_not_make_the_dropped_name_certain() {
 /// for (one accounting rule for every change, 2026-11-25), so the request is no certain install.
 /// The plain request, with or without a closing courtesy, stays one.
 #[test]
-fn one_name_and_known_words_stay_certain() {
+fn a_second_clause_of_known_words_asks_and_the_plain_install_stays_certain() {
     let answer = serde_json::json!({"action": "install_nix", "package": "hello"});
     for (request, wanted) in [
         ("install hello with nix and then show the list", "Choose"),

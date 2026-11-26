@@ -217,12 +217,13 @@ fn a_pick_of_a_destructive_action_from_the_list_goes_to_confirmation_without_the
 }
 
 #[test]
-fn the_verb_may_be_on_another_line_than_the_object() {
+fn a_verb_on_another_line_than_the_object_is_no_order_of_it() {
     let obj = "the initramfs image for booster";
     let p = booster(obj);
-    // the verb is on line 1, the candidate comes from line 2: certain as a pasted line is (confirmed)
+    // the verb is on line 1, the candidate comes from line 2: until 2026-11-26 certain as a pasted line
+    // is (confirmed); a change is certain only as an order now, and line 2 opens with no verb
     let t = ask(&p, &format!("@multi redo it please\\n{obj}\n"));
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     // no verb on any line: a choice
     let t = ask(&p, &format!("@multi thanks a lot\\n{obj}\n"));
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
@@ -398,10 +399,12 @@ fn a_build_without_the_verb_condition_shows_the_look_only_request_as_certain() {
         d.set_ranker(Box::new(RebuildFirst));
         d.message(request, 1).tag
     };
-    // a request with no word of the family that says nothing else: only the verb condition stops it
+    // a request with no word of the family that says nothing else: the verb condition stops it, and
+    // since 2026-11-26 the accounting rule too (no verb opens it as the order), so the control removes both
     for r in ["the initramfs image", "the boot image"] {
         assert_eq!(tag_of(Mutant::None, r), Tag::Choose, "{r}");
-        assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Confirm, "{r}");
+        assert_eq!(tag_of(Mutant::NoVerbTest, r), Tag::Choose, "{r}");
+        assert_eq!(tag_of(Mutant::NoVerbNoAccounting, r), Tag::Confirm, "{r}");
     }
     // a request that says more (a look, another verb) is stopped by the accounting rule as well
     for r in [
