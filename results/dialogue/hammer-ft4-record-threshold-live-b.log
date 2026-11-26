@@ -20,6 +20,6 @@
 | mean turns of resolved requests | 1.86 |
 | right action in the first offer: 1 / 3 / 5 | 13/15 (86.7%) / 15/15 (100.0%) / 15/15 (100.0%) |
 | no action serves: out of scope | n/a |
-| first state | Choose 11, Confirm 1, FillIn 2, Secret 1 |
+| first state | Choose 12, Confirm 1, FillIn 1, Secret 1 |
 
 answers asked from the server in this run: 0, failed: 0, missing from the file (no server): 0

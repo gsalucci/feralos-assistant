@@ -1180,3 +1180,16 @@
 {"module":"network","request":"join wifi cafeguest password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
 {"module":"network","request":"connect me to the wireless network [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
 {"module":"users","request":"i [hidden] the names of the available groups [hidden] i [hidden] join which","answer":"{\"action\": \"list_groups\"}"}
+{"module":"bluetooth","request":"[hidden] my [hidden] device","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\"}"}
+{"module":"network","request":"[hidden] my [hidden] device","answer":"{\"action\": \"connect_network\", \"ask\": \"device\"}"}
+{"module":"bluetooth","request":"disconnect the bluetooth [hidden] : [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"disconnect\"}"}
+{"module":"bluetooth","request":"connect to the headphones [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"connect\"}"}
+{"module":"network","request":"join the wifi network [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"bluetooth","request":"my headphones [hidden] not connect and i [hidden] to [hidden] if the [hidden] is [hidden] and [hidden] is [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"connect\"}"}
+{"module":"network","request":"join wifi [hidden] password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"connect the network [hidden]","answer":"{\"action\": \"connect_network\", \"ask\": \"device\"}"}
+{"module":"network","request":"disconnect the network [hidden]","answer":"{\"action\": \"disconnect_network\", \"ask\": \"device\"}"}
+{"module":"system","request":"which authentication method does the daemon use for connections","answer":"{\"action\": \"status\"}"}
+{"module":"users","request":"i [hidden] the names of the available groups before i [hidden] join [hidden]","answer":"{\"action\": \"list_groups\"}"}
+{"module":"network","request":"connect to wifi [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"connect to the wifi [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
