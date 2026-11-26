@@ -283,6 +283,10 @@ pub struct Reply {
     /// The audit file could not be written for an entry of this message (why); the line saying
     /// so is in `text` too, and the entry is kept in memory.
     pub audit_error: Option<String>,
+    /// The next line is a secret value and every front end reads it hidden: the message named a
+    /// secret object and gave no value for it (`set the password of bob to`), or a hidden prompt is
+    /// open.
+    pub secret_next: bool,
 }
 
 impl Reply {
@@ -296,6 +300,7 @@ impl Reply {
             asked: None,
             typed: None,
             audit_error: None,
+            secret_next: false,
         }
     }
 }
@@ -894,8 +899,18 @@ impl<'a> Dialogue<'a> {
         let answer = self.hidden_prompt() || matches!(self.mode, Mode::Confirm { .. });
         let secret = std::mem::take(&mut self.secret_next) && !self.hidden_prompt();
         let raw = if secret { crate::secret::HIDDEN } else { raw };
-        let mut r = self.message_inner(raw, now);
+        // a message longer than the limit would be cut, and the cut part never read: it may change
+        // what the rest means (`stop nginx`, spaces, `if it crashes`), so none of it is read, as a
+        // request or as an answer; an open question stays open
+        let mut r = if raw.chars().count() > crate::text::MAX_CHARS {
+            let n = crate::text::MAX_CHARS.to_string();
+            Reply::new(Tag::Refused, self.cat.say("message_too_long", &[("n", &n)]))
+        } else {
+            self.message_inner(raw, now)
+        };
         self.secret_next = !secret && !answer && !self.hidden_prompt() && self.redact_message(raw).awaits;
+        // a hidden prompt still open (a message refused as too long at it) is read hidden too
+        r.secret_next = self.secret_next || self.hidden_prompt();
         if let Some(why) = self.audit_error.take() {
             r.text = format!(
                 "{}\n{}",
@@ -1510,14 +1525,9 @@ impl<'a> Dialogue<'a> {
             ..
         } = self.redact_message(raw);
         self.cur_request = red.join(" / ");
-        let cut = raw.chars().count() > crate::text::MAX_CHARS;
         let mut r = self.request_lines(&lines, &red, &hidden, now);
         if self.check_unavailable && r.tag == Tag::Choose {
             r.text = format!("{}\n{}", self.cat.say("check_unavailable", &[]), r.text);
-        }
-        if cut {
-            let n = crate::text::MAX_CHARS.to_string();
-            r.text = format!("{}\n{}", self.cat.say("message_cut", &[("n", &n)]), r.text);
         }
         r
     }

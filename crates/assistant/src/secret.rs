@@ -21,6 +21,8 @@ use crate::rules::{stem_hit, SECRET_OPENERS};
 /// The words that link a value to its name; always part of the vocabulary and never content.
 pub const LINKING: &[&str] = &["is", "are", "to", "for", "my", "that"];
 pub const HIDDEN: &str = "[hidden]";
+/// The system list of the user names, the one list a word after a secret object is kept from.
+const USERS: &str = "list_users.users";
 
 /// The closed vocabulary a redacted request may keep.
 #[derive(Debug, Clone, Default)]
@@ -107,9 +109,10 @@ pub struct Redaction {
     /// Line for line, what the redaction did to the person's words: `None` for a line it left as
     /// typed.
     pub hidden: Vec<Option<Hidden>>,
-    /// The request ends where a secret value would start: its last word is a cue word, or the openers
-    /// after the cue word of its last line (`to`, `is`) end it (`set the password of bob to`). The
-    /// next message is then that value, whole.
+    /// The request names a secret object and gives no value for it: after its last secret word no
+    /// word is hidden but stopwords (`set the password of bob to`, `the new password of bob`, `…
+    /// bob please`). The next message is then that value, whole. A value given, on the same line or
+    /// a later one (`my wifi password is:` and a line with the value), awaits nothing.
     pub awaits: bool,
 }
 
@@ -522,7 +525,7 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
         || vocab.cues.contains(&t.text)
 }
 
-/// Is this word a secret cue word: it holds one of the stems, equals `pw`, or is a per-action cue
+/// Is this word a secret cue word: it holds one of the stems, is a misspelled secret word, or is a per-action cue
 /// of the templates (after folding), read as written or with its invisible characters removed.
 pub fn is_cue_word(word: &str, vocab: &Vocabulary) -> bool {
     let l = read_line(word);
@@ -542,45 +545,103 @@ pub fn has_cue(lines: &[String], vocab: &Vocabulary) -> bool {
         .any(|&m| m)
 }
 
+/// The words that open the value after a secret object besides [`SECRET_OPENERS`] (`set the
+/// password of bob with admin`). Kept on the redacted line, never a cue of the order grammar.
+const VALUE_OPENERS: &[&str] = &["with", "using"];
+
+/// Where the words after the secret object of a message stand: the closed grammar
+/// `[of|for [the] [user] NAME] [OPENER [= or :]] VALUE`, NAME a listed user name. Every word that
+/// does not fit it is hidden, whatever it is, and is the value from then on.
+#[derive(Clone, Copy)]
+enum After {
+    /// Right after a secret word.
+    Cue,
+    /// After `of` or `for`, `the`, `user`: the user name may follow.
+    Of,
+    The,
+    User,
+    /// After the user name: an opener may follow.
+    Owner,
+    /// After an opener word: a sign may follow.
+    Opener,
+    /// The value: every word is hidden.
+    Value,
+}
+
+/// The state of the words after the secret object, and whether a value was given for it (a hidden
+/// word that is no stopword; `please` is none, so `set the password of bob please` awaits it).
+struct Post {
+    at: After,
+    given: bool,
+}
+
+impl Post {
+    /// Is the next word after the secret object kept, and the state after it. A secret word again
+    /// (`… and my new password is`) starts over: its value is still to come.
+    fn keeps(&mut self, x: &Tok, cue: bool, users: &BTreeSet<String>, plain: &BTreeSet<String>) -> bool {
+        let w = x.text.as_str();
+        let opener = !x.sym && (SECRET_OPENERS.contains(&w) || VALUE_OPENERS.contains(&w));
+        let user = !x.sym && users.contains(w);
+        let next = match (self.at, cue) {
+            (_, true) => {
+                self.at = After::Cue;
+                self.given = false;
+                return false;
+            }
+            (After::Cue, _) if w == "of" || w == "for" => After::Of,
+            (After::Of, _) if w == "the" => After::The,
+            (After::Of | After::The, _) if w == "user" => After::User,
+            (After::Of | After::The | After::User, _) if user => After::Owner,
+            // a word in the place of the user name that no listed user holds is hidden, and taken for
+            // that name, not for the value (`set the password of bob to` with no list read awaits it)
+            (After::Of | After::The | After::User, _) if !x.sym && !opener => {
+                self.at = After::Owner;
+                return false;
+            }
+            (After::Cue | After::Owner, _) if opener => After::Opener,
+            (After::Cue | After::Owner | After::Opener, _) if x.sym => After::Value,
+            _ => {
+                self.at = After::Value;
+                self.given |= !x.sym && !plain.contains(w);
+                return false;
+            }
+        };
+        self.at = next;
+        true
+    }
+}
+
 /// The redacted request: the rules of item 5, in order, per word or symbol. `lines` are the lines
 /// of step (b), before control characters are removed. `names` are the names code matched in
-/// this request against the system lists.
-pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redaction {
+/// this request against the system lists, `users` those of them that are user names.
+///
+/// Before the first secret word of the message, a word of the vocabulary (or a listed name) is kept
+/// on a line that holds content; from it on, every word is hidden but the closed grammar of
+/// [`After`]: a password that is a word of the vocabulary (`with admin`) is hidden too.
+pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String], users: &[String]) -> Redaction {
     let read = read_lines(lines);
     let marks = cue_marks(&read, vocab);
-    let cue_line: Vec<bool> = marks.iter().map(|m| m.contains(&true)).collect();
-    if !cue_line.iter().any(|&c| c) {
+    let Some(first) = marks
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.iter().position(|&x| x).map(|j| (i, j)))
+    else {
         return Redaction {
             lines: lines.to_vec(),
             cue_found: false,
             hidden: vec![None; lines.len()],
             awaits: false,
         };
-    }
+    };
     let local: BTreeSet<String> = names.iter().flat_map(|n| words_of(n)).collect();
+    let users: BTreeSet<String> = users.iter().flat_map(|n| words_of(n)).collect();
     let in_vocab =
         |w: &str| vocab.words.contains(w) || vocab.plain.contains(w) || local.contains(w);
-    let opener = |t: &Tok| SECRET_OPENERS.contains(&t.text.as_str());
-    let mut carry = false;
+    let mut post = Post { at: After::Cue, given: false };
     let mut out = Vec::new();
     let mut hidden = Vec::new();
     for (i, l) in read.iter().enumerate() {
         let t = &l.r;
-        let mut value_start = t.len();
-        if cue_line[i] {
-            carry = false;
-            let first_cue = marks[i].iter().position(|&m| m).unwrap_or(0);
-            if let Some(o) = (first_cue + 1..t.len()).find(|&j| opener(&t[j])) {
-                let mut e = o;
-                while e + 1 < t.len() && opener(&t[e + 1]) {
-                    e += 1;
-                }
-                value_start = e + 1;
-                carry = value_start >= t.len();
-            }
-        } else if carry {
-            value_start = 0;
-        }
         let content = t.iter().any(|x| {
             !x.sym
                 && (vocab.words.contains(&x.text) || local.contains(&x.text))
@@ -592,7 +653,11 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
         let mut hidden_in: Vec<bool> = vec![false; l.raw.len()];
         let mut groups: Vec<BTreeSet<usize>> = Vec::new();
         for (j, x) in t.iter().enumerate() {
-            let kept = j < value_start && content && (x.sym || in_vocab(&x.text));
+            let kept = if (i, j) > first {
+                post.keeps(x, marks[i][j], &users, &vocab.plain)
+            } else {
+                content && (x.sym || in_vocab(&x.text))
+            };
             let item = if kept { x.text.as_str() } else { HIDDEN };
             let raw = l.raw_tokens(x);
             for &k in &raw {
@@ -623,12 +688,12 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, names: &[String]) -> Redacti
         }));
         out.push(parts.join(" "));
     }
-    let ends_cue = marks.last().and_then(|m| m.last()).copied().unwrap_or(false);
     Redaction {
         lines: out,
         cue_found: true,
         hidden,
-        awaits: carry || ends_cue,
+        // the message named a secret object and gave no value for it: the next message is the value
+        awaits: !post.given,
     }
 }
 
@@ -673,19 +738,26 @@ pub fn redact_message(
     // lines is in the vocabulary, no list can change the result, and none is read (a request
     // like "change my password" then needs no login before its first screen)
     let known = |x: &Tok| x.sym || vocab.words.contains(&x.text) || vocab.plain.contains(&x.text);
-    let all_known = read_lines(&raw_lines).iter().all(|l| l.r.iter().all(known));
-    let mut names = Vec::new();
-    for key in cat.list_keys().into_iter().filter(|_| !all_known) {
+    let read = read_lines(&raw_lines);
+    let all_known = read.iter().all(|l| l.r.iter().all(known));
+    // a user name after `of` or `for` is the one word after a secret object that is kept: the users
+    // are read for it even when every word is in the vocabulary (`the password of root`)
+    let owner = read.iter().any(|l| l.r.iter().any(|x| x.text == "of" || x.text == "for"));
+    let (mut names, mut users) = (Vec::new(), Vec::new());
+    for key in cat.list_keys().into_iter().filter(|k| !all_known || (owner && k == USERS)) {
         for e in lists.entries(&key).unwrap_or_default() {
             if clean
                 .iter()
                 .any(|l| !crate::text::spans(l, &e.name).is_empty())
             {
+                if key == USERS {
+                    users.push(e.name.clone());
+                }
                 names.push(e.name);
             }
         }
     }
-    let all = redact(&raw_lines, vocab, &names);
+    let all = redact(&raw_lines, vocab, &names, &users);
     Message {
         redacted: keep.iter().map(|&i| all.lines[i].clone()).collect(),
         hidden: keep.iter().map(|&i| all.hidden[i].clone()).collect(),

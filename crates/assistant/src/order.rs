@@ -110,10 +110,81 @@ struct Val<'a> {
     /// The words of the value itself, for a choice of named values (`complain`): the value, not a
     /// loose word, even where the verb family holds it.
     own: Option<Vec<String>>,
-    /// A value no request can say for certain: a name two entries of its list hold, a name outside
-    /// the scanned list it must come from, or a text that may hold white space and holds a verb of a
-    /// change or a joining word (`cafe and then reboot`). The request that sends it asks.
+    /// A value no request can say for certain: a name two entries of its list hold, a name with a
+    /// word no name may hold for certain, a name outside the scanned list it must come from, or a
+    /// text that may hold white space and holds a verb of a change or a joining word (`cafe and then
+    /// reboot`). The request that sends it asks.
     blocked: bool,
+    /// For a name of a system list, the other names of that list, each as its words in the form the
+    /// request is matched in ([`norm`]): one said over the same words asks (`wifi Cafe` and `Cafe`).
+    others: Vec<Vec<String>>,
+}
+
+/// A name or a text in the form the request is matched in: its words, cut at white space, ASCII
+/// folded as the grammar folds a token (`JBL Flip ` and `jbl  flip` are one name).
+pub(crate) fn norm(s: &str) -> Vec<String> {
+    s.split_whitespace()
+        .map(|t| if t.is_ascii() { t.to_ascii_lowercase() } else { t.to_string() })
+        .collect()
+}
+
+/// The runs of tokens `toks[a..b]` that say `words` (in [`norm`] form).
+fn spans<'t>(toks: &'t [Tok], words: &'t [String]) -> impl Iterator<Item = (usize, usize)> + 't {
+    (0..toks.len()).filter_map(move |k| {
+        let run = toks.get(k..k + words.len()).filter(|_| !words.is_empty())?;
+        run.iter().zip(words).all(|(t, w)| t.covers.is_none() && t.low == *w).then_some((k, k + words.len()))
+    })
+}
+
+/// Is every word of a listed name one a name may hold for certain: no joining word (`and`, `then`),
+/// no verb of a change as an order says it (its base form: `reboot`, not `trusted`), no order end
+/// (`now`), no courtesy word, and only letters, digits and the signs a name holds inside a word
+/// (`- _ . / @ + # & ' ~ ( ) [ ] : %`), never a sign that ends a sentence at its end (`Cafe.`). A
+/// name a request could read as a second order (`Cafe and then reboot`, `JBL Flip and then forget`)
+/// is no name for certain.
+fn name_safe(cat: &Catalog, name: &str) -> bool {
+    norm(name).iter().all(|w| {
+        !(cat.joining_words.contains(w)
+            || cat.change_verbs.contains(w)
+            || cat.order_ends.contains(w)
+            || cat.courtesy_words.contains(w))
+            && w.chars().all(|c| c.is_alphanumeric() || "-_./@+#&'~()[]:%".contains(c))
+            && !w.ends_with(['.', ':'])
+    })
+}
+
+/// The system list a name of `arg` comes from: its own, the one of its group (`uid` and `name` of a
+/// user), or the scanned list it must be one of (`known`: the Wi-Fi networks).
+fn list_key(arg: &ArgInfo, action: &ActionInfo) -> Option<String> {
+    arg.list
+        .clone()
+        .or_else(|| {
+            action
+                .args
+                .iter()
+                .filter(|y| arg.one_of.contains(&y.name))
+                .find_map(|y| y.list.clone())
+        })
+        .or_else(|| arg.known.clone())
+}
+
+/// The entry of its system list a sent value names, how many entries hold its name, and the other
+/// names of the list; names are compared in the form the request is matched in ([`norm`]).
+fn listed(
+    arg: &ArgInfo,
+    action: &ActionInfo,
+    v: &Value,
+    lists: &dyn SystemLists,
+) -> Option<(crate::lists::ListEntry, usize, Vec<Vec<String>>)> {
+    let entries = lists.entries(&list_key(arg, action)?)?;
+    let e = entries
+        .iter()
+        .find(|e| e.value == *v || v.as_str().is_some_and(|s| s == e.name))?
+        .clone();
+    let name = norm(&e.name);
+    let twins = entries.iter().filter(|x| norm(&x.name) == name).count();
+    let others = entries.iter().map(|x| norm(&x.name)).filter(|n| *n != name && !n.is_empty()).collect();
+    Some((e, twins, others))
 }
 
 fn listed_name(
@@ -122,22 +193,9 @@ fn listed_name(
     v: &Value,
     lists: &dyn SystemLists,
 ) -> Option<Vec<String>> {
-    // the list of the argument, or the one of its group (`uid` and `name` of a user)
-    let key = arg.list.clone().or_else(|| {
-        action
-            .args
-            .iter()
-            .filter(|y| arg.one_of.contains(&y.name))
-            .find_map(|y| y.list.clone())
-    })?;
-    let entries = lists.entries(&key)?;
-    let e = entries
-        .iter()
-        .find(|e| e.value == *v || v.as_str().is_some_and(|s| s == e.name))?;
-    // a name two entries hold names neither (two saved connections called `Home WiFi`)
-    if entries.iter().filter(|x| x.name == e.name).count() > 1 {
-        return Some(Vec::new());
-    }
+    // (a name two entries hold is said all the same: [`blocked`] makes the call that sends it ask, and
+    // another call tried with it still takes the request)
+    let (e, _, _) = listed(arg, action, v, lists)?;
     let mut out = vec![e.name.clone()];
     if let Some(n) = e
         .value
@@ -191,7 +249,7 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
                         .map(words)
                         .filter(|w| !w.iter().any(|x| crate::catalog::holds_text(&action.args, x)));
                     said.extend(own.clone());
-                    out.push(Val { arg: a, said, word: true, phrase: true, own, blocked: false });
+                    out.push(Val { arg: a, said, word: true, phrase: true, own, blocked: false, others: Vec::new() });
                     continue;
                 }
                 // a cue word of two values of the choice says neither (`daemon`: services or system)
@@ -208,6 +266,7 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
                     phrase: false,
                     own: None,
                     blocked: false,
+                    others: Vec::new(),
                 });
             }
             (Kind::TextList | Kind::NumberList { .. }, Value::Array(items)) => {
@@ -218,6 +277,7 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
                     phrase: false,
                     own: None,
                     blocked: blocked(cat, action, a, x, lists),
+                    others: listed(a, action, x, lists).map(|l| l.2).unwrap_or_default(),
                 }));
             }
             _ => out.push(Val {
@@ -227,6 +287,7 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
                 phrase: false,
                 own: None,
                 blocked: blocked(cat, action, a, v, lists),
+                others: listed(a, action, v, lists).map(|l| l.2).unwrap_or_default(),
             }),
         }
     }
@@ -234,11 +295,13 @@ fn values<'a>(cat: &Catalog, action: &'a ActionInfo, sent: &Args, lists: &dyn Sy
 }
 
 /// Is a sent text or name a value no request can say for certain ([`Val::blocked`]): a name two entries
-/// of its list hold; a value outside the scanned list of its argument (`known`) when that list was read;
+/// of its list hold, or one with a word that is not [`name_safe`]; a value outside the scanned list of
+/// its argument (`known`) when that list was read;
 /// or, not from that list, a text that may hold white space (a free text of one line, or a shape of
 /// `shape::SPACED`) with a word of a verb of any change or of `joining_words` (`cafe and then reboot`).
 fn blocked(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo, v: &Value, lists: &dyn SystemLists) -> bool {
-    if listed_name(arg, action, v, lists).is_some_and(|n| n.is_empty()) {
+    // a name two entries hold, or one with a word no name may hold for certain, of every list
+    if listed(arg, action, v, lists).is_some_and(|(e, twins, _)| twins > 1 || !name_safe(cat, &e.name)) {
         return true;
     }
     let Some(s) = v.as_str() else { return false };
@@ -258,6 +321,25 @@ fn blocked(cat: &Catalog, action: &ActionInfo, arg: &ArgInfo, v: &Value, lists: 
             _ => false,
         };
     spaced && words(s).iter().any(|w| cat.change_forms.contains(w) || cat.joining_words.contains(w))
+}
+
+/// The first value that another name of its list shadows: that name is said over words of the
+/// request that overlap the ones that say the value (`connect to wifi Cafe` with the networks `Cafe`
+/// and `wifi Cafe`; `connect the speaker JBL` with the devices `JBL` and `speaker JBL`), so the
+/// request may name either.
+fn shadowed(toks: &[Tok], vals: &[Val<'_>]) -> Option<String> {
+    let v = vals.iter().find(|v| {
+        let mine: Vec<(usize, usize)> = v
+            .said
+            .iter()
+            .map(|s| norm(&s.join(" ")))
+            .flat_map(|s| spans(toks, &s).collect::<Vec<_>>())
+            .collect();
+        v.others
+            .iter()
+            .any(|o| spans(toks, o).any(|(a, b)| mine.iter().any(|&(c, d)| a < d && c < b)))
+    })?;
+    Some(format!("(another name of the list of {} is said over the same words)", v.arg.name))
 }
 
 /// The length of the value at `k` (a unit after a number that the argument is a size in counted),
@@ -801,8 +883,13 @@ fn order_of(
         return Err(toks[end].text.clone());
     }
     let vals = values(cat, action, &sent, lists);
-    if let Some(v) = vals.iter().find(|v| v.blocked) {
+    // a value no request names for certain asks; another change tried with it still takes the
+    // request (it is not known to be no order of it), so it never makes this one certain
+    if let Some(v) = vals.iter().find(|v| named && v.blocked) {
         return Err(format!("(the value of {} is not certain)", v.arg.name));
+    }
+    if let Some(why) = shadowed(toks, &vals).filter(|_| named) {
+        return Err(why);
     }
     let mut placed: Vec<bool> = vals.iter().map(|v| by_verb.contains(&v.arg.name.as_str())).collect();
     let object_args = object_args(action);
@@ -894,7 +981,7 @@ pub fn look(
     let first = toks.first().filter(|t| t.covers.is_none()).map_or("", |t| t.low.as_str());
     let question = cat.state_question_openings.contains(first)
         || (line.trim_end().ends_with('?') && cat.question_words.contains(first));
-    look_of(cat, action, &toks, question, sent, lists)?;
+    look_of(cat, action, &toks, question, sent, lists, true)?;
     // a read is direct only as the one action the request is a look or an order of: every text the
     // call sends and every run of digits is offered to every argument of every other read (of any
     // module: `status` alone is the system's, the firewall's or AppArmor's), every other change of
@@ -908,7 +995,7 @@ pub fn look(
         let lists: &dyn SystemLists = if mine { lists } else { &unread };
         if b.read_only {
             tries(b, &toks, sent, lists, COMBINATIONS, |call| {
-                let said = look_of(cat, b, &toks, question, call, lists);
+                let said = look_of(cat, b, &toks, question, call, lists, false);
                 if mine {
                     said == Ok(true) && call.iter().any(|(k, v)| sent.get(k) != Some(v))
                 } else {
@@ -933,10 +1020,16 @@ fn look_of(
     question: bool,
     sent: &Args,
     lists: &dyn SystemLists,
+    own: bool,
 ) -> Result<bool, String> {
     let vals = values(cat, action, sent, lists);
-    if let Some(v) = vals.iter().find(|v| v.blocked) {
+    // a value no request names for certain asks; another call tried with it still takes the
+    // request (it is not known to be no reading of it), so it never makes this one certain
+    if let Some(v) = vals.iter().find(|v| own && v.blocked) {
         return Err(format!("(the value of {} is not certain)", v.arg.name));
+    }
+    if let Some(why) = shadowed(toks, &vals).filter(|_| own) {
+        return Err(why);
     }
     let leads: Vec<Option<Vec<String>>> = vals.iter().map(|v| lead_cue(cat, action, v.arg)).collect();
     let module: BTreeSet<String> = action.module.split('_').map(str::to_string).collect();
@@ -995,12 +1088,12 @@ fn look_of(
     // the entries of the lists the read's own answer holds (`nginx` of `list_services.services`),
     // each with its list: only right before the state
     let own: Vec<(Vec<String>, &str)> = if state_at.is_some() && !wh {
-        crate::socket::SOURCES
-            .iter()
-            .filter(|s| s.1 == action.name)
-            .flat_map(|s| {
-                let names = lists.entries(s.0).unwrap_or_default().into_iter().map(|e| e.name);
-                names.map(move |n| (n.split_whitespace().map(str::to_string).collect(), s.0))
+        // each list once: a list may come from two fields of the answer (the saved connections)
+        let keys: BTreeSet<&str> = crate::socket::SOURCES.iter().filter(|s| s.1 == action.name).map(|s| s.0).collect();
+        keys.into_iter()
+            .flat_map(|k| {
+                let names = lists.entries(k).unwrap_or_default().into_iter().map(|e| e.name);
+                names.map(move |n| (n.split_whitespace().map(str::to_string).collect(), k))
             })
             .filter(|(n, _): &(Vec<String>, &str)| !n.is_empty())
             .collect()
@@ -1083,6 +1176,18 @@ fn look_of(
             })
             .collect();
         if let Some((name, _)) = entries.first() {
+            // as for a value: a name with a word no name may hold for certain, or another name of the
+            // same list said over the same words (`nginx` and `nginx `, `my nginx`), asks
+            for (n, list) in &entries {
+                let me = norm(&n.join(" "));
+                let other = own.iter().filter(|(o, l)| l == list && norm(&o.join(" ")) != me).any(|(o, _)| {
+                    spans(toks, &norm(&o.join(" "))).any(|(a, b)| a < body_end && k < b)
+                });
+                let twins = own.iter().filter(|(o, l)| l == list && norm(&o.join(" ")) == me).count() > 1;
+                if other || twins || !name_safe(cat, &n.join(" ")) {
+                    return Err(toks[k].text.clone());
+                }
+            }
             for j in k..k + name.len() {
                 (placed[j], object[j]) = (true, true);
             }

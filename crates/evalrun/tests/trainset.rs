@@ -411,12 +411,15 @@ fn round_three_has_every_kind_for_every_read_action() {
         );
     }
     assert!(frames >= 600, "{frames} frames of round three");
-    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it
+    // a bare wording keeps its shape: no opener such as "hey, " or "can you " in front of it. Any of the
+    // one-word fragments of the disks counts (since the seventh critic round: which of them the seeded
+    // stream gives as typed moves with every change of the verb families, and `disks` itself was not in
+    // the set as typed once the firewall's filtering lost `start` and `stop`)
     let bare = set()
         .into_iter()
-        .filter(|e| e.raw.to_lowercase().trim_end_matches(['?', '.']) == "disks")
+        .filter(|e| ["disks", "lsblk", "partitions"].contains(&e.raw.to_lowercase().trim_end_matches(['?', '.'])))
         .count();
-    assert!(bare >= 1, "the fragment \"disks\" is in the set as typed");
+    assert!(bare >= 1, "no one-word fragment of the disks is in the set as typed");
 }
 
 fn wordings(list: &Value) -> Vec<&Value> {

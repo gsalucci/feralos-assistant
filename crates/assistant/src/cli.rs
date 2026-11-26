@@ -329,12 +329,14 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
-/// The reply asks for a secret value: the next line is the answer to a hidden prompt.
+/// The reply asks for a secret value: the next line is the answer to a hidden prompt, or the value
+/// of a secret object the message named without it (`set the password of bob to`).
 pub(crate) fn asks_secret(cat: &Catalog, r: &crate::dialogue::Reply) -> bool {
-    r.tag == crate::dialogue::Tag::FillIn
-        && r.call
-            .as_ref()
-            .zip(r.asked.as_ref())
-            .and_then(|(c, a)| cat.action(&c.action)?.arg(a))
-            .is_some_and(|a| a.secret)
+    r.secret_next
+        || (r.tag == crate::dialogue::Tag::FillIn
+            && r.call
+                .as_ref()
+                .zip(r.asked.as_ref())
+                .and_then(|(c, a)| cat.action(&c.action)?.arg(a))
+                .is_some_and(|a| a.secret))
 }

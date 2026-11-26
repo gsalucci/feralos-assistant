@@ -302,6 +302,11 @@ fn a_listed_name_said_whole_with_its_dash_is_not_shortened_to_a_part() {
         assert_eq!(q.tag, Tag::FillIn, "{proposed:?}: {}", q.text);
         assert!(q.text.contains("1. ‹ssh-keygen›\n1 of 3"), "{proposed:?}: {}", q.text);
         let c = r.say("1");
+        // since the seventh critic round every word after a secret word (`keygen`) is hidden, so
+        // `start at boot` is too and the operation is asked, of the service the request named whole
+        assert_eq!(c.tag, Tag::FillIn, "{proposed:?}: {}", c.text);
+        assert!(c.text.contains("the service ‹ssh-keygen›\n") && c.text.contains("4. Enable at boot"), "{proposed:?}: {}", c.text);
+        let c = r.say("4");
         assert_eq!(c.tag, Tag::Confirm, "{proposed:?}: {}", c.text);
         assert!(
             c.text.contains("‹Enable at boot› the service ‹ssh-keygen›"),

@@ -436,13 +436,13 @@ What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summa
 
 ### Round four frames that give no example
 
-185 of the 5,091 frames of round four gave no example at seed 1, 187 did once the generator stopped putting a typo on the verb of a destructive action; on 2026-11-25, after the router work of that day and the rule that `profile` counts for a module only next to a word of that module, the command below gives 167 (the last two lists of this section; the lists above were not pruned of frames that give an example again). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185. On 2026-11-26 the command gives 159, and the lists hold exactly those: the test `every_round_four_frame_without_an_example_is_listed` checks both ways since then (a listed frame that gives an example fails it too), so every frame that gives an example again was taken out of the lists below, and a paragraph whose count is 0 names frames that all give one again. After the second critic round on the grammar (later on 2026-11-26) the command gives 156, and the count of each list was set to the lines it holds. After the third critic round it gives 157: eight listed frames give an example again and were taken out, nine are new (the list of that round). After the fifth critic round it gives 161: nine listed frames give an example again and were taken out, thirteen are new (the last list), and the count of each list is again the lines it holds.
+185 of the 5,091 frames of round four gave no example at seed 1, 187 did once the generator stopped putting a typo on the verb of a destructive action; on 2026-11-25, after the router work of that day and the rule that `profile` counts for a module only next to a word of that module, the command below gives 167 (the last two lists of this section; the lists above were not pruned of frames that give an example again). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185. On 2026-11-26 the command gives 159, and the lists hold exactly those: the test `every_round_four_frame_without_an_example_is_listed` checks both ways since then (a listed frame that gives an example fails it too), so every frame that gives an example again was taken out of the lists below, and a paragraph whose count is 0 names frames that all give one again. After the second critic round on the grammar (later on 2026-11-26) the command gives 156, and the count of each list was set to the lines it holds. After the third critic round it gives 157: eight listed frames give an example again and were taken out, nine are new (the list of that round). After the fifth critic round it gives 161: nine listed frames give an example again and were taken out, thirteen are new (the last list), and the count of each list is again the lines it holds. After the seventh critic round it gives 173: eighteen listed frames give an example again and were taken out, thirty are new (the last list), and the count of each list is again the lines it holds.
 
 ```bash
 target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
 ```
 
-**The router sends it nowhere (113).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
+**The router sends it nowhere (112).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
 
 ```text
 action apparmor_decode: "=decdoe {hex}"
@@ -517,7 +517,6 @@ action scan_bluetooth: "=scan bluetoth"
 action scan_bluetooth: "=scan bt"
 action search_apk: "=find {query}"
 action search_apk: "=search for {query}"
-action search_nix: "=find me a {query}"
 action set_bluetooth_power: "=switch {on} bt pls"
 action set_bluetooth_power: "=turn bt {on}"
 action set_bluetooth_power: {"t":"=disable bt","plus":{"on":false}}
@@ -560,7 +559,7 @@ action unmount_disk: "=umount"
 action upgrade_nix: {"t":"=get the latest {package}","plus":{"all":false}}
 ```
 
-**The overlap guards cut its lines (7).** Every generated line shared six consecutive words with a request of a case file or equalled one; for most the shared run is a path or an address from the value pools.
+**The overlap guards cut its lines (6).** Every generated line shared six consecutive words with a request of a case file or equalled one; for most the shared run is a path or an address from the value pools.
 
 ```text
 action apparmor_load: "+start using the profile in {path}"
@@ -569,7 +568,6 @@ action apparmor_set_mode: "the mode of {path} should be {mode} from now on, chan
 action crontab_get: "=what cron jobs do i have[?|]"
 action remove_all_nix: "+uninstall everything that is in my nix profile"
 action apparmor_profile_get: "=rules in {path}[?|]"
-action get_firewall: "=wich ports are open in the firewall"
 ```
 
 **One line equals an earlier one (0).** Every line this frame generates equals a line of another frame of its action.
@@ -586,18 +584,15 @@ action cancel_printer_jobs: "=clear queue {printer}"
 action list_nix_updates: "=available updates"
 ```
 
-**Frames that gave an example until the words of short modules counted only in their own sense (3).** Words that a short module holds only by a parameter name or an action sentence (`build`, `start`, `end`, `number`, `point`, `preview`) count for it only in that sense now, and the daemon status has the words `info` and `build`; the scores of every module shift a little, the router answers some wordings differently, the values the generator draws shift with it, and 13 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+**Frames that gave an example until the words of short modules counted only in their own sense (1).** Words that a short module holds only by a parameter name or an action sentence (`build`, `start`, `end`, `number`, `point`, `preview`) count for it only in that sense now, and the daemon status has the words `info` and `build`; the scores of every module shift a little, the router answers some wordings differently, the values the generator draws shift with it, and 13 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
 
 ```text
-action search_apk: "=look for a {query}"
-action search_nix: "=look for a {query}"
 action set_timezone: "+put this computer on {zone} time"
 ```
 
-**Frames that gave an example until the word `build` left the daemon status (1).** The word `build` was written for the daemon status although its description names the version, the protocol and the authentication method only; it is gone from the status words again. The status text is shorter, so the average length of a module text and the scores of every module shift a little, the router answers some wordings differently, and 10 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+**Frames that gave an example until the word `build` left the daemon status (0).** The word `build` was written for the daemon status although its description names the version, the protocol and the authentication method only; it is gone from the status words again. The status text is shorter, so the average length of a module text and the scores of every module shift a little, the router answers some wordings differently, and 10 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
 
 ```text
-action search_nix: "=find {query}"
 ```
 
 **Frames that gave an example until the name of a package manager and the typo rule moved the draws (1).** A package manager name alone no longer places a request that scores under the floor of out-of-scope requests, and does not take a request from a module whose own name or synonym the request says; an identifier asked about in another module is no Flatpak application; a typo no longer lands in a part of a wording that states a value in its own text (the niri curve `linear`). The routes and the draws of the values shift with them, and 5 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
@@ -615,10 +610,9 @@ action list_flatpak_remotes: "=list repos"
 
 **Every line equals an earlier one (0).** The generated wording is the same as a line of another frame of the action, so it adds no example.
 
-**Frames that gave an example until the three engine branches were combined (5).** The router work of the which-module branch, the router fixes and the easy-request work each move the routing of the set, and the generator draws values from one seeded stream, so combined they leave 18 frames that gave an example in each branch alone without one at seed 1 (161 of the 5,091 frames of round four give no example). The causes are those above (the router sends it nowhere, or the overlap guards cut every line).
+**Frames that gave an example until the three engine branches were combined (4).** The router work of the which-module branch, the router fixes and the easy-request work each move the routing of the set, and the generator draws values from one seeded stream, so combined they leave 18 frames that gave an example in each branch alone without one at seed 1 (161 of the 5,091 frames of round four give no example). The causes are those above (the router sends it nowhere, or the overlap guards cut every line).
 
 ```text
-action search_flatpak: "=search {query}"
 action set_default_printer: "=use {name} as default"
 action set_password: "=reset password pls"
 action set_password: "=i forgot my password"
@@ -641,53 +635,76 @@ action apparmor_profile_get: "=cat a profile file"
 ```
 
 
-**Frames that give no example since the verb families hold base forms (1).** On 2026-11-26 the verb families of `data/templates/en.json` became base forms with phrasal verbs (`power off`, `set up`), the families of `crontab_set` and `set_groups` lost the words that mean adding (`put`, `install`, `give`, `assign`), and the frames of those two actions that used them were reworded with replacing verbs (`set`, `replace`, `overwrite`; `data/training/phrases.json`, `round2-system.json`, `round4-security-system.json`, `round4-storage-accounts.json`), because a frame that labels `put X in my crontab` as the replacement of the whole crontab teaches the wrong action. The generator keeps every form of a destructive family free of typos, so the draws of the seeded stream move, and seven frames that gave an example give none at seed 1 (163 of the 5,091 frames of round four give no example). None of them is a request of a case file.
+**Frames that give no example since the verb families hold base forms (0).** On 2026-11-26 the verb families of `data/templates/en.json` became base forms with phrasal verbs (`power off`, `set up`), the families of `crontab_set` and `set_groups` lost the words that mean adding (`put`, `install`, `give`, `assign`), and the frames of those two actions that used them were reworded with replacing verbs (`set`, `replace`, `overwrite`; `data/training/phrases.json`, `round2-system.json`, `round4-security-system.json`, `round4-storage-accounts.json`), because a frame that labels `put X in my crontab` as the replacement of the whole crontab teaches the wrong action. The generator keeps every form of a destructive family free of typos, so the draws of the seeded stream move, and seven frames that gave an example give none at seed 1 (163 of the 5,091 frames of round four give no example). None of them is a request of a case file.
 
 ```text
-action set_printer_options: "=lpoptions -p {name} -o {options}"
 ```
 
-**Frames that give no example since the grammar of a certain request (2).** On 2026-11-26 the families of `format_disk`, `prune_generations_nix`, `cancel_printer_jobs` and twenty other actions lost words that mean something else, and a few object phrases and cues were added; the generator keeps a typo off a family word, so the draws of the seeded stream move, and these six frames lose every line to the overlap guards (`remove_apk_repository`, `set_network_ipv4`, `apparmor_set_mode`) or are sent nowhere by the router (`set_printer_options`, `remove_firewall_service`, `set_groups`). None of them is a wording the grammar changed.
+**Frames that give no example since the grammar of a certain request (0).** On 2026-11-26 the families of `format_disk`, `prune_generations_nix`, `cancel_printer_jobs` and twenty other actions lost words that mean something else, and a few object phrases and cues were added; the generator keeps a typo off a family word, so the draws of the seeded stream move, and these six frames lose every line to the overlap guards (`remove_apk_repository`, `set_network_ipv4`, `apparmor_set_mode`) or are sent nowhere by the router (`set_printer_options`, `remove_firewall_service`, `set_groups`). None of them is a wording the grammar changed.
 
 ```text
-action remove_apk_repository: "+take {url} out of the apk repos, remove it"
-action set_printer_options: "=lpadmin -p {name} -o {options}"
 ```
 
-**Frames that give no example since the second critic round on the grammar (4).** On 2026-11-26 the families of `cancel_printer_jobs`, `rollback_nix`, `remove_firewall_service`, `service_action` and five other actions lost words of another operation, the cue words of a choice became verbs that say a value, and the training wordings of three actions were reworded to keep their family words; the generator draws from one seeded stream, so the values it draws and the routing of some frames moved.
+**Frames that give no example since the second critic round on the grammar (3).** On 2026-11-26 the families of `cancel_printer_jobs`, `rollback_nix`, `remove_firewall_service`, `service_action` and five other actions lost words of another operation, the cue words of a choice became verbs that say a value, and the training wordings of three actions were reworded to keep their family words; the generator draws from one seeded stream, so the values it draws and the routing of some frames moved.
 
 ```text
 action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
-action remove_firewall_service: "=deny {service} in {zone}[ pls|]"
 action unmount_disk: "can i unplug {device}? eject it first"
 unserved firewall: "+open {port} only for the address 192.168.1.10"
 ```
 
 
-**Frames that give no example since the third critic round on the grammar (3).** On 2026-11-26 `at boot`, `on boot` and `at startup` stopped being object words of `service_action`, the families of `crontab_set`, `reload_firewall` and `theme_apply` lost their removing and vague words, and the training wordings that used them were reworded; the seeded draws moved with it. Nine were listed then (six the router sent nowhere, three whose lines the overlap guards cut); these three still give none:
+**Frames that give no example since the third critic round on the grammar (2).** On 2026-11-26 `at boot`, `on boot` and `at startup` stopped being object words of `service_action`, the families of `crontab_set`, `reload_firewall` and `theme_apply` lost their removing and vague words, and the training wordings that used them were reworded; the seeded draws moved with it. Nine were listed then (six the router sent nowhere, three whose lines the overlap guards cut); these three still give none:
 
 ```text
-action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
 action connect_wifi: "=get on {ssid}"
 action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
 ```
 
-**Frames that give no example since the fifth critic round on the grammar (13).** On 2026-11-26 the families of `partition_delete`, `theme_apply`, `booster_regenerate`, `delete_user`, `forget_network`, `remove_printer`, `upgrade_apk_package` and five other actions lost words whose plain meaning is another action, the training wordings that used them were reworded, and the order objects and phrases of the choices changed the routing of some frames; the generator draws from one seeded stream, so the values it draws moved. 8 frames the router sends nowhere and 5 whose lines the overlap guards cut. None of them is a request of a case file:
+**Frames that give no example since the fifth critic round on the grammar (6).** On 2026-11-26 the families of `partition_delete`, `theme_apply`, `booster_regenerate`, `delete_user`, `forget_network`, `remove_printer`, `upgrade_apk_package` and five other actions lost words whose plain meaning is another action, the training wordings that used them were reworded, and the order objects and phrases of the choices changed the routing of some frames; the generator draws from one seeded stream, so the values it draws moved. 8 frames the router sends nowhere and 5 whose lines the overlap guards cut. None of them is a request of a case file:
 
 ```text
 action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
-action delete_user: "=deluser {name}"
 action set_password: "=chnage the password of {name}"
-action set_password: "{name} is locked out, new password pls"
-action set_password: "=reset {name}'s password"
 action log_list: "=which logs are there, just the names"
-action crontab_get: "=show crontab"
 action apparmor_load: "+reload the profile i changed"
 action apparmor_load: "+relaod the profile {path}"
 action apparmor_remove: "+pull the profile {path} out of the kernel"
-action apparmor_autodep: "the profile {path} is missing its dependencies, add them with autodep"
-action apparmor_decode: "name={hex} in the audit line, what does it say"
-action apparmor_decode: "{hex}: just the plain text, not the profile"
+```
+
+**Frames that give no example since the seventh critic round on the grammar (30).** On 2026-11-26 every word after a secret word became hidden but the closed grammar of the order, the secret words gained `code`, `login`, `wpa`, `pw` at the start of a word and the misspellings one or two edits from `password`, `passwd`, `passphrase` and `passcode`, and the filtering of the firewall lost the verbs `start` and `stop`. The redacted lines and the verbs the generator draws change, the values it draws shift with them, and these frames that gave an example give none at seed 1 (the router sends them nowhere, the overlap guards cut every line, or every line equals an earlier one). None of them is a request of a case file.
+
+```text
+action job_output: "from byte {offset} on, what did {job_id} print"
+action job_output: "=did job {job_id} fail[?|]"
+action job_output: "=whats {job_id} doing"
+action reboot: "+boot the computer again"
+action set_hostname: "{name}, that is what this computer should be called"
+action search_nix: "=search {query}"
+action generations_nix: "=list generations"
+action search_apk: "=find me a {query}"
+action search_apk: "=search {query}"
+action add_apk_repository: "+add the repository {url} to apk, a repo not a package"
+action list_apk_updates: "=available updates"
+action list_flatpak_remotes: "=which repos do i have"
+action list_flatpak_updates: "=available updates"
+action search_flatpak: "=search for {query}"
+action install_flatpak: {"t":"=i want {short_app}","args":{"app_id":"{short_app}"}}
+action remove_flatpak: "=drop {app_id}"
+action printer_jobs: "=is {printer} [busy|printing|done][?|]"
+action service_action: {"t":"={name} on boot pls","plus":{"op":"enable"}}
+action set_password: "=password reset for a user"
+action set_password: "=passwd {name}"
+unserved apparmor: "+copy the profile {path} to my home folder"
+action apparmor_set_mode: {"t":"+set the profile {path} so it never loads at boot, disable it","plus":{"mode":"disable"}}
+action apparmor_load: "=reload the profile {path}"
+action apparmor_check: "is the profile i wrote valid"
+action apparmor_check: "+check one of my profiles for mistakes"
+action apparmor_remove_unknown: "+purge profiles wihtout a file"
+action apparmor_profile_get: "i want to read a profile"
+action apparmor_profile_set: "=put {content} in {path}"
+action apparmor_autodep: "+add the dependencies to my profile"
+action apparmor_decode: "the value is {hex}, turn it into text"
 ```
 
 ### Round four measured, 2026-11-24

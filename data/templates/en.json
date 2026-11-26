@@ -187,7 +187,7 @@
     "remove_scanner_device": ["delete","discard","drop","erase","forget","purge","remove","rid","uninstall","unregister"],
     "remove_firewall_service": ["block","close","delete","deny","drop","remove","revoke"],
     "remove_firewall_port": ["block","close","delete","deny","disable","drop","remove","revoke","shut","stop"],
-    "set_firewall_enabled": ["activate","deactivate","disable","enable","flip","set","start","stop","switch","switch off","switch on","toggle","turn","turn off","turn on"],
+    "set_firewall_enabled": ["activate","deactivate","disable","enable","flip","set","switch","switch off","switch on","toggle","turn","turn off","turn on"],
     "delete_firewall_service": ["delete","destroy","discard","drop","erase","forget","purge","remove","rid","scrap","trash","wipe"],
     "reload_firewall": ["reapply","refresh","reload","reread"],
     "format_disk": ["erase","format","mkfs","reformat","wipe"],
@@ -384,7 +384,7 @@
   "wrong_run_none": "No change that ran without a confirmation can be removed.",
   "check_unavailable": "A check of this request is not available right now, so nothing is treated as certain.",
   "prompt_rule": "--------------------------------",
-  "message_cut": "Only the first {n} characters of that message were read.",
+  "message_too_long": "That message is longer than {n} characters, so none of it was read and nothing was done. Send it shorter, or in parts.",
   "reason_control": "that holds a control character or a line break",
     "reason_shape": "that does not have the form the question asks for",
     "waiting_model": "Thinking…",
@@ -2656,7 +2656,7 @@
                 "enable",
                 "enabled"
               ],
-              "verbs": ["activate", "enable", "start", "switch on", "turn on"],
+              "verbs": ["activate", "enable", "switch on", "turn on"],
               "phrases": ["filtering on"]
             },
             "false": {
@@ -2666,7 +2666,7 @@
                 "disable",
                 "disabled"
               ],
-              "verbs": ["deactivate", "disable", "stop", "switch off", "turn off"],
+              "verbs": ["deactivate", "disable", "switch off", "turn off"],
               "phrases": ["filtering off"]
             }
           }

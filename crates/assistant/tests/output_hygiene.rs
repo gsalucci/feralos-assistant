@@ -429,20 +429,24 @@ fn the_identity_of_the_list_covers_the_embedding_model_the_floor_the_decline_and
 // ---- input hygiene
 
 #[test]
-fn a_message_over_the_length_limit_is_cut_and_the_person_is_told() {
+fn a_message_over_the_length_limit_is_refused_and_the_person_is_told() {
     let mut r = rig();
+    r.teach("disks", READ, json!({"action": "list_disks"}));
     let long = format!("{READ} {}", "x ".repeat(5000));
     let a = r.d.message(&long, 1);
     let cat = Catalog::builtin().unwrap();
     let note = cat.say(
-        "message_cut",
+        "message_too_long",
         &[("n", &assistant::text::MAX_CHARS.to_string())],
     );
     assert!(
-        !note.starts_with("[missing") && a.text.contains(&note),
+        !note.starts_with("[missing") && a.text == note,
         "{}",
         a.text
     );
+    // nothing of it was read: the read its first characters say did not run
+    assert_eq!(a.tag, Tag::Refused);
+    assert!(a.executed.is_empty(), "{:?}", a.executed);
 }
 
 #[test]

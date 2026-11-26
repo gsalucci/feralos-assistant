@@ -107,7 +107,9 @@ fn split_options(cat: &Catalog, r: &Reply) -> (String, Vec<String>) {
 /// daemon that is shown behind the gutter unless the reply says it already.
 fn turn_of(cat: &Catalog, r: &Reply, login_error: Option<&str>) -> Turn {
     let rule = cat.say("prompt_rule", &[]);
-    let (text, options) = match r.tag == Tag::Choose && !r.options.is_empty() {
+    // the line after a secret object named without its value is read hidden, so the options stay in
+    // the text and no button is offered for it
+    let (text, options) = match r.tag == Tag::Choose && !r.options.is_empty() && !r.secret_next {
         // the options travel in the input, one button or one number each
         true => {
             let (text, options) = split_options(cat, r);
@@ -372,5 +374,42 @@ mod tests {
         );
         // the options are in the input, not repeated as text, and the rule line is gone
         assert_eq!(t.blocks, vec![says("Which?\nAnswer with a number.")]);
+    }
+
+    /// The message names a secret object and gives no value for it (`set the password of bob to`): the
+    /// reply carries it, and both front ends read the next line hidden, the window (`Input::Hidden`,
+    /// even where the reply offers a choice: the options stay in its text) and the terminal of `chat` and
+    /// `ask` (`cli::asks_secret`). A message that gives the value awaits nothing.
+    #[test]
+    fn the_line_after_a_secret_object_without_its_value_is_read_hidden_by_both_front_ends() {
+        struct Nothing;
+        impl Proposer for Nothing {
+            fn propose(&mut self, _: &str, _: &str) -> crate::dialogue::Proposal {
+                crate::dialogue::Proposal::Nothing
+            }
+        }
+        struct Off;
+        impl crate::dialogue::Ursine for Off {
+            fn execute(&mut self, _: &crate::catalog::Call) -> Result<String, String> {
+                Err("off".into())
+            }
+        }
+        let lists = crate::lists::StaticLists::default();
+        let mut d = Dialogue::new(cat(), builtin_tools(), crate::router::STEP1, Box::new(Nothing), Box::new(Off), Box::new(lists), Params::default()).unwrap();
+        let r = d.message("set the password of bob to", 1);
+        assert!(r.secret_next, "{}", r.text);
+        assert_eq!(turn_of(cat(), &r, None).input, Input::Hidden, "{}", r.text);
+        assert!(crate::cli::asks_secret(cat(), &r));
+        let mut choice = Reply::new(Tag::Choose, "Which?\n1. First sentence\n2. Second sentence".into());
+        let call = crate::catalog::Call { action: cat().actions()[0].name.clone(), args: Default::default() };
+        choice.options = vec![call.clone(), call];
+        choice.secret_next = true;
+        let t = turn_of(cat(), &choice, None);
+        assert_eq!(t.input, Input::Hidden);
+        assert_eq!(t.blocks, vec![says("Which?\n1. First sentence\n2. Second sentence")]);
+        d.message("cancel", 2);
+        let r = d.message("the code is latte2026", 3);
+        assert!(!r.secret_next && !crate::cli::asks_secret(cat(), &r), "{}", r.text);
+        assert_ne!(turn_of(cat(), &r, None).input, Input::Hidden);
     }
 }

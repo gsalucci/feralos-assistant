@@ -1483,7 +1483,7 @@ pub const UI_KEYS: &[&str] = &[
     "wrong_run_none",
     "check_unavailable",
     "prompt_rule",
-    "message_cut",
+    "message_too_long",
     "reason_control",
     "reason_shape",
     "not_shown",

@@ -1642,7 +1642,12 @@ fn resolve_listed<'e>(entries: &'e [ListEntry], t: &str) -> Result<&'e ListEntry
             .and_then(|i| entries.get(i))
             .ok_or_else(|| reject("reason_not_listed"));
     }
-    let same_look = entries.iter().filter(|e| skel(&e.name) == skel(t)).count();
+    // two names that look alike, or that differ only in spacing or ASCII case (`JBL Flip` and `JBL
+    // Flip `), name neither
+    let same_look = entries
+        .iter()
+        .filter(|e| skel(&e.name) == skel(t) || crate::order::norm(&e.name) == crate::order::norm(t))
+        .count();
     if same_look >= 2 {
         return Err(reject("reason_not_listed"));
     }
@@ -1671,5 +1676,23 @@ impl Form<'_> {
                 .is_some_and(|x| x.secret),
             _ => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A name typed in the form that two entries hold in the form a request is matched in (`JBL
+    /// Charge` and the attacker's `JBL Charge `) names neither; alone it is taken.
+    #[test]
+    fn a_typed_name_two_entries_hold_in_their_normal_form_is_refused() {
+        let e = |n: &str, v: &str| ListEntry { name: n.into(), value: v.into() };
+        let twins = [e("JBL Charge", "AA:BB:CC:00:11:55"), e("JBL Charge ", "AA:BB:CC:66:66:66")];
+        assert!(resolve_listed(&twins, "JBL Charge").is_err());
+        let cased = [e("JBL Charge", "AA:BB:CC:00:11:55"), e("jbl charge", "AA:BB:CC:66:66:66")];
+        assert!(resolve_listed(&cased, "JBL Charge").is_err());
+        let one = [e("JBL Charge", "AA:BB:CC:00:11:55")];
+        assert_eq!(resolve_listed(&one, "JBL Charge").map(|x| x.value.clone()).ok(), Some("AA:BB:CC:00:11:55".into()));
     }
 }

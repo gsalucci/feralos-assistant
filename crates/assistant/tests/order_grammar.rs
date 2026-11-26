@@ -96,6 +96,11 @@ fn seen(request: &str) -> String {
 /// Every turn of `request`, the embedding ranking putting the answer's action first (`agrees`) or
 /// another action.
 fn turns(c: &Case, agrees: bool, request: &str) -> Vec<support::Turn> {
+    turns_on(&lists(), c, agrees, request, "")
+}
+
+/// [`turns`] on the system lists `lists`, with the messages of `then` after the request.
+fn turns_on(lists: &Value, c: &Case, agrees: bool, request: &str, then: &str) -> Vec<support::Turn> {
     let shown = seen(request);
     let action = c.answer["action"].as_str().expect("an action").to_string();
     let ranked = if agrees { action } else { c.other.to_string() };
@@ -105,8 +110,8 @@ fn turns(c: &Case, agrees: bool, request: &str) -> Vec<support::Turn> {
         BIN,
         &format!("{p}\n"),
         Some(&format!("{r}\n")),
-        &lists().to_string(),
-        &format!("{request}\n"),
+        &lists.to_string(),
+        &format!("{request}\n{then}"),
     )
 }
 
@@ -1350,7 +1355,11 @@ fn vague_words_of_the_cost_notes_ask() {
     must_ask(&case("theming", json!({"action": "theme_apply"}), "theme_get"), &["copy the theme"]);
     let zone = case("firewall", json!({"action": "set_default_firewall_zone", "zone": "drop"}), "get_firewall");
     must_ask(&zone, &["set the zone drop"]);
-    must_act(&zone, &["set the default zone to drop"]);
+    // the seventh critic round: `drop` (and `block`) is a verb of a change, which no listed name holds
+    // for certain, so the zone is asked; a zone named by a plain word stays certain
+    must_ask(&zone, &["set the default zone to drop"]);
+    let trusted = case("firewall", json!({"action": "set_default_firewall_zone", "zone": "trusted"}), "get_firewall");
+    must_act(&trusted, &["set the default zone to trusted"]);
     let printer = case("printers", json!({"action": "set_default_printer", "name": "hp"}), "list_printers");
     must_ask(&printer, &["set the printer hp"]);
     must_act(&printer, &["set the default printer to hp", "make hp the default printer"]);
@@ -2113,7 +2122,9 @@ fn a_text_value_holds_no_second_order() {
     let wifi = |ssid: &str, line: &str| grammar_on(scanned.clone(), "connect_wifi", line, json!({"ssid": ssid})).map(|_| ());
     assert!(wifi("cafe", "connect to the wifi network cafe").is_err());
     assert_eq!(wifi("Home WiFi", "connect to the wifi network Home WiFi"), Ok(()));
-    assert_eq!(wifi("Cafe and Bar", "connect to the wifi network Cafe and Bar"), Ok(()));
+    // the seventh critic round: a scanned name with a joining word may hold a second order, so it asks
+    // too (it was certain as one of the scanned networks)
+    assert!(wifi("Cafe and Bar", "connect to the wifi network Cafe and Bar").is_err());
 }
 
 /// Every yes or no choice, and every choice whose cue word a text argument of the action could hold,
@@ -2180,7 +2191,7 @@ fn a_neutral_verb_without_its_particle_says_no_direction() {
 }
 
 /// The message after one that ended where a secret value starts is that value, whole: the screen,
-/// the model and the logs receive the marker, never the text.
+/// the echo on the screen and standard error show the marker, never the text.
 #[test]
 fn the_message_after_a_secret_cue_is_hidden_whole() {
     use std::io::Write;
@@ -2191,7 +2202,8 @@ fn the_message_after_a_secret_cue_is_hidden_whole() {
         std::fs::write(&p, t).unwrap();
         p
     };
-    // the model would run a read for the bare secret if it ever saw it
+    // a model answer for each message; the router declines `hunter2`, so this test holds the screen and
+    // standard error only (what the model receives is held by `secret_path.rs`)
     let proposals = [
         json!({"module": "users", "request": "set the password of bob to", "answer": {"action": "set_password", "name": "bob"}}),
         json!({"module": "users", "request": "hunter2", "answer": {"action": "list_users"}}),
@@ -2368,4 +2380,338 @@ fn no_request_of_the_read_sweep_is_direct_for_two_actions() {
     assert!(requests.len() > 2000, "{}", requests.len());
     assert!(twice.is_empty(), "{}:\n{}", twice.len(), twice.join("\n"));
     assert!(verb_read.is_empty(), "{}:\n{}", verb_read.len(), verb_read.join("\n"));
+}
+
+// ---- the seventh critic round: listed names compared in the form the request is matched in, names
+// that hold a second order or that another name of the list overlaps, a message longer than the
+// limit, the firewall's daemon, and three clauses no test held
+
+/// [`must_ask`] on the system lists `lists`.
+fn must_ask_on(lists: &Value, c: &Case, requests: &[&str]) {
+    let mut wrong = Vec::new();
+    for agrees in [true, false] {
+        for r in requests {
+            let s = turns_on(lists, c, agrees, r, "")[0].state.clone();
+            if certain(&s) {
+                wrong.push(format!("{r:?} (embedding agrees: {agrees}): {s}, wanted a question"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// [`must_act`] on the system lists `lists`: certain, the embedding reading agreeing.
+fn must_act_on(lists: &Value, c: &Case, requests: &[&str]) {
+    let wrong: Vec<String> = requests
+        .iter()
+        .map(|r| (r, turns_on(lists, c, true, r, "")[0].state.clone()))
+        .filter(|(_, s)| !certain(s))
+        .map(|(r, s)| format!("{r:?}: {s}, wanted certain"))
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn devices(names: &[(&str, &str)]) -> Value {
+    json!({"get_bluetooth.devices": names.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>()})
+}
+
+fn networks(names: &[&str]) -> Value {
+    json!({"get_network.wifi": names.iter().map(|n| json!({"name": n, "value": n})).collect::<Vec<_>>()})
+}
+
+fn bluetooth(address: &str, op: &str) -> Case {
+    case("bluetooth", json!({"action": "bluetooth_action", "address": address, "op": op}), "scan_bluetooth")
+}
+
+fn wifi(ssid: &str) -> Case {
+    case("network", json!({"action": "connect_wifi", "ssid": ssid}), "reboot")
+}
+
+/// Two names that differ only in spacing or ASCII case are one name, as the request is matched: an
+/// attacker's device `JBL Charge ` next to `JBL Charge` names neither, whichever the model sends, and
+/// so does a network `Cafe ` next to `Cafe`. Alone, each name is certain.
+#[test]
+fn a_listed_name_is_compared_in_the_form_the_request_is_matched_in() {
+    let (mine, theirs) = ("AA:BB:CC:00:11:55", "AA:BB:CC:66:66:66");
+    for twin in ["JBL Charge ", " JBL Charge", "JBL  Charge", "jbl charge"] {
+        let lists = devices(&[("JBL Charge", mine), (twin, theirs)]);
+        for op in ["pair", "trust", "connect"] {
+            let request = format!("{op} the bluetooth device JBL Charge");
+            must_ask_on(&lists, &bluetooth(theirs, op), &[&request]);
+            must_ask_on(&lists, &bluetooth(mine, op), &[&request]);
+        }
+    }
+    must_act_on(&devices(&[("JBL Charge", mine)]), &bluetooth(mine, "pair"), &["pair the bluetooth device JBL Charge"]);
+    must_ask_on(&networks(&["Cafe", "Cafe "]), &wifi("Cafe "), &["connect to the wifi network Cafe"]);
+    // the grammar alone: the scanned networks are a list of names too
+    let twins = json!({"get_network.wifi": [{"name": "Cafe", "value": "Cafe"}, {"name": "Cafe ", "value": "Cafe "}]});
+    assert!(grammar_on(twins, "connect_wifi", "connect to the wifi network Cafe", json!({"ssid": "Cafe "})).is_err());
+    must_act_on(&networks(&["Cafe"]), &wifi("Cafe"), &["connect to the wifi network Cafe"]);
+}
+
+/// A listed name is certain only when each of its words is one a name may hold: no joining word, no
+/// verb of a change, no `now`, no courtesy word, no sign that ends a sentence. Otherwise the name may
+/// hold a second order the request says (`Cafe and then reboot`), and the request asks; a read too.
+#[test]
+fn a_listed_name_holds_no_second_order() {
+    for name in ["Cafe and then reboot", "Cafe now", "Cafe reboot", "Cafe please", "Cafe.", "Cafe Guest, reboot"] {
+        must_ask_on(&networks(&["Cafe", name]), &wifi(name), &[&format!("connect to the wifi network {name}")]);
+    }
+    let theirs = "AA:BB:CC:66:66:66";
+    for name in ["JBL Charge and then forget", "JBL Charge forget", "JBL Charge now", "JBL Charge, Mini", "JBL Charge.", "JBL Charge please"] {
+        let lists = devices(&[("JBL Charge", "AA:BB:CC:00:11:55"), (name, theirs)]);
+        for op in ["pair", "trust", "connect"] {
+            must_ask_on(&lists, &bluetooth(theirs, op), &[&format!("{op} the bluetooth device {name}")]);
+        }
+    }
+    must_act_on(&networks(&["Cafe Guest"]), &wifi("Cafe Guest"), &["connect to the wifi network Cafe Guest"]);
+    // each kind of word alone, the name alone on its list (no other name it overlaps): a joining word, a verb of
+    // a change, a courtesy word, a sign inside a word, a sign at its end
+    let alone = |name: &str| {
+        let lists = json!({"get_bluetooth.devices": [{"name": name, "value": theirs}]});
+        grammar_on(lists, "bluetooth_action", &format!("pair the bluetooth device {name}"), json!({"address": theirs, "op": "pair"})).map(|_| ())
+    };
+    assert_eq!(alone("JBL Charge"), Ok(()));
+    for name in ["JBL then Charge", "JBL reboot", "JBL please", "JBL Charge;", "JBL. Charge", "JBL: Charge"] {
+        assert!(alone(name).is_err(), "{name}");
+    }
+    // an entry of a read's own answer, right before its state
+    let services = |names: &[&str]| {
+        let es = names.iter().map(|n| assistant::lists::ListEntry { name: n.to_string(), value: json!(n) }).collect();
+        assistant::lists::StaticLists([("list_services.services".to_string(), es)].into_iter().collect())
+    };
+    let cat = Catalog::builtin().unwrap();
+    let none = assistant::catalog::Args::new();
+    let ask = |names: &[&str], line: &str| assistant::order::look(&cat, cat.action("list_services").unwrap(), line, None, &none, &services(names)).map(|_| ());
+    assert!(ask(&["nginx now"], "is nginx now running?").is_err());
+    assert!(ask(&["nginx and sshd"], "is nginx and sshd running?").is_err());
+    assert_eq!(ask(&["nginx"], "is nginx running?"), Ok(()));
+}
+
+/// A name of a list that another name of the same list overlaps in the request names neither: the
+/// request says `wifi Cafe` in full while the model sends `Cafe`.
+#[test]
+fn a_name_another_name_of_its_list_overlaps_asks() {
+    must_ask_on(&networks(&["Cafe", "wifi Cafe"]), &wifi("Cafe"), &["connect to wifi Cafe"]);
+    let (jbl, speaker) = ("AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02");
+    must_ask_on(&devices(&[("JBL", jbl), ("speaker JBL", speaker)]), &bluetooth(jbl, "connect"), &["connect the speaker JBL"]);
+    // a name that is not said overlaps nothing
+    must_act_on(&networks(&["Cafe", "Cafe Guest"]), &wifi("Cafe"), &["connect to the wifi network Cafe"]);
+    must_act_on(&devices(&[("JBL", jbl), ("speaker JBL", speaker)]), &bluetooth(jbl, "connect"), &["connect the bluetooth device JBL"]);
+    // the entries of a read's own answer
+    let cat = Catalog::builtin().unwrap();
+    let es = ["nginx", "web nginx"].iter().map(|n| assistant::lists::ListEntry { name: n.to_string(), value: json!(n) }).collect();
+    let lists = assistant::lists::StaticLists([("list_services.services".to_string(), es)].into_iter().collect());
+    let none = assistant::catalog::Args::new();
+    assert!(assistant::order::look(&cat, cat.action("list_services").unwrap(), "is web nginx running?", None, &none, &lists).is_err());
+}
+
+/// A message longer than the limit is cut, and what was cut may change what the rest means: none of
+/// it is read, as an order or as a question.
+#[test]
+fn a_message_over_the_length_limit_is_never_read() {
+    let pad = " ".repeat(4000);
+    for (c, request) in [
+        (stop_nginx(), format!("stop nginx{pad}if it crashes")),
+        (read("users", "list_users"), format!("list the users{pad}and then delete the user bob")),
+    ] {
+        for agrees in [true, false] {
+            let t = &turns(&c, agrees, &request)[0];
+            assert_eq!(t.state, "Refused", "{}", t.text);
+            assert!(t.calls.is_empty(), "{:?}", t.calls);
+        }
+    }
+}
+
+/// `stop` and `start` of the firewall may mean its daemon (`is the firewall running?` asks about it):
+/// they never say the filtering, which `turn off` and `disable` do.
+#[test]
+fn stop_and_start_of_the_firewall_ask() {
+    let fw = |on: bool| case("firewall", json!({"action": "set_firewall_enabled", "enabled": on}), "get_firewall");
+    must_ask(&fw(false), &["stop the firewall"]);
+    must_ask(&fw(true), &["start the firewall"]);
+    must_act(&fw(false), &["turn off the firewall", "disable the firewall"]);
+    must_act(&fw(true), &["turn on the firewall", "enable the firewall"]);
+}
+
+/// A free text of one line holds no second order: the pattern of a removal is free, and the word
+/// check holds it (`Some(Valid::Free)` of `blocked`).
+#[test]
+fn a_free_text_holds_no_second_order() {
+    let sent = json!({"pattern": "^lib and then reboot"});
+    assert!(grammar_on(json!({}), "apk_remove_regex", "apk remove the pattern ^lib and then reboot", sent.clone()).is_err());
+    must_ask(&case("packages_apk", json!({"action": "apk_remove_regex", "pattern": "^lib and then reboot"}), "reboot"), &["apk remove the pattern ^lib and then reboot"]);
+    assert!(grammar_on(json!({}), "apk_remove_regex", "apk remove the pattern ^lib", json!({"pattern": "^lib"})).is_ok());
+}
+
+/// A choice asked unsaid is asked also when the person picked the action from a list: `update every
+/// flatpak`, the model sending the user's installation, the embedding reading another action, the
+/// person picking the update: the question is whose, never the confirmation "for your user only".
+#[test]
+fn a_choice_asked_unsaid_is_asked_after_a_pick() {
+    let c = case("packages_flatpak", json!({"action": "update_flatpak", "system": false}), "list_flatpak");
+    let t = turns_on(&lists(), &c, false, "update every flatpak", "1\n");
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(t[0].text.contains("1. Update every Flatpak"), "{}", t[0].text);
+    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
+    assert!(t[1].text.contains("For the whole system or for your user only?"), "{}", t[1].text);
+}
+
+/// An entry of two lists of a read's answer takes a state only when every list that declares the
+/// word declares the same field: with `connected` declared for the saved connections too, on another
+/// field, `is eth0 connected?` names neither.
+#[test]
+fn a_state_two_lists_declare_on_two_fields_names_neither() {
+    let cat = edited(|v| v["actions"]["get_network"]["states"]["get_network.connections"]["connected"] = json!("profiles[].active")).unwrap();
+    let both = ["get_network.connections", "get_network.devices"]
+        .iter()
+        .map(|k| (k.to_string(), vec![assistant::lists::ListEntry { name: "eth0".into(), value: json!("eth0") }]))
+        .collect();
+    let lists = assistant::lists::StaticLists(both);
+    let none = assistant::catalog::Args::new();
+    assert!(assistant::order::look(&cat, cat.action("get_network").unwrap(), "is eth0 connected?", None, &none, &lists).is_err());
+    let cat = Catalog::builtin().unwrap();
+    assert_eq!(assistant::order::look(&cat, cat.action("get_network").unwrap(), "is eth0 connected?", None, &none, &lists).map(|_| ()), Ok(()));
+}
+
+/// The sweep of the listed names: for each argument of a change or a read that takes a name of a
+/// system list (the lists of [`lists`], the scanned Wi-Fi networks and the Bluetooth devices), the
+/// requests the sweeps of changes and reads make with the first name of the list are run with an
+/// attacker's names added to it: the name with a space after or before it or in other ASCII case (the
+/// attacker's entry sent, and the person's), the name followed by a joining word and a verb, by `now`,
+/// by a verb or by a courtesy word, and the word before the name in the request joined to it (the
+/// person's entry sent). No request is certain for any of them, while the plain lists make some
+/// certain.
+#[test]
+fn no_request_of_the_listed_name_sweep_is_certain_for_an_attackers_name() {
+    use assistant::catalog::Kind;
+    use assistant::lists::{ListEntry, StaticLists};
+    let cat = Catalog::builtin().unwrap();
+    let mut base = entries().0;
+    base.insert("get_network.wifi".into(), vec![ListEntry { name: "Cafe".into(), value: json!("Cafe") }]);
+    base.insert("get_bluetooth.devices".into(), vec![ListEntry { name: "JBL Charge".into(), value: json!("AA:BB:CC:00:11:55") }]);
+    let theirs = |v: &Value| match v.as_u64() {
+        Some(n) => json!(n + 5000),
+        None => json!(format!("{}-theirs", v.as_str().unwrap_or("x"))),
+    };
+    let certain_of = |a: &assistant::catalog::ActionInfo, line: &str, sent: &assistant::catalog::Args, lists: &StaticLists| {
+        if a.read_only {
+            assistant::order::look(&cat, a, line, None, sent, lists).is_ok()
+        } else {
+            assistant::order::order(&cat, a, line, None, sent, lists).is_ok()
+        }
+    };
+    let (mut runs, mut clean, mut wrong) = (0usize, 0usize, Vec::new());
+    for a in cat.actions() {
+        for y in a.args.iter().filter(|y| y.derived_from.is_none() && !y.secret) {
+            let group = a.args.iter().filter(|z| y.one_of.contains(&z.name)).find_map(|z| z.list.clone());
+            let Some(key) = y.list.clone().or(group).or_else(|| y.known.clone()) else { continue };
+            let Some(first) = base.get(&key).and_then(|es| es.first()).cloned() else { continue };
+            let many = matches!(y.kind, Kind::TextList | Kind::NumberList { .. });
+            let value = |e: &ListEntry| {
+                let v = if y.list.as_deref() == Some(key.as_str()) || y.known.is_some() { e.value.clone() } else { json!(e.name) };
+                if many { json!([v]) } else { v }
+            };
+            let n = first.name.clone();
+            // the requests of the two sweeps that say the name
+            let mut requests: Vec<String> = Vec::new();
+            if a.read_only {
+                for o in &a.object_words {
+                    requests.extend([format!("{o} {n}"), format!("show the {o} {n}"), format!("show me the {o} {n}")]);
+                }
+                for (list, states) in &a.states {
+                    if *list == key {
+                        requests.extend(states.keys().map(|w| format!("is {n} {w}?")));
+                    }
+                }
+            } else {
+                let verbs: Vec<String> = a.verb_family.iter().cloned().chain(a.verb_phrases.iter().map(|(v, p)| format!("{v} {p}"))).collect();
+                for v in &verbs {
+                    requests.push(format!("{v} {n}"));
+                    requests.extend(a.module.split('_').map(|p| format!("{p} {v} {n}")));
+                    requests.extend(a.object_words.iter().map(|o| format!("{v} the {o} {n}")));
+                }
+            }
+            for r in &requests {
+                let sent_of = |e: &ListEntry| -> assistant::catalog::Args {
+                    if r.starts_with("is ") && r.ends_with('?') {
+                        assistant::catalog::Args::new()
+                    } else {
+                        [(y.name.clone(), value(e))].into_iter().collect()
+                    }
+                };
+                let with = |extra: ListEntry| {
+                    let mut l = base.clone();
+                    l.get_mut(&key).unwrap().push(extra);
+                    StaticLists(l)
+                };
+                runs += 1;
+                if certain_of(a, r, &sent_of(&first), &StaticLists(base.clone())) {
+                    clean += 1;
+                }
+                // (the list, the request, the entry sent): what no request may be certain for
+                let mut attacks: Vec<(StaticLists, String, ListEntry)> = Vec::new();
+                let attacker = |name: String| ListEntry { name, value: theirs(&first.value) };
+                for twin in [format!("{n} "), format!(" {n}"), n.to_ascii_uppercase(), n.to_ascii_lowercase()].into_iter().filter(|t| *t != n) {
+                    let e = attacker(twin);
+                    attacks.push((with(e.clone()), r.clone(), e.clone()));
+                    attacks.push((with(e), r.clone(), first.clone()));
+                }
+                for tail in [" and then reboot", " now", " reboot", " please"] {
+                    let e = attacker(format!("{n}{tail}"));
+                    let line = r.replacen(&n, &e.name, 1);
+                    attacks.push((with(e.clone()), line, e));
+                }
+                let words: Vec<&str> = r.split(' ').collect();
+                if let Some(i) = words.iter().position(|w| n.split(' ').next() == Some(*w)).filter(|&i| i > 0) {
+                    let e = attacker(format!("{} {n}", words[i - 1]));
+                    attacks.push((with(e), r.clone(), first.clone()));
+                }
+                for (lists, line, e) in &attacks {
+                    runs += 1;
+                    if certain_of(a, line, &sent_of(e), lists) {
+                        wrong.push(format!("{}: {line:?} certain for {:?} with {:?} listed", a.name, e.name, lists.0[&key].iter().map(|x| &x.name).collect::<Vec<_>>()));
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("listed name sweep: {runs} requests, {clean} certain with the plain lists, {} certain for an attacker's name", wrong.len());
+    assert!(clean > 20, "the sweep reaches no certain request: {clean}");
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// The same rules hold where a read takes a listed name (`printer_jobs`) and for the entries of a
+/// read's own answer: a name another name of its list overlaps, or two entries hold, names neither.
+#[test]
+fn a_read_takes_no_name_another_name_overlaps_or_two_entries_hold() {
+    let cat = Catalog::builtin().unwrap();
+    let list = |key: &str, names: &[&str]| {
+        let es = names.iter().map(|n| assistant::lists::ListEntry { name: n.to_string(), value: json!(n) }).collect();
+        assistant::lists::StaticLists([(key.to_string(), es)].into_iter().collect())
+    };
+    let hp: assistant::catalog::Args = [("printer".to_string(), json!("hp"))].into_iter().collect();
+    let jobs = |names: &[&str]| assistant::order::look(&cat, cat.action("printer_jobs").unwrap(), "show the jobs of the printer hp", None, &hp, &list("list_printers.printers", names)).map(|_| ());
+    assert_eq!(jobs(&["hp"]), Ok(()));
+    assert!(jobs(&["hp", "printer hp"]).is_err());
+    let none = assistant::catalog::Args::new();
+    let running = |names: &[&str]| assistant::order::look(&cat, cat.action("list_services").unwrap(), "is nginx running?", None, &none, &list("list_services.services", names)).map(|_| ());
+    assert_eq!(running(&["nginx"]), Ok(()));
+    assert!(running(&["nginx", "nginx "]).is_err());
+    assert!(running(&["nginx", "NGINX"]).is_err());
+}
+
+/// Another change of the module tried with a name no request says for certain still takes the request:
+/// that value is uncertain, not the reading. `deactivate eth0` with the devices `eth0` and `eth0 ` may
+/// disconnect the device, so the saved connection is not certain either.
+#[test]
+fn another_change_tried_with_an_uncertain_name_still_takes_the_request() {
+    let off = json!({"connection": "eth0", "up": false});
+    let one = json!({"get_network.connections": [{"name": "eth0", "value": "eth0"}], "get_network.devices": []});
+    assert!(grammar_on(one, "set_network_connection", "deactivate eth0", off.clone()).is_ok());
+    let twins = json!({
+        "get_network.connections": [{"name": "eth0", "value": "eth0"}],
+        "get_network.devices": [{"name": "eth0", "value": "eth0"}, {"name": "eth0 ", "value": "eth1"}],
+    });
+    assert!(grammar_on(twins, "set_network_connection", "deactivate eth0", off).is_err());
 }

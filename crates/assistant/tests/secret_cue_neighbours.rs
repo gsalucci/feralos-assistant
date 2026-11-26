@@ -1,6 +1,6 @@
 //! Regression tests of the secret redaction ("Prompt injection", item 5) as it is: every word
-//! outside the closed vocabulary on a cue line is replaced, a value position hides all after its
-//! opener, a cue broken, spaced, look-alike or hidden by an invisible character is still a cue.
+//! outside the closed vocabulary before the first cue word is replaced, and after it every word but
+//! the closed grammar of the order (`of`, `for`, a listed user name, an opener), a cue broken, spaced, look-alike or hidden by an invisible character is still a cue.
 //! Written while a narrowing of this rule was tried and refused (see `docs/designs/dialogue-result.md`, open
 //! work of "Update of the redaction fix"): each test here passed with and without it.
 
@@ -48,7 +48,8 @@ fn no_value_before_the_cue_the_words_after_it_are_hidden() {
     }
     assert_eq!(
         red("set a new password for uid 1003"),
-        "set a new password for uid [hidden]"
+        // since the seventh critic round `uid` stands where a user name would and is no listed user
+        "set a new password for [hidden]"
     );
     assert_eq!(
         red("change the key for hunter2"),
@@ -58,8 +59,9 @@ fn no_value_before_the_cue_the_words_after_it_are_hidden() {
 
 #[test]
 fn a_line_with_no_vocabulary_word_is_still_hidden_whole() {
-    // `token` is no vocabulary word: the rule "no vocabulary on the line" stands
-    assert_eq!(red("tok123 is the token for github"), "[hidden]");
+    // `token` is no vocabulary word: the rule "no vocabulary on the line" stands before the cue; after it
+    // only the closed grammar of the order is kept (`for`, then a word in the place of a user name)
+    assert_eq!(red("tok123 is the token for github"), "[hidden] for [hidden]");
 }
 
 #[test]
@@ -75,7 +77,8 @@ fn a_value_that_is_a_vocabulary_word_stays_visible_as_the_plan_states() {
     )
     .redacted
     .join(" / ");
-    assert_eq!(got, "battery is the key for [hidden] it");
+    // (after the cue nothing but the closed grammar is kept since the seventh critic round: `it` too)
+    assert_eq!(got, "battery is the key for [hidden]");
 }
 
 #[test]
@@ -93,15 +96,12 @@ fn the_secret_after_the_cue_is_hidden_with_each_opener() {
     ] {
         hidden(&request, S);
     }
-    // the plain words of these stay as they were before the change
+    // since the seventh critic round only `for the` and a listed user name stand after the secret word
     assert_eq!(
         red(&format!("the key for the network guestnet is {S}")),
-        "the key for the network [hidden] is [hidden]"
+        "the key for the [hidden]"
     );
-    assert_eq!(
-        red(&format!("use the key {S} for guestnet")),
-        "[hidden] the key [hidden] for [hidden]"
-    );
+    assert_eq!(red(&format!("use the key {S} for guestnet")), "[hidden] the key [hidden]");
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn a_vocabulary_word_before_the_opener_leaves_the_rest_hidden() {
     // `that is the key for guestnet`: nothing was taken before the cue
     assert_eq!(
         red("that is the key for guestnet, join it"),
-        "that is the key for [hidden] it"
+        "that is the key for [hidden]"
     );
 }
 
@@ -239,14 +239,15 @@ fn every_opener_before_the_cue_hides_the_words_after_it() {
 #[test]
 fn the_known_over_reach_the_network_and_the_verb_are_hidden_with_the_secret() {
     // pinned on purpose: `network-connect-wifi-088` reaches the model as
-    // "[hidden] is the key for the network [hidden] it", so the model cannot see what is asked.
+    // "[hidden] is the key for the [hidden]" (since the seventh critic round, `network` and `it` hidden
+    // too), so the model cannot see what is asked.
     // The fix was refused because it let a second secret through (next test); the options are
     // in `docs/designs/dialogue-result.md`, "Update of the redaction fix", open work.
     let got = hidden(
         "sunflower42 is the key for the network guestnet, join it",
         "sunflower42",
     );
-    assert_eq!(got, "[hidden] is the key for the network [hidden] it");
+    assert_eq!(got, "[hidden] is the key for the [hidden]");
     assert!(!got.contains("guestnet") && !got.contains("join"), "{got}");
 }
 
@@ -262,14 +263,15 @@ fn a_second_secret_with_no_cue_of_its_own_is_hidden_the_reason_the_narrowing_was
 
 #[test]
 fn a_secret_that_is_a_vocabulary_word_is_hidden_after_every_opener() {
-    // `network` is a word of the templates: only the value position hides it
+    // `network` is a word of the templates: after the secret word it is hidden, opener or not (since the
+    // seventh critic round; the control kept it before)
     for opener in [
         "is", "are", "was", "were", "be", "as", "to", "equals", "becomes", "=", ":",
     ] {
         let got = red(&format!("my password {opener} network"));
         assert!(!got.ends_with("network"), "{opener}: {got}");
     }
-    assert!(red("my password network").ends_with("network"), "control");
+    assert!(!red("my password network").ends_with("network"), "no opener");
 }
 
 #[test]

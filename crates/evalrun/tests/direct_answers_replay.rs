@@ -53,12 +53,12 @@ fn n(v: &serde_json::Value, k: &str) -> i64 {
 fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
     // tag, set, wrong reads, wrong changes, unserved reads, unserved changes, requests the
     // router now sends to a module they were not recorded for (four more on dev and two more on
-    // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again)
+    // threshold since an identifier, a device path or a snapshot name scores for its module, and one more on threshold since the name of a package manager routes its request; two more on dev and six more on threshold since the package managers are asked among by the group's own scores; two more on threshold since the initial ramdisk, partition and snapshot words count only in their own sense and the daemon status has its everyday words; one fewer on threshold since `build` is no word of the daemon status again; four more on dev and three more on threshold since every word after a secret word is hidden, and `code`, `login` and misspellings are secret words, in the seventh critic round: the redacted lines changed and no answer was recorded for them)
     for (tag, set, reads, changes, unserved_reads, unserved_changes, unrecorded) in [
-        ("hammer-ft3", "dev", 0, 0, 0, 0, 0),
-        ("hammer-ft3", "threshold", 2, 0, 0, 0, 0),
-        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 0),
-        ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 0),
+        ("hammer-ft3", "dev", 0, 0, 0, 0, 4),
+        ("hammer-ft3", "threshold", 2, 0, 0, 0, 3),
+        ("hammer-q4-ask", "dev", 3, 0, 1, 0, 4),
+        ("hammer-q4-ask", "threshold", 1, 1, 0, 0, 3),
     ] {
         let v = sim(tag, set, unrecorded);
         assert_eq!(n(&v, "wrong_destructive"), 0, "{tag} {set}");
@@ -82,7 +82,9 @@ fn wrong_certain_candidates_did_not_rise_on_the_tuning_sets() {
 /// that offers setting the time zone, and nothing is certain or run for it.
 #[test]
 fn the_live_requests_get_no_wrong_direct_answer() {
-    let v = sim("hammer-ft3", "live", 0);
+    // one request has no recorded answer since the seventh critic round: every word after a secret word is
+    // hidden, so its redacted line changed (`[hidden] my [hidden]`)
+    let v = sim("hammer-ft3", "live", 1);
     let state = |k: &str| v["states"][k].as_i64().unwrap_or(0);
     assert_eq!(n(&v, "requests"), 22);
     // 11 direct answers (9 reads) under the accounting rule, 3 (2 reads) since the grammar of a certain request

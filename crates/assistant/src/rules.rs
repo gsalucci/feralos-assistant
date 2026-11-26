@@ -49,13 +49,24 @@ pub enum Place {
     Start,
     /// Anywhere inside a word: the long stems, which no ordinary word holds by accident.
     Anywhere,
+    /// The whole word or a whole part of it: words other words start with (`code`, `codec`;
+    /// `login`, `logind`).
+    Whole,
 }
 
 /// The stems of the contract's secret cue words ("Prompt injection", item 5), each with its rule:
-/// a stem of four letters or fewer matches at the start of a word only, a longer one anywhere.
+/// a stem of four letters or fewer matches at the start of a word only, a longer one anywhere, and
+/// a word other words start with only whole (`code`, `login`).
 pub const SECRET_STEMS: &[(&str, Place)] = &[
     ("pass", Place::Start),
+    // `pw`, `pwd`, `pword`
+    ("pw", Place::Start),
     ("pwd", Place::Start),
+    ("wpa", Place::Start),
+    ("code", Place::Whole),
+    ("codes", Place::Whole),
+    ("login", Place::Whole),
+    ("logins", Place::Whole),
     ("key", Place::Start),
     ("psk", Place::Start),
     ("pin", Place::Start),
@@ -78,16 +89,52 @@ pub const SECRET_OPENERS: &[&str] = &[
     "is", "are", "was", "were", "be", "as", "to", "equals", "becomes", "=", ":",
 ];
 
+/// The secret words a misspelling is read as (`pasword`, `psswd`, `p4ssword`, `passwrod`).
+const SPELLED: &[&str] = &["password", "passwd", "passphrase", "passcode"];
+
+/// The edits (a letter added, removed, changed, or two swapped) from `a` to `b`.
+fn edits(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for j in 0..=b.len() {
+        d[0][j] = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            d[i][j] = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1);
+            }
+        }
+    }
+    d[a.len()][b.len()]
+}
+
+/// A misspelled secret word: five letters or more and one edit from one of [`SPELLED`], or seven or
+/// more and two edits from one of eight letters or more. Over-hiding is the price (`postcode`).
+fn misspelled(w: &str) -> bool {
+    let n = w.chars().count();
+    n >= 5 && SPELLED.iter().filter(|s| n.abs_diff(s.len()) <= 2).any(|s| {
+        let d = edits(w, s);
+        d <= 1 || (n >= 7 && s.len() >= 8 && d <= 2)
+    })
+}
+
 /// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),
-/// hold a stem by its rule, or equal `pw`.
+/// hold a stem by its rule, or is it a misspelled secret word.
 pub fn stem_hit(parts: &[String]) -> bool {
     let whole: String = parts.concat();
-    whole == "pw"
-        || parts.iter().any(|p| p == "pw")
+    misspelled(&whole)
+        || parts.iter().any(|p| misspelled(p))
         || SECRET_STEMS.iter().any(|(s, place)| match place {
             // a case boundary inside the word (pAsS) must not hide a stem: read every tail of the parts joined
             Place::Start => (0..parts.len()).any(|i| parts[i..].concat().starts_with(s)),
             Place::Anywhere => whole.contains(s),
+            Place::Whole => whole == *s || parts.iter().any(|p| p == s),
         })
 }
 
@@ -325,8 +372,10 @@ fn order_words(cat: &Catalog) -> Vec<String> {
                 out.push(format!("{}.{}: ask_unsaid on no phrased choice with a default", a.name, arg.name));
             }
             let Kind::Choice(cs) = &arg.kind else { continue };
-            // a phrased choice (destructive, or with a default) is said by phrases of two words or
-            // more that name what it is about (a noun of the argument), never by a word of the family
+            // a phrased choice (`ArgInfo::phrased`: a choice of a destructive change, one with a default,
+            // every yes or no choice, and one whose cue words or values a text argument could hold) is
+            // said by phrases of two words or more that name what it is about (a noun of the argument),
+            // never by a word of the family
             let phrased = arg.phrased;
             for c in cs {
                 if !phrased && !c.phrases.is_empty() {

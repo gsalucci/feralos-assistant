@@ -68,10 +68,11 @@ fn lists() -> StaticLists {
     let mut m = std::collections::BTreeMap::new();
     m.insert(
         "list_users.users".to_string(),
-        vec![ListEntry {
-            name: "bob".into(),
-            value: json!(1001),
-        }],
+        vec![
+            ListEntry { name: "bob".into(), value: json!(1001) },
+            ListEntry { name: "alice".into(), value: json!(1002) },
+            ListEntry { name: "root".into(), value: json!(0) },
+        ],
     );
     StaticLists(m)
 }
@@ -403,4 +404,132 @@ fn the_canary_is_found_nowhere_for_the_amended_requests_of_item_5() {
             let _ = std::fs::remove_dir_all(&r.dir);
         }
     }
+}
+
+impl Rig {
+    /// Every text the model, the embedding model and the logs received, and the echo of each message
+    /// on the screen: the places a typed secret must never reach.
+    fn received(&self) -> Vec<String> {
+        let seen = self.seen.borrow();
+        let mut all: Vec<String> = seen.model_inputs.iter().map(|(_, t)| t.clone()).collect();
+        all.extend(seen.ranker_inputs.iter().cloned());
+        all.extend(self.d.audit().iter().map(|a| a.request.clone()));
+        all.extend(std::fs::read_to_string(self.dir.join("audit.jsonl")).unwrap_or_default().lines().map(str::to_string));
+        // the echo of each message (`say` records it first, then the reply's screens)
+        all.extend(self.screens.iter().step_by(4).cloned());
+        all
+    }
+}
+
+/// Does `text` hold `word` as a whole word.
+fn holds_word(text: &str, word: &str) -> bool {
+    text.split(|c: char| !c.is_alphanumeric()).any(|w| w.eq_ignore_ascii_case(word))
+}
+
+/// The seventh critic round: a password that is a word of the vocabulary, a listed user name or any
+/// other ordinary word, a misspelled secret word, and the secret words `code`, `login`, `wpa`, `key`:
+/// after the secret object every word but the closed grammar of the order (`of`, a listed user name,
+/// `to`, `with`, `using`, `is`, `:`, `=`) is hidden, so the model, the logs and the screen never
+/// receive the word.
+#[test]
+fn a_secret_that_is_an_ordinary_word_reaches_no_model_log_or_screen() {
+    let cases: &[(&str, &str)] = &[
+        ("set the password of bob with admin", "admin"),
+        ("set the password of bob using root", "root"),
+        ("set the password of bob with office", "office"),
+        ("set the password of bob with network", "network"),
+        ("set the password of bob with ext4", "ext4"),
+        ("set the password of bob with alice", "alice"),
+        ("set the password of root with root please", "please"),
+        ("connect to the wifi network Cafe with the key firewall", "firewall"),
+        ("for bob, new password, admin", "admin"),
+        ("set the pasword of bob to admin", "admin"),
+        ("my paswd is office", "office"),
+        ("my psswd is office", "office"),
+        ("my pword is office", "office"),
+        ("my p4ssword is office", "office"),
+        ("my passwrod is office", "office"),
+        ("the code is latte2026", "latte2026"),
+        ("the login is office", "office"),
+        ("wpa office", "office"),
+        ("my wifi passphrase is office", "office"),
+    ];
+    for (i, (request, secret)) in cases.iter().enumerate() {
+        let mut r = rig(&format!("word{i}"), ConfirmPolicy::EveryChange);
+        r.say(request, 1);
+        for (k, ans) in ["1", "do it", "cancel"].into_iter().enumerate() {
+            r.say(ans, 2 + k as u64);
+        }
+        let leaked: Vec<String> = r.received().into_iter().filter(|t| holds_word(t, secret)).collect();
+        assert!(leaked.is_empty(), "{request:?}: {secret:?} reached {leaked:?}");
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+}
+
+/// A message that names a secret object and gives no value for it makes the next message that value,
+/// whole: the model, the embedding model and the logs receive `[hidden]`, never the text (here a
+/// request the model would answer, so a message that reached it shows). A message that gave the value,
+/// on any of its lines, awaits nothing: the next message is read as a request.
+#[test]
+fn the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log() {
+    // a request the router gives the model, with a word that must be found nowhere: a message read as the
+    // answer to an open question would show it on a screen, one read as a request would give it to the model
+    let (next, word) = ("show the users Kq9nextZz", "Kq9nextZz");
+    for (i, first) in [
+        "set the password of bob to",
+        "set the password of bob with",
+        "set the password of bob please",
+        "the new password of bob",
+        "change my password",
+        // a module the model of this rig answers nothing for: no hidden prompt takes the next message
+        "the apikey for the printer is",
+        // a request no module takes: the next message is a new request, read by the router and the model
+        "my apikey is",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("next{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert!(a.secret_next, "{first:?}: the front ends would echo the next line");
+        r.say(next, 2);
+        let got = r.received();
+        assert!(got.iter().all(|t| !t.contains(next)), "{first:?}: the next message reached {got:?}");
+        assert!(!r.everything().contains(word), "{first:?}: the next message is on a screen or in a record");
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+    // the value given on a later line of the same message: the next message is a request
+    let mut r = rig("given", ConfirmPolicy::EveryChange);
+    let a = r.say(&format!("connect to wifi CafeGuest\nmy wifi password is:\n{CANARY}"), 1);
+    assert!(!a.secret_next, "{}", a.text);
+    r.say("cancel", 2);
+    r.say(next, 3);
+    assert!(r.received().iter().any(|t| t.contains(next)), "the request after a given value was hidden");
+    assert!(!r.everything().contains(CANARY));
+    let _ = std::fs::remove_dir_all(&r.dir);
+}
+
+/// A secret word said again after a value (`… to office and the new password`) names a second secret
+/// object whose value is still to come: the next message is hidden whole.
+#[test]
+fn a_second_secret_object_awaits_its_own_value() {
+    let mut r = rig("second", ConfirmPolicy::EveryChange);
+    let a = r.say("set the password of bob to office and the new password", 1);
+    assert!(a.secret_next, "{}", a.text);
+    r.say("show the users", 2);
+    assert!(r.received().iter().all(|t| !t.contains("show the users")));
+    let _ = std::fs::remove_dir_all(&r.dir);
+}
+
+/// A message too long to read at a hidden prompt is refused, and the prompt stays: the reply says the
+/// next line is still read hidden.
+#[test]
+fn a_hidden_prompt_stays_hidden_after_a_refused_message() {
+    let mut r = rig("long", ConfirmPolicy::EveryChange);
+    let a = r.until_prompt("change the password of bob", "set_password", "new_password", 1);
+    assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
+    let b = r.say(&"x".repeat(5000), 20);
+    assert_eq!(b.tag, Tag::Refused, "{}", b.text);
+    assert!(b.secret_next, "the front ends would echo the next line: {}", b.text);
+    let _ = std::fs::remove_dir_all(&r.dir);
 }

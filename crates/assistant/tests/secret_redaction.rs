@@ -34,7 +34,7 @@ fn lines(request: &str) -> Vec<String> {
 
 fn check(vocab: &Vocabulary, names: &[&str], request: &str, want: &str) {
     let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-    let got = redact(&lines(request), vocab, &names).lines.join(" / ");
+    let got = redact(&lines(request), vocab, &names, &names).lines.join(" / ");
     assert_eq!(got, want, "request: {request}");
 }
 
@@ -75,14 +75,15 @@ fn every_row_of_the_plans_table_gives_its_stated_text() {
             &[],
             "my passphrase is : / [hidden] / [hidden]",
         ),
-        ("my passwords are hunter2 and swordfish", &[], "[hidden]"),
+        // (since the seventh critic round the opener after the secret word is kept, content or not)
+        ("my passwords are hunter2 and swordfish", &[], "[hidden] are [hidden]"),
         ("the passcode is 4821", &[], "the passcode is [hidden]"),
         ("wifi_password hunter2", &[], "wifi password [hidden]"),
         ("my pw is hunter2", &[], "my pw is [hidden]"),
         ("pwd: hunter2", &[], "pwd : [hidden]"),
-        ("wifiPassword=hunter2", &[], "[hidden]"),
+        ("wifiPassword=hunter2", &[], "[hidden] = [hidden]"),
         ("apikey abc123", &[], "[hidden]"),
-        ("my login is passw0rd", &[], "[hidden]"),
+        ("my login is passw0rd", &[], "[hidden] is [hidden]"),
     ];
     for (request, names, want) in rows {
         check(&v, names, request, want);
@@ -161,6 +162,20 @@ fn a_short_stem_matches_at_the_start_of_a_word_and_a_long_stem_anywhere() {
         "keyboard_layout",
         "key",
         "keys",
+        // the seventh critic round: `pw` starts a word (`pword`, `pwx`), `wpa`, the whole words `code` and
+        // `login`, and misspellings one or two edits from a secret word
+        "pword",
+        "pwx",
+        "wpa",
+        "wpa2",
+        "code",
+        "myCode",
+        "login",
+        "pasword",
+        "paswd",
+        "psswd",
+        "p4ssword",
+        "passwrod",
     ] {
         assert!(is_cue_word(w, &v), "{w}");
     }
@@ -171,7 +186,6 @@ fn a_short_stem_matches_at_the_start_of_a_word_and_a_long_stem_anywhere() {
         "disks",
         "hostname",
         "install_nix",
-        "pwx",
         "alpine",
         "alpinelinux",
         "spinning",
@@ -179,6 +193,9 @@ fn a_short_stem_matches_at_the_start_of_a_word_and_a_long_stem_anywhere() {
         "mapping",
         "spinach",
         "turkey",
+        "codec",
+        "logind",
+        "barcode",
         "MYPIN",
         "mypin",
         "wifipin",
@@ -227,7 +244,7 @@ fn a_cue_word_hidden_by_invisible_or_look_alike_characters_still_redacts() {
             format!("{secret} / that is my {cue}"),
             format!("my {cue} is: / {secret}"),
         ] {
-            let got = redact(&lines(&request), &v, &[]).lines.join(" / ");
+            let got = redact(&lines(&request), &v, &[], &[]).lines.join(" / ");
             assert!(
                 !got.contains(secret),
                 "cue {cue:?}: request {request:?} came out as {got:?}"
@@ -248,7 +265,7 @@ fn the_secret_can_sit_on_any_line_before_or_after_the_cue() {
         format!("list things / {s} {s} / my pwd is x / {s}"),
         format!("note {s} / and the password"),
     ] {
-        let got = redact(&lines(&request), &v, &[]).lines.join(" / ");
+        let got = redact(&lines(&request), &v, &[], &[]).lines.join(" / ");
         assert!(!got.contains(s), "{request:?} came out as {got:?}");
     }
 }
@@ -268,13 +285,10 @@ fn a_name_the_system_lists_is_kept_and_a_name_that_is_not_listed_is_not() {
         "set passwd for bob to hunter2",
         "set passwd for [hidden] to [hidden]",
     );
-    // a listed name of several words is kept word by word
-    check(
-        &v,
-        &["home net"],
-        "set the wifi password of home net to x",
-        "set the wifi password of home net to [hidden]",
-    );
+    // after the secret word only a listed user name is kept (the seventh critic round): a listed
+    // network name of several words stands where the value may, and is hidden
+    let got = redact(&lines("set the wifi password of home net to x"), &v, &["home net".to_string()], &[]);
+    assert_eq!(got.lines.join(" / "), "set the wifi password of [hidden]");
 }
 
 #[test]
@@ -282,7 +296,7 @@ fn no_cue_word_in_any_kind_of_text_leaves_the_secret_of_a_value_position() {
     let v = plan_vocab();
     let s = "Zq7canaryKv4";
     for sep in ["is", "are", "to", "=", ":", "is:", "is =", "are:"] {
-        let got = redact(&[format!("my password {sep} {s}")], &v, &[])
+        let got = redact(&[format!("my password {sep} {s}")], &v, &[], &[])
             .lines
             .join(" / ");
         assert!(!got.contains(s), "{sep}: {got}");
@@ -296,6 +310,7 @@ fn the_real_vocabulary_redacts_a_wifi_password_and_keeps_the_action() {
     let got = redact(
         &lines("connect to the wifi network Cafe with password Zq7canaryKv4"),
         &v,
+        &[],
         &[],
     );
     assert!(got.cue_found);
@@ -319,7 +334,7 @@ fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a
         "stop the spinning wallpaper",
         "my monkey likes turkey",
     ] {
-        let got = redact(&lines(text), &v, &[]);
+        let got = redact(&lines(text), &v, &[], &[]);
         assert!(!got.cue_found, "{text}");
         assert_eq!(got.lines, lines(text));
     }
@@ -331,7 +346,7 @@ fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a
         ("pincode 4821x", "4821x"),
         ("the apikey abc123x", "abc123x"),
     ] {
-        let got = redact(&lines(text), &v, &[]);
+        let got = redact(&lines(text), &v, &[], &[]);
         assert!(
             got.cue_found && !got.lines.join(" ").contains(secret),
             "{text}: {:?}",
@@ -339,8 +354,8 @@ fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a
         );
     }
     // one word with no separator and no case boundary has no word start inside it
-    assert!(!redact(&lines("mypin 4821x"), &v, &[]).cue_found);
-    assert!(!redact(&lines("MYPIN 4821x"), &v, &[]).cue_found);
+    assert!(!redact(&lines("mypin 4821x"), &v, &[], &[]).cue_found);
+    assert!(!redact(&lines("MYPIN 4821x"), &v, &[], &[]).cue_found);
 }
 
 #[test]
@@ -351,7 +366,7 @@ fn a_cue_word_broken_by_a_line_break_hides_the_secret_after_it() {
         vec!["my k", "e", "y is Zq7canaryKv4"],
     ] {
         let lines: Vec<String> = broken.iter().map(|s| s.to_string()).collect();
-        let got = redact(&lines, &v, &[]);
+        let got = redact(&lines, &v, &[], &[]);
         assert!(got.cue_found, "{broken:?}");
         assert!(
             !got.lines.join(" / ").contains("zq7canarykv4"),
@@ -365,7 +380,7 @@ fn a_cue_word_broken_by_a_line_break_hides_the_secret_after_it() {
 fn a_latin_letter_no_table_knows_does_not_hide_a_cue_word() {
     let v = plan_vocab();
     for word in ["ĸey", "ƥassword", "ƥasswoɾd"] {
-        let got = redact(&[format!("my {word} is Zq7canaryKv4")], &v, &[]);
+        let got = redact(&[format!("my {word} is Zq7canaryKv4")], &v, &[], &[]);
         assert!(got.cue_found, "{word}");
         assert!(
             !got.lines[0].contains("zq7canarykv4"),
@@ -381,7 +396,7 @@ fn a_latin_letter_no_table_knows_does_not_hide_a_cue_word() {
 const S: &str = "Zq7canaryKv4";
 
 fn red_text(v: &Vocabulary, request: &str) -> String {
-    redact(&lines(request), v, &[]).lines.join(" / ")
+    redact(&lines(request), v, &[], &[]).lines.join(" / ")
 }
 
 fn assert_hidden(v: &Vocabulary, request: &str) {
@@ -493,10 +508,11 @@ fn every_opener_of_the_plan_opens_the_value_position() {
         red_text(&v, "my password is: network update"),
         "my password is : [hidden]"
     );
-    // the stated miss: any other word does not open it
+    // any other word does not open it, and since the seventh critic round it is hidden with every word
+    // after it (it was a stated miss: `network update` reached the model)
     assert_eq!(
         red_text(&v, "set the wifi password means network update"),
-        "set the wifi password [hidden] network update"
+        "set the wifi password [hidden]"
     );
 }
 
