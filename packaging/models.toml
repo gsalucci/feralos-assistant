@@ -4,9 +4,9 @@
 # download address is decided with the owner (the plan's open question 3).
 [[model]]
 name = "chat.gguf"
-file = "Hammer2.1-1.5b-feralos-r3.Q4_K_M.gguf"
-size_bytes = 985700320
-sha256 = "10f897297971cb35ca3b192f57f4f73fae96defaf475c3d627f13e849a154479"
+file = "Qwen3-1.7B-feralos-r4.Q4_K_M.gguf"
+size_bytes = 1107408736
+sha256 = "520563224526b6149d5a2ff288dd95b69e66abfd9874e2f3f4966625416b1c29"
 
 [[model]]
 name = "embedding.gguf"
