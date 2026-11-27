@@ -917,4 +917,15 @@ fn a_hidden_word_stands_for_an_asked_argument() {
     assert_eq!(r.unstated, ["package"]);
     assert_eq!(r.stood_for, [("package".to_string(), 0)]);
     assert!(read("install [hidden]", &[2]).is_err());
+    // any other argument takes a marker only after its cue words or its whole lead: `from` and `to` place the
+    // start and the end of a partition, and a marker with no such word before it stands for nothing
+    let disks = assistant::lists::StaticLists([("list_disks.devices".to_string(), vec![assistant::lists::ListEntry { name: "/dev/sda".into(), value: json!("/dev/sda") }])].into_iter().collect());
+    let sent: assistant::catalog::Args = [("device".to_string(), json!("/dev/sda"))].into_iter().collect();
+    let part = |line: &str, covers: &[usize]| {
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![true; covers.len()] };
+        assistant::order::order(&cat, cat.action("partition_create").unwrap(), line, Some(&hidden), &sent, &disks)
+    };
+    let r = part("create a partition on /dev/sda from [hidden] to [hidden] mib", &[1, 1]).expect("an order");
+    assert_eq!(r.stood_for, [("start_mib".to_string(), 0), ("end_mib".to_string(), 1)]);
+    assert!(part("create a partition on /dev/sda [hidden]", &[1]).is_err());
 }

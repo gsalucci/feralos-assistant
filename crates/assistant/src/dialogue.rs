@@ -2247,9 +2247,7 @@ impl<'a> Dialogue<'a> {
             // directly: its confirmation shows the value.
             let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
             let mut settled: Vec<(String, (String, Value))> = Vec::new();
-            // never while a word the redaction hid stands in the request: it may be the user the person named
-            // (`change the password of bob on my computer`, `bob` no name of the list)
-            if let Some(login) = self.login_user.as_ref().filter(|_| !o.local.contains(crate::secret::HIDDEN)) {
+            if let Some(login) = &self.login_user {
                 let me = own_user(a, &ev.fill, &ev.sent, &o.local, login, &self.lists, &known);
                 settled.extend(me);
             }

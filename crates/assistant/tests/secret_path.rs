@@ -1328,6 +1328,8 @@ fn every_line_keeps_the_closed_vocabulary_only() {
     assert_eq!(r.d.shown_request("open port 8080 for 30d"), "open port [hidden] for [hidden]");
     assert_eq!(r.d.shown_request("show wifi#$% now"), "show wifi now");
     assert_eq!(r.d.shown_request("show !@#$ wifi ?"), "show wifi ?");
+    // signs alone that a kept token may carry are shown only as one sign: `?!..` could be a password
+    assert_eq!(r.d.shown_request("show ?!.. wifi"), "show wifi");
 }
 
 /// Rule 2 of the tenth critic round: a value opener the message ends with opens the hidden prompt only on a
@@ -1349,5 +1351,16 @@ fn a_value_opener_on_a_connecting_line_hides_a_grammar_word_after_it() {
         let mut r = rig(&format!("grammar-value{i}"), ConfirmPolicy::EveryChange);
         r.say(line, 1);
         assert!(leaked(&r, "please").is_empty(), "{line:?}: {:?}", leaked(&r, "please"));
+    }
+}
+
+/// A determiner after `with` or `using` points at the value still to come (`with this`, `using the
+/// following`): a secret object named so gets the hidden prompt, as with nothing after the opener.
+#[test]
+fn a_determiner_after_with_points_at_a_value_still_to_come() {
+    for (i, first) in ["set the password of bob with this", "set the password of bob using this"].into_iter().enumerate() {
+        let mut r = rig(&format!("with-this{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_eq!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
     }
 }
