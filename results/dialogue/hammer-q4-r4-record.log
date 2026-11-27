@@ -18,7 +18,7 @@
 | ended in the guided form | 106/588 (18.0%) |
 | fill in the scripted person could not answer | 17 |
 | mean turns of resolved requests | 2.64 |
-| right action in the first offer: 1 / 3 / 5 | 420/588 (71.4%) / 474/588 (80.6%) / 497/588 (84.5%) |
+| right action in the first offer: 1 / 3 / 5 | 420/588 (71.4%) / 475/588 (80.8%) / 497/588 (84.5%) |
 | no action serves: out of scope | 0/157 (0.0%) |
 | first state | Choose 805, Confirm 15, FillIn 2, RunRead 22, Secret 30 |
 
@@ -81,8 +81,8 @@
 | ended in the guided form | 28/142 (19.7%) |
 | fill in the scripted person could not answer | 2 |
 | mean turns of resolved requests | 3.26 |
-| right action in the first offer: 1 / 3 / 5 | 70/142 (49.3%) / 84/142 (59.2%) / 93/142 (65.5%) |
+| right action in the first offer: 1 / 3 / 5 | 70/142 (49.3%) / 85/142 (59.9%) / 93/142 (65.5%) |
 | no action serves: out of scope | n/a |
 | first state | Choose 128, Secret 14 |
 
-answers asked from the server in this run: 589, failed: 0, missing from the file (no server): 0
+answers asked from the server in this run: 9, failed: 0, missing from the file (no server): 0

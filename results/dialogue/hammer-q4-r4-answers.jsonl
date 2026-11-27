@@ -1806,3 +1806,12 @@
 {"module":"snapshots","request":"how much [hidden] do the snapshots take","answer":"{\"action\": \"stats\"}"}
 {"module":"theming","request":"which [hidden] does the theme come from","answer":"{\"action\": \"theme_detect\"}"}
 {"module":"users","request":"add user [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"bluetooth","request":"connect to my [hidden]","answer":"{\"action\": \"bluetooth_action\", \"address\": \"[hidden]\", \"op\": \"connect\"}"}
+{"module":"bluetooth","request":"disconnect the [hidden]","answer":"{\"action\": \"bluetooth_action\", \"address\": \"[hidden]\", \"op\": \"disconnect\"}"}
+{"module":"bluetooth","request":"[hidden] connect [hidden]","answer":"{\"action\": \"bluetooth_action\", \"address\": \"<hidden>\", \"op\": \"connect\"}"}
+{"module":"network","request":"Connect [hidden] using the password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ssid\": \"[hidden]\", \"password\": \"[hidden]\"}"}
+{"module":"network","request":"[hidden] the [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"users","request":"[hidden] the new password [hidden]","answer":"{\"action\": \"set_password\", \"new_password\": \"<hidden>\", \"name\": \"<hidden>\"}"}
+{"module":"users","request":"[hidden] new password [hidden]","answer":"{\"action\": \"set_password\", \"new_password\": \"<hidden>\", \"name\": \"<hidden>\"}"}
+{"module":"users","request":"[hidden] the login [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"[hidden] join [hidden]","answer":"{\"action\": \"list_groups\"}"}

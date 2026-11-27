@@ -1792,3 +1792,12 @@
 {"module":"snapshots","request":"how much [hidden] do the snapshots take","answer":"{\"action\": \"stats\"}"}
 {"module":"theming","request":"which [hidden] does the theme come from","answer":"{\"action\": \"theme_detect\"}"}
 {"module":"users","request":"add user [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"bluetooth","request":"connect to my [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"connect\"}"}
+{"module":"bluetooth","request":"disconnect the [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"disconnect\"}"}
+{"module":"bluetooth","request":"[hidden] connect [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"connect\"}"}
+{"module":"network","request":"Connect [hidden] using the password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"[hidden] the [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"users","request":"[hidden] the new password [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"[hidden] new password [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"[hidden] the login [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"users","request":"[hidden] join [hidden]","answer":"{\"action\": \"none\"}"}
