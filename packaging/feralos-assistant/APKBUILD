@@ -31,7 +31,7 @@
 pkgname=feralos-assistant
 pkgver=0.1.0
 pkgrel=0
-_ursine=bc7f8ce832dc9af0fe6987c2d597f21b9d03d0c8
+_ursine=f0d02fe78e2eb1e0efd145d127a11384741a1eaf
 pkgdesc="The FeralOS assistant: say what you want done, ursine does it"
 url="https://github.com/skea999/feralos-assistant"
 arch="x86_64"
@@ -70,6 +70,6 @@ package() {
 }
 
 sha512sums="
-85c842cbc84c9e174fd4502b8abce3072e1a2bc602006c110932db65f5e50e0b5afd557a295ec4eb443ab7530aad3f92fce428e64251e93bf6484749043893b6  feralos-assistant-0.1.0.tar.gz
-9cfd63eb4d5a3f22fe4eaf32dcf487facd6ead903597a51cea1209c9e6110911349fc2266407d123c1164f810ef06bea6b302ea133f500d37326f18e1a34dab1  ursine-bc7f8ce832dc9af0fe6987c2d597f21b9d03d0c8.tar.gz
+1e516164c050652db3a1618484da8383ee1059ae9174170b0f018be2a7fb14442e275c2264257eff4e47fd3782f68fa70efd569675e93495c96912e4cb274be7  feralos-assistant-0.1.0.tar.gz
+1646155a7e14dcc7688ddb6be10f8d59e0712133ddcc5aa2d62c6ca0be02cfab4caaadf19ea0aa04b94da2d4b7a55a71b91a58e543b1032ff5331e49db922c44  ursine-f0d02fe78e2eb1e0efd145d127a11384741a1eaf.tar.gz
 "
