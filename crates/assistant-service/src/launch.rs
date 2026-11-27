@@ -6,6 +6,7 @@
 //! the protocol's `progress` events), never on a clock.
 
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -132,64 +133,82 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
         .and_then(|s| s.parent().map(Path::to_path_buf))
         .ok_or("the socket path has no folder")?;
     let key_file = folder.join(unix::KEY_FILE);
+    // the folder and the lock first: the checks of the model files below can take seconds, and a
+    // second service must learn that one runs before it hashes anything
+    let bound = bind(&o.socket)?;
     let mut servers = Vec::new();
     let mut endpoints = Vec::new();
-    if o.model_servers {
-        let folders = model_folders(o.models.as_deref(), data_home());
-        let manifest = match (&o.manifest, Path::new(SYSTEM_MANIFEST)) {
-            (Some(path), _) => models::load(path)?,
-            (None, system) if system.is_file() => models::load(system)?,
-            // a machine without the package (a build folder, a test) has no manifest to check against
-            (None, _) => Vec::new(),
-        };
-        let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
-        let chat = with_cache_cap(shared_args(CHAT_ARGS), settings.prompt_cache_mib);
-        for (name, file, named, shared) in [
-            ("chat", CHAT_MODEL, &settings.chat_model, chat),
-            (
-                "embedding",
-                EMBEDDING_MODEL,
-                &settings.embedding_model,
-                shared_args(EMBEDDING_ARGS),
-            ),
-        ] {
-            // a file the settings name is taken as named, and must be there
-            let model = match named {
-                Some(path) if path.is_file() => path.clone(),
-                Some(path) => {
-                    return Err(format!(
-                        "the model file {} of the settings is missing",
-                        path.display()
-                    ))
-                }
-                None => {
-                    let found = find_model(&folders, file)?;
-                    // a file that is not the one the manifest names is never used
-                    if let Some(entry) = manifest.iter().find(|e| e.name == file) {
-                        models::verify_cached(entry, &found, &folder, &|line| eprintln!("{line}"))?;
-                    }
-                    found
-                }
+    let prepared = (|| -> Result<(), String> {
+        if o.model_servers {
+            let folders = model_folders(o.models.as_deref(), data_home());
+            let manifest = match (&o.manifest, Path::new(SYSTEM_MANIFEST)) {
+                (Some(path), _) => models::load(path)?,
+                (None, system) if system.is_file() => models::load(system)?,
+                // a machine without the package (a build folder, a test) has no manifest to check against
+                (None, _) => Vec::new(),
             };
-            let socket = folder.join(format!("{name}.sock"));
-            endpoints.push(unix::endpoint(&socket));
-            let spec = llama_server(
-                name,
-                &o.llama_server,
-                &model,
-                &shared,
-                threads(&cpuinfo),
-                &socket,
-                &key_file,
-            );
-            servers.push((spec, health_probe(socket)));
+            // the records of the checks live where a logout does not clear them
+            let state = log_dir()?;
+            let _ = std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&state);
+            let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+            let chat = with_cache_cap(shared_args(CHAT_ARGS), settings.prompt_cache_mib);
+            for (name, file, named, shared) in [
+                ("chat", CHAT_MODEL, &settings.chat_model, chat),
+                (
+                    "embedding",
+                    EMBEDDING_MODEL,
+                    &settings.embedding_model,
+                    shared_args(EMBEDDING_ARGS),
+                ),
+            ] {
+                // a file the settings name is taken as named, and must be there
+                let model = match named {
+                    Some(path) if path.is_file() => path.clone(),
+                    Some(path) => {
+                        return Err(format!(
+                            "the model file {} of the settings is missing",
+                            path.display()
+                        ))
+                    }
+                    None => {
+                        let found = find_model(&folders, file)?;
+                        // a file that is not the one the manifest names is never used
+                        if let Some(entry) = manifest.iter().find(|e| e.name == file) {
+                            models::verify_cached(entry, &found, &state, &|line| {
+                                eprintln!("{line}")
+                            })?;
+                        }
+                        found
+                    }
+                };
+                let socket = folder.join(format!("{name}.sock"));
+                endpoints.push(unix::endpoint(&socket));
+                let spec = llama_server(
+                    name,
+                    &o.llama_server,
+                    &model,
+                    &shared,
+                    threads(&cpuinfo),
+                    &socket,
+                    &key_file,
+                );
+                servers.push((spec, health_probe(socket)));
+            }
         }
+        Ok(())
+    })();
+    if let Err(why) = prepared {
+        // the socket was made for a service that does not start
+        let _ = std::fs::remove_file(&o.socket);
+        return Err(why);
     }
     let factory = match endpoints.as_slice() {
         [chat, embedding] => engines(chat, embedding),
         _ => FakeEngine::factory(),
     };
-    let bound = bind(&o.socket)?;
     if o.model_servers {
         write_key(&key_file)?;
     }

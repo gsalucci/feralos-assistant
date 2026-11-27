@@ -311,6 +311,9 @@ pub fn supervise(spec: Spec, probe: Probe, report: Report) -> Supervised {
     }
 }
 
+/// How long a leftover server is waited for after the kill signal.
+const REAP_WAIT_SECONDS: i64 = 30;
+
 /// Ends the model servers that a service killed with the kill signal left running, by the records
 /// `<socket>.pid` it kept, and removes each record. A process is signalled only when its command
 /// line (`/proc/<number>/cmdline`, read again after a handle to the process is held, so a number
@@ -355,11 +358,20 @@ pub fn reap_leftovers(sockets: &[PathBuf]) -> Vec<String> {
         if !names_socket(number, socket) || pidfd_send_signal(&handle, Signal::KILL).is_err() {
             continue;
         }
-        // the handle is readable when the process has ended
-        let _ = poll(&mut [PollFd::new(&handle, PollFlags::IN)], None);
-        said.push(format!(
-            "{name}: ended server {number} that a service killed earlier left running"
-        ));
+        // the handle is readable when the process has ended; one stuck in the kernel is not waited for
+        let ended = poll(
+            &mut [PollFd::new(&handle, PollFlags::IN)],
+            Some(&rustix::event::Timespec {
+                tv_sec: REAP_WAIT_SECONDS,
+                tv_nsec: 0,
+            }),
+        )
+        .is_ok_and(|ready| ready > 0);
+        said.push(if ended {
+            format!("{name}: ended server {number} that a service killed earlier left running")
+        } else {
+            format!("{name}: server {number} that a service killed earlier is still alive after {REAP_WAIT_SECONDS} seconds")
+        });
     }
     said
 }

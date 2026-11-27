@@ -14,12 +14,28 @@ use assistant_service::supervise::{llama_server, reap_leftovers, Probe, Spec, RE
 use assistant_service::unix;
 use serde_json::{json, Value};
 
-fn folder(test: &str) -> PathBuf {
+/// A test folder that goes away with the test, also when the test fails.
+struct Dir(PathBuf);
+
+impl std::ops::Deref for Dir {
+    type Target = PathBuf;
+    fn deref(&self) -> &PathBuf {
+        &self.0
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn folder(test: &str) -> Dir {
     // short: a socket path is at most 107 bytes
     let d = std::env::temp_dir().join(format!("fa-{}-c{test}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    d
+    Dir(d)
 }
 
 #[test]
@@ -118,7 +134,6 @@ fn a_request_goes_over_the_socket_file_with_the_key_and_a_wrong_or_missing_key_i
     // no server behind the path: said, not hung
     std::fs::remove_file(&socket).unwrap();
     assert!(unix::request(&socket, "GET", "/health", None, None, limit).is_err());
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// A process that stands for a model server: its command line holds `--host <socket>`.
@@ -169,7 +184,6 @@ fn a_leftover_server_is_ended_only_when_its_command_line_is_the_one_recorded() {
     std::fs::write(other.with_extension("pid"), "not a number").unwrap();
     assert!(reap_leftovers(&[chat.clone(), other.clone()]).is_empty());
     assert!(!chat.with_extension("pid").exists() && !other.with_extension("pid").exists());
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 // ---- the kill signal on the service, then a new start -------------------------------------
@@ -319,6 +333,15 @@ fn talker(socket: &Path, act: impl Fn(&mut std::os::unix::net::UnixStream) + Sen
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { return };
+            // the request's header is read first: a server that closes on an unread request resets
+            let mut tail = Vec::new();
+            while !tail.ends_with(b"\r\n\r\n") {
+                let mut one = [0u8; 1];
+                if stream.read(&mut one).unwrap_or(0) == 0 {
+                    break;
+                }
+                tail.push(one[0]);
+            }
             act(&mut stream);
         }
     });
@@ -349,7 +372,6 @@ fn a_server_that_sends_one_header_line_at_a_time_does_not_keep_the_request_alive
         failed.contains("did not end") || failed.contains("too long"),
         "{failed}"
     );
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 #[test]
@@ -377,7 +399,6 @@ fn a_header_without_its_blank_line_is_cut_at_sixty_four_kibibytes() {
     )
     .unwrap_err();
     assert!(failed.contains("too long"), "{failed}");
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 #[test]
@@ -405,5 +426,102 @@ fn a_private_file_has_mode_0600_even_where_an_older_one_had_0644_and_a_link_is_n
         std::fs::metadata(&key).unwrap().permissions().mode() & 0o777,
         0o600
     );
-    let _ = std::fs::remove_dir_all(&d);
+}
+
+fn ask(socket: &Path) -> Result<(u16, Vec<u8>), String> {
+    unix::request(socket, "GET", "/x", None, None, Duration::from_secs(20))
+}
+
+#[test]
+fn an_answer_cut_short_too_long_or_badly_chunked_is_an_error_not_a_result() {
+    let d = folder("cut");
+    let (cut, long, chunks, halfway) = (
+        d.join("a.sock"),
+        d.join("b.sock"),
+        d.join("c.sock"),
+        d.join("d.sock"),
+    );
+    talker(&cut, |s| {
+        let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello");
+    });
+    talker(&long, |s| {
+        let _ = s.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+        // 80 MiB, more than the limit, with no length to say where it ends
+        let block = [b'x'; 1 << 20];
+        for _ in 0..80 {
+            if s.write_all(&block).is_err() {
+                return;
+            }
+        }
+    });
+    talker(&chunks, |s| {
+        let _ = s.write_all(
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nhello\r\n0\r\n\r\n",
+        );
+    });
+    talker(&halfway, |s| {
+        let _ = s.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n");
+    });
+    assert!(ask(&cut).unwrap_err().contains("bytes of body"));
+    assert!(ask(&long).unwrap_err().contains("longer than"));
+    assert!(ask(&chunks).unwrap_err().contains("chunks"));
+    assert!(ask(&halfway).unwrap_err().contains("chunks"));
+}
+
+#[test]
+fn a_status_that_is_not_2xx_is_an_error_of_post_json() {
+    let d = folder("status");
+    let socket = d.join("s.sock");
+    talker(&socket, |s| {
+        let _ = s.read_exact(&mut [0u8; 2]); // the body "{}"
+        let _ = s.write_all(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n");
+    });
+    let failed = unix::post_json(
+        &unix::endpoint(&socket),
+        "/v1/x",
+        &json!({}),
+        Duration::from_secs(20),
+    )
+    .unwrap_err();
+    assert!(failed.contains("500"), "{failed}");
+}
+
+#[test]
+fn a_server_that_reads_a_little_at_a_time_does_not_stretch_the_write_past_the_limit() {
+    let d = folder("slowread");
+    let socket = d.join("s.sock");
+    talker(&socket, |s| {
+        // reads a kilobyte every 20 ms, for ever: every write call of the client makes progress
+        let mut one = [0u8; 1024];
+        while s.read(&mut one).is_ok_and(|n| n > 0) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let big = vec![b'x'; 64 << 20];
+    let failed = unix::request(
+        &socket,
+        "POST",
+        "/x",
+        None,
+        Some(&big),
+        Duration::from_millis(300),
+    )
+    .unwrap_err();
+    assert!(failed.contains("not taken"), "{failed}");
+}
+
+#[test]
+fn a_private_file_is_written_whole_under_a_new_name_and_a_stale_new_file_is_no_link_to_follow() {
+    let d = folder("whole");
+    let victim = d.join("victim");
+    std::fs::write(&victim, "keep").unwrap();
+    let file = d.join("chat.pid");
+    std::os::unix::fs::symlink(&victim, d.join("chat.pid.new")).unwrap();
+    unix::write_private(&file, "123").unwrap();
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "123");
+    assert!(
+        !d.join("chat.pid.new").exists(),
+        "no half file is left beside it"
+    );
 }

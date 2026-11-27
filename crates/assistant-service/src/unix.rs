@@ -20,22 +20,31 @@ const ANSWER_LIMIT: u64 = 64 << 20;
 /// A header longer than this without its blank line is not a model server's.
 const HEADER_LIMIT: usize = 64 << 10;
 
-/// Writes `content` to a new file at `path` that only this user can read, whatever was there:
-/// the old file (or a link put in its place) is removed first, so the mode of the new one holds
-/// and no link is followed.
+/// Writes `content` to a new file at `path` that only this user can read, whatever was there.
+/// It is written whole to `<path>.new` (made new, no link followed, mode 0600) and renamed over
+/// `path`: the mode of the new file holds, a link at `path` is replaced and not followed, and a
+/// crash never leaves a cut file under the name.
 pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
-    match std::fs::remove_file(path) {
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(".new");
+    let temp = PathBuf::from(temp);
+    match std::fs::remove_file(&temp) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
         _ => {}
     }
-    std::fs::OpenOptions::new()
+    let made = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
         .mode(0o600)
-        .open(path)?
-        .write_all(content.as_bytes())
+        .open(&temp)
+        .and_then(|mut f| f.write_all(content.as_bytes()))
+        .and_then(|()| std::fs::rename(&temp, path));
+    if made.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    made
 }
 
 pub fn endpoint(socket: &Path) -> String {
@@ -77,11 +86,6 @@ pub fn request(
     let said = |what: &str, e: std::io::Error| format!("{}: {what}: {e}", socket.display());
     let mut stream = UnixStream::connect(socket).map_err(|e| said("connect", e))?;
     let deadline = Instant::now() + limit;
-    // shortcut: a write is bounded per call, so a server that reads a byte at a time can stretch
-    // a large body; the bodies here are one JSON request, upgrade if one grows large.
-    stream
-        .set_write_timeout(Some(limit))
-        .map_err(|e| said("timeout", e))?;
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: model\r\nConnection: close\r\n");
     if let Some(key) = key {
         head += &format!("Authorization: Bearer {key}\r\n");
@@ -93,15 +97,42 @@ pub fn request(
         );
     }
     head += "\r\n";
-    stream
-        .write_all(head.as_bytes())
-        .map_err(|e| said("write", e))?;
-    stream
-        .write_all(body.unwrap_or_default())
-        .map_err(|e| said("write", e))?;
+    // the whole write is bounded by the deadline, not each call
+    let sending = [head.as_bytes(), body.unwrap_or_default()].concat();
+    let mut sent = 0;
+    while sent < sending.len() {
+        let left = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+            .ok_or_else(|| {
+                format!(
+                    "{}: the request was not taken in {limit:?}",
+                    socket.display()
+                )
+            })?;
+        stream
+            .set_write_timeout(Some(left))
+            .map_err(|e| said("timeout", e))?;
+        match stream.write(&sending[sent..]) {
+            Ok(n) => sent += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                return Err(format!(
+                    "{}: the request was not taken in {limit:?}",
+                    socket.display()
+                ))
+            }
+            Err(e) => return Err(said("write", e)),
+        }
+    }
     let mut raw = Vec::new();
     let mut chunk = [0u8; 16 << 10];
     let mut split = None;
+    let mut ended = false;
     while (raw.len() as u64) < ANSWER_LIMIT {
         let left = deadline
             .checked_duration_since(Instant::now())
@@ -117,7 +148,10 @@ pub fn request(
             _ => said("read", e),
         });
         match read? {
-            0 => break,
+            0 => {
+                ended = true;
+                break;
+            }
             n => raw.extend_from_slice(&chunk[..n]),
         }
         if split.is_none() {
@@ -129,6 +163,12 @@ pub fn request(
                 ));
             }
         }
+    }
+    if !ended {
+        return Err(format!(
+            "{}: the answer is longer than the {ANSWER_LIMIT} bytes allowed",
+            socket.display()
+        ));
     }
     let split = split.ok_or("the answer has no end of header")?;
     let header = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
@@ -144,6 +184,19 @@ pub fn request(
     } else {
         rest.to_vec()
     };
+    // an answer that ends before its length is a cut answer, not a short one
+    let length = header
+        .lines()
+        .find_map(|l| l.strip_prefix("content-length:"))
+        .and_then(|v| v.trim().parse::<usize>().ok());
+    if length.is_some_and(|n| n != body.len()) && !header.contains("transfer-encoding: chunked") {
+        return Err(format!(
+            "{}: the answer has {} bytes of body, its header says {}",
+            socket.display(),
+            body.len(),
+            length.unwrap_or_default()
+        ));
+    }
     Ok((status, body))
 }
 

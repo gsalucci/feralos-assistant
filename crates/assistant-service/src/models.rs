@@ -10,7 +10,6 @@
 use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
-use std::sync::mpsc::{sync_channel, RecvTimeoutError};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -244,11 +243,15 @@ pub fn fetch_entry_idle(
 }
 
 /// The web client: https only unless `plain_ok` (it holds for every address a redirect leads to).
-fn agent(plain_ok: bool) -> ureq::Agent {
+fn agent(plain_ok: bool, idle: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         .https_only(!plain_ok)
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(30)))
+        // a server that says nothing, before its header or in the middle of the body, is stopped
+        .timeout_resolve(Some(idle))
+        .timeout_recv_response(Some(idle))
+        .timeout_per_read(Some(idle))
         .build()
         .into()
 }
@@ -276,7 +279,7 @@ fn download(
     idle: Duration,
 ) -> Result<bool, String> {
     let name = &entry.name;
-    let mut request = agent(plain_ok).get(url);
+    let mut request = agent(plain_ok, idle).get(url);
     if have > 0 {
         request = request.header("Range", format!("bytes={have}-"));
     }
@@ -315,34 +318,20 @@ fn download(
             .map_err(|e| format!("{}: {e}", part.display()))?;
         kept = 0;
     }
-    // The body is read on a thread so that a server that goes quiet is noticed: the reader
-    // never gets past one byte more than the file has, and this side stops waiting after `idle`.
-    let (send, chunks) = sync_channel::<std::io::Result<Vec<u8>>>(2);
-    let body = response.into_body().into_reader();
-    let allowed = entry.size_bytes - kept + 1;
-    std::thread::spawn(move || {
-        let mut body = body.take(allowed);
-        loop {
-            let mut chunk = vec![0u8; 1 << 20];
-            let sent = match body.read(&mut chunk) {
-                Ok(0) => return,
-                Ok(n) => {
-                    chunk.truncate(n);
-                    send.send(Ok(chunk))
-                }
-                Err(e) => send.send(Err(e)),
-            };
-            if sent.is_err() {
-                return;
-            }
-        }
-    });
+    // never read past one byte more than the file has; a server that goes quiet ends the read
+    // with an error after `idle` (the agent's per-read timeout)
+    let mut body = response
+        .into_body()
+        .into_reader()
+        .take(entry.size_bytes - kept + 1);
+    let mut chunk = vec![0u8; 1 << 20];
     loop {
-        match chunks.recv_timeout(idle) {
-            Ok(Ok(chunk)) => {
-                file.write_all(&chunk)
+        match body.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                file.write_all(&chunk[..n])
                     .map_err(|e| format!("{}: {e}", part.display()))?;
-                kept += chunk.len() as u64;
+                kept += n as u64;
                 if kept > entry.size_bytes {
                     let _ = std::fs::remove_file(part);
                     return Err(format!(
@@ -351,11 +340,7 @@ fn download(
                     ));
                 }
             }
-            Ok(Err(e)) => return Err(interrupted(name, kept, &e.to_string())),
-            Err(RecvTimeoutError::Timeout) => {
-                return Err(interrupted(name, kept, &format!("no byte for {idle:?}")))
-            }
-            Err(RecvTimeoutError::Disconnected) => break,
+            Err(e) => return Err(interrupted(name, kept, &e.to_string())),
         }
     }
     if kept < entry.size_bytes {
@@ -461,8 +446,17 @@ mod tests {
     /// one request), so the setting is what keeps a 302 to a plain address out.
     #[test]
     fn the_web_client_refuses_plain_addresses_unless_allowed_and_follows_redirects() {
-        assert!(agent(false).config().https_only());
-        assert!(!agent(true).config().https_only());
-        assert!(agent(false).config().max_redirects() > 0);
+        assert!(agent(false, std::time::Duration::from_secs(1))
+            .config()
+            .https_only());
+        assert!(!agent(true, std::time::Duration::from_secs(1))
+            .config()
+            .https_only());
+        assert!(
+            agent(false, std::time::Duration::from_secs(1))
+                .config()
+                .max_redirects()
+                > 0
+        );
     }
 }
