@@ -525,3 +525,56 @@ fn a_private_file_is_written_whole_under_a_new_name_and_a_stale_new_file_is_no_l
         "no half file is left beside it"
     );
 }
+
+#[test]
+fn a_stopped_service_leaves_no_socket_file_key_or_process_record_of_its_servers() {
+    let d = folder("ended");
+    let bound = bind(&d.join("s.sock")).unwrap();
+    std::fs::write(d.join(unix::KEY_FILE), "key\n").unwrap();
+    let (up, ready) = std::sync::mpsc::channel::<()>();
+    let up = std::sync::Mutex::new(up);
+    let socket = d.join("chat.sock");
+    // the stand-in makes its socket file as llama-server does, and nothing removes it but the service
+    let script = ": > \"$2\"; echo 'srv  server_on_li: listening on unix://stand-in'; while :; do sleep 1; done";
+    let spec = Spec {
+        name: "chat".into(),
+        model: "chat.gguf".into(),
+        program: "/bin/sh".into(),
+        args: vec![
+            "-c".into(),
+            script.into(),
+            "sh".into(),
+            "--host".into(),
+            socket.display().to_string(),
+        ],
+        ready_marker: READY_MARKER.into(),
+        socket: Some(socket.clone()),
+    };
+    let probe: Probe = Box::new(move || {
+        let _ = up.lock().unwrap().send(());
+        Ok(())
+    });
+    let config = Config {
+        idle: None,
+        servers: vec![(spec, probe)],
+        factory: FakeEngine::factory(),
+    };
+    let (got, handle) = std::sync::mpsc::channel();
+    let service = std::thread::spawn(move || run(bound, config, |h| got.send(h).unwrap()));
+    let handle = handle.recv().unwrap();
+    ready.recv().unwrap();
+    assert!(
+        socket.exists() && socket.with_extension("pid").exists(),
+        "the server runs"
+    );
+    handle.stop();
+    service.join().unwrap();
+    let left: Vec<_> = std::fs::read_dir(&*d)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert!(
+        left.iter().all(|n| n == "service.lock"),
+        "left in the folder: {left:?}"
+    );
+}

@@ -158,8 +158,8 @@ as ada "assistant status" >/dev/null 2>&1; scode=$?
 check "status exits 3 after stop" '[ $scode = 3 ]'
 check "no llama-server is left" '[ "$(servers)" = 0 ]'
 check "the service socket file is gone" '[ ! -e $dir/service.sock ]'
-# not a check: llama-server leaves its socket files and the service its key behind after a stop
-echo "NOTE left in the service folder after stop: $(ls $dir | tr '\n' ' ')"
+# the sockets of the servers, the key and the process records go with the service; only the lock file stays
+check "the service folder holds only the lock file after stop ($(ls $dir | tr '\n' ' '))" '[ "$(ls $dir)" = service.lock ]'
 
 echo "---- the service's log:"; cut -c1-200 /home/ada/.local/state/feralos-assistant/service.log
 if [ $fails = 0 ]; then echo "ALL CHECKS PASSED"; else echo "$fails CHECK(S) FAILED"; exit 1; fi

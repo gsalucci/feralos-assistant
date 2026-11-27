@@ -812,6 +812,15 @@ impl Service {
         // in between would be a child that holds it until it runs its program.
         self.conversations.clear();
         self.servers.iter_mut().for_each(|s| s.supervised.stop());
+        // what the servers and this start left in the folder: llama-server removes no socket file,
+        // and the key was made for these servers only
+        for socket in self.servers.iter().filter_map(|s| s.spec.socket.as_ref()) {
+            let _ = std::fs::remove_file(socket);
+            let _ = std::fs::remove_file(socket.with_extension("pid"));
+            if let Some(folder) = socket.parent() {
+                let _ = std::fs::remove_file(folder.join(crate::unix::KEY_FILE));
+            }
+        }
         if let Some(socket) = self.socket.take() {
             let _ = std::fs::remove_file(socket);
         }
