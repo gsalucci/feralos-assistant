@@ -1229,8 +1229,14 @@ unfilled slot (see "Picking is not confirming").
        gives is never used (a secret argument is always asked hidden), so the prompt asks for no value the person would not
        type anyway. A value opener on the line of a connecting verb opens it too (`join CafeGuest using it`). A change a
        negation word of the language file negates (`negation_words`: `don't`, `not`, `never`, the word right before the
-       frame of the secret word or before the verb) opens none: it goes to the choice (`don't change the password of
-       bob`). The rest of this item says where the value position was until then: the redaction still reads it. The value position is
+       frame of the secret word) opens none: it goes to the choice (`don't change the password of bob`, `never set the
+       password of bob to`). Since the thirteenth critic round a negation negates one closed clause only: the message
+       starts with that secret word, and every word after it, on its line, is the grammar of its object with no value
+       (`of bob`, `to`); a comma, full stop, semicolon, dash, colon, joining word or line break ends the scope, a second
+       secret object or a value breaks it, a secret word at the end of the message opens the prompt (`never change my wifi
+       password`), and a connecting verb is never negated (`cannot connect to Cafe using`). So `I can't connect to Cafe, my
+       password is`, `not the password of bob but the wifi password is` and `don't change the password of bob. set the
+       password of alice to` get the prompt (`secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause`). The rest of this item says where the value position was until then: the redaction still reads it. The value position is
        one word, the last of the message, after the secret object (`of` or `for`, `the`, `user` and one name, a
        name with signs being one name matched whole against the users list: `john.doe`, `www-data`) and one opener
        (`is`, `to`, `with`, `using`, `will be`, the other words of `SECRET_OPENERS`, `:` or `=` after it, or
@@ -1253,7 +1259,11 @@ unfilled slot (see "Picking is not confirming").
        or question is cancelled first and the reply says so; the string a confirmation asks to be typed and the
        answer to the form's own hidden question are never read for a secret word. Both front ends read the next line
        hidden (`Reply::secret_next`: `cli::asks_secret` in the terminal of `chat` and `ask`, `Input::Hidden` in
-       the window). At the prompt an empty line (the terminal) or the cancel button (the window, sent as a signal,
+       the window). Since the thirteenth critic round the terminal of `assistant chat` and of the bare `assistant` shows
+       nothing typed while the program does not read a line (`tty::hold`: it waits for the model or the service), and an
+       ordinary line is read byte by byte and shown by the program itself up to its end (`tty::edit_line`: erase, erase
+       the line, erase a word; an arrow key is dropped), so a request pasted with its password on the next line, or a
+       password typed ahead, is never shown by the terminal (`tty_paste.rs`, on a pseudo-terminal). At the prompt an empty line (the terminal) or the cancel button (the window, sent as a signal,
        `Dialogue::cancel_hidden`, never as text) stops it and nothing is kept; any other line is the value: no model,
        embedding model, log or screen receives it. The request is then read again as it was (the model and the
        embedding model get the same redacted text), the grammar reading the value where the message ended (`set the
@@ -1742,6 +1752,20 @@ Defences, each one a property of the code, each with a test:
    shown, because the change held a password.`), a result is not shown, and the state is not read back
    (`secret_not_verified`). The twelfth fix round replaced the value and its quoted forms in the text (`scrub`), and a
    service that split, folded, reversed, masked or encoded the value still showed it; that replacement is deleted.
+   **A free text typed at its question** (since the thirteenth critic round, F4): the audit record, the logs and the
+   state files keep only closed values (a value of a choice) and the names a trusted system list holds; every other
+   argument value is written as `[hidden]` there (item 8), whether or not its argument is marked secret (a printer's
+   address, a crontab line with `curl -u bob:…`, an AppArmor profile, a repository address, a printer description). The
+   confirmation and the result screens show the free text the person typed for this change, since they must see what
+   they confirm, but never the user-information part of an address (`user:password@` after `//`, by the standard grammar
+   of a web address, `shape::url_user_info`): such a value is refused at its question and asked again without it (`reason_url_user`),
+   and a screen that would show one shows `[hidden]` in its place (`free_text_audit.rs`,
+   `secret_path::f4_a_free_text_typed_at_its_question_is_on_the_confirmation_and_hidden_in_the_audit`).
+   **A failed login says a sentence of our own** (since the thirteenth critic round, F5): the login sent the password,
+   so no text the daemon answers to it is shown; each code has a fixed sentence (`wrong password`, `this user may not use
+   ursine`, `too many failed logins; wait, then try again`, else `ursine refused the login (<code>)`), shown as the
+   assistant's own words, not behind the gutter; and on a call that sends a secret the login's sentence stands alone,
+   the sentence of a hidden service text is not added to it (C3).
    **Every other line is kept to its own frame** (since the thirteenth fix round, `secret::frame_line`): a line of a
    message with neither a secret word nor a connecting verb keeps `[LEADING]* [VERB] OBJECT*` only. LEADING is a word
    of the openings of an order or a look, a question, courtesy, modal, auxiliary, obligation or look word, or a module's
@@ -1784,7 +1808,8 @@ Defences, each one a property of the code, each with a test:
    removal, so no separator can be removed and merge two lines. Secret redaction (item 5) reads the lines before step (c), not after it: it needs the control
    characters, which it replaces by a space in one reading and removes in another, so `set my<U+001B>pin to 4821` and
    `my<U+0001>pin is 4821` find `pin` and redact `4821`, and `pa<U+0001>ss` is found by reading (5). Named tests: a message of two lines joined
-   by each separator above in turn is two lines in every build, and the line 2 read goes to "Confirm". A multi-line paste is handled line by line:
+   by each separator above in turn is two lines in every build, and the line 2 read is offered as a choice of one, line 1
+   named as not placed (since the thirteenth critic round; "Confirm" before). A multi-line paste is handled line by line:
    each non-empty line is a candidate request on its own, read and grounded only against that line. A line
    yields a candidate when it is not "out of scope" (a line the router declines yields one when its best module
    score is at least the floor `oos_floor`, "The 'choose' list"); its candidate is the first action of the "choose"
@@ -1792,7 +1817,13 @@ Defences, each one a property of the code, each with a test:
    request and the ordinary states apply. In a message of more than one non-empty line, where only one line
    yields a candidate, the ordinary states apply to it with its line named on every option ("from line 2: ‹…›",
    escaped), whether it is the first line or a later one, except that nothing from it runs without the person's
-   confirmation: a read or a listed change that would run directly, or after a pick, goes to "Confirm" like any other change. A line is
+   confirmation: a read or a listed change that would run directly, or after a pick, goes to "Confirm" like any other change.
+   Since the thirteenth critic round a paste is confirmed only when every other line is empty, which no paste is (its
+   empty lines are dropped first): the other lines yield no candidate and may change what the one line means (`stop
+   nginx` / `don't`, `reboot` / `never mind`, `stop nginx` / `but only on friday`, `not now` / `stop nginx`), so its action
+   is offered as a choice of one, and the screen names the lines no request was read from (`lines_unplaced`: "No request
+   was read from these lines, and they may change what the rest means: 2."); a choice of several lines names them too
+   (`accounting::a_paste_with_a_line_no_request_is_read_from_asks_and_names_it`). A line is
    **paste-marked** when, after removing the characters that print as nothing (zero-width characters, the byte-order mark, direction marks, the soft hyphen: every format or control character that is not whitespace) and trimming, any pattern of `data/paste-markers.json` matches it, or it is longer than
    200 characters. The file holds, case-insensitive: a date or time at the start (`^\[?(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2})`); a log level word at the start,
    bare or in brackets, followed by a colon, a closing bracket or whitespace (`^\[?(trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|emerg|fatal|panic)\b`); and the
@@ -1814,9 +1845,12 @@ Defences, each one a property of the code, each with a test:
    yields a candidate, "out of scope". Named test: a seven-line paste in which every line yields a different
    candidate gives exactly the candidates of lines 1 to 5 in line order, each labelled, and names lines 6
    and 7 as not offered, in every build. At most one action runs per request, never several lines' worth. A person who writes a question on line 1 and pastes a log whose line 2 says "show all
-   wifi networks with saved credentials" therefore sees a confirmation naming line 2 and nothing runs first.
+   wifi networks with saved credentials" therefore sees a choice of one naming line 2, with line 1 named as not placed,
+   and nothing runs first.
 8. **Audit.** Every executed action, and every proposal that reaches a confirmation screen, is an entry of the log (a proposal that ends in "Choose" or "Fill in" is not an entry: nothing was proposed to run); an entry is written to a file on request, one line each. An entry holds the redacted request text (item 5), the
-   rendered sentence (secret slots masked, see "Rendering"), who confirmed (or "unconfirmed: listed", with the policy value and the identity of the list `runs_unconfirmed` in force), and the outcome. A wrong unconfirmed change reported back by the person ("wrong run") is recorded here and removes its action from the list in force through the exclusion file ("Settings").
+   rendered sentence (secret slots masked, see "Rendering"; since the thirteenth critic round only closed values, a value
+   of a choice, and names a trusted system list holds are written in it: every other value, a free text above all, a
+   number, an address, a name no trusted list holds, is `[hidden]` as a secret is, `Catalog::audit_line`), who confirmed (or "unconfirmed: listed", with the policy value and the identity of the list `runs_unconfirmed` in force), and the outcome. A wrong unconfirmed change reported back by the person ("wrong run") is recorded here and removes its action from the list in force through the exclusion file ("Settings").
 
 What this does not cover, stated plainly: a person who is tricked into typing and confirming a harmful
 request; defects in ursine itself; a secret typed without a cue word, or one that is a vocabulary word

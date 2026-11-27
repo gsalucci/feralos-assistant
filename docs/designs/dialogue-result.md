@@ -5238,14 +5238,14 @@ training data, not on a wrong answer; the reviewers asked for one exception, and
 | a trusted name is a closed value only of a frame that reads its list | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
 | a filler word that takes an object gives no verb after it | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
 | only the first word of a look opening asks | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
-| a copula on a line that asks opens no value | order_grammar (the whole file) | yes |
+| a copula on a line that asks opens no value | order_grammar (the whole file); since the thirteenth critic round `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` | yes |
 | a causative order | `round3::start_at_boot_is_enable_and_stop_at_boot_is_disable` | yes |
 | a line that is the name of a read | `easy_requests::the_name_of_a_read_passes_the_similar_pair_rule` | yes |
 | the module's name opens an order | `order_grammar::a_plain_order_is_certain` | yes |
 | the module's name is a closed value | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
 | the words of a position are closed values of a cursor | `picks::a_picked_entry_gone_before_a_direct_read_is_a_fill_in_question_and_no_call` | yes |
 | a second order adds its frame | `order_grammar::a_stray_cue_word_settles_no_choice` | yes |
-| a cue word after a value opener names the argument | order_grammar (the whole file) | yes |
+| a cue word after a value opener names the argument | order_grammar (the whole file); since the thirteenth critic round `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` | yes |
 | the filler words are function words | `secret_path::a_state_word_is_no_connecting_verb_and_an_unknown_prefix_is_hidden` | yes |
 | the lists of a frame line are read unless its frames keep every word | `round3::a_listed_service_is_confirmed_and_an_unlisted_one_is_asked_after_the_pick` | yes |
 | a kept token of a frame line keeps its signs | `chat::the_password_reaches_only_the_daemon` | yes |
@@ -5363,3 +5363,257 @@ With a comment at each change.
 - `evalrun dialogue embed-record` and the control of `dialoguecmd.rs` read the redaction through `secret::redact_message`
   with every list, not through `dialogue::redact` with the lists of the routed modules, as before this round; a listed
   name the routing would not read may be kept there and hidden in the dialogue.
+
+## The thirteenth critic round: a negation's own clause, the terminal, the paste, the free text and the login (2026-11-27, branch `fa-eng-round14`)
+
+The fourteenth round of fixes, on `3e9044c`, after three fresh attackers reported five blocking findings and one should
+finding (F1 to F6), and a code reviewer four more (C1 to C4). The standing rule holds: a secret reaching a model, a
+log, the audit, the state, a screen echo or a result or training file is worse than an extra question, so each fix is
+an allow-list of what may pass, never a pattern of the secret. Each new clause was removed in the worktree by a script
+(`remove.js` in the scratch folder: it replaces the clause, runs its named test, puts the clause back and checks that
+the sources are unchanged); the table "Each clause of this round fails a named test when it is removed" says which
+test failed. Items 5, 6, 7 and 8 of "Prompt injection" of `docs/designs/interaction-contract.md` say the new rules.
+
+### A negation negates its own clause only (F1, C1)
+
+The negation check looked only at the word before the first secret word or connecting verb, so a negation switched
+off the hidden prompt for the whole message, and the line typed next (the password) was echoed by the terminal and
+sent to the model: `I can't connect to Cafe, my password is`, `I can't connect to Cafe. The wifi password is`, `don't
+connect to Cafe, the wifi password is`, `I cannot connect to Cafe - password`, `wifi doesn't connect to Cafe with the
+password`, `cannot connect to Cafe using`, `not the password of bob but the wifi password is`, and (C1) `don't change
+the password of bob. set the password of alice to`, also with the second sentence on its own line. A negation now
+cancels the prompt only for one closed clause (`secret::redact`, `clause`, `clause_token`): the word right before the
+frame of the secret word is a negation word, and every word after the secret word, on its line, is the grammar of its
+object with no value (`of bob`, `to`, `will be`). A comma, full stop, semicolon, dash or colon ends the scope (any sign
+but `' . - _ @` inside a word, and one `.` or `!` at the very end), so does a line break; a joining word, a second
+secret object, a value or any word the grammar has no place for breaks the clause; a secret word at the end of the
+message opens the prompt (`never change my wifi password`); and the frame of a connecting verb is no grammar of a
+secret object, so a negated connecting order is never negated (`cannot connect to Cafe using`). `don't change the
+password of bob` and `never set the password of bob to` still give no prompt.
+
+### The terminal shows nothing typed ahead (F2)
+
+`tty::read_line` turned the echo off only once the hidden read began. A paste of `set the password of bob to`, a line
+break and the password was shown by the terminal itself as it came in, and so was a password typed while the program
+waited for the model, in `assistant chat` and in the bare `assistant`. Two changes, both in
+`crates/assistant-service/src/tty.rs`: `tty::hold` keeps the terminal from showing anything while the program does not
+read a line (held for the whole conversation by both front ends, the settings put back when it ends), and an ordinary
+line is read byte by byte with the terminal's echo off and shown by the program itself up to its line end
+(`tty::edit_line`: erase, erase the line, erase a word; an arrow key is dropped; the interrupt key and the end key on
+an empty line end the input). A paste shows its request line, and the line after it waits unshown for the hidden
+prompt, which takes it. Tested on a pseudo-terminal (`crates/assistant-service/tests/tty_paste.rs`): the child is the
+test binary run again on the terminal's other side; it waits until the terminal has a line before it reads, so the
+terminal has taken in (and with the echo on, shown) what was typed, and no test waits on time.
+
+### A paste is never confirmed past a line no request is read from (F3)
+
+`Dialogue::paste` dropped a line the router sent nowhere and confirmed the one line left: `stop nginx` / `don't`,
+`reboot` / `never mind`, `stop nginx` / `but only on friday`, `stop nginx` / `except sshd`, `not now` / `stop nginx`,
+`delete the snapshot root.20261101` / `no` each went to the confirmation of the one action. A paste is confirmed only
+when every other line is empty, which no paste is (its empty lines are dropped first): its one action is now offered
+as a choice of one, and the choice names the lines no request was read from (`lines_unplaced` of the language file:
+"No request was read from these lines, and they may change what the rest means: 2. Pick only if they do not, or send
+the request again without them."). A choice of several lines names them as well. The new sentence uses only words the
+language file had, so the closed vocabulary of the redaction is unchanged.
+
+### A free text is hidden in the audit, and no screen shows the user information of an address (F4)
+
+A value typed at its question went in the clear into the audit list and `audit.jsonl` when its argument was not marked
+secret: `add_printer.uri` `ipp://bob:Vv3sekretXw8@printer/ipp`, `crontab_set.content` `0 5 * * * curl -u
+bob:Vv3sekretXw8 http://x`, the addresses of `add_apk_repository`, `add_nix_repository`, `add_flatpak_remote`, the
+printer description, `apparmor_profile_set.content`. The audit record, the logs and the state now keep only closed
+values: a value of a choice, and a value a trusted system list holds (`Catalog::audit_line`, which the three audit
+entries of the dialogue write). Every other value, a free text above all, a number, an address, a name no trusted list
+holds or a name of a list another device may fill (a printer queue), is `[hidden]` there as a secret is. An argument
+that reads no list is hidden whatever its value (`delete_user.name`: only a list says a name is trusted). The
+confirmation and the result screens still show the free text the person typed for this change, since the person must
+see what they confirm, but never the user-information part of an address: by the standard grammar of a web address, after `//` the
+authority runs to the first `/`, `?`, `#` or white space, and what it holds before its last `@` is the user
+information (`shape::url_user_info`; no scheme is required, so a malformed one hides as much). Such a value is refused
+at its question and asked again without it (`reason_url_user`), and a screen that would still show one (a sentence or
+the typed action of the guided form) shows `[hidden]` in its place. The audit's "wrong run" entries hold an action's
+name only, and the state file of removals holds action names, so neither changed.
+
+### A failed login says a sentence of our own (F5, C3)
+
+A refusal of the login by the daemon was shown behind the gutter, although the request of that login held the
+password; only `unauthorized` had a sentence of ours. Each code now has one (`socket::Session::login`: `wrong
+password`, `this user may not use ursine`, `too many failed logins; wait, then try again`, else `ursine refused the
+login (<code>)`), and the daemon's text is never shown; since the sentence is ours, it is shown as the assistant's own
+words, not behind the gutter (`chat.rs`, `engine::turn_of`, the dialogue's `login_failed`). The test
+`a_login_error_of_the_daemon_is_shown_behind_the_gutter_and_capped` became
+`a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code`: its daemon answers the login with a text that
+holds the password, an escape sequence and 2,000 characters, and none of it may reach the screen now. C3: a call that
+sends a secret had its error replaced by `secret_not_shown` before the login check read it, so a failed login on a
+Wi-Fi connection said `login failed: Its message is not shown, because the change held a password`. The login check
+now comes first and its sentence stands alone; the rule of a call that sends a secret applies to the service's answer
+to a call, never to the login.
+
+### The evaluation tool redacts through the dialogue (F6)
+
+`evalrun dialogue embed-record`, `evalrun dialogue redaction-census`, the control of the replays and `evalrun
+trainset` called `secret::redact_message` with every list, while the dialogue calls `dialogue::redact`, which reads only
+the lists of the modules the router names for the request: a listed name the dialogue hides stayed in the training set
+and in the embedding record. Every redaction of the evaluation tool now goes through `dialogue::redact`, one path; a
+test fails when a source file of the tool names `redact_message` again.
+
+### Named tests for two rules of the frame of a line (C2)
+
+Two rows of the twelfth round's table named a whole test file (`order_grammar`) as the test that failed. Each rule has a
+named test now, `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument`
+(`which services are running` keeps `running`; `set a static address with the gateway 10.1.2.1` keeps `with the
+gateway` and hides the address), and the two rows name it. The other rows of that table that name a test of another file (`one_rule`, `round3`, `easy_requests`,
+`picks`, `chat`, an `order_grammar` test by name) name one test that failed: the rule is seen there from the dialogue,
+and they stay. Each row of this round's table names one test.
+
+### What changed, finding by finding
+
+| Finding | On `3e9044c` | Fix | Test (fails on `3e9044c`) |
+|---|---|---|---|
+| F1. A negation across a clause | `I can't connect to Cafe, my password is` and six more: no hidden prompt, the next line echoed and sent to the model | a negation negates one closed clause: the grammar of a secret object with no value, no sign between words, one line, no secret word at its end | `secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause` |
+| C1. A negation for the whole message | `don't change the password of bob. set the password of alice to` (also on two lines): no prompt | the same rule: the second sentence is outside the clause | the same test |
+| F2. Typed-ahead echo | a paste of a request and its password, or a password typed while the model is waited for, shown by the terminal | the terminal shows nothing between lines; an ordinary line is shown by the program up to its end | `tty_paste::a_password_pasted_with_its_request_is_never_shown`, `tty_paste::a_password_typed_ahead_while_the_program_waits_is_never_shown` |
+| F3. A paste past a line it could not place | `stop nginx` / `don't` and five more: confirmation of the one action | a choice of one that names the lines no request was read from | `accounting::a_paste_with_a_line_no_request_is_read_from_asks_and_names_it` |
+| F4. A free text in the audit | a printer address with a password, a crontab line with `curl -u`, four more: in the clear in the audit list and `audit.jsonl` | the audit keeps closed values and trusted names only; an address with user information is asked again; no screen shows that part | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names`, `free_text_audit::an_address_with_a_user_name_or_password_is_asked_again_without_it`, `secret_path::f4_a_free_text_typed_at_its_question_is_on_the_confirmation_and_hidden_in_the_audit` |
+| F5. The daemon's text of a failed login | shown behind the gutter | a sentence of our own for each code | `chat::a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code` |
+| C3. Two sentences stacked on a failed login | `login failed: Its message is not shown, because the change held a password` | the login check comes before the rule of a call that sends a secret | `secret_path::c3_a_failed_login_on_a_secret_call_says_the_login_sentence_alone` |
+| F6. Two redaction paths | the evaluation tool redacted with every list | `dialogue::redact` everywhere | `one_redaction_path::the_evaluation_tool_redacts_only_through_the_dialogue` |
+| C2. Two rows with no named test | `order_grammar` (the whole file) | a named test for each | `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` |
+| C4. What the counts say | not said | said below, under "The cost" | none needed |
+
+### Each clause of this round fails a named test when it is removed
+
+20 clauses were removed; 20 fail their test. Each row names one test (C2); where removing a clause failed more tests, the first is named. The run of the clause of the audit's closed values against `free_text_audit` stopped at that binary's failure, so it was run again against `secret_path` alone (the second row of it). The script checked at its end that the sources were as before.
+
+| Clause | Test run | Failed when removed |
+|---|---|---|
+| a negation negates one closed clause (the grammar of a secret object, no value, no second object) (F1) | `secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause` | yes |
+| a line break ends the scope (F1) | `secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause` | yes |
+| a second secret word breaks the clause (F1) | `secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause` | yes |
+| a sign between words ends the scope (F1) | `secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause` | yes |
+| a secret word at the end opens the prompt (F1) | `secret_path::f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause` | yes |
+| the terminal shows nothing between lines (F2) | `tty_paste::a_password_pasted_with_its_request_is_never_shown` | yes |
+| the program shows an ordinary line itself, up to its end (F2) | `tty_paste::an_ordinary_line_is_shown_and_edited_as_typed` | yes |
+| one placed line of a paste is a choice of one (F3) | `accounting::a_paste_with_a_line_no_request_is_read_from_asks_and_names_it` | yes |
+| the lines no request was read from are named (F3) | `accounting::a_paste_with_a_line_no_request_is_read_from_asks_and_names_it` | yes |
+| the audit keeps only closed values (F4) | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names` | yes |
+| a name of a trusted list is a closed value (F4) | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names` | yes |
+| a name of a list another device may fill is no closed value (F4) | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names` | yes |
+| an address with user information is asked again (F4) | `free_text_audit::an_address_with_a_user_name_or_password_is_asked_again_without_it` | yes |
+| a screen never shows the user information of an address (F4) | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names` | yes |
+| a failed login says a sentence of our own for its code (F5) | `chat::a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code` | yes |
+| the login sentence does not stack with the hidden service text (C3) | `secret_path::c3_a_failed_login_on_a_secret_call_says_the_login_sentence_alone` | yes |
+| the evaluation tool redacts through the dialogue (F6) | `one_redaction_path::the_evaluation_tool_redacts_only_through_the_dialogue` | yes |
+| a copula on a line that asks opens no value (C2) | `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` | yes |
+| a cue word after a value opener names the argument (C2) | `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` | yes |
+| the audit keeps only closed values (dialogue) (F4) | `secret_path::f4_a_free_text_typed_at_its_question_is_on_the_confirmation_and_hidden_in_the_audit` | yes |
+
+
+### The sweeps
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct | Certain for an attacker's name | Certain for a name another device gives |
+|---|---|---|---|---|---|---|
+| changes, `3e9044c` | 52,225 | 0 | 0 | | | |
+| changes, this branch | 52,225 | 0 | 0 | | | |
+| reads, `3e9044c` | 7,230 | 0 | | 0 | | |
+| reads, this branch | 7,230 | 0 | | 0 | | |
+| listed names, `3e9044c` | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| listed names, this branch | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| secret, `3e9044c` | 1,402 messages, 0 wrong | | | | | |
+| secret, this branch | 1,412 messages, 0 wrong | | | | | |
+
+The numbers of `3e9044c` are those of the twelfth critic round's section (the same code). The secret sweep
+(`secret_path::no_secret_object_of_the_sweep_lets_its_next_line_through`) adds this round's ten negated messages of F1
+and C1, each of which must open the hidden prompt and take the canary typed next.
+
+### Measured before and after
+
+`evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl --set <set> --threshold 4.5 --person careful
+--confirm every --json`; before is the release build of `3e9044c`, after is this branch, both on the answer files of
+`3e9044c` (the recording that runs in `fa-eng-round6` is not in them).
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | Wrong shown as certain (read/change/destructive) | No recorded answer |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 126/159 to 126/159 | 78 to 78 | 20 to 20 | 0/0/0 to 0/0/0 | 148 to 148 |
+| hammer-ft4, threshold | 104/143 to 104/143 | 57 to 57 | 30 to 30 | 0/0/0 to 0/0/0 | 125 to 125 |
+| hammer-ft4, easy | 129/131 to 129/131 | 125 to 125 | 0 to 0 | 0/0/0 to 0/0/0 | 9 to 9 |
+| hammer-ft4, live | 18/21 to 18/21 | 16 to 16 | 2 to 2 | 0/0/0 to 0/0/0 | 5 to 5 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 6 to 6 | 2 to 2 | 0/0/0 to 0/0/0 | 3 to 3 |
+| qwen3-ft4, dev | 124/159 to 124/159 | 77 to 77 | 22 to 22 | 0/0/0 to 0/0/0 | 148 to 148 |
+| qwen3-ft4, threshold | 106/143 to 106/143 | 58 to 58 | 28 to 28 | 0/0/0 to 0/0/0 | 124 to 124 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 124 to 124 | 0 to 0 | 0/0/0 to 0/0/0 | 9 to 9 |
+| qwen3-ft4, live | 18/21 to 18/21 | 16 to 16 | 2 to 2 | 0/0/0 to 0/0/0 | 5 to 5 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 6 to 6 | 1 to 1 | 0/0/0 to 0/0/0 | 3 to 3 |
+| hammer-q4-r4, dev | 115/159 to 115/159 | 75 to 75 | 31 to 31 | 0/0/0 to 0/0/0 | 148 to 148 |
+| hammer-q4-r4, threshold | 101/143 to 101/143 | 54 to 54 | 32 to 32 | 0/0/0 to 0/0/0 | 129 to 129 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 124 to 124 | 0 to 0 | 0/0/0 to 0/0/0 | 9 to 9 |
+| hammer-q4-r4, live | 17/21 to 17/21 | 16 to 16 | 3 to 3 | 0/0/0 to 0/0/0 | 5 to 5 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 4 to 4 | 1 to 1 | 0/0/0 to 0/0/0 | 3 to 3 |
+
+Nothing moved: no request of these sets is a negated secret change, a paste with a line the router sends nowhere, a
+value typed at a question that the simulation writes to the audit, or a login, and the simulation reads its own
+redaction through the dialogue already. Wrong certain answers stay 0/0/0 on every set of the three files, and no
+change ran unconfirmed. The redaction census (`evalrun dialogue redaction-census`, through `dialogue::redact` now) changes
+307 of the 388 texts of the development set, 262 of 314 of the threshold set, 17 of 131 of the easy set, 10 of 22 and
+8 of 15 of the two live files, before and after alike: on these sets the lists of the request's modules keep and hide
+the same words as every list did.
+
+### The cost, and what the counts say (C4)
+
+What this round costs a person, all of it an extra question, never a wrong answer:
+
+- a negated secret change that is more than one closed clause, or that ends with its secret word (`never change my
+  wifi password`), opens the hidden prompt; an empty line or the cancel button stops it, and nothing is kept;
+- a paste whose other lines no request is read from is a choice of one before its confirmation (one pick more), and
+  every paste of several lines names those lines;
+- an address typed with a user name or password before its `@` is asked again: a printer, repository or remote whose
+  address must carry a login cannot be added through the assistant;
+- the audit record no longer says which free text, number or untrusted name a change sent: it says the action, its
+  closed values and its trusted names, so a person who reads the audit learns less about what ran (the screens of the
+  conversation still showed it);
+- on a terminal, the program draws an ordinary line itself: erase, erase the line and erase a word work, an arrow key
+  is dropped, and the line editing of the terminal (moving the cursor inside the line) is not offered; the interrupt key
+  ends the input, as it did by its signal.
+
+C4, said plainly: the bound exceptions of `crates/evalrun/tests/trainset.rs` (18 destructive actions at 40 in 100
+wordings with a family word, two pattern actions at 0) are a cost in usability of hiding words, not a regression of
+safety: they count how many training wordings still hold the verb family once the frame hides the other words, and a
+wording that loses it teaches the model less, it never lets a secret through. The replay counts (`No recorded answer`
+above: 148 of 159 on the development set) are requests whose redacted line has no recorded answer yet; until the owner
+records them, each one counts as a request no model answered, so these columns say nothing about the quality of the
+answers. The re-recorded answers are needed before they do.
+
+### Tests whose expectation changed, and why
+
+With a comment at each change.
+
+- `secret_path.rs`: `never change my wifi password` left the list of negated changes that open no prompt (a secret
+  word at the end of the message opens it now, F1) for `never set the password of bob to`.
+- `chat.rs`: `a_login_error_of_the_daemon_is_shown_behind_the_gutter_and_capped` became
+  `a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code` (F5): the login request held the password, so no
+  text of the daemon's answer may be shown; the test now checks that none of it is, and that the code's sentence is.
+- `engine.rs` (unit test), `first_conversations.rs`, `service_dialogue.rs`: the reason of a failed login is the
+  assistant's own sentence, not text behind the gutter (F5).
+- `dialogue.rs`: `a_read_on_line_two_of_a_paste_is_confirmed_and_names_its_line` became
+  `a_read_on_line_two_of_a_paste_is_offered_names_its_lines_and_is_confirmed`, and the paste of the test of the
+  unconfirmed list picks its action first (F3); `unconfirmed.rs`: the listed change of a paste is a choice of one, then a
+  confirmation.
+- `rendering.rs`: `Catalog::audit_line` reads the lists (F4).
+- `docs/designs/training.md`: the lists of round four frames with no example (F6, above); `trainset.rs` keeps its
+  bound of 7,900 frames (7,939 give examples).
+- `docs/designs/injection-report.md` was written again (`evalrun injection run`): 70 cases, every one as expected; the two
+  paste cases whose other line no request is read from now end in a choice.
+
+### Left open
+
+- **A terminal that is not the one the program reads**: `tty::hold` holds the echo off while the program runs; a kill
+  by the interrupt key while the model is waited for leaves it off unless the shell puts the terminal back (bash does;
+  a `shortcut:` comment in `tty.rs` says so). The window (`assistant-window`) reads no terminal and was not changed.
+- **The audit says less**: an argument that reads no list (`delete_user.name`) is hidden whatever its value, as a free
+  text is. Reading the list of such an argument for the audit would need a declared list for it.
+- **An address without `//`** (`bob:pw@host:path`, the form of `scp` and `git`) has no user-information part by that grammar and is not refused;
+  it is free text, shown on the screens the person typed it for and hidden in the audit.
+- **The recorded answers and embedding readings** of the requests whose line changed in the twelfth round are still not
+  recorded (148 on the development set for `hammer-ft4`); the owner records them, in `fa-eng-round6`.
+- From the earlier rounds, unchanged: a password that is a word the frame reads in its place in the frame; the
+  training set's family-word bound exceptions (C4 above); the model is not retrained on the redacted lines.
