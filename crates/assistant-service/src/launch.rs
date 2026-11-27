@@ -13,13 +13,14 @@ use std::time::Duration;
 
 use assistant_proto::{Client, ClientKind, Event, Request, ServerState};
 
+use crate::models::{self, SYSTEM_MANIFEST};
 use crate::serve::{bind, default_socket, panic_line, run, Config, Factory, FakeEngine};
 use crate::supervise::{
     health_probe, llama_server, shared_args, threads, with_cache_cap, CHAT_ARGS, EMBEDDING_ARGS,
 };
 use assistant_proto::settings::Settings;
 
-pub const USAGE: &str = "assistant [OPTIONS]         the conversation in this terminal; starts the service when none runs\n       assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --no-model-servers     start no model server (for tests of the service)";
+pub const USAGE: &str = "assistant [OPTIONS]         the conversation in this terminal; starts the service when none runs\n       assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n       assistant models check|fetch   the model files: are they right, download them (assistant models for the options)\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --manifest FILE        the model files' manifest (default: /usr/share/feralos-assistant/models.toml)\n  --no-model-servers     start no model server (for tests of the service)";
 
 /// The system's models, and the name each has there.
 pub const SYSTEM_MODELS: &str = "/usr/share/feralos-assistant/models";
@@ -43,6 +44,8 @@ struct Options {
     models: Option<PathBuf>,
     llama_server: PathBuf,
     model_servers: bool,
+    /// The manifest of the model files; one that is not named and not there is no check.
+    manifest: Option<PathBuf>,
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
@@ -53,6 +56,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         models: std::env::var_os("FERALOS_ASSISTANT_MODELS").map(PathBuf::from),
         llama_server: PathBuf::from("llama-server"),
         model_servers: true,
+        manifest: None,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -64,6 +68,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         match a.as_str() {
             "--socket" => o.socket = PathBuf::from(value()?),
             "--models" => o.models = Some(PathBuf::from(value()?)),
+            "--manifest" => o.manifest = Some(PathBuf::from(value()?)),
             "--llama-server" => o.llama_server = PathBuf::from(value()?),
             "--idle-seconds" => {
                 o.idle_seconds = Some(
@@ -84,18 +89,23 @@ fn options(args: &[String]) -> Result<Options, String> {
 
 /// The folders a model is looked for in, the first that has it wins: the one named on the
 /// command line or in `FERALOS_ASSISTANT_MODELS`, the user's own, the system's.
-fn model_folders(named: Option<&Path>, data_home: Option<PathBuf>) -> Vec<PathBuf> {
+pub(crate) fn model_folders(named: Option<&Path>, data_home: Option<PathBuf>) -> Vec<PathBuf> {
     let mut folders: Vec<PathBuf> = named.map(Path::to_path_buf).into_iter().collect();
     folders.extend(data_home.map(|d| d.join("feralos-assistant").join("models")));
     folders.push(PathBuf::from(SYSTEM_MODELS));
     folders
 }
 
-fn data_home() -> Option<PathBuf> {
+pub(crate) fn data_home() -> Option<PathBuf> {
     std::env::var_os("XDG_DATA_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))
+}
+
+/// The user's own models folder.
+pub(crate) fn user_models() -> Option<PathBuf> {
+    data_home().map(|d| d.join("feralos-assistant").join("models"))
 }
 
 fn find_model(folders: &[PathBuf], name: &str) -> Result<PathBuf, String> {
@@ -130,6 +140,12 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
     let mut endpoints = Vec::new();
     if o.model_servers {
         let folders = model_folders(o.models.as_deref(), data_home());
+        let manifest = match (&o.manifest, Path::new(SYSTEM_MANIFEST)) {
+            (Some(path), _) => models::load(path)?,
+            (None, system) if system.is_file() => models::load(system)?,
+            // a machine without the package (a build folder, a test) has no manifest to check against
+            (None, _) => Vec::new(),
+        };
         let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
         let chat = with_cache_cap(shared_args(CHAT_ARGS), settings.prompt_cache_mib);
         for (name, file, named, shared) in [
@@ -150,7 +166,14 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
                         path.display()
                     ))
                 }
-                None => find_model(&folders, file)?,
+                None => {
+                    let found = find_model(&folders, file)?;
+                    // a file that is not the one the manifest names is never used
+                    if let Some(entry) = manifest.iter().find(|e| e.name == file) {
+                        models::verify(entry, &found)?;
+                    }
+                    found
+                }
             };
             let port = free_port()?;
             endpoints.push(format!("http://127.0.0.1:{port}"));
@@ -185,13 +208,17 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
     Ok(0)
 }
 
-fn log_file() -> Result<std::fs::File, String> {
-    let dir = std::env::var_os("XDG_STATE_HOME")
+fn log_dir() -> Result<PathBuf, String> {
+    Ok(std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))
         .ok_or("neither XDG_STATE_HOME nor HOME is set: no place for the service's log")?
-        .join("feralos-assistant");
+        .join("feralos-assistant"))
+}
+
+fn log_file() -> Result<std::fs::File, String> {
+    let dir = log_dir()?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     open_log(&dir.join("service.log"))
 }
@@ -298,10 +325,20 @@ pub fn connect_or_start(
                 return Ok((client, false));
             }
         }
-        return Err(
-            "the service did not start; its reason is in ~/.local/state/feralos-assistant/service.log"
-                .into(),
-        );
+        // the service said why on its last line before it ended
+        let why = log_dir()
+            .ok()
+            .and_then(|d| std::fs::read_to_string(d.join("service.log")).ok())
+            .and_then(|log| {
+                log.lines()
+                    .rev()
+                    .find(|l| !l.trim().is_empty())
+                    .map(str::to_string)
+            })
+            .unwrap_or_default();
+        return Err(format!(
+            "the service did not start: {why}\n(its log: ~/.local/state/feralos-assistant/service.log)"
+        ));
     }
     let mut client = Client::connect(&o.socket, kind)?;
     await_ready(&mut client, say)?;
@@ -385,6 +422,7 @@ pub fn run_command(args: &[String], engines: Engines<'_>) -> Option<i32> {
         "stop" => stop(rest),
         "status" => status(rest),
         "serve" => serve(rest, engines),
+        "models" => crate::models::run(rest),
         _ => return None,
     };
     Some(done.unwrap_or_else(|e| {
@@ -461,7 +499,9 @@ mod tests {
         );
         // a log past the limit is emptied at the next start, so it does not grow without end
         first.set_len(0).unwrap();
-        first.write_all(&vec![b'x'; LOG_LIMIT as usize + 1]).unwrap();
+        first
+            .write_all(&vec![b'x'; LOG_LIMIT as usize + 1])
+            .unwrap();
         open_log(&path).unwrap();
         assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
         let _ = std::fs::remove_dir_all(&d);

@@ -4,6 +4,7 @@
 //! `assistant` hands its engine in, so nothing here depends on the dialogue.
 
 pub mod launch;
+pub mod models;
 pub mod serve;
 pub mod supervise;
 pub mod terminal;

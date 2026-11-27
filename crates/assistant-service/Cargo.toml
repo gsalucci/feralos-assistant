@@ -12,14 +12,16 @@ description = "The assistant's session service: the socket, the conversations be
 assistant-proto.workspace = true
 # The user of the process at the other end of the service's socket, asked of the kernel (unsafe code is forbidden here).
 rustix = { version = "1", features = ["net", "process"] }
-# Blocking client, plain http only: the health address of a model server on the loopback.
-ureq = { version = "3", default-features = false }
+# Blocking client: the health address of a model server, and the download of the model files (https only, see `models.rs`).
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# The size and SHA-256 of a model file, and the manifest `models.toml` that names them.
+sha2 = "0.10"
+toml = "0.8"
+serde.workspace = true
+serde_json.workspace = true
 
 # Echo off for hidden values and the terminal size: a safe wrapper over libc (unsafe code is forbidden here).
 termios = "0.3"
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [lints]
 workspace = true

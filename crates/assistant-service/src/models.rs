@@ -1,0 +1,315 @@
+//! The model files: `assistant models check` and `assistant models fetch`, and the check the
+//! service makes at its start. `docs/designs/launcher-and-windows.md`, step 8.
+//!
+//! `packaging/models.toml` (installed as `/usr/share/feralos-assistant/models.toml`) names each
+//! file the assistant needs: the name it has in the models folder, its size, its SHA-256 and,
+//! when it is decided, the address to fetch it from. A file with another size or hash is never
+//! used. A download goes to `<name>.part` in the same folder, is checked, and only then renamed,
+//! so no half file ever has the real name; an interrupted one resumes from the bytes it has.
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+
+/// Where the package installs the manifest.
+pub const SYSTEM_MANIFEST: &str = "/usr/share/feralos-assistant/models.toml";
+const FIX: &str = "run `assistant models fetch`";
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Entry {
+    /// The name in the models folder (`chat.gguf`).
+    pub name: String,
+    /// The file it is: the last part of its address, and what the people who made it call it.
+    pub file: String,
+    pub size_bytes: u64,
+    pub sha256: String,
+    /// Where to fetch it; not set until the owner decides where the files are kept.
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    model: Vec<Entry>,
+}
+
+pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
+    let manifest: Manifest = toml::from_str(text).map_err(|e| format!("models.toml: {e}"))?;
+    for e in &manifest.model {
+        if e.sha256.len() != 64 || !e.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(format!(
+                "models.toml: the SHA-256 of {} is not 64 hex digits",
+                e.name
+            ));
+        }
+    }
+    Ok(manifest.model)
+}
+
+pub fn load(path: &Path) -> Result<Vec<Entry>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn sha256_of(path: &Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hash = Sha256::new();
+    let mut chunk = vec![0u8; 1 << 20];
+    loop {
+        match file.read(&mut chunk)? {
+            0 => return Ok(format!("{:x}", hash.finalize())),
+            n => hash.update(&chunk[..n]),
+        }
+    }
+}
+
+/// Why the file at `path` is not the file `entry` names, if it is not: its size first (cheap),
+/// then its hash.
+fn mismatch(entry: &Entry, path: &Path) -> Result<(), String> {
+    let name = &entry.name;
+    let said = |e: std::io::Error| format!("{name}: {}: {e}", path.display());
+    let size = std::fs::metadata(path).map_err(said)?.len();
+    if size != entry.size_bytes {
+        return Err(format!(
+            "{name}: {} has {size} bytes, models.toml says {}",
+            path.display(),
+            entry.size_bytes
+        ));
+    }
+    if sha256_of(path).map_err(said)? != entry.sha256.to_ascii_lowercase() {
+        return Err(format!(
+            "{name}: {} has another SHA-256 than models.toml",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+/// `mismatch`, with the command that fixes it.
+pub fn verify(entry: &Entry, path: &Path) -> Result<(), String> {
+    mismatch(entry, path).map_err(|e| format!("{e}; {FIX}"))
+}
+
+/// The problems of the files of `entries`, each looked for in `folders` (the first that has it
+/// wins). Empty when every file is there and right.
+pub fn check_folders(entries: &[Entry], folders: &[PathBuf]) -> Vec<String> {
+    entries
+        .iter()
+        .filter_map(|e| {
+            match folders
+                .iter()
+                .map(|f| f.join(&e.name))
+                .find(|p| p.is_file())
+            {
+                Some(path) => verify(e, &path).err(),
+                None => Some(format!(
+                    "{}: the file is in none of {}; {FIX}",
+                    e.name,
+                    folders
+                        .iter()
+                        .map(|f| f.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Fetched {
+    /// The file was there and right; nothing was requested.
+    Already,
+    Downloaded,
+}
+
+fn interrupted(name: &str, kept: u64, why: &str) -> String {
+    format!("{name}: the download stopped ({why}) with {kept} bytes kept; run `assistant models fetch` again to go on from there")
+}
+
+/// Puts the file `entry` names into `folder`. `plain_ok` allows an address that is not https;
+/// the command line never sets it, only the tests that run a web server of their own.
+pub fn fetch_entry(entry: &Entry, folder: &Path, plain_ok: bool) -> Result<Fetched, String> {
+    let name = &entry.name;
+    let target = folder.join(name);
+    if verify(entry, &target).is_ok() {
+        return Ok(Fetched::Already);
+    }
+    let url = entry.url.as_deref().ok_or_else(|| {
+        format!("{name}: models.toml has no address for it, so there is nothing to fetch")
+    })?;
+    if !plain_ok && !url.starts_with("https://") {
+        return Err(format!(
+            "{name}: the address must start with https://, not {url}"
+        ));
+    }
+    std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let part = folder.join(format!("{name}.part"));
+    // a stop in the middle of one try costs one more try: the first answer may be a refusal of
+    // the range, which starts the file again
+    for _ in 0..2 {
+        let have = std::fs::metadata(&part).map_or(0, |m| m.len());
+        if have > entry.size_bytes {
+            let _ = std::fs::remove_file(&part);
+            continue;
+        }
+        if download(entry, url, &part, have, plain_ok)? {
+            return finish(entry, &part, &target);
+        }
+    }
+    Err(format!("{name}: the server did not give the file"))
+}
+
+/// One request. `Ok(true)`: the part file holds the whole size now; `Ok(false)`: the part file
+/// was dropped and a new try starts from nothing.
+fn download(
+    entry: &Entry,
+    url: &str,
+    part: &Path,
+    have: u64,
+    plain_ok: bool,
+) -> Result<bool, String> {
+    let name = &entry.name;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .https_only(!plain_ok)
+        .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .build()
+        .into();
+    let mut request = agent.get(url);
+    if have > 0 {
+        request = request.header("Range", format!("bytes={have}-"));
+    }
+    let response = request
+        .call()
+        .map_err(|e| format!("{name}: {url} did not answer: {e}"))?;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(part)
+        .map_err(|e| format!("{}: {e}", part.display()))?;
+    let mut kept = have;
+    match response.status().as_u16() {
+        206 if have > 0 => {}
+        200 => {
+            // no range given: the whole file comes again
+            file.set_len(0)
+                .map_err(|e| format!("{}: {e}", part.display()))?;
+            kept = 0;
+        }
+        416 => {
+            let _ = std::fs::remove_file(part);
+            return Ok(false);
+        }
+        other => return Err(format!("{name}: {url} answered {other}")),
+    }
+    let mut body = response.into_body().into_reader();
+    let mut chunk = vec![0u8; 1 << 20];
+    loop {
+        match body.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                file.write_all(&chunk[..n])
+                    .map_err(|e| format!("{}: {e}", part.display()))?;
+                kept += n as u64;
+            }
+            Err(e) => return Err(interrupted(name, kept, &e.to_string())),
+        }
+    }
+    if kept < entry.size_bytes {
+        return Err(interrupted(name, kept, "the server ended early"));
+    }
+    file.sync_all()
+        .map_err(|e| format!("{}: {e}", part.display()))?;
+    Ok(true)
+}
+
+/// Checks the finished part file and puts it in place; a file that does not match is dropped, so
+/// the next try starts from nothing and never resumes bad bytes.
+fn finish(entry: &Entry, part: &Path, target: &Path) -> Result<Fetched, String> {
+    if let Err(e) = mismatch(entry, part) {
+        let _ = std::fs::remove_file(part);
+        return Err(format!("{e}; the download was thrown away"));
+    }
+    std::fs::rename(part, target).map_err(|e| format!("{}: {e}", target.display()))?;
+    Ok(Fetched::Downloaded)
+}
+
+struct Options {
+    manifest: PathBuf,
+    models: Option<PathBuf>,
+}
+
+fn options(args: &[String]) -> Result<Options, String> {
+    let mut o = Options {
+        manifest: PathBuf::from(SYSTEM_MANIFEST),
+        models: std::env::var_os("FERALOS_ASSISTANT_MODELS").map(PathBuf::from),
+    };
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = || {
+            it.next()
+                .map(PathBuf::from)
+                .ok_or_else(|| format!("{a} needs a value"))
+        };
+        match a.as_str() {
+            "--manifest" => o.manifest = value()?,
+            "--models" => o.models = Some(value()?),
+            other => return Err(format!("unknown option {other}\nusage: {USAGE}")),
+        }
+    }
+    Ok(o)
+}
+
+pub const USAGE: &str = "assistant models check [--manifest FILE] [--models DIR]   are the model files there, and the ones models.toml names\n       assistant models fetch [--manifest FILE] [--models DIR]   download the ones that are not\n  --models DIR  the folder (default: for the system's administrator the system's folder, else the user's)";
+
+/// `assistant models check` and `fetch`.
+pub fn run(args: &[String]) -> Result<i32, String> {
+    let (command, rest) = args
+        .split_first()
+        .ok_or_else(|| format!("usage: {USAGE}"))?;
+    let o = options(rest)?;
+    let entries = load(&o.manifest)?;
+    match command.as_str() {
+        "check" => {
+            let folders =
+                crate::launch::model_folders(o.models.as_deref(), crate::launch::data_home());
+            let problems = check_folders(&entries, &folders);
+            for p in &problems {
+                println!("{p}");
+            }
+            if problems.is_empty() {
+                println!("All {} model files are there and right.", entries.len());
+            }
+            Ok(i32::from(!problems.is_empty()))
+        }
+        "fetch" => {
+            let folder = o.models.unwrap_or_else(|| {
+                if rustix::process::geteuid().is_root() {
+                    PathBuf::from(crate::launch::SYSTEM_MODELS)
+                } else {
+                    crate::launch::user_models()
+                        .unwrap_or_else(|| PathBuf::from(crate::launch::SYSTEM_MODELS))
+                }
+            });
+            let mut failed = false;
+            for e in &entries {
+                match fetch_entry(e, &folder, false) {
+                    Ok(Fetched::Already) => println!("{}: already in {}", e.name, folder.display()),
+                    Ok(Fetched::Downloaded) => {
+                        println!("{}: downloaded to {}", e.name, folder.display())
+                    }
+                    Err(why) => {
+                        failed = true;
+                        println!("{why}");
+                    }
+                }
+            }
+            Ok(i32::from(failed))
+        }
+        other => Err(format!("unknown command models {other}\nusage: {USAGE}")),
+    }
+}

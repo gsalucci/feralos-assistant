@@ -328,3 +328,83 @@ fn the_bare_command_says_at_once_that_a_model_server_stays_down_even_when_it_fai
     drop(guard);
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// Two model files and a manifest that names them, in a folder of their own.
+fn models_folder(test: &str, chat: &[u8]) -> (PathBuf, PathBuf) {
+    use sha2::{Digest, Sha256};
+    let home = home_of(test);
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("models")).unwrap();
+    let embedding: &[u8] = b"the embedding file";
+    std::fs::write(home.join("models/chat.gguf"), chat).unwrap();
+    std::fs::write(home.join("models/embedding.gguf"), embedding).unwrap();
+    let right: &[u8] = b"the chat file";
+    let entry = |name: &str, bytes: &[u8]| {
+        format!(
+            "[[model]]\nname = \"{name}\"\nfile = \"{name}\"\nsize_bytes = {}\nsha256 = \"{:x}\"\n",
+            bytes.len(),
+            Sha256::digest(bytes)
+        )
+    };
+    let manifest = home.join("models.toml");
+    std::fs::write(
+        &manifest,
+        entry("chat.gguf", right) + &entry("embedding.gguf", embedding),
+    )
+    .unwrap();
+    (home, manifest)
+}
+
+#[test]
+fn models_check_names_the_file_that_is_wrong_and_start_refuses_it() {
+    let (home, manifest) = models_folder("models", b"the chat FILE");
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_assistant"))
+            .args(args)
+            .args(["--manifest", manifest.to_str().unwrap()])
+            .args(["--models", home.join("models").to_str().unwrap()])
+            .env("XDG_STATE_HOME", home.join("state"))
+            .env("XDG_CONFIG_HOME", home.join("config"))
+            .env("XDG_CONFIG_DIRS", home.join("xdg"))
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).into_owned()
+                + &String::from_utf8_lossy(&out.stderr),
+        )
+    };
+    let (code, text) = run(&["models", "check"]);
+    assert_eq!(code, 1, "{text}");
+    assert!(
+        text.contains("chat.gguf")
+            && text.contains("SHA-256")
+            && text.contains("assistant models fetch"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("embedding.gguf"),
+        "the right file is not named: {text}"
+    );
+
+    // the service does not start on it, and says what fixes it
+    let socket = home.join("run/s.sock");
+    let (code, text) = run(&[
+        "start",
+        "--llama-server",
+        "/bin/true",
+        "--socket",
+        socket.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 2, "{text}");
+    assert!(
+        text.contains("SHA-256") && text.contains("assistant models fetch"),
+        "{text}"
+    );
+    assert!(!socket.exists(), "no service was left behind");
+
+    // the right file: check passes
+    std::fs::write(home.join("models/chat.gguf"), b"the chat file").unwrap();
+    assert_eq!(run(&["models", "check"]).0, 0);
+    let _ = std::fs::remove_dir_all(&home);
+}
