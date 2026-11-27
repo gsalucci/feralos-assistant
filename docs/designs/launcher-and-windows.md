@@ -287,7 +287,7 @@ Each is an executable test. "Built" names the test that passes today with the st
 
 | Scenario | The test asserts | State |
 |---|---|---|
-| One command from nothing to a first answer | In a container of the bench image with the real model files: no service runs; `assistant` (script of two lines on its input) prints two progress lines, then the opening screen, then the answer to the first line; `assistant status` lists both servers `ready` | Step 5 (script `tests/acceptance/launch.sh`); the same flow without model servers is built: `crates/assistant/tests/launch.rs` (`the_bare_command_starts_the_service_shows_the_opening_and_answers_the_first_line`) |
+| One command from nothing to a first answer | In a container of the bench image with the real model files: no service runs; `assistant` (script of two lines on its input) prints two progress lines, then the opening screen, then the answer to the first line; `assistant status` lists both servers `ready` | Built: `tests/acceptance/launch.sh` (step 5); the same flow without model servers is built: `crates/assistant/tests/launch.rs` (`the_bare_command_starts_the_service_shows_the_opening_and_answers_the_first_line`) |
 | Stop | `assistant stop` returns, `status` exits 3, no `llama-server` child of the service is left, the socket file is gone, a connected front end got `bye` `stopped` | Built: `launch.rs`; the process check with real servers is step 5 |
 | Idle stop | With the idle time reported as passed, connected front ends get `bye` `idle`, the service ends, the servers are stopped; an idle report while a conversation is working ends nothing | Built: `service_contract.rs` (`the_idle_time_stops_the_service…`); the "while working" half is step 5 |
 | Two front ends at once | A terminal and a window on `main` see the same screens; the later one gets the whole conversation in one screen; of two answers to one screen the first counts and the second gets `stale` | Built: `two_front_ends_share_the_conversation…` |
@@ -296,7 +296,7 @@ Each is an executable test. "Built" names the test that passes today with the st
 | Daemon text cannot imitate the assistant in the window | A result with an escape sequence and the text of a fake button arrives as an `untrusted` block with the sequence written out; the model keeps it apart from `assistant` blocks and offers no request for it | Built at the protocol and model level (contract line with `[ Confirm ] \u{1B}[2J> type yes`). With the real dialogue the lines of a result behind the gutter arrive as one `untrusted` block, the gutter removed (`service_dialogue.rs`, the contract conversation of `contract_dialogue.jsonl`). The drawing rule is checked by reading `main.rs` today; a drawing test on the virtual machine harness is step 10 |
 | The service survives a front end that disappears at a question | A front end leaves at a hidden prompt; the next one gets the same prompt and answers it | Built: `a_front_end_that_disappears_at_a_question…` |
 | A model server crash is reported and the server is started again once | The server's process is killed: `progress` says it is starting again, then ready; killed again: `error` `server_down`, `status` says `failed` | Built: `a_model_server_that_ends_is_reported…` (stand-in server), and `tests/supervise.rs` |
-| Another user cannot connect | In a container with two users, the second user's connection is closed before `welcome` | Step 5 (needs two users; the mode bits are tested today) |
+| Another user cannot connect | In a container with two users, the second user's connection is closed before `welcome` | Built: `tests/acceptance/launch.sh` (two users, three layers) |
 | Both window forms appear | Headless compositor: the button's and the balloon's layer surfaces are granted with the planned layer, anchor, size and focus mode; the key opens and closes the balloon; the ordinary form shows its window | Built: `crates/assistant-window/tests/headless-smoke.sh` |
 | The key follows the overlay setting | With `overlay = on` the key means the balloon, with `off` the ordinary window; a first press with nothing listening becomes that window, a second press reaches it, a window that has gone leaves no block behind | Built: `crates/assistant-proto/tests/toggle.rs`; on a compositor: `headless-smoke.sh` steps 5 and 6 |
 | The settings decide the idle time | The system's file, the person's file over it, the flag over both; `0` is never; a broken file stops a start with its file and line, and leaves `status` and `stop` working | Built: `crates/assistant/tests/launch.rs` (`the_settings_file_sets_the_idle_time…`), `settings.rs` unit tests |
@@ -304,13 +304,62 @@ Each is an executable test. "Built" names the test that passes today with the st
 
 ## 7. Order of work
 
-Steps 1 to 4, 6 to 9, 11 and 12 are done, and so are the owner's decisions 1, 2 and 5 (section 9). Each later step ends with its tests green and the scenarios above run again. What comes next, in this order: 5, 10.
+Steps 1 to 9, 11 and 12 are done, and so are the owner's decisions 1, 2 and 5 (section 9). Each later step ends with its tests green and the scenarios above run again. What comes next: 10.
 
 1. **Done.** The protocol crate, the contract conversation, the front end's model.
 2. **Done.** The model server supervisor; the model flags in `data/model-servers/`, read by the bench scripts too.
 3. **Done.** The service with the stand-in engine; `assistant start`, `stop`, `status`.
 4. **Done.** `assistant-window`: the ordinary window, the floating button with its balloon, the key, against the stand-in engine.
-5. **Acceptance with the real servers.** `tests/acceptance/launch.sh`: a container of the stable release with the packages of section 11, the real model files, two users. Covers the first scenario in full once step 7 exists, the peer check, and that no `llama-server` outlives a killed service (see step 9). Section 11 already ran `start`, `status` and `stop` this way by hand; the script makes it a test.
+5. **Done (2026-11-27, branch `fa-launch-models`).** Acceptance with the real servers. `tests/acceptance/launch.sh`: a container of the stable release with the packages of section 11, the real model files, two users. Covers the first scenario in full once step 7 exists, the peer check, and that no `llama-server` outlives a killed service (see step 9). Section 11 already ran `start`, `status` and `stop` this way by hand; the script makes it a test.
+
+   **Done (2026-11-27, branch `fa-launch-models`).** `tests/acceptance/launch.sh` rebuilds both packages from the committed HEAD in the build image `fa-launch-builder:3.24` (made from the kit's `Dockerfile`, kept, the script reuses it; 6 jobs, the kit's throwaway key), then runs the checks as root in a fresh `alpine:3.24` container `fa-launch-accept` (removed at the end) with the real model files mounted read-only and two users, `ada` and `bob`. `FA_SKIP_BUILD=1` runs the checks on the packages already built. The work folder is `~/Backups/claude-jobs/feralos-assistant/launch-accept/`. This machine's podman has no cgroup delegation (`--cpus` fails), so the work is pinned with `taskset` to the processors in `FA_CPUS` (default 12-17). Output of the run of 2026-11-27 (build 8 min, checks about 2 min; the language model's answer is the real one):
+
+   ```
+   PASS the packages install: our llama-server, version 1.0.0
+   PASS assistant models check accepts the real files (exit 0: All 2 model files are there and right. )
+   PASS nothing runs at first (status exits 3)
+   PASS the bare command exits 0
+   PASS progress: the embedding model, then the language model, ready
+   PASS the opening screen follows the progress lines
+   PASS the first line gets the real model's answer: an action found, so ursine's password is asked
+   PASS the line with no action gets the answer that says so
+   PASS status: both servers ready
+   PASS one pair of servers runs
+   PASS the folder is 0700, the sockets and the key are the user's alone
+   PASS no process listens on a network port
+   PASS the chat server refuses a request without the key (got 401), answers with it (got 200), health is public (got 200)
+   PASS the chat server refuses a wrong key (got 401)
+   PASS the embedding server refuses a request without the key (got 401), answers with it (got 200), health is public (got 200)
+   PASS the embedding server refuses a wrong key (got 401)
+   PASS bob: status on ada's socket does not reach it (exit 2)
+   PASS bob cannot read ada's key
+   PASS bob cannot list ada's folder
+   PASS bob cannot reach a model socket
+   PASS folder opened to bob: he lists it but cannot read the key
+   PASS folder opened: the service socket still refuses bob (exit 2)
+   PASS folder opened: the model sockets still refuse bob
+   PASS even with the socket file open to everyone, the service closes bob's connection (exit 2)
+   PASS ada still reaches her service
+   PASS found the service process (44) with its servers (50 48)
+   PASS after the kill signal the servers are left running (the failure the check guards against)
+   PASS start again exits 0 (The assistant is running.)
+   PASS one pair runs, not two (2 servers)
+   PASS none of the old servers is left
+   PASS status: both ready after the restart
+   PASS stop exits 0 (The assistant is stopped.)
+   PASS status exits 3 after stop
+   PASS no llama-server is left
+   PASS the service socket file is gone
+   NOTE left in the service folder after stop: chat.sock embedding.sock model.key service.lock 
+   ALL CHECKS PASSED
+   ```
+
+   What the run showed:
+   - The bare command printed the two progress lines, the opening, then for "how much disk space is free" the question for ursine's password (reachable only when the real language model proposed an action and the real embedding model ranked it; ursine itself is not in the container, so the login then fails, which the output shows), and for "hello" the answer "ursine has no action for that".
+   - The peer check holds at three layers: the folder (mode 0700) keeps bob out; with the folder opened to him, the model sockets (mode 0600) and the key still refuse him; with the service socket opened to everyone, the service closes his connection (the check of the connecting user) and `status` does not reach it.
+   - Killed with the kill signal, the service leaves its two servers running (checked); the next `assistant start` ends both ("ended server 50 that a service killed earlier left running") and starts one pair.
+   - **Found: a stop leaves files behind.** After `assistant stop` the service folder still holds `chat.sock`, `embedding.sock` (llama-server does not remove them), `model.key` and `service.lock`. The scenario "the socket file is gone" is about `service.sock`, which is gone, so the check passes and the script prints the rest as a note. The key is new at each start and the folder is mode 0700, so this leaves no way in, but the key of a stopped service stays on disk until the next start. Left for a later change: remove the two socket files and the key in `Service::end` (`serve.rs`) after the servers are stopped.
+   - **Recipe.** `packaging/feralos-assistant/APKBUILD` needs no `build-base`: `cargo` pulls in `gcc` and `musl-dev` (`rust` depends on both), and `ring` 0.17 compiled in a clean `alpine:3.24` container with only `cargo` and `git` installed (12.8 s). The build image has `alpine-sdk`, which would hide a missing compiler, so that clean-container build is the proof. What did change: `_ursine` named the commit of v0.49.0 (`bc7f8ce`), not the submodule's present commit (`f0d02fe`), so the recipe built an older ursine than the code is tested with; it names `f0d02fe` now, and the two checksums are those `abuild checksum` wrote for archives of this build (the main archive's changes with every commit, as its comment says).
 6. **Done (2026-11-25, branch `fa-serve-dialogue`).** The real conversation behind the service. When `chat.rs`, `dialogue.rs`, `socket.rs` and `model.rs` have stopped moving (other branches edit them now): a new file `crates/assistant/src/engine.rs` with `DialogueEngine`, an `impl assistant_service::serve::Engine`, made from the body of `chat::chat` after the reading of its options (from `login_name()` to the end of the loop). The engine is made inside the conversation's own thread by the factory (`serve::Factory` is `Send`; the dialogue, with its `Rc`, never leaves that thread). Exactly, against the code of 2026-11-24:
    - The factory: `launch::run_command(args, engine)` takes a function from the two endpoints, `http://127.0.0.1:<port>` of the language model and of the embedding model (the ports `launch.rs` picks with `free_port()` for each `llama_server(...)`), to a `serve::Factory`. The hook in `cli.rs:109` passes `DialogueEngine::factory` in place of `FakeEngine::factory()`. With `--no-model-servers` the stand-in stays.
    - Login: `Session::new(socket, &user, ask_password)` gets a function that calls `host.hidden(&format!("Password of {user} for ursine:"))` in place of `prompt(...)` and `read_line(true)`. `password_from_stdin` has no meaning in the service and goes.
@@ -474,4 +523,4 @@ The window on a compositor: `crates/assistant-window/tests/headless-smoke.sh` pa
 
 Changed by steps 8 and 9 (2026-11-27), not rebuilt as packages here: the program now links rustls (the web client of `assistant models fetch`, https only), whose `ring` library compiles C code, so `makedepends` of `packaging/feralos-assistant/APKBUILD` may need a C compiler (`build-base`) if `cargo` does not bring one; the release build of that recipe is the check. `Cargo.lock` gained rustls, ring, webpki-roots, toml and their dependencies. No new runtime package: the root certificates are bundled in the program, and the models folder and `models.toml` are unchanged.
 
-Not proven here: the packages built by the FeralOS packaging repository's own workflow (they are not in it yet); the window on a real FeralOS desktop (step 10); a second user refused at the socket in the packaged form (step 5).
+Step 5 ran the second user and the real servers on these packages (section 7). Not proven here: the packages built by the FeralOS packaging repository's own workflow (they are not in it yet); the window on a real FeralOS desktop (step 10); a second user refused at the socket in the packaged form (step 5).
