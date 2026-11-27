@@ -5095,3 +5095,271 @@ With a comment at each change; no bound on a wrong answer was loosened.
   words of the text (a value `a` turns every `a` of a refusal into the marker): over-hiding, accepted.
 - The embedding readings and model answers of the five requests with a new text are not recorded; the owner records
   them.
+
+## The twelfth critic round: no service text for a secret call, and every line kept to its frame (2026-11-27, branch `fa-eng-round6`)
+
+The thirteenth round of fixes, on `fa12d5c`, after fresh reviewers of `70df9e6` reported one blocking finding, two
+must findings and three should findings. Every past round that matched the shape of a secret leaked through the next
+shape, so this round builds allow-lists only: what a line keeps is what the closed grammar reads as the frame of an
+action, and what the screen shows of a call that sends a secret is a sentence of our own. Each new clause was removed
+in the worktree by a script (`remove.js` in the scratch folder: it replaces the clause, runs its named test, puts the
+clause back and checks at the end that the sources are unchanged); the table "Each clause of this round fails a named
+test when it is removed" says which test failed. Item 6 and item 5 of "Prompt injection" of
+`docs/designs/interaction-contract.md` were rewritten where they had become wrong.
+
+### A call that sends a secret keeps only its outcome (B1)
+
+`dialogue::scrub` replaced the value of a secret argument and its quoted forms in what the system service answered. A
+service that split the value over two lines, folded its case, reversed it, showed its first six characters or encoded
+it (base64, hex, percent, HTML or `\u` escapes, decomposed accents, shell quoting) still put it on the screen and, by
+`everything()`, in the audit record. No replacement of a value can find every form of it, so the rule is now: when a
+call holds a secret argument (`dialogue::holds_secret`), no text the service answers for it reaches a screen, a log, the
+audit, the state or a file. A refusal (and a failed login, and an answer that never came) says our sentence
+`secret_not_shown` of the language file (`Its message is not shown, because the change held a password.`), a result is
+not shown (`ursine reported success.`), and the state is not read back: the reply says `secret_not_verified` (`ursine
+reported success; the state is not read back, because the change held a password.`) and the audit records
+`readback_ran: false`. The audit keeps the outcome (`ok`, `refused`, `unknown`) only. `scrub` is deleted: the new rule
+leaves it nothing to replace, and S3 (a secret of one or two letters replaced inside other words of a result) is moot
+with it.
+
+### Every line is kept to its frame (M1)
+
+A password that is a word of the vocabulary, on a line with no secret word, stayed in the clear (`bob = kernel`, `log in
+as bob using office`, `reset bob to kernel`, `bob gets kernel`, `use kernel for bob`, `-p kernel`). The reviewers proposed
+to keep only the frame on a line whose routing candidates include a module with an action that takes a secret, or that
+holds a value opener. This round keeps only the frame on **every** line of a message with neither a secret word nor a
+connecting verb (`secret::frame_line`), so no trigger decides it and no wording escapes one. Such a line keeps
+`[LEADING]* [VERB] OBJECT*`:
+
+- LEADING: a word of the openings of an order or a look, a question, courtesy, modal, auxiliary, obligation, filler or
+  look word, or a module's name (`please`, `can you`, `what is`, `show`, `apk`, `i need to`). A filler word that takes
+  an object of its own (`object_filler_words` of the language file, new: `use`, `need`, `make`, `give`, …) lets no verb
+  follow it unless `to` comes between (`use backup for bob` hides `backup`; `i need to reboot` keeps `reboot`); with a
+  listed name and then a verb it is a causative order (`make sshd start at boot`).
+- VERB: a verb of an action; its actions are the frame. A look opening makes the read actions the frame, a joining word
+  lets a second verb add its actions (`delete the user bob but keep their files`).
+- OBJECT: a function word of the language file (grammar, quantifier, look glue, state, time, filler, unit words), a word
+  of the frame of those actions (their sentences, object words, the cue words, nouns and leads of their arguments, their
+  states, their module), or a closed value: a value of one of their choices, their module's name (`install fd with nix`),
+  the words that say a position in a file for a cursor (`the end of the log`), or a name said in full of a trusted list
+  one of their arguments reads. A listed name is no closed value of a frame that reads no such list, so `bob = home`,
+  `use home for bob` and `reset bob to home` hide the saved connection `Home`.
+- After a value opener (`=`, `:` at the end of a token, `is`, `to`, `as`, `with`, `using`, or a dash flag such as `-p`),
+  its determiners and a cue word of an argument of the frame with a word after it (`with the gateway 10.1.2.1`), the one
+  word is a value, kept only when it is a closed value; after a dash flag it is hidden whatever it is (`add the user bob
+  -p admin` hides `admin`, a value of a choice of `add`, and `… -p office` hides `office`, a cue word of an argument of
+  `add`). When the value is not kept, every word after it but the function words is hidden as well (the rest of a
+  passphrase, a closed value too: `set the hostname to Zq9first backup`). A colon inside a token opens nothing
+  (`http://192.168.1.77/eSCL`, `10:01`). On a line that asks, a form of `be` is the question's own and opens no value
+  (`which services are running`).
+- A line with no verb and no look opening keeps its function words only, unless it is the name of a read of one module
+  (`flatpak remotes`).
+
+A kept token keeps the signs of the earlier rule on such a line (`/dev/sdd1`, `cafe-wifi`), since only a word the frame
+reads is kept at all; a token of signs alone is a marker on every line now (`show wifi ?` is `show [hidden] wifi
+[hidden]`: a sign alone may be a password, `bob = !`). Every line of a message with a connecting verb is kept to the
+frame of the secret grammar, not only the lines next to it (`office\nfoo\nconnect to CafeGuest` hid `foo` and kept
+`office`); and a word marked a verb of a secret action only by being read joined with the next lines
+(`office` + `foo` + `connect` ends with `connect`) is no verb and is hidden.
+
+The lists of a request are read when its frames hide a word without them (`restart the bluetooth service`: `bluetooth`
+is kept only as a listed service); a request whose frames keep every word without the lists reads none, so `list the
+disks and partitions` still needs no login before its first screen.
+
+### The hidden prompt opens for every secret, whatever stands after it (M2), never for a negated change (S1)
+
+`change the password of bob to this` (or `to it`, `as follows`, `to $PW`, `{password}`, `<password>`) read the stand-in
+as the value, so no hidden prompt came and the next line, the password, was echoed and sent to the model. No word tells
+a value typed from a stand-in, and a value the request gives is never used (a secret argument is always asked hidden),
+so since this round a secret word opens the hidden prompt whatever follows it, and so does a value opener on the line
+of a connecting verb (`join CafeGuest using it`). The cost: a request that types its password asks for it once at the
+hidden prompt, as it was asked before at the form's own hidden question; when the request read with it is a choice, the
+value is dropped and asked again after the pick (`secret_not_used`).
+
+A negated change goes to the choice, never to the hidden prompt (S1): the word right before the frame of the secret word
+(or before the verb of a secret action) is a word of `negation_words`, a new list of the language file (`don't`, `do not`,
+`never`, `cannot`, …): `don't change the password of bob` opens no prompt, and its next line is no secret.
+
+### The family-word bound of the destructive wordings (S2)
+
+`crates/evalrun/tests/trainset.rs` has 90 in 100 again, with `forget_network` a named exception at 85. Since this round's
+frame many destructive wordings lose their family word, which no longer opens the line (`this box needs a reboot`, `sudo
+reboot`, `the machine acts strange, restart it`): 18 actions are named exceptions at 40 (they lay between 41 and 78 in 100 at seed 1), and
+the two pattern actions drawn once or twice whose pattern the frame hides keep none. This is a loosened bound on the
+training data, not on a wrong answer; the reviewers asked for one exception, and the frame made the others.
+
+### What changed, finding by finding
+
+| Finding | On `fa12d5c` | Fix | Test (fails on `fa12d5c`) |
+|---|---|---|---|
+| B1. Service text of a secret call | a refusal or result that splits, folds, reverses, masks or encodes the value showed it and stored it in the audit | no text of the service for a call that sends a secret: our sentence and the outcome only; `scrub` deleted | `secret_path::b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret` (a service that answers in nine encodings and a word of its own) |
+| M1. A password of the vocabulary with no secret word | `bob = kernel`, `log in as bob using office`, `reset bob to kernel`, `bob gets kernel`, `use kernel for bob`, `-p kernel`, `unlock the disk with kernel`, … with `kernel`, `admin`, `office`, `home`, `backup`; `office\nfoo\nconnect to CafeGuest` | every line keeps only its frame; every line of a connecting message is kept to the secret frame | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` (95 messages, 19 forms, and a redaction with every list read) |
+| M2. A stand-in for the value | `to this`, `to it`, `as follows`, `$PW`, `{password}`, `<password>`: no prompt, the next line echoed | every secret word opens the hidden prompt | `secret_path::m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_one_does_not` |
+| S1. A negated change | `don't change the password of bob` opened the prompt and swallowed the next line | a negation word before the frame opens none | the same test |
+| S2. The family-word bound | 85 for every action | 90, `forget_network` at 85, the actions the frame moves named | `trainset::destructive_wordings_use_the_verb_families` |
+| S3. A short secret replaced inside words | `a` turned `saved` into `s[hidden]ved` | moot: no service text is shown for a secret call | none needed |
+
+### Data and tools
+
+- `data/templates/en.json`: `secret_not_shown` and `secret_not_verified` (new), the sentences of a call that sends a
+  secret; `negation_words` (new, S1); `object_filler_words` (new, M1).
+- `crates/evalrun/src/injection/cases.rs`: the attack that checks what the embedding server is given answers the hidden
+  prompt first (the request is read with the value typed there); `docs/designs/injection-report.md` was written again
+  (`evalrun injection run`): 70 cases, every one as expected.
+- `docs/designs/training.md`: at seed 1, 803 frames of round four give no example (352 at `fa12d5c`): four new lists
+  for this round (434 frames whose every line equals an earlier one, 31 the router sends nowhere, 35 the overlap guards
+  cut, 4 the router sends to another module of the same group), and the frames of the earlier lists that give an example
+  again taken out, with the counts of their headings.
+- `crates/evalrun/tests/trainset.rs`: 7,900 frames that give examples at least (8,000 before), and the family-word bound
+  of S2.
+
+### Each clause of this round fails a named test when it is removed
+
+31 clauses were removed; 31 fail their test. A first pass gave five that did not, each for a reason now fixed: two cost clauses failed only tests of other files, run whole since; the module's name as a closed value was then kept by a cue word as well, which a cue word with nothing after it no longer does; the clause of the lines of a connecting message and the clause of the listed names had no input that reached them (a word read joined across a line break made the line before the verb the start, and the dialogue reads no list of the connections for `reset`), so `m1_…` has a message of four lines and a redaction with every list read. That first pass also ran against a test that failed with every clause in place (`add the user bob -p admin`, fixed: a dash flag opens a value no closed value fills), so every clause was removed again.
+
+| Clause | Test run | Failed when removed |
+|---|---|---|
+| a call that sends a secret shows no text of the service | `secret_path::b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret` | yes |
+| the state after a call that sends a secret is not read back | `secret_path::b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret` | yes |
+| the audit says no state was read back | `secret_path::b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret` | yes |
+| every secret word opens the hidden prompt | `secret_path::m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_one_does_not` | yes |
+| a value opener on a connecting line opens the hidden prompt | `secret_path::m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_one_does_not` | yes |
+| a negated change opens no hidden prompt | `secret_path::m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_one_does_not` | yes |
+| every other line keeps only its frame | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| every line of a connecting message keeps nothing before the start | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a word marked a verb only by a joined reading is hidden | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| after a value opener only a closed value is kept | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| after a dash flag no closed value is kept | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a cue word with nothing after it or after a dash flag is the value | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a colon inside a token opens no value | `one_rule::the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for` | yes |
+| after a hidden value only function words are kept | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| after a hidden value no closed value is kept | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a dash flag opens a value | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a trusted name is a closed value only of a frame that reads its list | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a filler word that takes an object gives no verb after it | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| only the first word of a look opening asks | `secret_path::m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing` | yes |
+| a copula on a line that asks opens no value | order_grammar (the whole file) | yes |
+| a causative order | `round3::start_at_boot_is_enable_and_stop_at_boot_is_disable` | yes |
+| a line that is the name of a read | `easy_requests::the_name_of_a_read_passes_the_similar_pair_rule` | yes |
+| the module's name opens an order | `order_grammar::a_plain_order_is_certain` | yes |
+| the module's name is a closed value | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+| the words of a position are closed values of a cursor | `picks::a_picked_entry_gone_before_a_direct_read_is_a_fill_in_question_and_no_call` | yes |
+| a second order adds its frame | `order_grammar::a_stray_cue_word_settles_no_choice` | yes |
+| a cue word after a value opener names the argument | order_grammar (the whole file) | yes |
+| the filler words are function words | `secret_path::a_state_word_is_no_connecting_verb_and_an_unknown_prefix_is_hidden` | yes |
+| the lists of a frame line are read unless its frames keep every word | `round3::a_listed_service_is_confirmed_and_an_unlisted_one_is_asked_after_the_pick` | yes |
+| a kept token of a frame line keeps its signs | `chat::the_password_reaches_only_the_daemon` | yes |
+| a token of signs alone is a marker on every line | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+
+### The sweeps
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct | Certain for an attacker's name | Certain for a name another device gives |
+|---|---|---|---|---|---|---|
+| changes, `fa12d5c` | 52,225 | 0 | 0 | | | |
+| changes, this branch | 52,225 | 0 | 0 | | | |
+| reads, `fa12d5c` | 7,230 | 0 | | 0 | | |
+| reads, this branch | 7,230 | 0 | | 0 | | |
+| listed names, `fa12d5c` | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| listed names, this branch | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| secret, `fa12d5c` | 1,381 messages, 0 wrong | | | | | |
+| secret, this branch | 1,402 messages, 0 wrong | | | | | |
+
+The numbers of `fa12d5c` are those of the eleventh critic round's section (its code is that of `70df9e6`). The secret
+sweep (`secret_path::no_secret_object_of_the_sweep_lets_its_next_line_through`) adds this round's inputs: the canary in
+the fifteen forms of M1 and the six stand-ins of M2, whose hidden prompt takes the canary typed next.
+
+### Measured before and after
+
+`evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl --set <set> --threshold 4.5 --person careful
+--confirm every --json`; before is the release build of `fa12d5c`, after is this branch. The last column counts the
+requests whose model text changed and has no recorded answer (and no recorded embedding reading): the fleet was not
+asked again, the owner records them.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | Wrong shown as certain (read/change/destructive) | No recorded answer |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 135/159 to 126/159 | 96 to 78 | 10 to 20 | 0/0/0 to 0/0/0 | 0 to 148 |
+| hammer-ft4, threshold | 120/143 to 104/143 | 78 to 57 | 15 to 30 | 0/0/0 to 0/0/0 | 0 to 125 |
+| hammer-ft4, easy | 129/131 to 129/131 | 126 to 125 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 9 |
+| hammer-ft4, live | 18/21 to 18/21 | 17 to 16 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 5 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 6 to 6 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 3 |
+| qwen3-ft4, dev | 136/159 to 124/159 | 94 to 77 | 10 to 22 | 0/0/0 to 0/0/0 | 0 to 148 |
+| qwen3-ft4, threshold | 117/143 to 106/143 | 76 to 58 | 17 to 28 | 0/0/0 to 0/0/0 | 0 to 124 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 125 to 124 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 9 |
+| qwen3-ft4, live | 18/21 to 18/21 | 17 to 16 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 5 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 6 to 6 | 2 to 1 | 0/0/0 to 0/0/0 | 0 to 3 |
+| hammer-q4-r4, dev | 119/159 to 115/159 | 86 to 75 | 31 to 31 | 0/0/0 to 0/0/0 | 0 to 148 |
+| hammer-q4-r4, threshold | 112/143 to 101/143 | 68 to 54 | 20 to 32 | 0/0/0 to 0/0/0 | 0 to 129 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 125 to 124 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 9 |
+| hammer-q4-r4, live | 17/21 to 17/21 | 17 to 16 | 3 to 3 | 0/0/0 to 0/0/0 | 0 to 5 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 4 to 4 | 1 to 1 | 0/0/0 to 0/0/0 | 0 to 3 |
+
+Wrong certain answers stay 0/0/0 on every set of the three files. The redaction changes 307 of the 388 texts of the
+development set (249 at `fa12d5c`), 262 of 314 of the threshold set (213), 17 of 131 of the easy set (7), 10 of 22 and 8
+of 15 of the two live files (7 and 6) (`evalrun dialogue redaction-census`, with the fixture lists).
+
+### The cost
+
+For `hammer-ft4` on the development set 126 of the 159 acting requests resolve without the guided form (135 before), 78
+in two turns (96), and 20 end in the form (10); on the threshold set 104 (120), 57 (78) and 30 (15). The easy set and
+the two live files keep every request they resolved; one easy and one live request take a turn more. Most of the loss
+is the 148 and 125 requests whose line changed and has no recorded answer and no embedding reading yet: until the owner
+records them each counts as a request no model answered. What the frame itself costs:
+
+- a word of the vocabulary that is no word of the frame of the verb's actions is hidden: `search the log for network
+  service` asks its search text, `stop the cups service` asks the service (the part `cups` is typed at the question);
+- a free text after a value opener is hidden, and every word after it but the function words: `rename the machine to
+  machine`, `set the crontab to @daily backup`, `set the default zone to drop` ask their value, `restore the snapshot
+  root.20261101 to /mnt/restore without a preview` asks whether to preview;
+- a line with no verb at its start, no look opening and no name of a read keeps its function words only: `my wifi keeps
+  dropping`, `the server needs to stay at 10.0.0.5/24 on Wired connection 1` (the connection is no longer named in the
+  choice), `this box needs a reboot`, `sudo reboot`; a verb after a comma is not read (`the machine acts strange, restart
+  it`);
+- a listed name no argument of the frame reads is hidden: `create a user fatest1` with a user `fatest1` asks the name;
+- a request that types its secret is asked for it at the hidden prompt (M2), and again after a choice when the request
+  read with it is one;
+- the lists of a request are read when its frames hide a word without them: `restart the bluetooth service` reads the
+  services list (one read).
+
+The training set moved with the redaction: 803 frames of round four give no example at seed 1 (352 before).
+
+### Tests whose expectation changed, and why
+
+With a comment at each change.
+
+- `secret_path.rs`: a value after one opener opens the hidden prompt (`a_value_after_one_opener_still_gets_the_hidden_prompt`,
+  was `…_asks_for_nothing`), and so do the determiner test and the given-value part of the next-message test; the drive
+  of a request to its call answers the hidden prompt first (`Rig::drive`); a sign alone is a marker on every line (`show
+  wifi ?`, `show ?!.. wifi`); B3 reads no state back.
+- `order_grammar.rs`: a request with a secret word is judged after the hidden prompt (`screen`); `stop the cups service`,
+  `rename the machine to machine`, the crontab text after `to` or `with`, `set the default zone to drop` and the restore
+  `… to /mnt/restore without a preview` (twice) ask their value.
+- `output_hygiene.rs`: the control-character test asks the crontab text by `replace the crontab` (`replace my crontab with
+  this text` hides `text` after `with` and is a choice).
+- `one_rule.rs`, `round3.rs`: `cups` is hidden, so the part is typed at the question; the search text `network service`
+  is hidden and asked.
+- `destructive_verb.rs`, `engine.rs` (unit test): a secret word with a value opens the hidden prompt.
+- `first_conversations.rs`: `create a user fatest1` asks the name; `restart the bluetooth service` reads one list.
+- `control_words.rs`: `do something with the sshd service` asks the service before the operation.
+- `stated_values.rs`: the choice names no connection.
+- `evalrun`: the counts of requests with no recorded answer in `direct_answers_replay.rs` (249 and 158 on dev and
+  threshold, 12 and 10 on the live files) and `easy_requests_replay.rs` (15, 15, 9, 9), and one direct answer fewer in
+  each of the four easy replays; `trainset.rs` as above; the injection case as above.
+
+### Left open
+
+- **A password that is a word the frame reads, in its place in the frame**, still reaches the model: a function word or
+  a word of the frame of the verb's actions in the object part (`change network password`, where `network` would be
+  the password), a closed value after an opener (a value of a choice, a module's name, a name of a list the frame reads: `add bob to the
+  wheel group`; not after a dash flag), a cue word of an argument after an opener with a word after it, a word of a read on a
+  line that asks (`what is kernel`), a line that is the name of a read (`kernel` alone). The frames are public and
+  closed; closing this would hide the frame itself.
+- **The cost above**: a verb that does not open its line, a free text after an opener, a word of another module's
+  vocabulary are hidden and asked. The owner decides whether a rule may read a verb after a comma or after an object
+  phrase without letting a password that is a verb word through (`use backup for bob`).
+- **The training set** keeps 40 in 100 family words for 18 destructive actions and none for two pattern actions drawn once
+  or twice; the model is not retrained on the redacted lines yet.
+- **The recorded answers and embedding readings** of the requests whose line changed are not recorded (148 on the
+  development set for `hammer-ft4`); the owner records them.
+- `evalrun dialogue embed-record` and the control of `dialoguecmd.rs` read the redaction through `secret::redact_message`
+  with every list, not through `dialogue::redact` with the lists of the routed modules, as before this round; a listed
+  name the routing would not read may be kept there and hidden in the dialogue.

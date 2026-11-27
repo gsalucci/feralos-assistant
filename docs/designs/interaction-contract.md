@@ -1222,9 +1222,15 @@ unfilled slot (see "Picking is not confirming").
        unseen (`connect to wifi tmrw`). A marker over two raw tokens or more (`CafeGuest tomorrow`) stands for nothing
        and asks.
      - **The hidden prompt (Rule S, since the eighth critic round,
-       `docs/designs/dialogue-result.md`).** A message that holds a secret word, where the closed secret grammar finds
-       no value in the value position, gets an explicit hidden prompt as its reply (`Tag::Secret`): `Type the
-       password for ‹bob›; it will not be shown. An empty line, or the cancel button, stops.` The value position is
+       `docs/designs/dialogue-result.md`).** A message that holds a secret word gets an explicit hidden prompt as its
+       reply (`Tag::Secret`): `Type the password for ‹bob›; it will not be shown. An empty line, or the cancel button,
+       stops.` Since the thirteenth fix round this holds whatever stands after the secret word, a value too: no word tells
+       a value typed from a stand-in (`to this`, `to it`, `as follows`, `$PW`, `{password}`), and a value the request
+       gives is never used (a secret argument is always asked hidden), so the prompt asks for no value the person would not
+       type anyway. A value opener on the line of a connecting verb opens it too (`join CafeGuest using it`). A change a
+       negation word of the language file negates (`negation_words`: `don't`, `not`, `never`, the word right before the
+       frame of the secret word or before the verb) opens none: it goes to the choice (`don't change the password of
+       bob`). The rest of this item says where the value position was until then: the redaction still reads it. The value position is
        one word, the last of the message, after the secret object (`of` or `for`, `the`, `user` and one name, a
        name with signs being one name matched whole against the users list: `john.doe`, `www-data`) and one opener
        (`is`, `to`, `with`, `using`, `will be`, the other words of `SECRET_OPENERS`, `:` or `=` after it, or
@@ -1730,21 +1736,40 @@ Defences, each one a property of the code, each with a test:
    request's dialogue ends (run, confirmed, cancelled or handed to the guided form) and never writes it to a
    log or saved state. A secret argument is never grounded from the request at all: it is always asked in the
    hidden prompt, so a secret in the request is never used and the best path stays at the two-turn figure.
-   **A result shows no secret either** (since the twelfth fix round, `dialogue::scrub`): every result and refusal of
-   a call, and the state read back after it, has each value of a secret argument of that call replaced by the marker,
-   as sent and as the service's quoting writes it (an escaped quote or backslash), before it reaches a screen, a log,
-   the audit or the state (`invalid argument in {"password": String("[hidden]")}`).
-   Stated limits (rewritten in the twelfth fix round): since every line is redacted, a password that is no word of the
-   vocabulary and no name of a trusted list never reaches the model, the log or the screen, wherever it is typed
-   (`bob signs in with hunter2`, `wifi CafeGuest hunter2`, a cue word in another language: `passwort`), and on a line
-   kept to the frame neither does one that is a word of the vocabulary, a trusted name or a sign. **What remains,
-   stated plainly:** a password that is a word of the vocabulary or a trusted name typed in a message with no secret
-   word, no connecting verb and no login phrase that states a value (`bob unlocks with office`), since no closed rule
-   tells such a sentence from a request; a password that is a word of the frame in its place in the frame (`change
-   network password`, where `network` would be the password, reads as `[verb] [object phrase]`); a login phrase
-   misspelled or without `with` or `using` (`sing in with office`, `signs in as office`). The frame is public and small
-   (its phrases are counted in `docs/designs/dialogue-result.md`), so this is accepted and named. The log keeps the
-   redacted request, and the request length limit applies.
+   **A result shows no secret either** (since the thirteenth fix round, `dialogue::holds_secret`): a call that sends a
+   secret argument keeps only its outcome. No text the system service answers for it reaches a screen, a log, the audit
+   or the state: a refusal says a fixed sentence of ours (`secret_not_shown` of the language file: `Its message is not
+   shown, because the change held a password.`), a result is not shown, and the state is not read back
+   (`secret_not_verified`). The twelfth fix round replaced the value and its quoted forms in the text (`scrub`), and a
+   service that split, folded, reversed, masked or encoded the value still showed it; that replacement is deleted.
+   **Every other line is kept to its own frame** (since the thirteenth fix round, `secret::frame_line`): a line of a
+   message with neither a secret word nor a connecting verb keeps `[LEADING]* [VERB] OBJECT*` only. LEADING is a word
+   of the openings of an order or a look, a question, courtesy, modal, auxiliary, obligation or look word, or a module's
+   name (`please`, `can you`, `what is`, `show`, `apk`); VERB a verb of an action, whose actions are then the frame (a
+   look opening makes the read actions the frame, a joining word lets a second verb add its actions, and a filler word,
+   listed names the verb's actions read and the verb make a causative order: `make sshd start at boot`); an OBJECT word
+   is kept when it is a function word of the language file (grammar, quantifier, state, time, filler, unit words), a
+   word of the frame of those actions (their sentences, object words, the cue words, nouns and leads of their
+   arguments, their states, their module) or a closed value (a value of one of their choices, their module's name, the
+   words that say a position in a file for a cursor, or a name said in full of a trusted list one of their arguments
+   reads). After a value opener (`=`, `:` at the end of a token, `is`, `to`, `as`, `with`, `using`, a dash flag such as
+   `-p`; a form of `be` on a line that asks is the question's own), its determiners and a cue word of an argument with a
+   word after it, the one word is a value, kept only when it is a closed value and no dash flag opened it; when it is not
+   kept, it and every word after it but the function words are hidden. A line with no verb and no look
+   opening keeps its function words only, unless it is the name of a read of one module (`flatpak remotes`). So `bob =
+   kernel`, `reset bob to kernel`, `bob gets kernel`, `use kernel for bob`, `-p kernel` and `unlock the disk with kernel`
+   hide `kernel` (and `home`, the name of a saved connection, as well: no frame of theirs reads that list). No trigger
+   decides which lines are kept to a frame, so no wording escapes one.
+   Stated limits (rewritten in the thirteenth fix round): a password that is no word of the vocabulary and no name of a
+   trusted list never reaches the model, the log or the screen, wherever it is typed, and since this round neither does
+   one that is a word of the vocabulary outside the frame of its line. **What remains, stated plainly:** a password that
+   is a word the frame reads in its place in the frame: a function word or a word of the frame of the verb's actions in
+   the object part (`change network password`, where `network` would be the password, reads as `[verb] [object
+   phrase]`), a closed value after an opener other than a dash flag (a value of a choice, a module's name, a listed name one of the
+   frame's arguments reads: `add bob to the wheel group` keeps `wheel`), a cue word of an argument after an opener with a
+   word after it, a word of a read on a line that asks (`what is kernel`), and a line
+   that is the name of a read (`kernel` alone). The frames are public and closed, so this is accepted and named. The log
+   keeps the redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. The rate limit of "Settings" (3 unconfirmed and 5 changes of any kind in 60 seconds, over it nothing runs and nothing is queued) counts unconfirmed changes too.
 7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message (4000 characters,
    `text::MAX_CHARS`; since the seventh critic round a message over it is refused whole, as a request or as an
