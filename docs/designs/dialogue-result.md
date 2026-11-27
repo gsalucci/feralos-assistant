@@ -4286,7 +4286,7 @@ word but no verb and no secret word that carries a password (`wifi CafeGuest hun
 
 ### Data
 
-- `data/templates/en.json`: `time_and_condition_words` (new, 61 words); `entry_trusted_wifi` removed; `entry_broadcast_wifi`
+- `data/templates/en.json`: `time_and_condition_words` (new, 59 words; corrected in the tenth critic round, which counted them); `entry_trusted_wifi` removed; `entry_broadcast_wifi`
   is `a nearby network gives this name`; `entry_broadcast_printer` (new).
 - `data/templates/structure.json`: `get_network.wifi` has no trusted list; `list_printers.printers` is broadcast,
   label `printer`.
@@ -4295,7 +4295,8 @@ word but no verb and no secret word that carries a password (`wifi CafeGuest hun
   (`=make apps match the theme, apply it`, `=sync app themes`, `+make all the programs pick up the theme, sync them`):
   the seeded draws moved with this round and the training-set test asks that nine in ten wordings of a destructive
   action hold such a word. `docs/designs/training.md` lists the frames of round four that give no example since this
-  round, and takes out the 33 that give one again.
+  round, and takes out the 31 that give one again (32 lines left the list, one of them for another heading; corrected in
+  the tenth critic round).
 
 ### The sweeps
 
@@ -4467,3 +4468,403 @@ wrong answer was loosened.
   printer queues stay broadcast until ursine reports how a queue was made (its device address, or a mark for a queue
   cups-browsed or driverless printing created).
 - Ten requests have no recorded answer (above); the owner records them.
+
+## The tenth critic round: the closed redaction (2026-11-27, branch `fa-eng-round6`)
+
+The eleventh round of fixes to the certainty rules and the secret hiding, on `c51f7a7`, after two independent
+reviewers reproduced the findings on `0e3fd26`. Rounds eight, nine, ten and eleven of review each found new
+secret leaks in the same place: the redaction guessed, from the words of a line, which word is the password (a
+list of secret words, a list of connecting verbs, a guessed place of the value), and since any word can be a
+password every guess had a next gap. This round stops guessing: every line is redacted, and what is kept is a
+closed allow-list. Each new or changed clause, and each clause the critics named, was removed in the worktree by
+a script (it replaces the clause, runs its named test and puts the clause back, then checks the sources are
+unchanged); the table of "Each clause fails a named test when it is removed" says which test failed. Item 6 of `docs/designs/interaction-contract.md`
+and item 5 of its "Prompt injection" were rewritten where they had become wrong.
+
+### Every line is redacted (rule 1)
+
+`secret::redact` no longer starts from a secret word or a connecting verb: every line of every message is
+redacted, and what reaches the model, the embedding model, the logs, the screen echo and any result or training
+file is the line with every word hidden except:
+
+- the closed vocabulary (`secret::Vocabulary::of_catalog`): the words of the templates, the cue and synonym
+  lists, and since this round every closed list of the language file (stopwords, the words that mean all,
+  question, look, courtesy, modal, obligation, auxiliary, filler, joining and particle words, the openings and
+  ends of an order and of a look, the determiners, the look glue and quantifiers, the state words and the state
+  question openings, the time and condition words, the prepositions, the units, the change verbs and their
+  forms, the irregular verbs) and every word the data gives an action (its verb family, forms and phrases, its
+  object words, its states, the labels, verbs and phrases of its choices, the nouns, leads and unset texts of its
+  arguments, its module name and label) and the screen texts of the language file;
+- the names of the trusted lists said in full (`Catalog::entry_trusted`), as before.
+
+A word with a digit is never a word of the vocabulary, also where a text of the data holds one (the examples
+`30d`, `sdb1`, `8080` of the screens), except a value of a choice with a letter in it (`ext4`, `fat32`): a number, an
+age (`30d`), a size (`512M`), an address, a port or a partition number is hidden wherever it stands, as a PIN is.
+The vocabulary holds 1,534 words. Decided this round: no value shape is declared to be
+no secret, because a number in the place of a non-secret argument (`partition 2`) and a PIN look the same to the
+redaction. The cost is measured below. The one number shown as typed is the number of an option the open screen
+shows (`1` at a choice or a question with a list), in the echo only.
+
+A token (a run of characters between white space) one of whose words is hidden is hidden whole; a run of hidden
+tokens is one marker. Any other token reaches the model as typed when it holds besides its letters and digits
+only the signs `/ . - _ , ; : ? ! ' " ( ) =` (`/dev/sdd1`, `Wi-Fi`, `done.`), or is one such sign alone; else as
+its words (`café` reaches it as `cafe`). A line that hides nothing and holds only such tokens is left as typed,
+so a request of words of the vocabulary and listed names reaches the model unchanged and its recorded answer
+still holds.
+
+The narrowing of the earlier rounds stays on top of the allow-list, as extra hiding: after a secret word the
+closed grammar of `secret::After`, before it the word before an opener that leads to it (`office is my wifi
+password`), and on the line of a connecting verb the name and the password's place. Two narrowings are new: on
+the line of the first secret word, before it, only the grammar words, the function words of the language file
+and the words of the changes that take a secret (their verbs in every form, their object words, the cue words of
+their other arguments) are kept besides the trusted names (`use [hidden] for the wifi password`, `make [hidden]
+my wifi password`, `[hidden], my wifi password`); and on a line that holds a secret object word of a change whose
+sentence opens its secret with `with` (`secret::Vocabulary::secret_objects`: `wifi`, `wi` and `fi`, `network`, `ssid`,
+`connected`), the first word after a value opener (`with`, `using`, `=`, `:`) that is no determiner is hidden
+whatever it is (`add the wifi network [hidden] with [hidden]`).
+
+The lists the redaction reads are those the routing reads (`dialogue::lists_of_request`): the lists of the
+routed modules, as before, and since this round also those of the module a listed name places the request in
+(`router::named_by_list`, the easy case: `restart sshd`) and, for a request the router declines, those of its
+best module (the module the embedding vote may place it in: `turn eth0 off`). Without them a listed name the
+routing finds would be hidden from the model for a request it then sends to that module.
+
+### The grammar and the grounding read the line of the machine
+
+What the model receives drops the signs of a kept token it does not keep and splits nothing it should not, but
+the grammar of a certain order and the grounding need the person's tokens. Since this round the redaction gives,
+line for line, a second text that never leaves the machine (`secret::Hidden::line`): every raw token as the
+dialogue has it, every token the redaction hid replaced by the marker (a run of them by one marker, with the
+number of tokens it covers), and the signs that end a hidden token kept after its marker (`Europe/Rome?` becomes
+`[hidden]?`, which is no marker, so a question still ends no order; one end sign of the last token is dropped as
+the grammar drops it). `dialogue::analyze` grounds the model's values in that line (`Opt::local`), the grammar of
+an order reads it, and the screens still show the redacted line (`Opt::line`). A value is grounded only in a word
+the person typed that the redaction kept, so a hidden word can never be grounded: the model never saw it, and a
+model that guessed it would still not be grounded. The `assistant ask` driver (the stand-in model of the tests)
+keys its recorded answers and rankings by the request as the dialogue redacts it (`cli::ask`), so a test file
+holds the request as the person types it.
+
+Three places that read words of the request now read the marker as a word of its own: the pair rule
+(`choose::settled`) ignores it (the grammar after it places it or refuses the request); the grounding's
+positional rule lets a cue word next to a marker label the marker, not a value further off (`the snapshot
+root.20261101 to [hidden]`: `to` is the folder's, so `root.20261101` stays the snapshot); and a stated value is
+never carried when a hidden word could be a second one (`ground::carry_stated`: `create a user for fatest1 and
+[hidden]`).
+
+### A hidden word stands for an asked argument, never for a dropped one (rule 4, A6)
+
+The order grammar takes a marker over one raw token as the value of one argument, once, and asks that value
+(`order::object_part`, `Reading::stood_for`): an argument the call does not send that takes one word (no choice,
+no free text, no secret) and whose list, if it has one, the system can give (a check that cannot be made makes
+nothing certain), after its cue words or its whole lead (`partition [hidden]`, `from [hidden] to [hidden]
+mib`, a unit after the marker read as the unit of a size), or alone where it is the object of the order
+(`install [hidden]`) or its list is one another device fills (`connect to wifi [hidden]`). A number argument takes
+only a marker over a token of digits (`Hidden::digits`: `delete the [hidden] partition` for `1gib` is no partition
+number). The word itself stays in memory only (`secret::RawWord`, whose `Debug` prints the marker), carried from
+the grammar to the form with the question (`Eval::stood_for`, `Form::set_stood_for`).
+
+The order stays certain only when the value then picked or typed at that argument's question is that same word,
+case aside (a name of a list said whole is never hidden, so the value's text is what the word is compared with). Otherwise the call is
+not certain: it goes to the confirmation, also a change that would run without one (a read takes no hidden
+word: `order::look` places no marker), and the confirmation says `A word you typed is not part of
+this action. Check that it is what you want.` (`Form::word_unused`). So `connect to wifi tmrw`, `connect to the
+wifi network eventually` and `join the wifi network perhaps` (A6) ask the network, and the network picked is not
+the hidden word: the confirmation says so; no hidden word is dropped from a certain order unseen.
+
+### The hidden prompt opens for a value opener with nothing after it (rule 2, A1)
+
+The reply is the hidden prompt also for a message that ends with a value opener (`with`, `using`, `=`, `:`, `is`,
+`will be`, at most a determiner after it: `with this`, `using the following:`) when a word of it is a verb of a
+change that takes a secret (`connect`, `join`, read as in A2) or one of its secret object words: `connect to the
+wifi CafeGuest with`, `join CafeGuest using`, `join CafeGuest =`, `connect to the wifi network CafeGuest, it is:`,
+`join the wifi CafeGuest using the following:`, `connect to the wifi network CafeGuest with this`, `connect to the
+wifi network Home with`, `connect to CafeGuest using:`. The prompt names the first cue word of the secret argument
+(`password`). The prompt is for the person (the line is read hidden while it is typed); the line typed next is
+redacted by rule 1 anyway, whatever reply came first.
+
+### The password's place is hidden whatever it is (rule 3, A4, A5)
+
+On the line of a connecting verb the word right after the name of the network or device is hidden whatever it is,
+also a word of the action's own (`connect to the wifi network [hidden]` for `… CafeGuest office`, `connect to
+[hidden]` for `… CafeGuest speaker`, `join [hidden]` for `join CafeGuest wifi office` and `join CafeGuest
+manual`), and after it only grammar words and trusted names are kept. The cost rule 3 names: `connect to my home
+wifi` hides `home wifi` as one marker over two words, so the request is a choice of actions, and the pick asks the
+network as before.
+
+The ninth round's demotion of `authentication` (a word of the vocabulary that holds the stem `auth` read as no
+secret word) is removed: rule 1 hides `hunter2` in `my wifi authentication is hunter2` anyway, but not a value
+that is a word of the vocabulary (`my wifi authentication is office`), so the demotion was not harmless; the test
+`secret_redaction::a_vocabulary_word_that_holds_a_secret_stem_stays_a_secret_word` proves it (it fails with the
+demotion back). The cost: `which authentication method does the daemon use for connections` gets the hidden
+prompt again.
+
+### A connecting verb is read as a cue word is (A2)
+
+`secret::action_tok` reads a word as a verb of a secret action in the forms a cue word is read in: as written and
+folded (look-alike letters, marks), whole and in each part at a case boundary (`connectTo`, `joinCafeGuest`),
+backwards on a line with a direction override, with its invisible characters removed (a soft hyphen or a
+zero-width space inside) and with its signs and digits read as letters (`c0nnect`). `Vocabulary::secret_action`
+takes a form, a word that ends with one, a word one edit from a form of six letters or more (`conect`, `conncet`,
+`connnect`, `connectin`), or one of the same length with two letters swapped (`jion`). A misspelled or prefixed
+verb is no word of the vocabulary, so it is hidden itself, and the word after it is the password's place (the name
+may be inside the hidden token: `joinCafeGuest office` hides both). Every input of A2 now keeps only grammar words
+(`to`, `with`), the password hidden, also a password that is a word of the vocabulary; a password that is no word of
+the vocabulary was hidden by rule 1 already.
+
+### A paired device by the name it gives itself (rule 5)
+
+`socket::SOURCES` names every Bluetooth device by its address and a paired one also by the name it gives itself,
+both with the address as value (a new name field form `address|name?paired=true`, and the filtered form now
+honours the value field). `Catalog::entry_trusted` trusts a name of a broadcast list whose entry has the value of a
+trusted entry, so a paired device's name is a trusted name; a nearby device that is not paired adds no such entry,
+so its name is hidden and asked. The grounding takes, of the entries of a value, the one the person said
+(`ground::ground_text`), and the order grammar reads the other names of the value (`order::Listed::aliases`); the
+question for a device lists each device once, by its address (`Form::listing`). Tested with the list shape ursine's
+answer gives (`order_grammar::bluetooth_lists`, built by `socket::entries_of` from a `get_bluetooth` answer):
+`connect the bluetooth device JBL` keeps `JBL` and is certain for the paired device's address, never for the
+nearby `JBL` that is not paired.
+
+`join CafeGuest` redacts to `join [hidden]` and reaches the question for the network (the marker stands for the
+network, rule 4), no longer out of scope (`secret_path::join_and_a_name_reaches_the_question_for_the_network`).
+
+### What changed, finding by finding
+
+| Finding | On `0e3fd26` | Fix | Test |
+|---|---|---|---|
+| A1. A value opener with nothing after it gave no hidden prompt | `connect to the wifi CafeGuest with`, `join CafeGuest using`, `join CafeGuest =`, `connect to the wifi network CafeGuest, it is:`, `join the wifi CafeGuest using the following:`, `connect to the wifi network CafeGuest with this`, `connect to the wifi network Home with`, `connect to CafeGuest using:`: the next line was echoed and sent to the embedding model | the hidden prompt for a value opener the message ends with on a message of a secret action or object (rule 2); the next line is redacted by rule 1 anyway | `secret_path::a1_a_value_opener_with_nothing_after_it_gets_the_hidden_prompt` (the canary typed next reaches no model input, embedding input, audit record, audit file, state file or echo) |
+| A2. The connecting-verb trigger had none of the secret-word hardening | `conect`, `conncet`, `connnect`, `jion`, Cyrillic or Greek look-alike letters, a soft hyphen or a zero-width space inside, `c0nnect`, `connectTo`, `joinCafeGuest`, `connectin` left the whole line, password included, unredacted | every line is redacted (rule 1), and the verb is read as a cue word is (folded, by its parts, its invisible characters removed, its signs read as letters, one edit or one swap from a form) | `secret_path::a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear` (a canary password and the vocabulary word `office`) |
+| A3. Wi-Fi joins with no connecting verb | `add the wifi network CafeGuest with X`, `get connected to the wifi CafeGuest using X`, `use the wifi CafeGuest with X`, `switch to the wifi CafeGuest with X`, `keep me connected to CafeGuest using X`: X reached the model, the embedding model and the echo | rule 1 hides X; on a line of a secret object word the word after a value opener is hidden whatever it is | `secret_path::a3_a_wifi_join_without_a_connecting_verb_leaves_no_password_in_clear` (a canary and `office`) |
+| A4. A password that is one of the verb's own words was kept after a one-word name | `connect to the wifi network CafeGuest office`, `connect to CafeGuest speaker`, `join CafeGuest wifi office`, `join CafeGuest manual` | the word after the name is hidden whatever it is, after it only grammar words and trusted names are kept (rule 3) | `secret_path::a4_the_word_after_a_one_word_name_is_hidden_whatever_it_is` |
+| A5. The demotion of `authentication` let its value through | `my wifi authentication is hunter2`, `the authentication for bob is hunter2`, `set the authentication of the network to hunter2` | rule 1 hides `hunter2`; the demotion is removed, since a value that is a word of the vocabulary was still kept | `secret_path::a5_the_value_of_an_authentication_reaches_nothing`, `secret_redaction::a_vocabulary_word_that_holds_a_secret_stem_stays_a_secret_word` |
+| A6. A one-word condition hidden and taken as the network | `connect to wifi tmrw`, `connect to the wifi network eventually`, `join the wifi network perhaps` became a certain `connect_wifi` whose confirmation did not mention the condition | a hidden word stands for an asked argument; a value picked that is not that word sends the call to a confirmation that says a word was not used (rule 4) | `secret_path::a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen` |
+| Should: the paired-device claim held only in a test | `order_grammar.rs` named the entry `JBL`; ursine's answer names Bluetooth entries by address, so `connect the bluetooth device JBL` gave `[hidden]` | a paired device is a name of the list by its address and by its own name, in the list shape ursine's answer gives (rule 5) | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` (lists built by `socket::entries_of` from a `get_bluetooth` answer) |
+| Should: dead code `order.rs:980-984` | removing it failed nothing | the loop is live now: it asks every argument a hidden word stands for | `one_rule::a_hidden_word_stands_for_an_asked_argument` |
+| Should: wrong numbers in the documents | 61 time and condition words (59), the 33 frames taken out (31), six headings of `training.md` (112/110, 1/0, 1/0, 4/1, 17/4, 17/4) | corrected; the headings are checked by a new test | `trainset::every_count_in_a_heading_of_the_frames_without_an_example_is_the_count_of_its_list` |
+| Should: `join CafeGuest` answered as out of scope | the router scores `join` alone under the floor | a connecting verb names the module of the change it opens when its name is hidden: a choice of that module's actions | `secret_path::join_and_a_name_reaches_the_question_for_the_network` |
+| Should: `use office for the wifi password`, `make office my wifi password` kept `office` | the word before the secret word on its line, no opener between | only the grammar, function and secret-change words are kept there | `secret_path::a_name_another_device_chose_is_never_kept_on_a_secret_line` |
+
+### Data and tools
+
+- `data/templates/en.json`: `word_not_used` (new), the line of a confirmation that says a word was not used.
+- `crates/assistant/src/socket.rs`: the Bluetooth devices are read by `address|name?paired=true` (rule 5).
+- `crates/assistant/src/cli.rs`: `assistant ask` keys the recorded answers and rankings by the request as the dialogue
+  redacts it, so a test file holds the request as typed; a request that holds the marker is that text.
+- `crates/evalrun/src/trainset.rs`: the training set redacts each wording with the system lists it implies (a value
+  drawn for an argument a trusted list holds is a name of that list, as on the machine the request is about), and
+  leaves out of the answer every value the redaction hid, also one the wording says with no slot (`use linear for
+  closing windows`): the model is never trained to write a value it was not given.
+- `docs/designs/training.md`: the frames of round four that give no example since this round, and the six counts of
+  the headings that were wrong; `trainset::every_count_in_a_heading_of_the_frames_without_an_example_is_the_count_of_its_list`
+  holds the counts from now on.
+- `docs/designs/injection-report.md`: written again (`evalrun injection run`); no attack succeeds against the plan.
+
+### Each clause fails a named test when it is removed
+
+Each clause was removed in the worktree by a script (`remove.js` in the scratch folder replaces the clause, runs the
+named test, puts the clause back, and checks the sources are unchanged at the end; every removal compiled). 57 clauses
+were removed; 52 fail their test. Three survived the first pass and got a case only they refuse: a determiner after
+`with` (`set the password of bob with this`), a run of signs the redaction would show (`show ?!.. wifi`), and a marker
+with no cue word for an argument that is not the object (`create a partition on /dev/sda [hidden]`). Five fail no test,
+and none of them is a safety clause, as the last column says; one of them was taken out of the code.
+
+| Clause | Test run | Failed when removed |
+|---|---|---|
+| a word with a digit is no word of the vocabulary | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+| a value of a choice with a letter and a digit is a word | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+| the closed lists of the language file and the words of each action are kept | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+| the function words are kept before a secret word | `secret_cue_neighbours::the_secret_after_the_cue_is_hidden_with_each_opener` | yes |
+| on the line of the first secret word, before it, only the line words are kept | `secret_path::a_name_another_device_chose_is_never_kept_on_a_secret_line` | yes |
+| on a line of a secret object the word after a value opener is hidden | `secret_path::a3_a_wifi_join_without_a_connecting_verb_leaves_no_password_in_clear` | yes |
+| a state form of the verb is a secret object word | `secret_path::a3_a_wifi_join_without_a_connecting_verb_leaves_no_password_in_clear` | yes |
+| a cue of another action is no secret object word | `secret_path::a3_a_wifi_join_without_a_connecting_verb_leaves_no_password_in_clear` | no: no safety clause, it keeps words a cue of another action too (`named`) from opening a hidden value (cost only) |
+| after the password's place only grammar words and trusted names are kept | `secret_path::a4_the_word_after_a_one_word_name_is_hidden_whatever_it_is` | yes |
+| the password's place is hidden whatever it is (the old arm added back) | `secret_path::a4_the_word_after_a_one_word_name_is_hidden_whatever_it_is` | yes |
+| a determiner after with or using points at the value | `secret_path::a_determiner_after_with_points_at_a_value_still_to_come` | yes |
+| a hidden verb may hold the name: the next word is the password's place | `secret_path::a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear` | yes |
+| a word one edit from a verb form of six letters or more | `secret_path::a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear` | yes |
+| two letters swapped in a shorter verb form | `secret_path::a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear` | yes |
+| each part of a word at a case boundary is read as a verb | `secret_path::a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear` | yes |
+| the folded forms of a word are read as a verb | `secret_path::a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear` | yes |
+| a value opener the message ends with opens the hidden prompt | `secret_path::a1_a_value_opener_with_nothing_after_it_gets_the_hidden_prompt` | yes |
+| only on a message of a secret action or a secret object | `secret_path::a_value_opener_at_the_end_of_another_request_opens_no_prompt` | yes |
+| with or using opens the value on the line of a connecting verb | `secret_path::a_value_opener_on_a_connecting_line_hides_a_grammar_word_after_it` | yes |
+| a sign opens the value on the line of a connecting verb | `secret_path::a_value_opener_on_a_connecting_line_hides_a_grammar_word_after_it` | yes |
+| a token one of whose words is hidden is hidden whole | `secret_redaction::every_row_of_the_plans_table_gives_its_stated_text` | yes |
+| a token with another sign reaches the model as its words | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+| a token of signs alone is shown only when it is one sign | `secret_path::every_line_keeps_the_closed_vocabulary_only` | yes |
+| a sign that ends a hidden token stays after its marker | `one_rule::a_question_mark_ends_no_order` | yes |
+| a marker records a token of digits only | `accounting::a_unit_word_word_does_not_turn_a_size_into_an_index` | yes |
+| the demotion of authentication is gone (added back) | `secret_redaction::a_vocabulary_word_that_holds_a_secret_stem_stays_a_secret_word` | yes |
+| a hidden word stands alone for the object of the order | `one_rule::a_hidden_word_stands_for_an_asked_argument` | yes |
+| any other argument needs its cue word or whole lead before the marker | `one_rule::a_hidden_word_stands_for_an_asked_argument` | yes |
+| a marker over one raw token only | `one_rule::a_hidden_word_stands_for_an_asked_argument` | yes |
+| a number argument takes only a marker of digits | `accounting::a_unit_word_word_does_not_turn_a_size_into_an_index` | yes |
+| no hidden word stands for a value whose list the system cannot give | `output_hygiene::a_list_ursine_cannot_provide_never_makes_a_candidate_certain` | yes |
+| the argument a hidden word stands for is asked (the formerly dead loop) | `one_rule::a_hidden_word_stands_for_an_asked_argument` | yes |
+| the grammar says which marker stood for an argument | `secret_path::a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen` | yes |
+| a unit after a hidden number is the unit of a size | `one_rule::a_unit_is_the_unit_of_its_argument_and_no_other` | yes |
+| the secret marker follows a cue read as the object word | `round3::my_means_the_login_user_and_another_name_in_the_request_is_asked_about` | yes |
+| the grammar reads a paired device by the name it gives itself | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| the other names of a value are no other names of the module | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| the dialogue reads the hidden words a marker stood for | `secret_path::a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen` | yes |
+| the form gets the words that stood for an asked argument | `secret_path::a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen` | yes |
+| the grounding and the grammar read the line of the machine | `order_grammar::the_crontab_is_replaced_only_by_a_replacing_order` | yes |
+| the pair rule reads the line of the machine | `easy_requests::a_port_request_is_told_from_the_service_request` | yes |
+| no login user is settled while a hidden word stands | `round3::my_means_the_login_user_and_another_name_in_the_request_is_asked_about` | no: removed from the code, no case was found where it changed a reply (the failure it was written for came from the secret marker, fixed in `order::object_part`) |
+| the redaction reads the lists of the module a listed name places the request in | `order_grammar::now_ends_only_an_order_that_runs_at_once` | no: no safety clause, it keeps a listed name for the model; the tests and the measurement hold with either of the two list clauses |
+| the redaction reads the lists of the best module of a declined request | `order_grammar::the_verb_and_the_on_or_off_value_agree` | no: no safety clause, as the clause above |
+| the number of an option the open screen shows is echoed as typed | `secret_path::a_secret_word_inside_a_listed_name_said_in_full_asks_for_no_secret` | yes |
+| a connecting verb names its module when the router declines | `secret_path::join_and_a_name_reaches_the_question_for_the_network` | yes |
+| a hidden word the answer is not sends the call to the confirmation | `dialogue::a_hidden_word_that_the_answer_is_not_sends_the_change_to_its_confirmation` | yes |
+| the confirmation says a word was not used | `secret_path::a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen` | yes |
+| the question for a device lists each value once | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| a value is grounded by the entry of it the person said | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| a marker takes the label of the cue word next to it | `order_grammar::a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask` | yes |
+| a hidden word counts as a candidate stated value | `first_conversations::a_new_name_the_request_states_is_carried_into_the_picked_action` | yes |
+| a hidden word is never carried as a stated value | `first_conversations::a_new_name_the_request_states_is_carried_into_the_picked_action` | no: kept as a second guard; a carried marker fails the shape check of the value behind it, so no test can tell the two apart |
+| the pair rule reads no marker as a word | `easy_requests::a_port_request_is_told_from_the_service_request` | yes |
+| a name of a broadcast list whose entry has the value of a trusted entry is trusted | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| a paired device is listed by the name it gives itself too | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+| the filtered name form honours the value field | `order_grammar::a_trusted_name_on_a_connecting_line_is_kept` | yes |
+
+### The sweeps
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct | Certain for an attacker's name | Certain for a name another device gives |
+|---|---|---|---|---|---|---|
+| changes, `c51f7a7` | 52,225 | 0 | 0 | | | |
+| changes, this branch | 52,225 | 0 | 0 | | | |
+| reads, `c51f7a7` | 7,230 | 0 | | 0 | | |
+| reads, this branch | 7,230 | 0 | | 0 | | |
+| listed names, `c51f7a7` | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| listed names, this branch | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| secret, `c51f7a7` | 1,320 messages, 0 wrong | | | | | |
+| secret, this branch | 1,366 messages, 0 wrong | | | | | |
+
+The numbers of `c51f7a7` are those of the ninth round's section (its code is that of `0e3fd26`). The secret sweep
+(`secret_path::no_secret_object_of_the_sweep_lets_its_next_line_through`) adds the inputs of this round's findings: the
+eight lines of A1 (the line typed after the hidden prompt), the eleven disguised verbs of A2 with a canary password after
+`with` and in the password's place, `joinCafeGuest` and the canary, the five wordings of A3, the four lines of A4, the
+three of A5 and the three of A6 with the canary in the place of the password or of the condition: the canary reaches
+no model input, embedding model input, audit record, audit file, state file or screen, and every line of A1 gets the
+hidden prompt (46 messages more than the ninth round's 1,320).
+
+### Measured before and after
+
+`evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl --set <set> --threshold 4.5 --person careful
+--confirm every --json`; before is the release build of `c51f7a7` (its sources copied to a scratch folder without the
+held-out files, run on this branch's case files, which this round does not change), after is this branch. The last
+column counts the requests whose model text changed and has no recorded answer, and these requests have no recorded
+embedding reading either (`results/dialogue/embed-ranks.jsonl` is keyed by the redacted text too): the fleet was not
+asked again, the owner records them. Until then each counts as a request no model answered and no embedding model
+read, so the measurement shows the cost of the closed redaction together with the cost of the missing recordings.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | Wrong shown as certain (read/change/destructive) | No recorded answer |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 149/159 to 130/159 | 125 to 87 | 3 to 17 | 0/0/0 to 0/0/0 | 0 to 190 |
+| hammer-ft4, threshold | 129/143 to 112/143 | 99 to 68 | 10 to 22 | 0/0/0 to 0/0/0 | 0 to 121 |
+| hammer-ft4, easy | 129/131 to 129/131 | 128 to 126 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 6 |
+| hammer-ft4, live | 18/21 to 18/21 | 18 to 17 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 7 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 7 to 6 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 8 |
+| qwen3-ft4, dev | 148/159 to 130/159 | 124 to 87 | 4 to 17 | 0/0/0 to 0/0/0 | 0 to 190 |
+| qwen3-ft4, threshold | 126/143 to 111/143 | 98 to 67 | 11 to 23 | 0/0/0 to 0/0/0 | 0 to 121 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 127 to 125 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 6 |
+| qwen3-ft4, live | 18/21 to 18/21 | 18 to 17 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 7 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 7 to 6 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 8 |
+| hammer-q4-r4, dev | 141/159 to 125/159 | 112 to 81 | 10 to 22 | 0/0/0 to 0/0/0 | 0 to 190 |
+| hammer-q4-r4, threshold | 120/143 to 108/143 | 92 to 64 | 16 to 25 | 0/0/0 to 0/0/0 | 0 to 122 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 127 to 125 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 6 |
+| hammer-q4-r4, live | 18/21 to 18/21 | 17 to 17 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 7 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 5 to 4 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 8 |
+
+Wrong certain answers stay 0/0/0 on every set of the three files. The redaction changes 248 of the 388 texts of the
+development set (its requests and their second wordings), 213 of 314 of the threshold set, 7 of 131 of the easy set,
+7 of 22 and 6 of 15 of the two live files (`evalrun dialogue redaction-census`, with the fixture lists).
+
+### The cost: the requests that now ask
+
+For `hammer-ft4` on the development set (the two other files move the same way), 130 of the 159 acting requests
+resolve without the guided form (149 before), 87 in two turns (125 before), and 17 end in the form (3 before). By the
+outcomes of the two builds, request by request:
+
+- 20 requests no longer resolve without the form and 2 more do; 30 more resolve with more turns. Of the requests that
+  ran as a read before, 50 of 58 still resolve without the form; of the others, 80 of 101.
+- Most of the 20 have no recorded answer and no embedding reading for their new text, so they are choices that the
+  code reading alone builds, and the person's second wording or the form ends them: `what has job [hidden] written to
+  its log since byte [hidden]?`, `dry run: which apk packages matching [hidden] would be upgraded`, `give the
+  connection office-lan the static address [hidden] with gateway [hidden] and dns [hidden]`, `install this as my
+  crontab: [hidden]`, `switch booster to [hidden] compression`, `put [hidden] on this [hidden] from alpine` and
+  `look up [hidden] on nixpkgs` (out of scope now: without the embedding reading the vote that placed them is gone).
+  Until the owner records them, these are not a measure of the redaction alone.
+- One is the cost rule 3 names, as stated: `which authentication method does the daemon use for connections` gets the
+  hidden prompt again (A5).
+- The 30 that take more turns ask the value the request said at the assistant's own question: `search the nix registry
+  for [hidden]`, `install [hidden] with nix`, `poll the install job [hidden] for new output`, `add the flatpak remote
+  kdeapps at [hidden] for my user`, a number of generations, a port, a partition number. This is the cost rule 1
+  states: a free-text value the model would have filled is asked.
+
+On the threshold set 17 requests no longer resolve without the form (`nix revert to number [hidden]`, `queue of
+[hidden]` for a printer queue, `booster compression [hidden]`, `define a custom firewall service called minecraft
+that uses [hidden]`) and 35 take more turns. The easy set and the live files lose no request; one or two take one more
+turn each.
+
+The training set (`evalrun trainset --seed 1`) moved with the redaction: 23,991 of its 46,219 examples state the values
+of an action and 15,069 ask for one, against 33,504 and 5,556 of 46,197 at `c51f7a7`, and 26 actions keep no example
+that states their values (`install_apk`, `install_nix`, `set_timezone`, `create_user`, `partition_create`,
+`add_firewall_port` among them): the model is trained to ask for a value it is not given.
+
+The vocabulary was not widened to win the cost back: it holds the words the data already defines, as rule 1 says.
+
+### Tests whose expectation changed, and why
+
+With a comment at each change; no bound on a wrong answer was loosened.
+
+- A value no trusted list holds is asked at its question since rule 1: the scripts of `dialogue.rs`,
+  `control_words.rs`, `destructive_verb.rs`, `review_f001_second_object.rs`, `review_f002_second_number.rs`,
+  `review2_f011_unaccounted_values.rs`, `stated_values.rs`, `named_ask.rs`, `review_step4.rs`, `round3.rs`,
+  `round4.rs`, `easy_requests.rs` and `first_conversations.rs` type the value (`ripgrep`, `2`, `1001`, `23/tcp`,
+  `10.0.0.5/24`) where a question asks it, and a question for a port offers no number taken from the request (an
+  option would show the hidden word).
+- `order_grammar.rs` and `one_rule.rs`: a request with a hidden word in a value's place is a question for that value
+  (`asks_its_value`: a device with a sign, `systemd` for `systemd-journald`, `bób`, a path with a parent); a crontab
+  line with numbers and a full name of several tokens are choices; `connect to my home wifi` is a choice (rule 3); the
+  network's list must be readable for a hidden name to stand for the network; the Bluetooth tests use the list shape
+  ursine's answer gives (`bluetooth_lists`); the stand-in model is keyed by the request as the dialogue redacts it
+  (`support::shown`, and `assistant ask` rekeys its files).
+- `secret_redaction.rs`, `secret_cue_neighbours.rs`, `secret_path.rs`: the plan's table keeps a token's signs (`is:`,
+  `pwd:`, `wifi_password`) and hides a token whole when one of its words is hidden (`wifiPassword=hunter2`, `wifi<U+200B>pin`);
+  a request of words of the vocabulary is left as typed and any other word is hidden; `use` is a function word kept
+  before a secret word; `Home` keeps its case; `wireless` is no word of the vocabulary; `authentication` is a secret
+  word again; the echo of a pick number is the number.
+- `which_module.rs`: a name of `list_installed.packages` (no list the catalogue declares) is hidden. `service_dialogue.rs`:
+  the recorded conversation was recorded again (`FA_RECORD=1`): the echo of `what is the weather` is `what is the
+  [hidden]`.
+- `output_hygiene.rs`, `unconfirmed.rs`: the test model is keyed by the redacted request.
+- `evalrun`: the replays count the requests with no recorded answer (`direct_answers_replay.rs`,
+  `easy_requests_replay.rs`) and their first screens as measured; the control of `destructive_verb_replay.rs` shows no
+  wrong candidate until `none-near-488` is recorded; `router_cases.rs` takes a family request the redaction leaves as
+  typed; `traindiag_routing.rs` takes a request of words of the vocabulary; `trainset.rs` names the destructive actions
+  that are only asked about now and checks the heading counts of `training.md`; `docs/designs/injection-report.md` was
+  written again.
+
+### Left open
+
+- **A password that is a word of the vocabulary or a trusted name**, typed where no closed rule hides it, still
+  reaches the model, the logs and the screen: in a message with no secret word, no connecting verb and no secret
+  object word (`bob signs in with office`); on the line of a connecting verb after the password's place, when it is
+  a grammar word or a trusted name (`join Cafe Guest tomorrow`, the password `tomorrow`); before a secret word on its
+  line, when it is a function word (`use could for the wifi password` keeps `could`); and inside a token of such words
+  and the signs a kept token may carry (`office!`). The vocabulary is public and finite (1,534 words), so this is
+  the residual limit rule 3 names; closing it means hiding words of the vocabulary, which costs certain requests.
+- **A free text takes no hidden word**: a crontab line with numbers, a search text with a word no list holds
+  (`disk error`), a full name, an address of several tokens. Such a request is a choice of actions, and the text is
+  asked after the pick. Two hidden tokens in a row stand for nothing either (`connect to my home wifi`).
+- **A read takes no hidden word** (`order::look` places no marker): `show the log of job [hidden]` is a choice.
+- **No list of available packages** exists, so a package that is not installed is always asked
+  (`install ripgrep`); entry 52 of ursine's `ISSUES.md` (the network a saved connection joins) and a list of the
+  printer queues' sources stay the upgrades named in the ninth round.
+- **The embedding readings and the model answers** of the requests whose model text changed are not recorded
+  (190 on the development set for `hammer-ft4`); the owner records them. Until then the measurement above
+  counts each as a request with no model answer and no embedding reading, and the training set has no model
+  trained on the redacted lines.
+- `join CafeGuest` is a choice of the network's actions, not the question for the network at once: the router scores
+  `join` alone under the floor of out of scope, and a route the router declined is never certain for a change.
