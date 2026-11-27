@@ -464,7 +464,9 @@ fn a_typed_answer_with_a_control_character_or_a_line_break_is_not_taken_as_a_val
             ..Params::default()
         },
     );
-    let req = "replace my crontab with this text";
+    // (since the thirteenth fix round `text`, the one word after `with`, is a value the frame hides, so the request asks
+    // the action: the plain order asks the text)
+    let req = "replace the crontab";
     r.teach("crontab", req, json!({"action": "crontab_set"}));
     let a = r.d.message(req, 1);
     assert_eq!(a.tag, Tag::FillIn, "{}", a.text);

@@ -207,10 +207,10 @@ fn ground_phrased(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> 
 /// and "stop" for the choice `disable`, where a fixed list has both ("make sshd start at boot").
 const BOOT_WORDS: &[&str] = &["boot", "startup", "automatically", "autostart"];
 
-const END_WORDS: &[&str] = &[
+pub(crate) const END_WORDS: &[&str] = &[
     "end", "last", "latest", "newest", "tail", "recent", "new", "bottom",
 ];
-const FROM_WORDS: &[&str] = &[
+pub(crate) const FROM_WORDS: &[&str] = &[
     "before", "from", "since", "after", "offset", "byte", "position",
 ];
 

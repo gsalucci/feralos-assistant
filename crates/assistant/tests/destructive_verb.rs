@@ -237,8 +237,11 @@ fn a_secret_that_is_a_family_word_is_not_matched() {
     // model and the engine never see: no word of the request is left, so the candidate is a choice
     let p = r#"{"module":"users","request":"the new password for bob is [hidden]","answer":{"action":"set_password","name":"bob"}}
 "#;
-    let t = ask(p, "the new password for bob is change\n");
-    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    // since the thirteenth fix round a secret word opens the hidden prompt whatever follows it, so the value is asked
+    // hidden again; the request read with it is a choice, the family word of the first value never read
+    let t = ask(p, "the new password for bob is change\nZq9typedPw\n");
+    assert_eq!(t[0].state, "Secret", "{}", t[0].text);
+    assert_eq!(t[1].state, "Choose", "{}", t[1].text);
     // the same words with the family word outside the secret: the value is asked by the hidden prompt
     // (Rule S), and with it typed the action is certain and goes to its confirmation
     let p = r#"{"module":"users","request":"set the new password for bob","answer":{"action":"set_password","name":"bob"}}

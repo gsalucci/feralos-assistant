@@ -418,18 +418,16 @@ fn a_destructive_confirmation_and_every_confirming_event_ask_for_fresh_lists() {
 #[test]
 fn a_word_of_the_request_that_begins_listed_names_offers_only_those() {
     let all = lists(&[("list_services.services", services())]);
-    // the model's "cups" is no listed name, so the service is asked for
+    // the model's "cups" is no listed name, so the service is asked for; since the thirteenth fix round `cups` (a word of
+    // the vocabulary, no word of the frame of `stop`) is hidden, so the question offers every service, and the part of a
+    // name typed at it offers only the names it begins
     let answer = json!({"action": "service_action", "op": "stop", "name": "cups"});
     let mut r = rig(answer, all);
     let q = r.ask("stop the cups service", "service_action");
     assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
-    assert!(
-        q.text.contains(
-            "Which service?\n1. ‹cupsd›\n2. ‹cups-browsed›\nThese 2 of 87 match. Say list to see all 87."
-        ),
-        "{}",
-        q.text
-    );
+    assert!(q.text.contains("Which service?") && q.text.contains("87"), "{}", q.text);
+    let q = r.say("cups");
+    assert!(q.text.contains("1. ‹cupsd›\n2. ‹cups-browsed›"), "{}", q.text);
     let c = r.say("1");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(c.text.contains("‹Stop› the service ‹cupsd›"), "{}", c.text);
@@ -445,9 +443,11 @@ fn the_one_entry_a_word_points_at_is_offered_and_never_settled() {
     let answer = json!({"action": "service_action", "op": "stop"});
     let mut r = rig(answer, lists(&[("list_services.services", one)]));
     // `cups` is a part of the name `cupsd`, never the name: the question offers the one entry (until the
-    // grammar of a certain request it settled the entry and went to the confirmation)
+    // grammar of a certain request it settled the entry and went to the confirmation); since the thirteenth fix round
+    // `cups` is hidden from the request (no word of the frame of `stop`), so it is the part typed at the question
     let q = r.ask("stop the cups service", "service_action");
     assert_eq!(q.tag, Tag::FillIn, "{}", q.text);
+    let q = r.say("cups");
     assert!(q.text.contains("1. ‹cupsd›"), "{}", q.text);
     let c = r.say("1");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
@@ -511,27 +511,15 @@ fn my_means_the_login_user_and_another_name_in_the_request_is_asked_about() {
 #[test]
 fn the_text_after_about_or_in_quotes_is_the_text_a_search_looks_for() {
     let files = || lists(&[("log_list.files", entries(&["messages", "auth.log"]))]);
-    // (since the eleventh round a word no list or vocabulary holds is hidden from the model and the line of the
-    // machine, so these texts are words of the vocabulary; `sshd`, `disk error` and `session opened` hold a
-    // hidden word and are asked, below)
-    for (request, query) in [
-        ("search the log for network service", "network service"),
-        ("find \"network service\" in a log", "network service"),
+    // a text with a hidden word is never carried: it is asked, never shown (since the thirteenth fix round a word of the
+    // vocabulary that is no word of the frame of the search is hidden too: `service` of `network service`)
+    for (request, word) in [
+        ("search the log for network service", "service"),
+        ("find \"network service\" in a log", "service"),
+        ("what does the log say about sshd", "sshd"),
+        ("search the log for disk error", "error"),
+        ("find \"session opened\" in a log", "session"),
     ] {
-        // whether the request is certain or a choice whose pick is this action
-        let mut r = rig(json!({"action": "log_search"}), files());
-        let q = r.ask(request, "log_search");
-        let call = q.call.clone().unwrap_or_else(|| Call::new("none"));
-        assert_eq!(
-            call.args.get("query"),
-            Some(&json!(query)),
-            "{request}: {}",
-            q.text
-        );
-        assert_ne!(q.asked.as_deref(), Some("query"), "{request}: {}", q.text);
-    }
-    // a text with a hidden word is never carried: it is asked, never shown
-    for (request, word) in [("what does the log say about sshd", "sshd"), ("search the log for disk error", "error"), ("find \"session opened\" in a log", "session")] {
         let mut r = rig(json!({"action": "log_search"}), files());
         let q = r.ask(request, "log_search");
         let call = q.call.clone().unwrap_or_else(|| Call::new("none"));

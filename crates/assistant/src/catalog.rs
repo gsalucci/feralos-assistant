@@ -335,6 +335,12 @@ pub struct Catalog {
     /// Particles that make a phrasal verb of the action's verb (`bring up`, `shut down`, `back up`): the
     /// second word of every phrase of a verb family.
     pub particle_words: BTreeSet<String>,
+    /// The words that negate the verb right after them (`don't`, `not`, `never`): a negated change that takes a
+    /// secret opens no hidden prompt (`secret::redact`).
+    pub negation_words: BTreeSet<String>,
+    /// The filler words that take an object of their own (`use`, `need`, `make`): a verb right after one is no verb of
+    /// the order unless `to` comes between (`use backup for bob`, `i need to reboot`; `secret::frame_line`).
+    pub object_filler_words: BTreeSet<String>,
     /// Words of time and condition (`tomorrow`, `unless`, `instead`; `time_and_condition_words` of the
     /// language file): no content, kept by the redaction where a grammar word is (`secret::Vocabulary`).
     pub time_words: BTreeSet<String>,
@@ -467,6 +473,10 @@ struct LangFile {
     obligation_words: Vec<String>,
     #[serde(default)]
     particle_words: Vec<String>,
+    #[serde(default)]
+    negation_words: Vec<String>,
+    #[serde(default)]
+    object_filler_words: Vec<String>,
     #[serde(default)]
     time_and_condition_words: Vec<String>,
     #[serde(default)]
@@ -1099,6 +1109,8 @@ impl Catalog {
             modal_words: lang.modal_words.iter().map(|w| w.to_lowercase()).collect(),
             obligation_words: lang.obligation_words.iter().map(|w| w.to_lowercase()).collect(),
             particle_words: lang.particle_words.iter().map(|w| w.to_lowercase()).collect(),
+            negation_words: lang.negation_words.iter().map(|w| w.to_lowercase()).collect(),
+            object_filler_words: lang.object_filler_words.iter().map(|w| w.to_lowercase()).collect(),
             time_words: lang.time_and_condition_words.iter().map(|w| w.to_lowercase()).collect(),
             auxiliary_words: lang.auxiliary_words.iter().map(|w| w.to_lowercase()).collect(),
             unit_families: lang

@@ -66,6 +66,43 @@ pub struct Vocabulary {
     pub secret_noun: String,
     /// The determiners of the language file (`the`, `my`, `this`).
     pub determiners: BTreeSet<String>,
+    /// The negation words of the language file (`don't`, `not`), as typed tokens: a change they negate opens no
+    /// hidden prompt.
+    pub negations: BTreeSet<String>,
+    /// The words a line may say before its verb ([`frame_line`]): the openings of an order and of a look, the question,
+    /// courtesy, modal, auxiliary, obligation and look words of the language file.
+    pub leading: BTreeSet<String>,
+    /// Of them, the words that open a look (`what`, `is`, `show`): the read actions are its frame.
+    pub asking: BTreeSet<String>,
+    /// The joining words (`and`, `then`): a verb may follow, a second order.
+    pub joining: BTreeSet<String>,
+    /// The filler words (`make`, `let`): one may open a causative order (`make sshd start at boot`).
+    pub filler: BTreeSet<String>,
+    /// The filler words that take an object of their own (`object_filler_words` of the language file).
+    pub object_filler: BTreeSet<String>,
+    /// The closed function words of the language file an order or a look places anywhere besides the grammar words:
+    /// the words that mean all, the quantifiers and glue of a look, the state words, the ends of an order, the filler
+    /// words, the units.
+    pub function: BTreeSet<String>,
+    /// The frame of each action ([`frame_line`]).
+    pub frames: Vec<ActionFrame>,
+}
+
+/// What the frame grammar of a line ([`frame_line`]) reads as one action's: the verbs that start its order, the
+/// words of its frame (its sentences, object words, the cue words, nouns and leads of its arguments, its states, its
+/// module) and the closed values of its choices.
+#[derive(Debug, Clone, Default)]
+pub struct ActionFrame {
+    module: String,
+    read: bool,
+    verbs: BTreeSet<String>,
+    words: BTreeSet<String>,
+    choices: BTreeSet<String>,
+    /// The cue words, nouns and leads of its arguments: after a value opener such a word names the argument whose value
+    /// follows (`with the gateway 10.1.2.1`, `using the protocol eSCL`).
+    cues: BTreeSet<String>,
+    /// The system lists its arguments read: a name of one of them is a closed value of this action.
+    lists: BTreeSet<String>,
 }
 
 /// A word with a digit is never a word of the vocabulary, also where a text of the data holds one (an example
@@ -243,6 +280,61 @@ impl Vocabulary {
             .collect();
         v.secret_objects.retain(|w| !v.grammar.contains(w) && !elsewhere.contains(w));
         v.determiners = cat.determiners.iter().flat_map(|w| words_of(w)).collect();
+        v.negations = cat.negation_words.clone();
+        // the frame grammar of a line (the thirteenth fix round)
+        // no filler word: some take an object of their own, so a verb after them may be a password (`use backup for bob`)
+        for set in [&cat.question_words, &cat.courtesy_words, &cat.modal_words, &cat.auxiliary_words, &cat.obligation_words, &cat.look_words] {
+            v.leading.extend(set.iter().flat_map(|w| words_of(w)));
+        }
+        v.leading.extend(cat.order_openings.iter().chain(&cat.look_openings).flatten().flat_map(|w| words_of(w)));
+        // the first word of a look opening only (`show the list of` makes `the` no word that asks)
+        let firsts = cat.look_openings.iter().filter_map(|o| o.first()).filter_map(|w| words_of(w).into_iter().next());
+        v.asking = cat.question_words.iter().chain(&cat.look_words).flat_map(|w| words_of(w)).chain(firsts).collect();
+        v.joining = cat.joining_words.iter().flat_map(|w| words_of(w)).collect();
+        v.filler = cat.filler_words.iter().flat_map(|w| words_of(w)).collect();
+        v.object_filler = cat.object_filler_words.iter().flat_map(|w| words_of(w)).collect();
+        // a filler word may stand before the verb (`i need to reboot`, `just reboot`); one that takes an object only with
+        // `to` between (`frame_line`)
+        v.leading.extend(v.filler.iter().cloned());
+        // the module's own name opens an order (`apk install htop`)
+        v.leading.extend(cat.actions().iter().flat_map(|a| a.module.split('_')).map(String::from));
+        let function = [&cat.all_words, &cat.look_quantifiers, &cat.look_glue, &cat.state_words, &cat.order_ends, &cat.filler_words].into_iter().flatten();
+        v.function = function.chain(cat.unit_families.iter().flatten()).flat_map(|w| words_of(w)).chain(v.grammar.iter().cloned()).collect();
+        for a in cat.actions() {
+            let mut f = ActionFrame { module: a.module.clone(), read: a.read_only, ..Default::default() };
+            let verbs = a.verb_family.iter().chain(&a.verb_forms).chain(a.verb_phrases.iter().map(|(v, _)| v));
+            f.verbs = verbs.flat_map(|w| words_of(w)).collect();
+            let mut words: Vec<&str> = a.object_words.iter().chain(a.verb_phrases.iter().map(|(_, p)| p)).map(String::as_str).collect();
+            for seg in a.segments.iter().chain(a.alt.iter().flat_map(|(_, s)| s)) {
+                if let crate::catalog::Segment::Text(t) = seg {
+                    words.push(t);
+                }
+            }
+            words.extend(a.states.iter().flat_map(|(k, m)| std::iter::once(k).chain(m.keys()).chain(m.values())).map(String::as_str));
+            words.extend(a.module.split('_').chain(cat.module_labels.get(&a.module).map(String::as_str)));
+            // the module is a closed value too, the manager the person picks (`install fd with nix`)
+            f.choices.extend(a.module.split('_').map(String::from));
+            for x in &a.args {
+                if let Some(k) = crate::order::list_key(x, a) {
+                    f.lists.extend(cat.list_sources.get(&k).and_then(|s| s.trusted.clone()));
+                    f.lists.insert(k);
+                }
+                words.extend(x.cues.iter().chain(&x.noun).chain(&x.lead).chain(&x.unset).map(String::as_str));
+                f.cues.extend(x.cues.iter().chain(&x.noun).chain(&x.lead).flat_map(|w| words_of(w)));
+                // the words that say a position in a file (`the end of the log`) are the closed values of a cursor
+                if matches!(x.kind, crate::catalog::Kind::Cursor) {
+                    f.choices.extend(crate::ground::END_WORDS.iter().chain(crate::ground::FROM_WORDS).map(|w| w.to_string()));
+                }
+                if let crate::catalog::Kind::Choice(cs) = &x.kind {
+                    for c in cs {
+                        let said = std::iter::once(&c.label).chain(&c.cues).chain(&c.verbs).chain(c.phrases.iter().flatten());
+                        f.choices.extend(said.flat_map(|w| choice_words(w)));
+                    }
+                }
+            }
+            f.words = words.into_iter().flat_map(words_of).collect();
+            v.frames.push(f);
+        }
         // the frame of the changes that take a secret (the twelfth fix round): their verbs and object phrases
         // before a secret word, the object phrases of the changes of the connecting verbs after such a verb
         let secret: Vec<_> = cat.actions().iter().filter(|a| a.args.iter().any(|x| x.secret)).collect();
@@ -309,6 +401,7 @@ impl Vocabulary {
     fn frame_of_words(&mut self) {
         self.frame_verbs = self.words.clone();
         self.frame_phrases = self.words.iter().map(|w| vec![w.clone()]).collect();
+        self.frames = vec![ActionFrame { module: String::new(), read: true, verbs: self.words.clone(), words: self.words.clone(), choices: BTreeSet::new(), cues: BTreeSet::new(), lists: [ANY_LIST.to_string()].into() }];
     }
 
     pub fn with_words(mut self, extra: &[&str]) -> Vocabulary {
@@ -928,6 +1021,135 @@ fn frame_after_verb(after: &[&Tok], vocab: &Vocabulary) -> usize {
     k
 }
 
+/// The frame of a line of a message with no secret word and no verb of a secret action (the thirteenth fix round): a
+/// password may stand there with no word that says so (`bob = kernel`, `reset bob to kernel`, `bob gets kernel`), and
+/// a password may be any word of the vocabulary, so only what the grammar reads as the frame of an action or as a
+/// closed value is kept, per word of the line (`true`: kept):
+///
+/// `[LEADING]* [VERB] OBJECT*`, where LEADING is a word of [`Vocabulary::leading`] (`please`, `can you`, `what is`,
+/// `show`), VERB a verb of an action, whose actions are then the frame (a look opening makes the read actions the
+/// frame), and each OBJECT word is kept when it is a function word ([`Vocabulary::function`]), a word of the frame of those actions or a closed
+/// value: a name said in full of a trusted list an argument of those actions reads, a value of a choice of theirs or
+/// the name of their module (`nix`, `apk`)
+/// (with no frame no name is kept: `bob = home` hides the connection `Home` too). After a value opener (`=`,
+/// `:`, `is`, `to`, `as`, `with`, `using`, a dash flag such as `-p`), its determiners and a cue word of an argument of
+/// those actions with a word after it, the one word is a value (after a dash flag, nothing but a hidden value):
+/// kept only when it is a closed value, and when it is not, it and every word after it on the line but the function
+/// words are hidden (on a line that asks, a form of `be` is the question's own and opens no value). With no
+/// verb and no look opening no word of an action is read, unless the line is the name of a read (`flatpak remotes`):
+/// only the function words are kept. A
+/// joining word lets a verb start a second order.
+fn frame_line(l: &Line, named: &dyn Fn(usize) -> BTreeSet<String>, vocab: &Vocabulary) -> Vec<bool> {
+    let t = &l.r;
+    let n = t.len();
+    let word = |j: usize| if t[j].sym { "" } else { t[j].text.as_str() };
+    // a dash flag: the first word of a raw token that starts with `-` (`-p`, `--password`)
+    let flag = |j: usize| {
+        let raw = l.raw_tokens(&t[j]);
+        raw.first().is_some_and(|&k| l.raw[k].starts_with('-') && (j == 0 || l.raw_tokens(&t[j - 1]).first() != Some(&k)))
+    };
+    // `=` opens a value wherever it stands, `:` only at the end of a token (`pw:`), never inside one (an address
+    // `http://…`, a time `10:01`)
+    let sign_opens = |j: usize| {
+        t[j].sym && (t[j].text == "=" || t.get(j + 1).is_none_or(|x| l.raw_tokens(x).first() != l.raw_tokens(&t[j]).first()))
+    };
+    let mut keep = vec![false; n];
+    let mut k = 0;
+    // the leading words, and those of them that are verbs of an action (`show`, `give`, `make`)
+    // `taker`: the last leading word takes an object of its own, so the next word is that object, no verb (`use backup
+    // for bob`), unless `to` comes between (`i need to reboot`)
+    let (mut asks, mut said, mut taker) = (false, Vec::new(), false);
+    while k < n && !t[k].sym && !flag(k) && vocab.leading.contains(word(k)) {
+        keep[k] = true;
+        asks |= vocab.asking.contains(word(k));
+        taker = vocab.object_filler.contains(word(k)) || (taker && word(k) != "to");
+        said.push(word(k));
+        k += 1;
+    }
+    let frame = |verbs: &[&str]| -> Vec<&ActionFrame> {
+        vocab.frames.iter().filter(|f| verbs.iter().any(|v| f.verbs.contains(*v)) || (asks && f.read)).collect()
+    };
+    let mut on = frame(&said);
+    // a line with no verb and no look opening that is the name of a read, every word of it a function word or a word of
+    // the frame of a read of one module and no word a value opener (`flatpak remotes`): that read is its frame
+    let rest_words: Vec<&str> = (k..n).map(word).collect();
+    let plain = (k..n).all(|j| !t[j].sym && !flag(j) && !SECRET_OPENERS.contains(&word(j)) && !VALUE_OPENERS.contains(&word(j)));
+    if on.is_empty() && k < n && plain && !vocab.frames.iter().any(|f| f.verbs.contains(word(k))) {
+        let reads = |m: &str| -> Vec<&ActionFrame> { vocab.frames.iter().filter(|f| f.read && f.module == m).collect() };
+        let named_read = vocab.frames.iter().filter(|f| f.read).map(|f| f.module.as_str()).find(|m| {
+            rest_words.iter().all(|w| vocab.function.contains(*w) || reads(m).iter().any(|f| f.words.contains(*w)))
+        });
+        if let Some(m) = named_read {
+            on = reads(m);
+        }
+    }
+    let (mut verb_next, mut value, mut rest) = (!taker, false, false);
+    // the value opened by a dash flag: the frame says its closed values in words, never after a flag (`-p admin`)
+    let mut flagged = false;
+    // a causative order, a filler word that takes an object, a name and the verb (`make sshd start at boot`): only when
+    // every word between them is a listed name an argument of the verb's actions reads
+    if taker && k < n {
+        let e = (k..n).find(|&j| t[j].sym || named(j).is_empty()).unwrap_or(n);
+        if e > k && e < n && !t[e].sym && vocab.frames.iter().any(|f| f.verbs.contains(word(e))) {
+            let verb = frame(&[word(e)]);
+            if (k..e).all(|j| verb.iter().any(|f| !f.lists.is_disjoint(&named(j)) || f.lists.contains(ANY_LIST))) {
+                (k..=e).for_each(|j| keep[j] = true);
+                on.extend(verb);
+                (k, verb_next) = (e + 1, false);
+            }
+        }
+    }
+    for j in k..n {
+        let w = word(j);
+        let lists = named(j);
+        let closed = !t[j].sym && on.iter().any(|f| f.choices.contains(w) || !f.lists.is_disjoint(&lists) || (f.lists.contains(ANY_LIST) && !lists.is_empty()));
+        // after a value that is no closed value only the function words are kept: the rest may be the password's, a closed
+        // value of the frame too (`set the hostname to Zq9first backup`)
+        if rest {
+            keep[j] = t[j].sym || vocab.function.contains(w);
+            continue;
+        }
+        if verb_next && !t[j].sym && !flag(j) && vocab.frames.iter().any(|f| f.verbs.contains(w)) {
+            // a second order adds its frame (`delete the user bob but keep their files`)
+            on.extend(frame(&[w]));
+            (keep[j], verb_next) = (true, false);
+            continue;
+        }
+        verb_next = false;
+        if value {
+            // its determiners and the cue word of the argument whose value follows (`with the gateway …`): a cue word with
+            // nothing after it, or after a dash flag, is the value itself (`add the user bob -p office`)
+            let cue = !flagged && j + 1 < n && on.iter().any(|f| f.cues.contains(w));
+            if !t[j].sym && (vocab.determiners.contains(w) || cue) {
+                keep[j] = true;
+                continue;
+            }
+            // only a closed value: a verb gives its frame by its word alone, so a password may follow the verb of an
+            // action that takes none (`the new one for bob is kernel`)
+            value = false;
+            let kept = closed && !flagged;
+            (keep[j], rest) = (kept, !kept);
+            continue;
+        }
+        // a copula on a line that asks is the question's own (`which services are running`), no value opener
+        let copula = asks && COPULAS.contains(&w);
+        if sign_opens(j) || flag(j) || (SECRET_OPENERS.contains(&w) && !copula) || VALUE_OPENERS.contains(&w) {
+            (keep[j], value, flagged) = (!flag(j), true, flag(j));
+            continue;
+        }
+        verb_next = vocab.joining.contains(w);
+        keep[j] = closed || vocab.function.contains(w) || on.iter().any(|f| f.words.contains(w) || f.verbs.contains(w));
+    }
+    keep
+}
+
+/// The value openers that are forms of `be`: on a line that asks they are the question's own.
+const COPULAS: &[&str] = &["is", "are", "was", "were", "be"];
+
+/// The list key of a name given without its list (`redact`), and the one list of an explicit vocabulary's frame: the
+/// name is a closed value of any action.
+const ANY_LIST: &str = "*";
+
 /// The words a hidden prompt names its value by when the secret word itself is none of them.
 const SECRET_NOUN: &str = "secret";
 
@@ -982,8 +1204,8 @@ struct Post {
     name: Option<(usize, BTreeSet<usize>, bool)>,
     /// A secret word (not only a word of a secret action) stood in the message.
     secret: bool,
-    /// A secret object whose grammar ended without its one value before another began.
-    missing: bool,
+    /// A value opener on the line of a secret action (`join CafeGuest using`, `… with it`): a secret value is asked.
+    opened: bool,
     /// The last secret word, as a hidden prompt names it, and the listed user named after it.
     object: String,
     owner: Option<String>,
@@ -1010,16 +1232,12 @@ struct Word<'w> {
 
 impl Post {
     fn new(at: After) -> Post {
-        Post { at, name: None, secret: false, missing: false, object: String::new(), owner: None }
+        Post { at, name: None, secret: false, opened: false, object: String::new(), owner: None }
     }
 
     /// A secret word: a new object starts (right after another secret word it is the same one: `wifi
-    /// password`, `p@ssw0rd` read in two parts); the one before it got its value only when it stood at
-    /// exactly one word.
+    /// password`, `p@ssw0rd` read in two parts).
     fn restart(&mut self, w: &Word<'_>, vocab: &Vocabulary) {
-        if self.secret && !matches!(self.at, After::Value(1) | After::Cue) {
-            self.missing = true;
-        }
         self.secret = true;
         self.owner = None;
         // a word of a login phrase (`signs in`) is no cue word: the prompt names a secret
@@ -1105,11 +1323,11 @@ impl Post {
                 name(self, w.raw.clone(), user, Owner)
             }
             Verb | Name | Rest if with => {
-                self.at = With;
+                (self.at, self.opened) = (With, true);
                 true
             }
             Verb | Name | Rest if sym => {
-                self.at = Sign;
+                (self.at, self.opened) = (Sign, true);
                 true
             }
             // the frame after the verb ([`frame_after_verb`]), then the name of the network or device: kept only
@@ -1158,11 +1376,6 @@ impl Post {
             }
         }
     }
-
-    /// Every secret object of the message got its one value, the last word of the message.
-    fn given(&self) -> bool {
-        !self.missing && self.at == After::Value(1)
-    }
 }
 
 /// A word the person typed that the redaction hid and that stands for an asked argument
@@ -1198,10 +1411,14 @@ pub struct Prompt {
     pub owner: Option<String>,
 }
 
-/// The characters a token may hold besides letters and digits and still reach the model, the logs and
-/// the screen as typed (`/dev/sdd1`, `Wi-Fi`, `done.`); a token with any other character reaches them as
-/// its kept words only, and a token of signs alone only when it is one sign of these.
-const SAFE: &str = "/.-_,;:?!'\"()=";
+/// The signs a kept token may hold besides letters and digits and still reach the model, the logs and the screen as
+/// typed, on a line of a message with a secret word or a connecting verb: those the frame reads (`is:`); a token with
+/// any other sign reaches them as its kept words (`password!` as `password`). A token of signs alone is a marker on
+/// every line (since the thirteenth fix round).
+const SAFE: &str = "=:";
+/// The same on a line kept to its own frame ([`frame_line`]): a kept token keeps these signs too (`/dev/sdd1`, `Wi-Fi`,
+/// `done.`), since only a word the frame reads is kept at all.
+const FRAME_SIGNS: &str = "/.-_,;:?!'\"()=";
 
 /// The redacted request: the rules of item 5, in order, per word or symbol. `lines` are the lines
 /// of step (b), before control characters are removed. `trusted` are the names of the system's own
@@ -1223,10 +1440,23 @@ const SAFE: &str = "/.-_,;:?!'\"()=";
 /// word inside a trusted name said in full (a user `keycloak`, a package `pinentry`) is no secret word,
 /// unless the whole name is one (`pass`, `passwd`).
 ///
-/// The hidden prompt opens for a secret object without its one value ([`Post::given`]) and for a value
-/// opener the message ends with (`with`, `using`, `=`, `:`, `is`, `will be`, a determiner after it) on a
-/// message of a secret action or a secret object (`join CafeGuest using`).
+/// Since the thirteenth fix round a message with neither a secret word nor a verb of a secret action keeps, line by line,
+/// only the frame of [`frame_line`]: a password may stand there with no word that says so (`bob = kernel`).
+///
+/// The hidden prompt opens for every secret word, whatever stands after it (since the thirteenth fix round: a value the
+/// request gives is never used, and a stand-in such as `to this` must not leave the next line in the clear), for a value
+/// opener on the line of a secret action (`join CafeGuest using it`) and for a value opener the message ends with (`with`,
+/// `using`, `=`, `:`, `is`, `will be`, a determiner after it) on a message of a secret action or a secret object; never
+/// for a change a negation word negates (`don't change the password of bob`).
 pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &[String]) -> Redaction {
+    let keyed: Vec<(String, String)> = trusted.iter().map(|n| (n.clone(), ANY_LIST.to_string())).collect();
+    redact_keyed(lines, vocab, &keyed, users)
+}
+
+/// [`redact`] with the list of each trusted name (`(name, list key)`): a name is a closed value only of an action
+/// that reads its list ([`frame_line`]).
+fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)], users: &[String]) -> Redaction {
+    let trusted: Vec<String> = keyed.iter().map(|(n, _)| n.clone()).collect();
     let read = read_lines(lines);
     let mut marks = cue_marks(&read, vocab);
     login_marks(&read, &mut marks);
@@ -1236,19 +1466,25 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
     // secret word whole covers it
     let mut listed: Vec<Vec<Option<BTreeSet<usize>>>> = Vec::new();
     let mut covered: Vec<Vec<bool>> = Vec::new();
+    // per line and raw token: the lists of the trusted names said over it
+    let mut keys_at: Vec<Vec<BTreeSet<String>>> = Vec::new();
     for (i, l) in read.iter().enumerate() {
         // the raw tokens as a name is compared to them: a sign that ends a sentence taken off
         let bare: Vec<String> = l.raw.iter().map(|r| r.trim_end_matches(|c: char| ".,;!?".contains(c)).to_string()).collect();
         let mut at: Vec<Option<BTreeSet<usize>>> = vec![None; bare.len()];
         let mut plain_name = vec![false; bare.len()];
         let mut cover = vec![false; bare.len()];
-        for (n, whole) in names.iter().zip(trusted) {
+        let mut keys = vec![BTreeSet::new(); bare.len()];
+        for ((n, whole), (_, key)) in names.iter().zip(&trusted).zip(keyed) {
             for k in 0..bare.len() {
                 if n.is_empty() || bare.get(k..k + n.len()) != Some(n.as_slice()) {
                     continue;
                 }
                 let span: BTreeSet<usize> = (k..k + n.len()).collect();
                 span.iter().for_each(|&s| cover[s] = true);
+                span.iter().for_each(|&s| {
+                    keys[s].insert(key.clone());
+                });
                 if !crate::rules::whole_secret_word(&whole.to_lowercase()) {
                     span.iter().for_each(|&s| plain_name[s] = true);
                 }
@@ -1266,6 +1502,7 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
         }
         listed.push(at);
         covered.push(cover);
+        keys_at.push(keys);
     }
     // where the grammar starts: the first secret word, or the first word of a secret action
     let order: Vec<(usize, usize)> = (0..read.len()).flat_map(|i| (0..read[i].r.len()).map(move |j| (i, j))).collect();
@@ -1274,7 +1511,6 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
     // the lines kept to the frame of the change that takes a secret (the twelfth fix round): every line of a
     // message with a secret word, a line of a connecting verb and each line next to it (an empty line between
     // counts for nothing); there no word is kept that the frame does not read, vocabulary word or sign alike
-    let cue_any = marks.iter().flatten().any(|&m| m);
     let own: Vec<Vec<bool>> = read
         .iter()
         .map(|l| {
@@ -1283,17 +1519,26 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
             (0..l.r.len()).map(|j| (0..l.r.len()).any(|k| hit[k] && (k == j || !raws[k].is_disjoint(&raws[j])))).collect()
         })
         .collect();
-    let filled: Vec<usize> = (0..read.len()).filter(|&i| !read[i].raw.is_empty()).collect();
-    let mut strict = vec![cue_any; read.len()];
-    for (p, &i) in filled.iter().enumerate() {
-        if acts[i].iter().any(|&a| a) {
-            for n in [p.checked_sub(1), Some(p), Some(p + 1)].into_iter().flatten().filter_map(|n| filled.get(n)) {
-                strict[*n] = true;
-            }
-        }
-    }
+    // since the thirteenth fix round every line is kept to a frame: every line of a message with a connecting verb, not
+    // only the lines next to it (`office\nfoo\nconnect to CafeGuest`), and every line of a message with neither a
+    // secret word nor a connecting verb to its own frame ([`frame_line`])
     let users: BTreeSet<String> = users.iter().map(|n| n.to_lowercase()).collect();
     let named = |i: usize, raw: &BTreeSet<usize>| !raw.is_empty() && raw.iter().all(|&k| covered[i][k]);
+    let frames: Vec<Option<Vec<bool>>> = read
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            // the lists of the names said over every raw token of the word
+            let lists = |j: usize| {
+                let raw = l.raw_tokens(&l.r[j]);
+                if !named(i, &raw) {
+                    return BTreeSet::new();
+                }
+                raw.iter().map(|&k| keys_at[i][k].clone()).reduce(|a, b| a.intersection(&b).cloned().collect()).unwrap_or_default()
+            };
+            started.is_none().then(|| frame_line(l, &lists, vocab))
+        })
+        .collect();
     // before the start, on its line, the frame read backwards from a secret word; nothing before a verb
     let frame_from = started.map_or(0, |(i, j)| {
         if !marks[i][j] {
@@ -1355,7 +1600,8 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
                     // the verb itself is kept, as a word of the vocabulary or one of its forms; a prefix the
                     // vocabulary does not know (`Xk9connect`) or a misspelling (`conect`) hides it, and a
                     // hidden verb may hold the name (`joinCafeGuest`): the next word is the password's place
-                    let kept = in_vocab(&x.text) || vocab.secret_verbs.contains(&x.text);
+                    // a word marked only by a reading joined across lines (`office` of `office\nfoo\nconnect`) is no verb
+                    let kept = action_tok(x, vocab) && (in_vocab(&x.text) || vocab.secret_verbs.contains(&x.text));
                     post.at = if kept { After::Verb } else { After::Name };
                     kept
                 }
@@ -1369,7 +1615,10 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
                 }
                 // on a line kept to the frame, before the start: the frame read backwards from the secret word
                 // on its line, nothing on a line before it
-                let own = !strict[i] || (i == first.0 && j >= frame_from);
+                let own = match &frames[i] {
+                    Some(f) => f[j],
+                    None => i == first.0 && j >= frame_from,
+                };
                 !value && own && cut.is_none_or(|c| (i, j) >= c) && content && (x.sym || in_vocab(&x.text) || named(i, &raw))
             };
             for &k in &raw {
@@ -1382,14 +1631,14 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
             }
         }
         // the line, token by token: a token one of whose words is hidden is a marker (one for a run of
-        // them); any other is kept as typed when it holds only the signs of [`SAFE`] besides its words
-        // (or is one such sign alone), else as its kept words
+        // them); any other is kept as typed when it holds only the signs of [`SAFE`] besides its words, else as its
+        // kept words
         let aligned = l.typed.len() == l.raw.len();
         let (mut parts, mut masked, mut covers, mut digits): (Vec<String>, Vec<String>, Vec<usize>, Vec<bool>) = Default::default();
         let mut as_typed = aligned;
         for k in 0..l.raw.len() {
-            // on a line kept to the frame a token of signs alone may be the password (`!`): no frame reads it
-            if hidden_in[k] || (strict[i] && !worded[k]) {
+            // a token of signs alone may be the password (`!`): no frame reads it
+            if hidden_in[k] || !worded[k] {
                 as_typed = false;
                 if parts.last().is_none_or(|p| p != HIDDEN) {
                     parts.push(HIDDEN.into());
@@ -1413,13 +1662,8 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
                 continue;
             }
             let words: Vec<&str> = kept_in[k].iter().map(|&j| t[j].text.as_str()).collect();
-            // on a line kept to the frame only the signs the frame reads stay (`is:`): `password!` reaches the
-            // model as `password`
-            let signs = if strict[i] { "=:" } else { SAFE };
-            let safe = aligned
-                && l.typed[k] == l.raw[k]
-                && l.raw[k].chars().all(|c| c.is_alphanumeric() || signs.contains(c))
-                && (!words.is_empty() || l.raw[k].chars().count() == 1);
+            let signs = if frames[i].is_some() { FRAME_SIGNS } else { SAFE };
+            let safe = aligned && l.typed[k] == l.raw[k] && l.raw[k].chars().all(|c| c.is_alphanumeric() || signs.contains(c)) && !words.is_empty();
             if safe {
                 parts.push(l.orig[k].clone());
             } else {
@@ -1463,9 +1707,20 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
         all[e - 1].sym || VALUE_OPENERS.contains(&w) || w == "is" || (w == "be" && e > 1 && all[e - 2].text == "will")
     };
     let secret_action = acts.iter().flatten().any(|&a| a) || object_line.iter().any(|&o| o);
-    let prompt = if post.secret && !post.given() {
+    // a negated change (`don't change the password of bob`, `do not join CafeGuest with`) asks for no secret: the word
+    // right before its frame, or before the verb of a secret action, is a negation word; it goes to the choice
+    let negated = started.is_some_and(|(i, j)| {
+        let at = if marks[i][j] { frame_from } else { j };
+        at > 0 && read[i].raw_tokens(&read[i].r[at - 1]).iter().any(|&k| vocab.negations.contains(&read[i].raw[k].replace('\u{2019}', "'")))
+    });
+    // a secret word or a value opener on the line of a secret action asks for the secret at the hidden prompt, whatever
+    // follows (`to this`, `as follows`, `$PW`, a value typed): a value typed in the request is never used, so
+    // the hidden prompt costs no extra value, and no line typed next is ever read in the clear (the thirteenth fix round)
+    let prompt = if negated {
+        None
+    } else if post.secret {
         Some(Prompt { object: post.object.clone(), owner: post.owner.clone() })
-    } else if !post.secret && ends_open && secret_action {
+    } else if post.opened || (ends_open && secret_action) {
         let object = if vocab.secret_noun.is_empty() { SECRET_NOUN.to_string() } else { vocab.secret_noun.clone() };
         Some(Prompt { object, owner: None })
     } else {
@@ -1517,11 +1772,17 @@ pub fn redact_message(
     let known = |x: &Tok| {
         x.sym || vocab.plain.contains(&x.text) || (vocab.words.contains(&x.text) && !has_action) || vocab.action_line(&x.text)
     };
-    let all_known = read.iter().all(|l| l.r.iter().all(known));
+    let mut all_known = read.iter().all(|l| l.r.iter().all(known));
+    // a message with neither a secret word nor a connecting verb keeps a word of the vocabulary only by its frame, where a
+    // listed name may decide it (`restart the bluetooth service`, the thirteenth fix round): its lists are read unless
+    // its frames keep every word without them (`list the disks and partitions`)
+    if all_known && !has_action && !cue_marks(&read, vocab).iter().flatten().any(|&m| m) {
+        all_known = redact_keyed(&raw_lines, vocab, &[], &[]).hidden.iter().all(Option::is_none);
+    }
     // a user name after `of` or `for` is the one word after a secret object that is kept: the users
     // are read for it even when every word is in the vocabulary (`the password of root`)
     let owner = read.iter().any(|l| l.r.iter().any(|x| x.text == "of" || x.text == "for"));
-    let (mut users, mut trusted) = (Vec::new(), Vec::new());
+    let (mut users, mut trusted) = (Vec::new(), Vec::<(String, String)>::new());
     for key in cat.list_keys().into_iter().filter(|k| !all_known || (owner && k == USERS)) {
         for e in lists.entries(&key).unwrap_or_default() {
             if clean
@@ -1533,12 +1794,12 @@ pub fn redact_message(
                 }
                 // a name another device chose is never kept
                 if cat.entry_trusted(&key, &e.name, lists) {
-                    trusted.push(e.name);
+                    trusted.push((e.name, key.clone()));
                 }
             }
         }
     }
-    let all = redact(&raw_lines, vocab, &trusted, &users);
+    let all = redact_keyed(&raw_lines, vocab, &trusted, &users);
     // a line the redaction left as typed reaches everything as the dialogue has it (step (c) applied)
     Message {
         redacted: keep.iter().map(|&i| if all.hidden[i].is_none() { clean[i].clone() } else { all.lines[i].clone() }).collect(),

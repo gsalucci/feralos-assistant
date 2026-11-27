@@ -74,8 +74,10 @@ fn an_address_the_candidate_dropped_makes_it_a_choice() {
         &format!("{request}\n1\n"),
     );
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    // since the thirteenth fix round a line with no verb keeps no listed name (it has no frame), so the option names no
+    // connection
     assert!(
-        t[0].text.contains("1. Set how the connection"),
+        t[0].text.contains("1. Set how a connection"),
         "{}",
         t[0].text
     );

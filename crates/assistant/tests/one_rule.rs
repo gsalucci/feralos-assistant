@@ -431,10 +431,15 @@ fn a_particle_after_the_verb_is_part_of_it() {
 fn a_part_of_a_listed_name_asks() {
     let stop = case("services", json!({"action": "service_action", "op": "stop"}), "list_services");
     must_act(&stop, &["stop the service"]);
+    // since the thirteenth fix round `cups` (a word of the vocabulary, no word of the frame of `stop`) is hidden and
+    // stands for the service, which is asked as `ngin` is below
+    for agrees in [true, false] {
+        let s = first(&stop, agrees, "stop the cups service");
+        assert!(["FillIn", "Choose"].contains(&s.as_str()), "stop the cups service (embedding agrees: {agrees}): {s}");
+    }
     must_choose(
         &stop,
         &[
-            "stop the cups service",
             "stop the cups service every day",
             "stop the network service and the system",
             "stop the network service and the cups service",

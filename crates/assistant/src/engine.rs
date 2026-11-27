@@ -411,8 +411,10 @@ mod tests {
         assert_eq!(t.input, Input::Hidden);
         assert_eq!(t.blocks, vec![says("Which?\n1. First sentence\n2. Second sentence")]);
         d.message("cancel", 2);
+        // a secret word with its value opens the hidden prompt too since the thirteenth fix round (a value the request
+        // gives is never used), so both front ends read the next line hidden
         let r = d.message("the code is latte2026", 3);
-        assert!(!r.secret_next && !crate::cli::asks_secret(cat(), &r), "{}", r.text);
-        assert_ne!(turn_of(cat(), &r, None).input, Input::Hidden);
+        assert!(r.secret_next && crate::cli::asks_secret(cat(), &r), "{}", r.text);
+        assert_eq!(turn_of(cat(), &r, None).input, Input::Hidden);
     }
 }

@@ -68,9 +68,13 @@ fn after_the_word_the_next_message_is_a_new_request() {
 /// the question comes after the pick.)
 #[test]
 fn a_word_the_question_offers_is_an_answer() {
-    let t = ask(BIN, PROPOSALS, LISTS, "do something with the sshd service\n1\nstop\n");
+    // since the thirteenth fix round `do something` gives no frame, so `sshd` after `with` is hidden and the service is
+    // asked first; the question for the operation comes after it
+    let t = ask(BIN, PROPOSALS, LISTS, "do something with the sshd service\n1\nsshd\nstop\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
-    assert_eq!(t[2].state, "Confirm", "{}", t[2].text);
-    assert!(t[2].text.contains("Stop"), "{}", t[2].text);
+    assert_eq!(t[2].state, "FillIn", "{}", t[2].text);
+    assert!(t[2].text.contains("stop"), "{}", t[2].text);
+    assert_eq!(t[3].state, "Confirm", "{}", t[3].text);
+    assert!(t[3].text.contains("Stop"), "{}", t[3].text);
 }

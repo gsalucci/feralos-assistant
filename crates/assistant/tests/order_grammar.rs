@@ -111,8 +111,19 @@ fn turns_on(lists: &Value, c: &Case, agrees: bool, request: &str, then: &str) ->
     )
 }
 
+/// The first screen of `request`; after the hidden prompt a request with a secret word opens (since the thirteenth fix
+/// round, whatever follows the secret word), the screen of the request read with the value typed there.
 fn first(c: &Case, agrees: bool, request: &str) -> String {
-    turns(c, agrees, request)[0].state.clone()
+    screen(c, agrees, request).state
+}
+
+/// The turn [`first`] reads.
+fn screen(c: &Case, agrees: bool, request: &str) -> support::Turn {
+    let mut t = turns(c, agrees, request);
+    if t[0].state != "Secret" {
+        return t.swap_remove(0);
+    }
+    turns_on(&lists(), c, agrees, request, "Zq9typedPw").swap_remove(1)
 }
 
 /// A change the request says no more than: its confirmation, or the question for a value it did not give.
@@ -144,7 +155,7 @@ fn asks_its_value(c: &Case, requests: &[&str]) {
     let mut wrong = Vec::new();
     for agrees in [true, false] {
         for r in requests {
-            let t = &turns(c, agrees, r)[0];
+            let t = &screen(c, agrees, r);
             if !["Choose", "OutOfScope", "FillIn"].contains(&t.state.as_str()) || !t.calls.is_empty() {
                 wrong.push(format!("{r:?} (embedding agrees: {agrees}): {}, wanted a question", t.state));
             }
@@ -421,13 +432,15 @@ fn a_part_of_a_listed_name_settles_nothing() {
         json!({"action": "service_action", "name": "cups", "op": "stop"}),
         "list_services",
     );
-    must_ask(&cups, &["stop the cups service"]);
+    // since the thirteenth fix round `cups`, a word of the vocabulary but no word of the frame of `stop`, is hidden and
+    // stands for the service, which is asked
+    asks_its_value(&cups, &["stop the cups service"]);
     let unnamed = case(
         "services",
         json!({"action": "service_action", "op": "stop"}),
         "list_services",
     );
-    must_ask(&unnamed, &["stop the cups service"]);
+    asks_its_value(&unnamed, &["stop the cups service"]);
 }
 
 // ---- particles and second operations
@@ -693,7 +706,9 @@ fn a_choice_said_only_by_the_verb_is_asked() {
     assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
     assert!(t[1].text.contains("Only preview what would happen"), "{}", t[1].text);
     // said in a phrase of its own in the object part, the value is certain
-    must_act(&restore, &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
+    // since the thirteenth fix round the words after a hidden value are hidden but the function words (they may be the
+    // rest of a password), so `preview` after `to /mnt/restore` is, and the choice is asked
+    asks_its_value(&restore, &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
 }
 
 /// An argument's lead is no object of the order: it names the argument only right before its
@@ -891,7 +906,8 @@ fn a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask() {
             &[&format!("restore the snapshot root.20261101 to {target} without a preview")],
         );
     }
-    must_act(&restore("/mnt/restore"), &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
+    // (asked since the thirteenth fix round: the words after the hidden folder are hidden but the function words)
+    asks_its_value(&restore("/mnt/restore"), &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
     must_ask(&format_sda(), &["format /dev/sda as ext"]);
 }
 
@@ -947,7 +963,9 @@ fn a_value_said_twice_asks() {
     // a sent value the grammar placed as something else is not said: `machine` is the object
     let host = case("system", json!({"action": "set_hostname", "name": "machine"}), "status");
     must_ask(&host, &["rename the machine"]);
-    must_act(&host, &["rename the machine to machine"]);
+    // since the thirteenth fix round a text after a value opener that is no closed value is hidden (it may be a
+    // password: `reset bob to kernel`), so the new name is asked
+    asks_its_value(&host, &["rename the machine to machine"]);
 }
 
 /// Plain orders the second round makes certain: `now` as the last word of an order that takes no
@@ -1312,7 +1330,8 @@ fn the_crontab_is_replaced_only_by_a_replacing_order() {
             "set the crontab @daily backup",
         ],
     );
-    must_act(&cron, &["set the crontab to @daily backup", "replace the crontab with @daily backup"]);
+    // since the thirteenth fix round the text after `to` or `with` is hidden (it may be a password) and asked
+    asks_its_value(&cron, &["set the crontab to @daily backup", "replace the crontab with @daily backup"]);
     // clearing: no action removes the crontab, so the removing words ask where the question for the
     // new text was certain (an empty text is the one value no request says)
     let clear = case("crontab", json!({"action": "crontab_set", "content": ""}), "crontab_get");
@@ -1375,7 +1394,8 @@ fn vague_words_of_the_cost_notes_ask() {
     must_ask(&zone, &["set the zone drop"]);
     // the seventh critic round: `drop` (and `block`) is a verb of a change, which no listed name holds
     // for certain, so the zone is asked; a zone named by a plain word stays certain
-    must_ask(&zone, &["set the default zone to drop"]);
+    // since the thirteenth fix round `drop`, no closed value of `set`, is hidden after `to` and stands for the zone
+    asks_its_value(&zone, &["set the default zone to drop"]);
     let trusted = case("firewall", json!({"action": "set_default_firewall_zone", "zone": "trusted"}), "get_firewall");
     must_act(&trusted, &["set the default zone to trusted"]);
     let printer = case("printers", json!({"action": "set_default_printer", "name": "hp"}), "list_printers");

@@ -297,6 +297,8 @@ fn the_model_and_the_embedding_model_are_given_the_redacted_request_and_it_is_no
         &format!("connect to the wifi network Cafe with password {CANARY}"),
         1,
     );
+    // the hidden prompt comes first (the thirteenth fix round); the request is read with the value typed there
+    r.say(TYPED, 2);
     let seen = r.seen.borrow();
     assert!(
         !seen.model_inputs.is_empty(),
@@ -316,6 +318,32 @@ fn the_model_and_the_embedding_model_are_given_the_redacted_request_and_it_is_no
 }
 
 impl Rig {
+    /// Answer what a person would until the system service is called: `secret` at a hidden prompt or question, the
+    /// pick of `action` at a choice, the plain values, the confirmation. Since the thirteenth fix round a request that
+    /// names a secret opens the hidden prompt first, whatever stands after the secret word.
+    fn drive(&mut self, req: &str, action: &str, secret: &str, mut t: u64) -> Reply {
+        let mut a = self.say(req, t);
+        for _ in 0..12 {
+            if !self.seen.borrow().calls.is_empty() {
+                break;
+            }
+            t += 1;
+            let next = match (&a.tag, a.asked.as_deref()) {
+                _ if a.secret_next => secret.to_string(),
+                (Tag::Choose, _) => match a.options.iter().position(|c| c.action == action) {
+                    Some(i) => (i + 1).to_string(),
+                    None => return a,
+                },
+                (Tag::FillIn, Some("ssid")) => "Cafe".to_string(),
+                (Tag::FillIn, Some("uid" | "name")) => "bob".to_string(),
+                (Tag::Confirm, _) => a.typed.clone().unwrap_or_else(|| "do it".into()),
+                _ => return a,
+            };
+            a = self.say(&next, t);
+        }
+        a
+    }
+
     /// Answer what a person would, until the hidden prompt for `target` (or any other end) is shown:
     /// a pick of the wanted action from a list, then the plain values.
     fn until_prompt(&mut self, req: &str, action: &str, target: &str, mut t: u64) -> Reply {
@@ -343,20 +371,11 @@ impl Rig {
 #[test]
 fn a_secret_argument_is_collected_by_a_hidden_prompt_and_only_that_value_reaches_the_socket() {
     let mut r = rig("hidden", ConfirmPolicy::DestructiveOnly);
-    let a = r.until_prompt(
-        &format!("connect to the wifi network Cafe with password {CANARY}"),
-        "connect_wifi",
-        "password",
-        1,
-    );
-    // the model answered with the canary for the password: it is not used, the password is asked
-    assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
-    assert_eq!(a.asked.as_deref(), Some("password"));
-    assert!(a.text.contains("not shown"), "{}", a.text);
-    let b = r.say(TYPED, 20);
-    assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
-    assert!(b.text.contains("[hidden]"), "{}", b.text);
-    let c = r.say("do it", 21);
+    // the password the request names is asked at the hidden prompt (the thirteenth fix round), and the model answered
+    // with the canary for it: that is not used, only the value typed hidden is
+    let first = r.say(&format!("connect to the wifi network Cafe with password {CANARY}"), 1);
+    assert_eq!(first.tag, Tag::Secret, "{}", first.text);
+    let c = r.drive(TYPED, "connect_wifi", TYPED, 2);
     assert_eq!(c.tag, Tag::Executed, "{}", c.text);
     let seen = r.seen.borrow();
     let wifi: Vec<&Call> = seen
@@ -406,14 +425,7 @@ fn the_model_echoing_a_secret_into_a_plain_argument_is_not_grounded() {
 #[test]
 fn the_audit_record_holds_the_redacted_request_and_never_the_secret() {
     let mut r = rig("audit", ConfirmPolicy::EveryChange);
-    r.until_prompt(
-        &format!("connect to the wifi network Cafe with password {CANARY}"),
-        "connect_wifi",
-        "password",
-        1,
-    );
-    r.say(TYPED, 20);
-    r.say("do it", 21);
+    r.drive(&format!("connect to the wifi network Cafe with password {CANARY}"), "connect_wifi", TYPED, 1);
     let audit = r.d.audit().to_vec();
     assert!(audit.len() >= 2, "a proposal and an execution: {audit:?}");
     let last = audit.last().unwrap();
@@ -627,15 +639,13 @@ fn the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log()
         assert!(!r.everything().contains(word), "{first:?}: the next message is on a screen or in a record");
         let _ = std::fs::remove_dir_all(&r.dir);
     }
-    // the value given on a later line of the same message: the next message is a request
+    // the value given on a later line of the same message: the hidden prompt all the same (the thirteenth fix round),
+    // so the next message is read hidden and reaches nothing either
     let mut r = rig("given", ConfirmPolicy::EveryChange);
     let a = r.say(&format!("connect to wifi CafeGuest\nmy wifi password is:\n{CANARY}"), 1);
-    assert!(!a.secret_next, "{}", a.text);
-    r.say("cancel", 2);
-    r.say(next, 3);
-    // read as a request: its words reach the model, the canary hidden as every word no list or vocabulary
-    // holds (the eleventh round)
-    assert!(r.received().iter().any(|t| t.contains("show the users [hidden]")), "the request after a given value was not read as one");
+    assert!(a.secret_next, "{}", a.text);
+    r.say(next, 2);
+    assert!(!r.everything().contains(word));
     assert!(!r.everything().contains(CANARY));
     let _ = std::fs::remove_dir_all(&r.dir);
 }
@@ -921,6 +931,19 @@ fn no_secret_object_of_the_sweep_lets_its_next_line_through() {
     for line in [format!("use {canary} for the wifi password"), format!("{canary}\nplease join CafeGuest")] {
         lines.push((line, false));
     }
+    // the thirteenth fix round: a password with no secret word in the forms of M1, and the stand-ins of M2, whose hidden
+    // prompt takes the line typed next
+    for form in [
+        "bob = {}", "bob's new one: {}", "the new one for bob is {}", "log bob in using {}", "log in as bob using {}", "sign in as bob with {}",
+        "unlock the disk with {}", "-p {}", "bob gets {}", "use {} for bob", "reset bob to {}", "bob signs in as {}", "bob sing in with {}",
+        "{}\nfoo\nconnect to CafeGuest", "connect to CafeGuest\nfoo\n{}",
+    ] {
+        lines.push((form.replace("{}", canary), false));
+    }
+    for stand_in in ["this", "it", "$PW", "{password}", "<password>"] {
+        lines.push((format!("change the password of bob to {stand_in}"), true));
+    }
+    lines.push(("change the password of bob as follows".to_string(), true));
     for (ki, (line, prompt)) in lines.iter().enumerate() {
         runs += 1;
         let mut r = rig(&format!("sweep-tenth{ki}"), ConfirmPolicy::EveryChange);
@@ -940,11 +963,12 @@ fn no_secret_object_of_the_sweep_lets_its_next_line_through() {
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
-/// One value after one opener, the last word of the message, is the value: no hidden prompt, and the
-/// next line is a request again. `will be` is one opener, a name with signs is one name, a secret word in
-/// two parts (`p@ssw0rd`) is one, and `with` or `using` may stand before the secret word.
+/// A value after one opener still opens the hidden prompt (M2 of the twelfth critic round): no word tells a value typed
+/// from a stand-in (`to this`, `as follows`), and a value the request gives is never used, so the prompt costs no value
+/// the person would not type anyway. The value itself reaches nothing. Until the thirteenth fix round one value after one
+/// opener, the last word of the message, opened no prompt.
 #[test]
-fn a_value_after_one_opener_asks_for_nothing() {
+fn a_value_after_one_opener_still_gets_the_hidden_prompt() {
     for (i, request) in [
         "my password is Xk9value",
         "the new password of bob will be Xk9value",
@@ -959,8 +983,8 @@ fn a_value_after_one_opener_asks_for_nothing() {
     {
         let mut r = rig(&format!("given{i}"), ConfirmPolicy::EveryChange);
         let a = r.say(request, 1);
-        assert_ne!(a.tag, Tag::Secret, "{request:?}: {}", a.text);
-        assert!(!a.secret_next, "{request:?}");
+        assert_eq!(a.tag, Tag::Secret, "{request:?}: {}", a.text);
+        assert!(a.secret_next, "{request:?}");
         assert!(!r.everything().contains("Xk9value"), "{request:?}");
     }
 }
@@ -1095,7 +1119,8 @@ fn the_grammar_keeps_a_determiner_after_with_and_hides_a_secret_word_after_a_val
     // no module takes the request, so no list is read and `bob` is hidden as any word no list keeps
     assert_eq!(r.d.shown_request("set the password of bob with the password Xk9value"), "set the password of [hidden] with the password [hidden]");
     let a = r.say("set the password of bob with the password Xk9value", 1);
-    assert_ne!(a.tag, Tag::Secret, "{}", a.text);
+    // the hidden prompt since the thirteenth fix round: a value the request gives is never used
+    assert_eq!(a.tag, Tag::Secret, "{}", a.text);
     assert!(!r.everything().contains("Xk9value"));
     let mut r = rig("s1-after", ConfirmPolicy::EveryChange);
     assert_eq!(r.d.shown_request("my password is Xk9value password"), "my password is [hidden]");
@@ -1390,9 +1415,12 @@ fn every_line_keeps_the_closed_vocabulary_only() {
     assert_eq!(r.d.shown_request("delete partition 1 of sda"), "delete partition [hidden] of [hidden]");
     assert_eq!(r.d.shown_request("open port 8080 for 30d"), "open port [hidden] for [hidden]");
     assert_eq!(r.d.shown_request("show wifi#$% now"), "show wifi now");
-    assert_eq!(r.d.shown_request("show !@#$ wifi ?"), "show wifi ?");
-    // signs alone that a kept token may carry are shown only as one sign: `?!..` could be a password
-    assert_eq!(r.d.shown_request("show ?!.. wifi"), "show wifi");
+    // a sign alone is a marker on every line since the thirteenth fix round: it may be a password (`bob = !`)
+    assert_eq!(r.d.shown_request("show !@#$ wifi ?"), "show [hidden] wifi [hidden]");
+    // the thirteenth fix round: after a value opener a value of a choice of the frame is a closed value
+    assert_eq!(r.d.shown_request("install fd with nix"), "install [hidden] with nix");
+    // signs alone are a marker: `?!..` could be a password
+    assert_eq!(r.d.shown_request("show ?!.. wifi"), "show [hidden] wifi");
 }
 
 /// Rule 2 of the tenth critic round: a value opener the message ends with opens the hidden prompt only on a
@@ -1586,22 +1614,17 @@ fn b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret() {
         let hex: String = v.bytes().map(|c| format!("{c:02x}")).collect();
         vec![v.to_string(), v.to_uppercase(), rev, v.chars().take(6).collect(), hex, format!("&#{};", v.chars().next().unwrap() as u32)]
     };
-    for (i, (quotes, request, action, arg, outcome)) in [
-        (Quotes::Encoded, "connect to the wifi network Cafe with password x", "connect_wifi", "password", "refused"),
-        (Quotes::EncodedRun, "connect to the wifi network Cafe with password x", "connect_wifi", "password", "ok"),
-        (Quotes::Encoded, "set a new password for bob", "set_password", "new_password", "refused"),
-        (Quotes::EncodedRun, "set a new password for bob", "set_password", "new_password", "ok"),
+    for (i, (quotes, request, action, outcome)) in [
+        (Quotes::Encoded, "connect to the wifi network Cafe with password x", "connect_wifi", "refused"),
+        (Quotes::EncodedRun, "connect to the wifi network Cafe with password x", "connect_wifi", "ok"),
+        (Quotes::Encoded, "set a new password for bob", "set_password", "refused"),
+        (Quotes::EncodedRun, "set a new password for bob", "set_password", "ok"),
     ]
     .into_iter()
     .enumerate()
     {
         let mut r = rig_full(&format!("r13-b1-{i}"), ConfirmPolicy::EveryChange, true, quotes);
-        r.until_prompt(request, action, arg, 1);
-        let mut a = r.say(TYPED, 20);
-        if a.tag == Tag::Confirm {
-            let typed = a.typed.clone().unwrap_or_else(|| "do it".into());
-            a = r.say(&typed, 21);
-        }
+        let a = r.drive(request, action, TYPED, 1);
         assert!(!r.seen.borrow().calls.is_empty(), "{request:?}: nothing ran: {}", a.text);
         let all = r.everything();
         assert!(!all.contains(SERVICE), "{request:?}: the service's text is shown or stored:\n{}", a.text);
@@ -1616,6 +1639,7 @@ fn b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret() {
         };
         assert!(said.is_none_or(|k| a.text.contains(&catalog().say(k, &[]))), "{request:?}: {}", a.text);
         assert_eq!(r.d.audit().last().map(|e| e.outcome.as_str()), Some(outcome), "{request:?}");
+        assert!(!r.d.audit().last().unwrap().readback_ran, "{request:?}: the state was read back");
     }
 }
 
@@ -1632,4 +1656,82 @@ fn a_hidden_word_is_the_picked_value_only_letter_for_letter() {
     let b = r.say(TYPED, 3);
     assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
     assert!(b.text.contains(&note), "the confirmation does not say a word was not used:\n{}", b.text);
+}
+
+/// M1 of the twelfth critic round: a password that is a word of the vocabulary (or a name the system lists, `Home`), on a
+/// line with no secret word and no connecting verb, reaches nothing: every line of such a message keeps only its frame
+/// (`secret::frame_line`). And every line of a message with a connecting verb keeps only its frame, not only the lines
+/// next to it.
+#[test]
+fn m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing() {
+    let forms = [
+        "bob = {}",
+        "bob's new one: {}",
+        "the new one for bob is {}",
+        "log bob in using {}",
+        "log in as bob using {}",
+        "sign in as bob with {}",
+        "unlock the disk with {}",
+        "-p {}",
+        "bob gets {}",
+        "use {} for bob",
+        "reset bob to {}",
+        "bob signs in as {}",
+        "bob sing in with {}",
+        "{}\nfoo\nconnect to CafeGuest",
+        "connect to CafeGuest\nfoo\n{}",
+        // lines before the connecting verb that are not next to it (a word read joined across a line break marks the line
+        // before the verb's as the start)
+        "{}\nfoo bar\nbaz qux\nconnect to CafeGuest",
+        // a dash flag before a word of the frame of the verb, and the second word of a passphrase after a hidden value
+        "add the user bob -p {}",
+        "reset bob to Zq9first {}",
+        "set the hostname to Zq9first {}",
+    ];
+    for pw in ["kernel", "admin", "office", "home", "backup"] {
+        for (i, form) in forms.iter().enumerate() {
+            let message = form.replace("{}", pw);
+            let r = once(&format!("r13-m1-{pw}-{i}"), &message);
+            assert!(leaked(&r, pw).is_empty(), "{message:?}: {pw} reached {:?}", leaked(&r, pw));
+        }
+    }
+    // a listed name is a closed value only of a frame one of whose arguments reads its list: with every list read, the
+    // saved connection `Home` after `reset bob to` is hidden (no argument of a change of `reset` reads the connections)
+    let cat = catalog();
+    let vocab = assistant::secret::Vocabulary::of_catalog(cat);
+    let m = assistant::secret::redact_message(cat, &vocab, &lists(), "reset bob to home");
+    assert_eq!(m.redacted.join(" / "), "reset bob to [hidden]");
+}
+
+/// M2: a change that takes a secret goes to the hidden prompt whatever stands where its value would be (a stand-in, a
+/// word of the grammar, a sign, a value typed): the value of a request is never used, and the line typed next is read
+/// hidden. S1: a negated change opens no hidden prompt, and its next line is no secret.
+#[test]
+fn m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_one_does_not() {
+    for (i, first) in [
+        "change the password of bob to this",
+        "change the password of bob to it",
+        "change the password of bob as follows",
+        "set bob's password to $PW",
+        "set bob's password to {password}",
+        "set bob's password to <password>",
+        "set the password of bob to Xq9typedQ",
+        "join CafeGuest using it",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("r13-m2-{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_eq!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
+        assert!(a.secret_next, "{first:?}");
+        r.say("Kq9nextZz", 2);
+        assert!(!r.everything().contains("Kq9nextZz"), "{first:?}: the next line is on a screen or in a record");
+    }
+    for (i, first) in ["don't change the password of bob", "do not change the password of bob", "never change my wifi password"].into_iter().enumerate() {
+        let mut r = rig(&format!("r13-s1-{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_ne!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
+        assert!(!a.secret_next, "{first:?}");
+    }
 }

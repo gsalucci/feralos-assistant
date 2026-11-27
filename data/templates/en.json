@@ -9,6 +9,8 @@
   "obligation_words": ["should", "must", "shall", "ought", "need", "needs", "to"],
   "time_and_condition_words": ["now", "later", "soon", "today", "tonight", "tomorrow", "yesterday", "morning", "afternoon", "evening", "night", "noon", "midnight", "minute", "minutes", "hour", "hours", "second", "seconds", "day", "days", "week", "weeks", "month", "months", "daily", "weekly", "hourly", "again", "once", "twice", "always", "never", "temporarily", "permanently", "until", "till", "unless", "if", "when", "whenever", "while", "after", "before", "only", "not", "no", "instead", "otherwise", "except", "possible", "asap", "first", "next", "last", "every", "then", "busy", "done"],
   "particle_words": ["up", "down", "on", "off", "out", "back"],
+  "object_filler_words": ["want", "wanna", "need", "like", "wish", "let", "lets", "go", "help", "make", "see", "look", "know", "use", "exist", "come", "support", "tell", "give"],
+  "negation_words": ["not", "never", "don't", "dont", "doesn't", "didn't", "won't", "can't", "cannot", "shouldn't", "mustn't"],
   "order_openings": ["please", "can you", "could you", "would you", "can you please", "could you please", "would you please"],
   "determiners": ["the", "my", "this"],
   "order_ends": ["now"],
