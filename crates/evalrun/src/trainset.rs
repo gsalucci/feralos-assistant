@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use assistant::catalog::Catalog;
 use assistant::lists::StaticLists;
 use assistant::router::{self, Route};
-use assistant::secret::{redact_message, Vocabulary};
+use assistant::secret::Vocabulary;
 use serde_json::{json, Map, Value};
 use toolgen::{Tool, ToolList};
 
@@ -695,7 +695,9 @@ impl Generator {
         voted: bool,
         lists: &StaticLists,
     ) -> Option<(String, String, Vec<String>)> {
-        let message = redact_message(&self.cat, &self.vocab, lists, raw);
+        // the dialogue's own redaction: the lists of the request's modules only (the thirteenth critic round)
+        let params = assistant::dialogue::Params::default();
+        let message = assistant::dialogue::redact(&self.cat, &self.vocab, &self.tools, &self.descs, &params, lists, raw);
         let ([line], [shown]) = (message.lines.as_slice(), message.redacted.as_slice()) else {
             return None;
         };

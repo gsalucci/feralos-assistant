@@ -782,11 +782,10 @@ unserved system: "=free -h"
 unserved system: "=shutdown -h +10"
 ```
 
-**Frames that give no example since the tenth critic round: the router sends it nowhere (3).** The router declines the request and the action's module is not its best module with a score: the line the embedding vote reads is the redacted line since the tenth critic round, and with its values hidden the vote no longer places the request.
+**Frames that give no example since the tenth critic round: the router sends it nowhere (2).** The router declines the request and the action's module is not its best module with a score: the line the embedding vote reads is the redacted line since the tenth critic round, and with its values hidden the vote no longer places the request.
 
 ```text
 action list_apk_updates: "=available updates"
-action list_users: "=lsit users"
 action theme_get: "=theme colros"
 ```
 
@@ -800,7 +799,7 @@ action apparmor_check: "=apparmor_parser -Q -K {path}"
 action apparmor_profile_get: "=less {path}"
 ```
 
-**Frames that give no example since the twelfth fix round: every line equals an earlier one (51).** Since the twelfth fix round a message with a secret word, the line of a connecting verb and each line next to it keep only the frame of the change that takes a secret (`docs/designs/dialogue-result.md`, the eleventh critic round): after `connect` or `join` the name and every word after it are hidden, before a secret word everything but its verb, determiner, trusted name and object phrase. Wordings that differ only there become one line. The generator draws from one seeded stream, and a Wi-Fi join now gives fewer distinct lines than five per frame, so it stops at its floor once its wordings run dry: the draws of every action after it moved, and 48 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those left).
+**Frames that give no example since the twelfth fix round: every line equals an earlier one (49).** Since the twelfth fix round a message with a secret word, the line of a connecting verb and each line next to it keep only the frame of the change that takes a secret (`docs/designs/dialogue-result.md`, the eleventh critic round): after `connect` or `join` the name and every word after it are hidden, before a secret word everything but its verb, determiner, trusted name and object phrase. Wordings that differ only there become one line. The generator draws from one seeded stream, and a Wi-Fi join now gives fewer distinct lines than five per frame, so it stops at its floor once its wordings run dry: the draws of every action after it moved, and 48 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those left).
 
 ```text
 action add_printer: "=lpadmin -p {name} -v {uri}"
@@ -821,7 +820,6 @@ action connect_network: "=conect {device}"
 action connect_network: "=connect a network interface"
 action connect_network: "=connect interface {device} pls"
 action connect_network: "the adapter {device} should go online, connect it"
-action connect_wifi: "=wifi connect {ssid}"
 action connect_wifi: "=wifi {ssid} pass {password}"
 action crontab_set: {"t":"=crontab -r","args":{"content":""}}
 action delete_user: "{name} does not need a login here any more, delete the user"
@@ -849,7 +847,6 @@ unserved logs: "=rm /var/log/{file}"
 unserved network: "+make {connection} connect automatically at boot"
 unserved network: "+show the qr code for the wifi {ssid}"
 unserved printers: "+print my boarding pass"
-unserved users: "+hide [kiosk|devops] from the login screen"
 unserved users: "+make passwords expire after 90 days"
 unserved users: "+set the minimum password length to 12"
 unserved users: "+show the password of [anna|tom]"
@@ -873,7 +870,7 @@ action apparmor_load: "=sudo apparmor_parser -r {path}"
 unserved apparmor: "+email me the profile {path}"
 ```
 
-**Frames that give no example since the thirteenth fix round: every line equals an earlier one (434).** Since the thirteenth fix round every line of a message with neither a secret word nor a connecting verb keeps only the frame of its verb's actions (`docs/designs/dialogue-result.md`, the twelfth critic round): a word of the vocabulary outside that frame, a value after a value opener that is no closed value and every word a line with no verb or look opening says are hidden, so the wording redacts to a line another frame of its action gives.
+**Frames that give no example since the thirteenth fix round: every line equals an earlier one (412).** Since the thirteenth fix round every line of a message with neither a secret word nor a connecting verb keeps only the frame of its verb's actions (`docs/designs/dialogue-result.md`, the twelfth critic round): a word of the vocabulary outside that frame, a value after a value opener that is no closed value and every word a line with no verb or look opening says are hidden, so the wording redacts to a line another frame of its action gives.
 
 ```text
 action add_firewall_port: "=open port [8080|3000|25565]"
@@ -913,8 +910,6 @@ action apparmor_features_abi: "=extract the features abi"
 action apparmor_features_abi: "=featurs abi"
 action apparmor_features_abi: "=kernal abi for apparmor"
 action apparmor_load: "=laod {path}"
-action apparmor_notifications_enable: "=aa-notify autostart on"
-action apparmor_notifications_enable: "=apparmor notifications on"
 action apparmor_profile_get: "=contnet of {path}"
 action apparmor_profile_set: "=echo {content} > {path}"
 action apparmor_reload_all: "=rc-service apparmor reload"
@@ -925,7 +920,6 @@ action apparmor_set_mode: {"t":"=sudo aa-enforce {path}","plus":{"mode":"enforce
 action apparmor_status: "=apparmor staus"
 action apparmor_status: "=profiles in complain mode[?|]"
 action apparmor_unconfined: "=unconfined programs[ pls|]"
-action apparmor_unconfined: "=wich processes are unconfined"
 action bluetooth_action: "=bluetoothctl {op} {address}"
 action bluetooth_action: "=bt {op} {address}"
 action bluetooth_action: {"t":"+disconnect only {address}, leave bluetooth itself on","plus":{"op":"disconnect"}}
@@ -938,10 +932,7 @@ action booster_regenerate: "=sudo booster build"
 action cancel_printer_jobs: "=cancel -a"
 action connect_network: "=ifup {device}"
 action connect_network: "={device} online pls"
-action connect_wifi: "+put me on the wifi {ssid} ({password})"
 action connect_wifi: "=iwctl station wlan0 connect {ssid}"
-action connect_wifi: "=join a wifi[ pls|]"
-action connect_wifi: "the wifi is called {ssid}, password {password}, get me on it"
 action connect_wifi: "{password} gets you onto {ssid}, join that wifi"
 action create_firewall_service: "=custom firewall service {service} covering {ports}"
 action create_firewall_service: "=firewall-cmd --permanent --new-service={service}"
@@ -949,10 +940,6 @@ action create_firewall_service: "=new firewall service {service} {ports}"
 action create_firewall_service: "=new firewall service"
 action create_snapshot: "=btrbk -v snapshot"
 action create_snapshot: "=btrbk snapshot {section}"
-action create_snapshot: "=new snapshot[ please|]"
-action create_user: "=adduser {name}"
-action create_user: "=for {fullname} create the login {name}"
-action create_user: "the new user is {fullname}, login name {name}, add the account"
 action crontab_set: "=new crontab"
 action delete_snapshot: "=btrfs subvolume delete {snapshot}"
 action delete_snapshot: "=rm snapshot {snapshot}"
@@ -996,7 +983,6 @@ action get_flatpak_info: "=flatpak ifno {app_id}"
 action get_flatpak_info: {"t":"=flatpak remote-info --system {remote} {app_id}","plus":{"system":true}}
 action get_flatpak_info: {"t":"=flatpak remote-info --user {remote} {app_id}","plus":{"system":false}}
 action get_network: "=available wifi[ networks|]"
-action get_network: "=connection status[ pls|]"
 action get_network: "=ip addr show"
 action get_network: "=known networks"
 action get_network: "=nmcli connection show"
@@ -1075,7 +1061,6 @@ action list_services: "=systemctl list-units --type=service"
 action list_snapshots: "=btrbk list latest"
 action list_snapshots: "=btrbk ls"
 action list_snapshots: "=latest snapshot[?|]"
-action list_snapshots: "=lsit snapshots"
 action list_users: "=local users"
 action list_users: "=who has a login here[?|]"
 action log_list: "=log overview"
@@ -1086,8 +1071,6 @@ action log_read: {"t":"=less /var/log/{file}","args":{"file":"{file}","cursor":{
 action log_read: {"t":"=tail -f /var/log/{file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
 action log_read: {"t":"=tail -{lines} {file}","args":{"file":"{file}","lines":"{lines}","cursor":{"mode":"end"}}}
 action log_read: {"t":"=tial the log {file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
-action log_read: {"t":"={lines} lines of {file}","args":{"file":"{file}","lines":"{lines}","cursor":{"mode":"end"}}}
-action log_search: "=grep \"{query}\" /var/log/{file}"
 action log_search: "=grep {file}"
 action mount_disk: "=mount the sd card"
 action mount_disk: "=mout the usb drive {device}"
@@ -1192,13 +1175,11 @@ action set_bluetooth_power: "=swich bluetooth {on}"
 action set_bluetooth_power: {"t":"=rfkill block bluetooth","plus":{"on":false}}
 action set_bluetooth_power: {"t":"=rfkill unblock bluetooth","plus":{"on":true}}
 action set_btrbk_config: {"t":"=btrbk compress: {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
-action set_btrbk_config: {"t":"=btrbk compression {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
 action set_btrbk_config: {"t":"=btrbk compression, change it","args":{}}
 action set_btrbk_config: {"t":"=btrbk set {btrbk_key} {retention}","args":{"settings":{"{btrbk_key}":"{retention}"}}}
 action set_btrbk_config: {"t":"=btrbk timestamp_format long","args":{"settings":{"timestamp_format":"long"}}}
 action set_btrbk_config: {"t":"=btrbk.conf: {btrbk_key} \"{retention}\"","args":{"settings":{"{btrbk_key}":"{retention}"}}}
 action set_btrbk_config: {"t":"=compress btrbk streams with {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
-action set_btrbk_config: {"t":"=keep snapshots {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 action set_btrbk_config: {"t":"=retention {retention} for snapshots","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 action set_btrbk_config: {"t":"=snapshot_preserve {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 action set_btrbk_config: {"t":"=snapshot_preserve_min {retention}","args":{"settings":{"snapshot_preserve_min":"{retention}"}}}
@@ -1222,7 +1203,6 @@ action set_module_switch: {"t":"=ursine: disable a module","plus":{"value":false
 action set_network_connection: "=connection {connection} {up}"
 action set_network_connection: {"t":"=use profile {connection}","plus":{"up":true}}
 action set_network_connection: {"t":"=vpn off","plus":{"up":false}}
-action set_niri_section: {"t":"=niri dwt on","args":{"section":"input.touchpad","value":{"dwt":true}}}
 action set_niri_section: {"t":"=niri track_layout {track}","args":{"section":"input.keyboard","value":{"track_layout":"{track}"}}}
 action set_password: "=password reset for a user"
 action set_printer_options: "=lpoptions -p {name} -o {options}"
@@ -1248,15 +1228,11 @@ action set_update_auto: "=auto update check {manager}, change it"
 action set_update_auto: "=ursine auto update check {manager} {enabled}"
 action set_update_auto: "=ursine: check {manager} updates automatically: {enabled}"
 action set_update_auto: {"t":"=auto-check {manager} updates","plus":{"enabled":true}}
-action set_wifi_enabled: "=trun wifi {enabled}"
 action set_wifi_enabled: {"t":"=rfkill block wifi","plus":{"enabled":false}}
 action set_wifi_enabled: {"t":"=rfkill unblock wifi","plus":{"enabled":true}}
 action stats: "=btrbk sanpshot stats"
 action stats: "=btrbk statistics overview"
-action stats: "=count my snapshots"
-action stats: "=number of snapshots"
 action stats: "=snapshot count[?|]"
-action stats: "=snapshot numbers pls"
 action stats: "=snapshot totals"
 action status: "=backend version[?|]"
 action store_gc_nix: "=free space, clean nix store"
@@ -1267,7 +1243,6 @@ action theme_detect: "=theme detect"
 action theme_detect: "=theme targets[?|]"
 action theme_detect: "=themeable apps[?|]"
 action theme_detect: "=wayle or dms[?|]"
-action theme_get: "=am i in drak mode"
 action theme_get: "=wich theme is active"
 action unmount_disk: "=safely remove my usb drive"
 action unmount_disk: "=safely remove {device}"
@@ -1312,14 +1287,12 @@ unserved snapshots: "=btrbk resume"
 unserved users: "+remove the password of [guest1|kiosk]"
 ```
 
-**Frames that give no example since the thirteenth fix round: the router sends it nowhere (31).** The router declines the request and the action's module is not its best module with a score: with the words outside the frame hidden, or with the values drawn differently, the vote that placed it is gone.
+**Frames that give no example since the thirteenth fix round: the router sends it nowhere (28).** The router declines the request and the action's module is not its best module with a score: with the words outside the frame hidden, or with the values drawn differently, the vote that placed it is gone.
 
 ```text
 action add_firewall_service: "=let {service} through[ pls|]"
-action apparmor_cleanprof: "+tidy up one of my profiles"
 action apparmor_decode: "name={hex} in the audit line, what does it say"
 action apparmor_profile_get: "+print the rules of one of my profiles"
-action apparmor_set_mode: {"t":"i need to disable a profile","plus":{"mode":"disable"}}
 action apparmor_unconfined: "=unconfined proceses"
 action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
 action get_flatpak_info: "={app_id} version"
@@ -1341,14 +1314,13 @@ action search_nix: "=find me a {query}"
 action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
 action set_hostname: "=hostname {name} plese"
 action set_hostname: "this laptop is called {name} from now on"
-action set_password: "=passwd {name} {new_password}"
 action set_password: "=reset {name}'s password"
 action set_timezone: "+put this computer on {zone} time"
 action theme_get: "=theme name[?|]"
 action unmount_disk: "can i unplug {device}? eject it first"
 ```
 
-**Frames that give no example since the thirteenth fix round: the overlap guards cut every line (35).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one.
+**Frames that give no example since the thirteenth fix round: the overlap guards cut every line (27).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one.
 
 ```text
 action add_apk_repository: "=add apk repo @{tag} {url}"
@@ -1359,25 +1331,17 @@ action add_apk_repository: "=new apk repo {url}"
 action add_flatpak_remote: {"t":"=flatpak remote-add --user {name} {url}","plus":{"system":false}}
 action add_printer_manual: {"t":"=lpadmin -p {name} -v {uri} -P {ppd}","args":{"name":"{name}","uri":"{uri}","driver":"","ppd":"{ppd}"}}
 action apparmor_autodep: "=autodep profile {path}"
-action apparmor_autodep: "the profile {path} is missing its dependencies, add them with autodep"
 action apparmor_check: "=syntax errors in {path}[?|]"
 action apparmor_check: "=sytax check {path}"
-action apparmor_check: "=test {path}[ pls|]"
-action apparmor_cleanprof: "+tidy the rules in {name} in place"
 action apparmor_cleanprof: "={name} cleanup"
-action apparmor_easyprof: "=draft a profile for {binary}"
-action apparmor_load: "+relaod the profile {path}"
 action apparmor_load: "=apparmor_parser -r -W {path}"
 action apparmor_load: "={path} load"
-action apparmor_profile_get: "=content of {path}"
 action apparmor_profile_get: "=more {path}"
 action apparmor_profile_get: "=rules in {path}[?|]"
-action apparmor_remove: "+pull the profile {path} out of the kernel"
 action apparmor_set_mode: "=mode={mode} path={path}"
 action apparmor_set_mode: {"t":"=sudo aa-disable {path}","plus":{"mode":"disable"}}
 action apparmor_set_mode: {"t":"={path} enforce[ pls|]","plus":{"mode":"enforce"}}
 action generations_nix: "=what nix generations do i have[?|]"
-action get_btrbk_config: "=btrbk configuration"
 action get_niri_config: "=show niri config"
 action get_scanner_config: "=scanner configuration"
 action remove_apk_repository: "=apk repo {url} delete"
@@ -1395,6 +1359,67 @@ action install_apk: "=instal {package}"
 action install_apk: "=install {package}"
 action preview_apk_install: "=preview installing {package}"
 action upgrade_apk: "=full system upgrade"
+```
+
+**Frames that give no example since the fourteenth fix round: every line equals an earlier one (32).** At seed 1 the command above gives 813 frames of round four without an example since the fourteenth fix round (803 at `3e9044c`): 36 listed frames give an example again and were taken out, 46 are new (this list and the two after it), and the count of each list is the lines it holds. The whole set holds 46,136 examples from 7,939 frames (46,156 from 7,945 before). Since the fourteenth fix round the training set is redacted by the dialogue's own function (`dialogue::redact`, F6 of the thirteenth critic round), which keeps the names of the lists of the modules the router names for the request only, not of every list: a listed name another module's list holds is hidden now, and every line the frame generates redacts to a line of another frame of its action.
+
+```text
+action set_wifi_enabled: "=wireless {enabled}"
+action set_wifi_enabled: "=wifi radio {enabled}"
+action connect_wifi: "+sign in to the wireless network {ssid} with {password}"
+action connect_wifi: "=join wfii {ssid}"
+action disconnect_network: "={device} down"
+action disconnect_network: "+disconnect \"{device}\" for a moment"
+action stats: "=snapshot statistcs"
+action create_snapshot: "={section} snapshot pls"
+action restore_snapshot: {"t":"=preview a restore of {snapshot}","plus":{"dry_run":true}}
+action get_btrbk_config: "=current btrbk settings[ please|]"
+action set_btrbk_config: {"t":"=keep fewer snapshots","args":{}}
+action set_btrbk_config: {"t":"=btrbk compresion {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
+action create_user: "=useradd {name}"
+action create_user: "+create the login {name}, the hostname stays as it is"
+action create_user: "=useradd -m {name}, new user"
+action delete_user: "=get rid of a login"
+action set_password: "+give user {name} a different password"
+action get_niri_config: "=less config.kdl"
+action set_niri_section: {"t":"=niri numlock on","args":{"section":"input.keyboard","value":{"numlock":true}}}
+action theme_detect: "=theming tragets"
+action theme_get: "=theme info pls"
+action log_read: {"t":"=end of {file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action log_search: "=grep -n {query} {file}"
+action log_search: "={file} grep {query}"
+action booster_config_get: "=cat /etc/booster.yaml"
+action booster_config_set: {"t":"=compression: {compression} in booster.yaml","args":{"keys":{"compression":"{compression}"}}}
+action booster_config_set: {"t":"={compression} compression for the initramfs","args":{"keys":{"compression":"{compression}"}}}
+action apparmor_status: "=apparmor profiels"
+action apparmor_check: "=verify {path} pls"
+action apparmor_notifications_enable: "=apparmor notifcations on"
+action apparmor_easyprof: "=aa-easyprof --policy-groups={policy_groups}"
+action apparmor_easyprof: "=sudo aa-easyprof {binary}"
+```
+
+**Frames that give no example since the fourteenth fix round: the router sends it nowhere (7).** The router declines the request and the action's module is not its best module with a score: with the names of the other modules' lists hidden since the fourteenth fix round (`dialogue::redact`), the redacted line keeps too few words of the module.
+
+```text
+action set_password: "+set a fresh password for the login {name}"
+action set_password: "=passwd {name}"
+action set_password: "=chnage the password of {name}"
+action apparmor_reload_all: "+reload all of them, not just one profile"
+action apparmor_profile_get: "i want to read a profile"
+action apparmor_decode: "{hex}: just the plain text, not the profile"
+action apparmor_decode: "the value is {hex}, turn it into text"
+```
+
+**Frames that give no example since the fourteenth fix round: the overlap guards cut every line (7).** Every generated line, redacted by the dialogue's own function since the fourteenth fix round (`dialogue::redact`), shares six consecutive words with a request of a case file or equals one.
+
+```text
+action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
+action apparmor_check: "=check the profile {path} for errors"
+action apparmor_check: "=chekc {path}"
+action apparmor_profile_set: "+wirte {content} into {path}"
+action apparmor_profile_set: "=put {content} in {path}"
+action apparmor_profile_set: "=write {path}: {content}"
+action apparmor_cleanprof: "=tidy up the profile {name}"
 ```
 
 ### Round four measured, 2026-11-24

@@ -502,7 +502,8 @@ fn margin_control(f: &Flags) -> Result<String, String> {
     // (any line the redaction rewrites: a secret word, or since the ninth round a line of `connect` or `join`
     // that hides a word in the password's place)
     let redacted_away = |text: &str| {
-        let m = assistant::secret::redact_message(cat, &vocab, &env.lists, text);
+        // the dialogue's own redaction: the lists of the request's modules only (the thirteenth critic round)
+        let m = assistant::dialogue::redact(cat, &vocab, &env.tools, &descs, &env.params, &env.lists, text);
         m.redacted != m.lines
     };
     for r in &env.reqs {
@@ -1681,12 +1682,13 @@ fn embed_record(f: &Flags) -> Result<String, String> {
     let dv = embed(endpoint, &docs)?;
     // the embedding model reads what the engine gives it: the redacted request
     let vocab = assistant::secret::Vocabulary::of_catalog(cat);
+    let descs = router::descriptions(router::STEP1, &env.tools);
     let mut texts: Vec<String> = env
         .reqs
         .iter()
         .flat_map(|r| std::iter::once(r.request.clone()).chain(r.second.clone()))
         .map(|t| {
-            assistant::secret::redact_message(cat, &vocab, &env.lists, &t)
+            assistant::dialogue::redact(cat, &vocab, &env.tools, &descs, &env.params, &env.lists, &t)
                 .redacted
                 .join(" / ")
         })
@@ -1734,12 +1736,13 @@ fn admission_hash(files: &[&str]) -> String {
 fn redaction_census(f: &Flags) -> Result<String, String> {
     let env = load_env(f, f.get("set").unwrap_or("dev+unseen"))?;
     let vocab = assistant::secret::Vocabulary::of_catalog(&env.cat);
+    let descs = router::descriptions(router::STEP1, &env.tools);
     let mut changed = Vec::new();
     let mut total = 0;
     for r in &env.reqs {
         for text in std::iter::once(&r.request).chain(r.second.iter()) {
             total += 1;
-            let m = assistant::secret::redact_message(&env.cat, &vocab, &env.lists, text);
+            let m = assistant::dialogue::redact(&env.cat, &vocab, &env.tools, &descs, &env.params, &env.lists, text);
             if m.redacted != m.lines {
                 changed.push((text.clone(), m.redacted.join(" / ")));
             }
