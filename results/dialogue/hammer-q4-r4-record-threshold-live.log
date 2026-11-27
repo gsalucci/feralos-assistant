@@ -14,10 +14,10 @@
 | wrong reads executed / wrong changes executed / wrong destructive executed | 0 / 0 / 0 |
 | wrong proposals refused by the person | 0 |
 | resolved without the guided form (any turns) | 17/21 (81.0%) |
-| resolved without the guided form in at most two turns | 17/21 (81.0%) |
+| resolved without the guided form in at most two turns | 16/21 (76.2%) |
 | ended in the guided form | 3/21 (14.3%) |
 | fill in the scripted person could not answer | 1 |
-| mean turns of resolved requests | 1.71 |
+| mean turns of resolved requests | 1.76 |
 | right action in the first offer: 1 / 3 / 5 | 17/21 (81.0%) / 20/21 (95.2%) / 20/21 (95.2%) |
 | no action serves: out of scope | 0/1 (0.0%) |
 | first state | Choose 16, Confirm 1, RunRead 4, Secret 1 |

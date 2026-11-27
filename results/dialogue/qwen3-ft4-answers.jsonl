@@ -1801,3 +1801,538 @@
 {"module":"users","request":"[hidden] new password [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
 {"module":"users","request":"[hidden] the login [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
 {"module":"users","request":"[hidden] join [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"[hidden] should only [hidden] to [hidden]","answer":"{\"action\": \"apparmor_set_mode\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"take [hidden] out of the running [hidden]","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"write this into [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"run [hidden] on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"[hidden] the [hidden] back to [hidden]","answer":"{\"action\": \"apparmor_cleanprof\", \"ask\": \"name\"}"}
+{"module":"apparmor","request":"which apparmor profiles are [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"drop [hidden] profiles that no [hidden] have a file","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"take a [hidden] out of the [hidden]","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"add [hidden] to a profile with [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"[hidden] my [hidden] with [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"logs","request":"any [hidden] in my [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"apparmor","request":"[hidden] in [hidden]","answer":"{\"action\": \"apparmor_cleanprof\", \"ask\": \"name\"}"}
+{"module":"apparmor","request":"Which apparmor profiles are [hidden] and in what [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"The [hidden] in [hidden] my [hidden] the whole [hidden] off with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Activate the [hidden] profile at /etc/apparmor.d/usr.bin.firefox.","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\", \"mode\": \"enable\"}"}
+{"module":"apparmor","request":"I changed the [hidden] for the [hidden] in /etc/apparmor.d/usr.bin.firefox and want the [hidden] to [hidden] the [hidden] now.","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"Is the profile at /etc/apparmor.d/usr.bin.firefox written [hidden] Do not [hidden] it.","answer":"{\"action\": \"apparmor_check\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"Before I [hidden] my [hidden] in [hidden] look for [hidden] them into [hidden]","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"Take the [hidden] in [hidden] out of the running [hidden]","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"The [hidden] is [hidden] too [hidden] and I want its [hidden] from the [hidden] from [hidden] while the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"[hidden] all [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"Refresh all the [hidden] from /etc/apparmor.d.","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"I edited [hidden] and want them all [hidden] up at once.","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"Unload the [hidden] profiles [hidden] no [hidden] exist.","answer":"{\"action\": \"apparmor_remove_unknown\"}"}
+{"module":"apparmor","request":"I want to read [hidden] what the [hidden] file at /etc/apparmor.d/usr.bin.firefox [hidden]","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"write [hidden] /usr/bin/foo [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/etc/apparmor.d/usr.bin.foo\", \"content\": \"/usr/bin/foo [hidden]\"}"}
+{"module":"apparmor","request":"My [hidden] in [hidden] this [hidden] only if it is [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"Show me a desktop [hidden] whenever apparmor [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"I never [hidden] that the [hidden] a [hidden] so make it [hidden] up on [hidden] when that [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Tidy the profile named usr.bin.foo, [hidden] may be [hidden]","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"usr.bin.foo\"}"}
+{"module":"apparmor","request":"The [hidden] with [hidden] so [hidden] it up [hidden] if my [hidden] in it are [hidden]","answer":"{\"action\": \"apparmor_set_mode\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"Add the [hidden] to the profile [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"The [hidden] for [hidden] the [hidden] the [hidden] so [hidden] those in.","answer":"{\"action\": \"apparmor_cleanprof\", \"ask\": \"name\"}"}
+{"module":"apparmor","request":"I am writing profiles and need to [hidden] the running [hidden] is able to [hidden]","answer":"{\"action\": \"apparmor_set_mode\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"Turn the [hidden] from the [hidden] log into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"[hidden] a [hidden] for [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"packages_nix","request":"Generate a [hidden] profile for [hidden] and just [hidden] it.","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Which policy groups are available for [hidden] profiles?","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"policy_groups\"}"}
+{"module":"apparmor","request":"Before I [hidden] a [hidden] I need to [hidden] the [hidden] I can [hidden] from, the [hidden]","answer":"{\"action\": \"apparmor_remove\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"Write a [hidden] that [hidden] a [hidden] of [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"bluetooth","request":"make the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"pair with a bluetooth [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"pair\"}"}
+{"module":"bluetooth","request":"power the [hidden] off at midnight","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"stop [hidden] the [hidden] over [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"make the [hidden] my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"look for bluetooth [hidden]","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"look for [hidden]","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"I put my [hidden] in [hidden] mode, so [hidden] is [hidden] and [hidden] me [hidden] it [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"[hidden] up with the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"The [hidden] to my [hidden] make this [hidden] every [hidden] of it.","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"Before I [hidden] the [hidden] the [hidden] of the [hidden] so I can [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"snapshot [hidden] now","answer":"{\"action\": \"create_snapshot\"}"}
+{"module":"bluetooth","request":"Turn up the [hidden] to [hidden] percent.","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"switch [hidden] to [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"run the [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"set the [hidden] to [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"list the files [hidden] the current [hidden] image","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"The [hidden] I [hidden] is [hidden] I only want the [hidden] after the first [hidden] bytes.","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"system","request":"[hidden] of [hidden] from byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"booster","request":"I want the [hidden] from the [hidden] does it exist there?","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"I want to [hidden] the [hidden] out, so [hidden] first.","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"I want to know how my [hidden] boot image is [hidden] before I [hidden] it.","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"The [hidden] to [hidden] and I [hidden] so [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"[hidden] the [hidden]","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"I changed the [hidden] boot settings and [hidden] has [hidden] yet, so [hidden] a new image for the next [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"Kill the [hidden] that is [hidden] all my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"enable [hidden] on this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"I want [hidden] on this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"take the [hidden] off this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"what can this [hidden] do","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"List every feature the [hidden] found and [hidden] why any of them is [hidden]","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"[hidden] the [hidden] again","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"Run the [hidden] again right now.","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"[hidden] has a [hidden] I [hidden] being [hidden] in the [hidden] so [hidden] that [hidden] from [hidden] and [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"nix: [hidden] only","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"capabilities","request":"I want a [hidden] on this [hidden] from the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"I only use [hidden] so [hidden] the [hidden] off this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"apk [hidden]","answer":"{\"action\": \"list_apk\"}"}
+{"module":"capabilities","request":"A [hidden] was [hidden] so [hidden] just that [hidden] not the whole [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"[hidden] please","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"The [hidden] everything named [hidden] to the [hidden] not just a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"refresh [hidden] now","answer":"{\"action\": \"list_apk_updates\", \"refresh\": true}"}
+{"module":"capabilities","request":"I [hidden] on this [hidden] can be [hidden] from outside; [hidden] me [hidden] is [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] no [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"[hidden] should [hidden] the [hidden] that [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"put the [hidden] of the [hidden] back on auto [hidden]","answer":"{\"action\": \"set_module_switch\", \"ask\": \"module\", \"value\": \"auto\"}"}
+{"module":"config","request":"make sure the users [hidden] of ursine is [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"generate a [hidden] ursine config for this machine","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"tell ursine to [hidden] for [hidden] by [hidden]","answer":"{\"action\": \"set_module_switch\", \"ask\": \"module\"}"}
+{"module":"config","request":"put a [hidden] back to auto [hidden] in the [hidden]","answer":"{\"action\": \"set_module_switch\", \"ask\": \"module\", \"value\": \"auto\"}"}
+{"module":"config","request":"what [hidden] does the [hidden] set in [hidden] today","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"enable the [hidden] with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"Create a first configuration file for ursine [hidden] on [hidden] this machine can do.","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"This [hidden] never [hidden] an [hidden] so please [hidden] a [hidden] that [hidden] the [hidden] and [hidden] it has.","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"which ursine modules are [hidden] on","answer":"{\"action\": \"get_config\"}"}
+{"module":"config","request":"[hidden] my [hidden] to the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Everything [hidden] when my [hidden] was [hidden] so [hidden] it to that [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"nix: [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden] my [hidden] down to the [hidden] and really do it.","answer":"{\"action\": \"none\"}"}
+{"module":"crontab","request":"install this as my [hidden] -a","answer":"{\"action\": \"none\"}"}
+{"module":"crontab","request":"my crontab should only [hidden] a [hidden] at [hidden] that [hidden]","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"crontab","request":"write a new [hidden] for me","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"crontab","request":"print the cron jobs of my [hidden]","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"add a daily [hidden] to my [hidden]","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"printers","request":"[hidden] all [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"crontab","request":"What jobs run on a [hidden] for my [hidden]","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"[hidden]","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"crontab","request":"Remove all my [hidden]","answer":"{\"action\": \"crontab_set\", \"content\": \"\"}"}
+{"module":"crontab","request":"Add a [hidden] that [hidden] every [hidden] minutes for [hidden]","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"disks","request":"format /dev/sdd1 as vfat so the [hidden] can [hidden] it","answer":"{\"action\": \"format_disk\", \"ask\": \"confirm_device\", \"device\": \"/dev/sdd1\", \"fstype\": \"vfat\"}"}
+{"module":"disks","request":"create a [hidden] from my [hidden] disks","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"[hidden] on [hidden] so it [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"wipe /dev/sdb1 to ext4, [hidden] /dev/sdb1","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb1\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb1\"}"}
+{"module":"disks","request":"Erase /dev/sdb1 and give it a [hidden] ext4 [hidden] I [hidden] the device is /dev/sdb1.","answer":"{\"action\": \"format_disk\", \"ask\": \"device\", \"fstype\": \"ext4\"}"}
+{"module":"disks","request":"[hidden] on [hidden] from [hidden] MiB to [hidden] MiB, [hidden]","answer":"{\"action\": \"partition_create\", \"ask\": \"device\"}"}
+{"module":"disks","request":"Carve a new partition on /dev/sdb running from [hidden] MiB to [hidden] MiB; the [hidden] is [hidden] I [hidden]","answer":"{\"action\": \"partition_create\", \"ask\": \"start_mib\"}"}
+{"module":"disks","request":"I want [hidden] gigabytes of [hidden] as [hidden] at [hidden] MiB and [hidden] at [hidden] MiB, and I [hidden] it is [hidden]","answer":"{\"action\": \"partition_create\", \"ask\": \"device\"}"}
+{"module":"disks","request":"drop partition [hidden] of /dev/sdb, [hidden] /dev/sdb","answer":"{\"action\": \"partition_delete\", \"ask\": \"number\", \"device\": \"/dev/sdb\", \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"Delete partition number [hidden] from /dev/sdb; I [hidden] the disk is /dev/sdb.","answer":"{\"action\": \"partition_delete\", \"ask\": \"number\", \"device\": \"/dev/sdb\", \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"The second [hidden] of the [hidden] is [hidden] so [hidden] of [hidden] and [hidden] the [hidden] is [hidden]","answer":"{\"action\": \"list_disks\"}"}
+{"module":"disks","request":"Mount /dev/sdc1 so I can [hidden] it.","answer":"{\"action\": \"mount_disk\", \"device\": \"/dev/sdc1\"}"}
+{"module":"disks","request":"I want to see how [hidden] back I could go if I need to [hidden] a [hidden] to the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"I need to know how [hidden] the [hidden] are [hidden] before I [hidden] the disk.","answer":"{\"action\": \"list_disks\"}"}
+{"module":"snapshots","request":"[hidden]","answer":"{\"action\": \"get_btrbk_config\"}"}
+{"module":"disks","request":"Mount the [hidden] on [hidden]","answer":"{\"action\": \"mount_disk\", \"ask\": \"device\"}"}
+{"module":"disks","request":"Open [hidden] and add a [hidden] for my [hidden] disk.","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"[hidden] my [hidden] to [hidden] the whole [hidden]","answer":"{\"action\": \"partition_create\", \"ask\": \"device\"}"}
+{"module":"firewall","request":"stop [hidden] in the dmz zone","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"dmz\", \"service\": \"stop\"}"}
+{"module":"firewall","request":"create a [hidden] firewall service called [hidden] that [hidden]","answer":"{\"action\": \"create_firewall_service\", \"ask\": \"service\"}"}
+{"module":"firewall","request":"remove the [hidden] service [hidden] mcserver","answer":"{\"action\": \"delete_firewall_service\", \"ask\": \"service\"}"}
+{"module":"firewall","request":"make [hidden] its configuration","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"stop [hidden] in the firewall","answer":"{\"action\": \"remove_firewall_service\", \"ask\": \"zone\"}"}
+{"module":"firewall","request":"let the [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"change the [hidden] daemon [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"switch the [hidden] to [hidden]","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\"}"}
+{"module":"firewall","request":"[hidden] to [hidden] on this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"change the [hidden] the ursine daemon [hidden] on","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"[hidden] as [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Make [hidden] the printer that is [hidden]","answer":"{\"action\": \"set_default_printer\", \"ask\": \"name\"}"}
+{"module":"firewall","request":"firewall: [hidden] by [hidden]","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"Make home the zone that new [hidden] into.","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"I am on my [hidden] network now, so the firewall should [hidden] as the [hidden] unless [hidden] otherwise.","answer":"{\"action\": \"set_default_firewall_zone\", \"ask\": \"zone\"}"}
+{"module":"firewall","request":"Let [hidden] in the [hidden] and keep it after a [hidden]","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"zone\"}"}
+{"module":"firewall","request":"My [hidden] the [hidden] on this [hidden] the [hidden] on the [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"Stop [hidden] in the public zone, permanently.","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"public\", \"service\": \"stop\"}"}
+{"module":"firewall","request":"I no [hidden] a [hidden] here, so [hidden] on the [hidden] should [hidden] over [hidden]","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\"}"}
+{"module":"firewall","request":"Allow [hidden] on the public zone and keep it that [hidden]","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"service\", \"zone\": \"public\"}"}
+{"module":"firewall","request":"My [hidden] on [hidden] and a [hidden] it from outside; let that [hidden] on the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"[hidden] on [hidden] was [hidden] for [hidden] afternoon, so the [hidden] should [hidden] it again.","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"[hidden]","answer":"{\"action\": \"get_firewall\"}"}
+{"module":"firewall","request":"Define a [hidden] firewall service called [hidden] that [hidden]","answer":"{\"action\": \"create_firewall_service\", \"ask\": \"service\"}"}
+{"module":"firewall","request":"I [hidden] a [hidden] and want a named [hidden] for it, [hidden] so I can [hidden] it in [hidden] later.","answer":"{\"action\": \"create_firewall_service\", \"ask\": \"service\"}"}
+{"module":"firewall","request":"The [hidden] is [hidden] so [hidden] the [hidden] I [hidden] for it from the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"restart [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"Make [hidden] its [hidden] again.","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"I edited the [hidden] by [hidden] and want the running [hidden] to [hidden] is [hidden] now.","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\"}"}
+{"module":"firewall","request":"Open port [hidden] only for the [hidden]","answer":"{\"action\": \"add_firewall_port\", \"ask\": \"zone\"}"}
+{"module":"firewall","request":"[hidden] on this [hidden] to [hidden] on [hidden]","answer":"{\"action\": \"set_firewall_enabled\", \"ask\": \"enabled\"}"}
+{"module":"firewall","request":"Block every [hidden] from the [hidden] of [hidden] in the firewall.","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"search dmesg for [hidden] down'","answer":"{\"action\": \"log_search\", \"file\": \"dmesg\", \"query\": \"[hidden] down\"}"}
+{"module":"logs","request":"any [hidden] in the [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"logs","request":"[hidden] the [hidden] to the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"[hidden] a [hidden] onto this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"search a log for the [hidden] and give me [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"logs","request":"open [hidden] and [hidden] for [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"[hidden] the [hidden] for [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"use [hidden] to [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"generate a [hidden] ursine config file","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"The [hidden] up as [hidden] but I [hidden] see its [hidden] make it [hidden] in the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"Check whether my niri configuration has mistakes, without [hidden]","answer":"{\"action\": \"validate_niri_config\"}"}
+{"module":"logs","request":"List the logs I can read on this [hidden]","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"[hidden] and I do not know [hidden] it, so [hidden] me [hidden] is [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"last [hidden] of [hidden]","answer":"{\"action\": \"log_read\", \"ask\": \"file\", \"cursor\": {\"mode\": \"end\"}}"}
+{"module":"logs","request":"The [hidden] up and I want to [hidden] the last [hidden] of [hidden] to see [hidden] it [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"drop the [hidden] on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"give the connection office-lan the static address [hidden] with gateway [hidden] and [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"office-lan\", \"method\": \"static\", \"addresses\": [\"192.168.1.100\"], \"gateway\": \"192.168.1.1\", \"dns\": []}"}
+{"module":"network","request":"wipe a saved [hidden] profile","answer":"{\"action\": \"forget_network\", \"ask\": \"connection\"}"}
+{"module":"network","request":"run a [hidden] on my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"[hidden] the [hidden] and [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"turn on [hidden] in the [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"[hidden] my [hidden] into a [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"set a static [hidden] address on [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"connection\"}"}
+{"module":"network","request":"block the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"take [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"forget the [hidden] profile office-5g","answer":"{\"action\": \"forget_network\", \"connection\": \"office-5g\"}"}
+{"module":"network","request":"[hidden] the [hidden] back in","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The [hidden] for a minute [hidden] around the [hidden] make it [hidden] by [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"I want to use my [hidden] but the [hidden] it up.","answer":"{\"action\": \"set_network_connection\", \"ask\": \"connection\", \"up\": true}"}
+{"module":"network","request":"The [hidden] is [hidden] and I want to look at [hidden] the [hidden] is [hidden] to and [hidden] are around.","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"The [hidden] is [hidden] in but [hidden] on [hidden] so make that [hidden] go [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"ask\": \"enabled\"}"}
+{"module":"network","request":"[hidden] down","answer":"{\"action\": \"set_network_connection\", \"ask\": \"connection\", \"up\": false}"}
+{"module":"network","request":"I want the [hidden] to [hidden] the [hidden] it is on right now, using [hidden] the [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"ask\": \"enabled\"}"}
+{"module":"network","request":"[hidden] on","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"[hidden] via [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"Let [hidden] its [hidden] with [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"The [hidden] to [hidden] at [hidden] on [hidden] with a [hidden] and [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"I deleted [hidden] profile files [hidden] but their [hidden] might [hidden] be [hidden] in [hidden] those [hidden]","answer":"{\"action\": \"forget_network\", \"ask\": \"connection\"}"}
+{"module":"network","request":"Set a static [hidden] to the [hidden] the [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"connection\"}"}
+{"module":"niri","request":"make my [hidden] in [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"do not [hidden] the niri [hidden] at [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"[hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"[hidden] the [hidden] a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"change the niri [hidden] settings","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"hidden\"}"}
+{"module":"niri","request":"[hidden] the [hidden] to [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"[hidden] out of [hidden] and I want to [hidden] my [hidden] are [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"printers","request":"[hidden] of [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"What does my niri setup currently [hidden]","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"I want to look at [hidden] my [hidden] is [hidden] right now before I [hidden]","answer":"{\"action\": \"validate_niri_config\"}"}
+{"module":"niri","request":"Make the [hidden] in [hidden] in the [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"hidden\"}"}
+{"module":"niri","request":"[hidden] the [hidden] should [hidden] as [hidden] in [hidden] so [hidden] in the [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"Every [hidden] at [hidden] my [hidden] should [hidden] as [hidden] and [hidden] in my [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"Take a [hidden] of my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"Make my [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"[hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"[hidden] a [hidden] of my [hidden] for [hidden] minute.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"drop the apk repository [hidden] for [hidden]","answer":"{\"action\": \"remove_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_apk","request":"[hidden] would be [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"[hidden] at [hidden]","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"[hidden] the [hidden] from my [hidden] into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] from my [hidden] into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"[hidden] the [hidden] from my [hidden] into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"bring every [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"which installed apk packages could be [hidden]","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"delete one apk repository [hidden]","answer":"{\"action\": \"remove_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_apk","request":"[hidden] by [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"add the [hidden] and refresh the package [hidden] with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"add the [hidden] and refresh the package [hidden] with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"add the [hidden] and refresh the package [hidden] with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"hold [hidden] at its [hidden] so [hidden] never [hidden] it","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"search for a [hidden] I can [hidden]","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"search for a [hidden] I can [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"search for a [hidden] I can [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"is [hidden] installed?","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_flatpak","request":"is [hidden] installed?","answer":"{\"action\": \"list_flatpak\"}"}
+{"module":"packages_nix","request":"is [hidden] installed?","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"packages_apk","request":"put [hidden] on this [hidden] from [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"look for [hidden] in the [hidden]","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"An install [hidden] to [hidden] a [hidden] and I [hidden] a [hidden] me the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"Add [hidden] as an apk [hidden] and [hidden] it with the tag [hidden]","answer":"{\"action\": \"add_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_apk","request":"I want a [hidden] from the [hidden] at [hidden] but only when I [hidden] so [hidden] that [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"drop apk source [hidden]","answer":"{\"action\": \"remove_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_apk","request":"Stop using [hidden] as an [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"The [hidden] at [hidden] my last [hidden] that [hidden] from [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"How [hidden] is installing [hidden] with apk and what [hidden] would it [hidden] in? Do not [hidden] it.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"Before I [hidden] to [hidden] I want to see [hidden] would [hidden]","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"Before I [hidden] I want to [hidden] would [hidden] so [hidden] the [hidden] that are [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Before I [hidden] I want to [hidden] would [hidden] so [hidden] the [hidden] that are [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Before I [hidden] I want to [hidden] would [hidden] so [hidden] the [hidden] that are [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"Update [hidden] to the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"apk what would [hidden] just [hidden]","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"Show which system packages match [hidden] if I [hidden] them, without [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Show which system packages match [hidden] if I [hidden] them, without [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"Show which system packages match [hidden] if I [hidden] them, without [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"I want to [hidden] the [hidden] my [hidden] is [hidden] right now into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"I want to [hidden] the [hidden] my [hidden] is [hidden] right now into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I want to [hidden] the [hidden] my [hidden] is [hidden] right now into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"[hidden]","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"packages_apk","request":"Update the [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"which flatpak apps have updates waiting, [hidden]","answer":"{\"action\": \"list_flatpak_updates\"}"}
+{"module":"packages_flatpak","request":"search the flatpak remotes for [hidden] only for my [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"install [hidden] from flathub, just for my [hidden]","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\", \"system\": false}"}
+{"module":"packages_flatpak","request":"uninstall the flatpak org.inkscape.Inkscape, my [hidden] only","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.inkscape.Inkscape\"}"}
+{"module":"packages_flatpak","request":"what version of [hidden] is on flathub, [hidden]","answer":"{\"action\": \"get_flatpak_info\", \"ask\": \"app_id\"}"}
+{"module":"packages_flatpak","request":"install a flatpak app for all users on this [hidden]","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\", \"system\": true}"}
+{"module":"packages_flatpak","request":"[hidden] the [hidden] from [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"uninstall all [hidden] a pattern, system-wide","answer":"{\"action\": \"flatpak_remove_regex\", \"ask\": \"pattern\", \"system\": true}"}
+{"module":"packages_flatpak","request":"update the flatpak [hidden] org.gimp.GIMP","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"org.gimp.GIMP\"}"}
+{"module":"packages_flatpak","request":"what does flatpak know about [hidden] name and sizes","answer":"{\"action\": \"get_flatpak_info\", \"ask\": \"app_id\"}"}
+{"module":"packages_flatpak","request":"[hidden] the [hidden] that [hidden] a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"mount the [hidden] from my [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"give the flatpak [hidden] to my [hidden]","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\"}"}
+{"module":"packages_flatpak","request":"install [hidden] from flathub for my [hidden] only","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\", \"remote\": \"flathub\"}"}
+{"module":"packages_flatpak","request":"remove org.mozilla.firefox for every user of this [hidden]","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.mozilla.firefox\", \"system\": true}"}
+{"module":"packages_flatpak","request":"bring [hidden] up to [hidden] only for me","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"flatpak: [hidden] for [hidden] by [hidden]","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\"}"}
+{"module":"packages_flatpak","request":"Let flatpak look for [hidden] on its [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"I keep [hidden] to [hidden] for [hidden] let the [hidden] do the [hidden] on its [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Install [hidden] from the system packages.","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\", \"system\": true}"}
+{"module":"packages_nix","request":"Install [hidden] from the system packages.","answer":"{\"action\": \"install_nix\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"Install [hidden] from the system packages.","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"Update every system package [hidden] for real.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Update every system package [hidden] for real.","answer":"{\"action\": \"upgrade_nix\", \"all\": true}"}
+{"module":"packages_apk","request":"Update every system package [hidden] for real.","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_flatpak","request":"Which flatpak [hidden] do I have just for my own [hidden]","answer":"{\"action\": \"list_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"A flatpak search [hidden] nothing, so I need to [hidden] the [hidden] this [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"[hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Is [hidden] waiting to [hidden] the [hidden] installed for all [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Before I go to [hidden] I would like to know [hidden] the [hidden] and [hidden] have [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"flatpak [hidden] just for me","answer":"{\"action\": \"list_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Add the flatpak [hidden] flathub-beta at [hidden] for my user only.","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\", \"system\": false}"}
+{"module":"packages_flatpak","request":"I want to [hidden] of [hidden] so let my [hidden] also use the [hidden] called [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"forget flatpak [hidden] flathub-beta, my user","answer":"{\"action\": \"remove_flatpak_remote\", \"name\": \"flathub-beta\", \"system\": false}"}
+{"module":"packages_flatpak","request":"find [hidden] in flatpak, [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"Is the [hidden] app [hidden] as a flatpak [hidden] every [hidden] on this [hidden] could use?","answer":"{\"action\": \"list_flatpak_updates\"}"}
+{"module":"packages_flatpak","request":"get [hidden] from flathub for all users","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Install [hidden] from flathub so every user can [hidden] it.","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\", \"system\": true}"}
+{"module":"packages_flatpak","request":"[hidden] in here should be [hidden] to [hidden] with the [hidden] from [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"how [hidden] is [hidden] flatpak, all users","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"What release and [hidden] size does the shared flatpak [hidden] for [hidden]","answer":"{\"action\": \"get_flatpak_info\", \"ask\": \"app_id\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Before I [hidden] the [hidden] for the whole [hidden] I want to [hidden] much it would [hidden] and [hidden] on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Remove org.gimp.GIMP from the [hidden] for all users.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.gimp.GIMP\", \"system\": true}"}
+{"module":"packages_flatpak","request":"[hidden] here now, so [hidden] the [hidden] off the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"which of my flatpaks match [hidden] no [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"Show which flatpaks in my own [hidden] match [hidden] but remove [hidden] of them.","answer":"{\"action\": \"flatpak_remove_regex\", \"ask\": \"pattern\", \"system\": false}"}
+{"module":"packages_flatpak","request":"refresh [hidden] now","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"The [hidden] that all [hidden] are [hidden] so [hidden] them to the [hidden] now, not just a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Bring all the [hidden] in my [hidden] up to [hidden]","answer":"{\"action\": \"update_flatpak\"}"}
+{"module":"packages_flatpak","request":"My [hidden] are [hidden] make them [hidden] but [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"[hidden] for all [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Update the shared flatpak [hidden] of com.valvesoftware.Steam.","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\", \"system\": true}"}
+{"module":"packages_flatpak","request":"The [hidden] that [hidden] here [hidden] a [hidden] only that [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"[hidden]","answer":"{\"action\": \"list_flatpak\"}"}
+{"module":"packages_flatpak","request":"Get rid of the flatpak runtimes nothing in my account [hidden]","answer":"{\"action\": \"remove_flatpak_orphans\", \"system\": false}"}
+{"module":"users","request":"who has an [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"packages_flatpak","request":"My [hidden] do not [hidden] the [hidden] and I do not know [hidden] the look is [hidden] from.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"create the [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"remove every nix package whose name [hidden] with [hidden]","answer":"{\"action\": \"remove_regex_nix\", \"ask\": \"pattern\"}"}
+{"module":"packages_nix","request":"what would trimming my nix profile history down to the [hidden] only look, [hidden]","answer":"{\"action\": \"wipe_history_nix\", \"ask\": \"dry_run\"}"}
+{"module":"packages_nix","request":"empty my nix [hidden]","answer":"{\"action\": \"remove_all_nix\"}"}
+{"module":"packages_nix","request":"go back [hidden] in my [hidden]","answer":"{\"action\": \"rollback_nix\"}"}
+{"module":"packages_nix","request":"show the closure difference between the last [hidden] nix generations","answer":"{\"action\": \"diff_closures_nix\"}"}
+{"module":"packages_nix","request":"[hidden] by [hidden] in the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"delete one of the nix registry [hidden] I [hidden]","answer":"{\"action\": \"remove_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"register [hidden] as a nix [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"add a [hidden] for my own [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"upgrade the nix packages [hidden] a [hidden] for real this [hidden]","answer":"{\"action\": \"upgrade_nix\", \"all\": true}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] in [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"install [hidden] into my nix profile","answer":"{\"action\": \"install_nix\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"look up [hidden] on [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"which packages does my nix profile [hidden]","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"packages_nix","request":"I have forgotten [hidden] I [hidden] in with nix over the months; give me the [hidden]","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"packages_nix","request":"Look for [hidden] in the [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"Is the [hidden] called [hidden] nix? It may [hidden] a while, that is [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Which nix [hidden] are set up for my user only, not for the whole [hidden]","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"packages_nix","request":"I want to see where nix [hidden] its packages from when I run it as [hidden] not [hidden]","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"nix [hidden] at [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"Add a nix [hidden] called [hidden] that [hidden] to [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"I want [hidden] the [hidden] so make [hidden] also know the [hidden] at [hidden] under the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"drop nix source nixpkgs-unstable [hidden]","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"nixpkgs-unstable\", \"source\": \"registry\"}"}
+{"module":"packages_nix","request":"Take the [hidden] out of the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"The [hidden] in [hidden] for every [hidden] so [hidden] from using [hidden] at the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"nix [hidden]","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"packages_nix","request":"Get me [hidden] nix.","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"I would like a [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Take [hidden] out of my [hidden]","answer":"{\"action\": \"remove_nix\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"I do not use the [hidden] I once [hidden] nix [hidden] get it off my [hidden]","answer":"{\"action\": \"remove_nix\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"[hidden] out everything that is [hidden] my [hidden]","answer":"{\"action\": \"remove_all_nix\"}"}
+{"module":"packages_nix","request":"My nix [hidden] is [hidden] of [hidden] I want to [hidden] again with [hidden] in it.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"which nix [hidden] packages would go [hidden] only [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"Show which of my nix packages match [hidden] without [hidden] any.","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"I am [hidden] of [hidden] out the [hidden] I [hidden] from nix; first tell me what the [hidden] would [hidden] but [hidden] everything [hidden]","answer":"{\"action\": \"remove_nix\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"Bring just [hidden] in my [hidden] profile to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"refresh [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden] every [hidden] to [hidden] actually do it.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I need all the [hidden] I [hidden] with [hidden] up to [hidden] now, not just [hidden]","answer":"{\"action\": \"upgrade_nix\", \"all\": true}"}
+{"module":"packages_nix","request":"nix: [hidden] out there","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"Check whether any of my nix [hidden] have newer [hidden] waiting.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"Before I [hidden] to [hidden] my [hidden] I want to know if the [hidden] have [hidden] on; I [hidden] that it [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Show the [hidden] of my nix profile.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I [hidden] after a [hidden] and want to [hidden] the [hidden] of [hidden] I could go back to.","answer":"{\"action\": \"rollback_nix\"}"}
+{"module":"packages_nix","request":"nix revert to [hidden]","answer":"{\"action\": \"rollback_nix\"}"}
+{"module":"packages_nix","request":"My nix [hidden] a [hidden] of [hidden] everything [hidden] and no [hidden] this [hidden]","answer":"{\"action\": \"remove_all_nix\"}"}
+{"module":"packages_nix","request":"[hidden] my [hidden] since an [hidden] the [hidden] that [hidden] or changed.","answer":"{\"action\": \"diff_closures_nix\"}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] the [hidden] on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"The nix [hidden] has [hidden] out [hidden] no [hidden] to.","answer":"{\"action\": \"remove_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"The [hidden] is [hidden] and [hidden] only the [hidden] and [hidden] the [hidden] now, no [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I need an [hidden] of everything the [hidden] has [hidden] on this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"I need an [hidden] of everything the [hidden] has [hidden] on this [hidden]","answer":"{\"action\": \"list_flatpak_updates\"}"}
+{"module":"packages_apk","request":"I need an [hidden] of everything the [hidden] has [hidden] on this [hidden]","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"Bring every [hidden] up to [hidden]","answer":"{\"action\": \"upgrade_nix\", \"all\": true}"}
+{"module":"packages_flatpak","request":"Bring every [hidden] up to [hidden]","answer":"{\"action\": \"update_flatpak\"}"}
+{"module":"packages_apk","request":"Bring every [hidden] up to [hidden]","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_nix","request":"It has been weeks; make the whole [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Which system packages have newer [hidden] waiting?","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_flatpak","request":"Which system packages have newer [hidden] waiting?","answer":"{\"action\": \"list_flatpak_updates\"}"}
+{"module":"packages_apk","request":"Which system packages have newer [hidden] waiting?","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"I want to clear old [hidden] packages whose names [hidden] with [hidden] me the [hidden] first and [hidden]","answer":"{\"action\": \"remove_regex_nix\", \"ask\": \"pattern\"}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] from [hidden] and install it.","answer":"{\"action\": \"install_nix\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"[hidden] the [hidden] from [hidden] and install it.","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"[hidden] the [hidden] from [hidden] and install it.","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"printers","request":"add printer [hidden] at [hidden] with the ppd [hidden]","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\"}"}
+{"module":"printers","request":"[hidden] should [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"hold the printer while I [hidden] the [hidden]","answer":"{\"action\": \"pause_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"cancel every [hidden] print [hidden]","answer":"{\"action\": \"cancel_printer_jobs\"}"}
+{"module":"printers","request":"add a printer that [hidden] a [hidden] ppd file","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\"}"}
+{"module":"printers","request":"add an [hidden] for [hidden] to [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"cancel print [hidden] only","answer":"{\"action\": \"cancel_printer_jobs\"}"}
+{"module":"printers","request":"[hidden] here [hidden] and the [hidden] only [hidden] the [hidden] so [hidden] that [hidden] off.","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"I am about to [hidden] a [hidden] and need to know [hidden] the [hidden] and [hidden] it will [hidden]","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"What is waiting to [hidden] on [hidden]","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"printers","request":"[hidden] Second [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Set up the printer [hidden] at [hidden] described as Office [hidden] and [hidden] on the Second [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\", \"description\": \"Office [hidden]\"}"}
+{"module":"printers","request":"The [hidden] at [hidden] to [hidden] in the [hidden] as [hidden] on the Second [hidden] it [hidden] no [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"[hidden]","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"Add the printer [hidden] at [hidden] using driver [hidden] and [hidden] as [hidden] in the [hidden] with the [hidden]","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\"}"}
+{"module":"printers","request":"My [hidden] only [hidden] with [hidden] it up as [hidden] at [hidden] with [hidden] and the [hidden] it [hidden] it [hidden] in the [hidden] and [hidden] to [hidden]","answer":"{\"action\": \"set_printer_options\", \"ask\": \"options\"}"}
+{"module":"printers","request":"Take the [hidden] from this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"I always have to [hidden] the [hidden] by [hidden] let [hidden] be [hidden] unless I [hidden] otherwise.","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Set [hidden] to [hidden] on [hidden] with [hidden]","answer":"{\"action\": \"set_printer_options\", \"ask\": \"name\"}"}
+{"module":"printers","request":"I [hidden] on [hidden] make it use [hidden] of the [hidden] by [hidden]","answer":"{\"action\": \"set_default_printer\", \"ask\": \"name\"}"}
+{"module":"services","request":"[hidden] by [hidden] to [hidden] of everything [hidden] there before it [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Install a driver for my [hidden] from the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"add a manual scanner named [hidden] at [hidden] using the eSCL protocol","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"name\", \"address\": \"[hidden]\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"remove the [hidden] scanner entry hallscan","answer":"{\"action\": \"remove_scanner_device\", \"name\": \"entry hallscan\"}"}
+{"module":"scanners","request":"add a manual scanner device called [hidden] using eSCL","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"address\", \"name\": \"[hidden]\"}"}
+{"module":"scanners","request":"[hidden] a [hidden] at [hidden]","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"what does the [hidden] configuration look like","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"print the [hidden] scanner entries","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"change scanner [hidden] in [hidden]","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"name\"}"}
+{"module":"scanners","request":"set the default [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"which scanners can this [hidden] see","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"Is my scanner [hidden] and what [hidden] entries exist?","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"I [hidden] in the [hidden] and the [hidden] so tell me [hidden] the [hidden] up and [hidden] has been [hidden] by [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"[hidden]","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"Add the scanner [hidden] at [hidden] using eSCL.","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"name\", \"address\": \"hidden\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"The [hidden] never [hidden] up by [hidden] so tell the [hidden] to [hidden] for it by [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"stop [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"[hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"[hidden] a [hidden] and save it as [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"restart klogd, it [hidden]","answer":"{\"action\": \"service_action\", \"name\": \"klogd\", \"op\": \"restart\"}"}
+{"module":"services","request":"do [hidden] with the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"do [hidden] about the [hidden] it is [hidden] up","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"run [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"show the [hidden] of the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I want to be [hidden] the [hidden] I am [hidden] to is the [hidden] and see [hidden] it lets me in.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I forgot [hidden] I disabled in the [hidden] service [hidden] tell me [hidden] of its [hidden] are [hidden] right now.","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"The [hidden] was [hidden] so [hidden] it [hidden] up when I [hidden]","answer":"{\"action\": \"service_action\", \"ask\": \"name\"}"}
+{"module":"services","request":"Stop [hidden] from [hidden] for now.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The [hidden] on [hidden] is [hidden] so I want it to [hidden] until [hidden] has [hidden] at it.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The [hidden] was [hidden] to the [hidden] so [hidden] the [hidden] from [hidden] to [hidden] to it.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I want to see which [hidden] start by [hidden] when this [hidden] and which of them are running right now.","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"The [hidden] is [hidden] with my [hidden] so [hidden] it for now.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I am on a [hidden] so make this [hidden] on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I need to [hidden] the [hidden] from [hidden] so [hidden] the [hidden] named [hidden]","answer":"{\"action\": \"service_action\", \"ask\": \"name\"}"}
+{"module":"services","request":"Make the [hidden] service for [hidden] start only after the network is [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"[hidden] the [hidden] into [hidden] only","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"set the btrbk [hidden] to [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"make btrbk [hidden] as the [hidden] for the weekly [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"get rid of an [hidden] snapshot","answer":"{\"action\": \"delete_snapshot\", \"ask\": \"snapshot\"}"}
+{"module":"snapshots","request":"[hidden] a [hidden] into [hidden]","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"snapshot\"}"}
+{"module":"snapshots","request":"create a [hidden] subvolume called [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"restore the [hidden] snapshot [hidden] last night","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"snapshot\", \"target\": \"last night\"}"}
+{"module":"snapshots","request":"run my [hidden] right now","answer":"{\"action\": \"create_snapshot\", \"ask\": \"section\"}"}
+{"module":"snapshots","request":"mount a [hidden] so I can [hidden] it","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"The [hidden] at [hidden] should be [hidden] and [hidden] by [hidden] again as [hidden] and [hidden] I am sure it is [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"I would like a [hidden] of [hidden] many [hidden] and [hidden] they are.","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"restore home.20261120T0300 to [hidden] only","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"target\", \"snapshot\": \"home.20261120T0300\"}"}
+{"module":"snapshots","request":"Show what would [hidden] if I [hidden] onto [hidden] but do not do it.","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"snapshot\", \"dry_run\": true}"}
+{"module":"snapshots","request":"I deleted [hidden] files last [hidden] before I [hidden] /home back to home.20261120T0300 I need to [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"There is no [hidden] on this fresh [hidden] so [hidden] a [hidden] file for btrbk that [hidden] my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"keep [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"Make btrbk [hidden] on to snapshots for [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"The [hidden] is [hidden] up with [hidden] its [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"The [hidden] is [hidden] and I no [hidden] need it, so [hidden] it [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"I want to start the [hidden] from [hidden] so [hidden] all [hidden] for every [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"Run the [hidden] me the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"Let the [hidden] for the [hidden] the [hidden] on my [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"[hidden] my [hidden] to [hidden] on [hidden]","answer":"{\"action\": \"create_snapshot\", \"ask\": \"section\"}"}
+{"module":"system","request":"what has job [hidden] written to [hidden] since byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"[hidden] the [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"has my upgrade [hidden] yet?","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"how much [hidden] is the [hidden] using [hidden] now","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] the [hidden] into a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how do you [hidden] thank you in [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how [hidden] is the update job, [hidden] its log","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"read [hidden] of the background job output [hidden] after byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"[hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] me to [hidden] at [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"hold the [hidden] at its [hidden] with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"make this [hidden] for [hidden] minutes","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"cancel the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"put [hidden] on this [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"[hidden] into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] me to [hidden] my [hidden] at [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"[hidden] a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Put the [hidden] by an hour.","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Rename my [hidden] so it [hidden] up as [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"Suspend the [hidden] when I [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Rename the [hidden] to [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"theming","request":"[hidden] the [hidden] to [hidden] that [hidden] it","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"write me a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"write a [hidden] a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"make the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"switch my desktop to the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"Show me the colours and fonts the theme currently [hidden]","answer":"{\"action\": \"theme_get\"}"}
+{"module":"theming","request":"[hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"[hidden] the [hidden] look over to [hidden] and [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"[hidden] and [hidden] look [hidden] from my [hidden] so make them [hidden] it, and I do want the [hidden] in the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"Write me a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"create the administrator [hidden] with the full name [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"fullname\": \"admin\"}"}
+{"module":"users","request":"delete the user with uid [hidden] but [hidden] the [hidden] in [hidden]","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\"}"}
+{"module":"users","request":"remove an account for [hidden] files [hidden]","answer":"{\"action\": \"delete_user\", \"remove_files\": true}"}
+{"module":"users","request":"make a new admin [hidden] for [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"admin\": true}"}
+{"module":"users","request":"put [hidden] into the [hidden] and [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] a [hidden] for my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"disable the [hidden] so [hidden] can see [hidden] i did","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] a [hidden] so it [hidden] like the [hidden] never [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"how do i get into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"show me when each user last [hidden] in","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"Tell me which [hidden] of the [hidden] is running and how it [hidden] I am.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] in the [hidden] are [hidden] out and I do not know [hidden] is [hidden] or just [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"I just [hidden] in a [hidden] and installed [hidden] so make the [hidden] the [hidden] instead of [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"I [hidden] in a [hidden] and want to [hidden] out [hidden] it [hidden] and [hidden] it is [hidden]","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\"}"}
+{"module":"users","request":"List the [hidden] have accounts on this [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"Create an [hidden] named [hidden] for [hidden] without administrator rights.","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"admin\": false}"}
+{"module":"users","request":"Remove the account with number [hidden] and [hidden] their [hidden] too.","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\"}"}
+{"module":"users","request":"The [hidden] using [hidden] left the [hidden] so [hidden] the [hidden] and [hidden] everything in their [hidden]","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\"}"}
+{"module":"users","request":"[hidden] on this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"Put the [hidden] with [hidden] into [hidden] the [hidden] and [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"The [hidden] with [hidden] should only be able to use [hidden] and [hidden] their [hidden] to [hidden] and [hidden] and [hidden] the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] the [hidden] of [hidden] so they [hidden] in.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"Make the [hidden] at the end of the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"Show me which user is [hidden] in right now and from [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"packages_apk","request":"[hidden] can be [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden] can be [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"[hidden] can be [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"restart the [hidden] service","answer":"{\"action\": \"service_action\", \"ask\": \"name\", \"op\": \"restart\"}"}
+{"module":"snapshots","request":"make a snapshot [hidden] i [hidden]","answer":"{\"action\": \"create_snapshot\", \"ask\": \"section\"}"}
+{"module":"system","request":"what [hidden] zone am I in","answer":"{\"action\": \"set_timezone\", \"ask\": \"zone\"}"}
+{"module":"logs","request":"what does the log [hidden] about [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"network","request":"whats my [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"services","request":"stop the [hidden] service","answer":"{\"action\": \"service_action\", \"ask\": \"name\", \"op\": \"stop\"}"}
+{"module":"apparmor","request":"are my apparmor profiles [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"capabilities","request":"refresh [hidden]","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"can you run the [hidden] again","answer":"{\"action\": \"refresh\"}"}
+{"module":"config","request":"which modules are [hidden] on","answer":"{\"action\": \"get_config\"}"}
+{"module":"network","request":"am i connected to the [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"packages_flatpak","request":"install the flatpak [hidden]","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"printers","request":"is [hidden] waiting to [hidden]","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"snapshots","request":"how much [hidden] do the snapshots [hidden]","answer":"{\"action\": \"stats\"}"}
+{"module":"users","request":"who has an [hidden] on this computer","answer":"{\"action\": \"none\"}"}
