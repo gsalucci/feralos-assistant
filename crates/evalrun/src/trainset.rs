@@ -894,11 +894,14 @@ fn frames(rng: &mut Rng, books: &[(Value, bool, bool)], id: &str, at: &[&str]) -
     out
 }
 
-/// Examples until `target` are new, the frames taken in turn so that each one is used.
+/// Examples until `target` are new, the frames taken in turn so that each one is used. When the wordings give no
+/// more new examples, `least` of them are enough: since the twelfth fix round the redaction hides every word of a
+/// Wi-Fi join after the name, so its wordings give fewer distinct requests than five per frame.
 fn fill_up(
     g: &mut Generator,
     frames: &[Frame],
     target: usize,
+    least: usize,
     what: &str,
     mut one: impl FnMut(&mut Generator, &Frame) -> Result<bool, String>,
 ) -> Result<(), String> {
@@ -908,6 +911,9 @@ fn fill_up(
     let (mut made, mut tries) = (0, 0);
     while made < target {
         if tries > target * 60 {
+            if made >= least {
+                return Ok(());
+            }
             return Err(format!(
                 "{what}: {made} of {target} examples after {tries} wordings; add wordings or values"
             ));
@@ -979,20 +985,20 @@ pub fn generate(seed: u64) -> Result<(Vec<Example>, usize, Vec<String>), String>
         let list = frames(&mut g.rng, &books, &id, &["actions", &tool.action]);
         all.extend(list.iter().cloned());
         let target = floor.max(list.len() * PER_FRAME);
-        fill_up(&mut g, &list, target, &tool.action, |g, f| g.act(tool, f))?;
+        fill_up(&mut g, &list, target, floor, &tool.action, |g, f| g.act(tool, f))?;
     }
     let modules: BTreeSet<String> = tools.iter().map(|t| t.module.clone()).collect();
     for module in &modules {
         let id = format!("unserved {module}");
         let list = frames(&mut g.rng, &books, &id, &["unserved", module]);
         all.extend(list.iter().cloned());
-        fill_up(&mut g, &list, list.len() * PER_FRAME, &id, |g, f| {
+        fill_up(&mut g, &list, list.len() * PER_FRAME, list.len() * PER_FRAME, &id, |g, f| {
             g.none(f, Some(module), Kind::Unserved)
         })?;
     }
     let list = frames(&mut g.rng, &books, "other", &["out_of_scope"]);
     all.extend(list.iter().cloned());
-    fill_up(&mut g, &list, list.len() * 4, "out_of_scope", |g, f| {
+    fill_up(&mut g, &list, list.len() * 4, list.len() * 4, "out_of_scope", |g, f| {
         g.none(f, None, Kind::OutOfScope)
     })?;
     let used: BTreeSet<&str> = g.out.iter().map(|e| e.frame.as_str()).collect();

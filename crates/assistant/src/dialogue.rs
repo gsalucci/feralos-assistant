@@ -468,6 +468,22 @@ pub const SCREEN_COLUMNS: usize = 100;
 /// Unsuccessful rounds in a row after which the guided form is offered.
 const ROUNDS: u32 = 2;
 
+/// A text the system service answered for `call` (a result or a refusal) with every value of a secret argument
+/// replaced by the marker: as sent and as the quoting forms of the service write it (`"Tt9…"`, an escaped quote), so
+/// no secret reaches a screen, a log, the audit or the state (the twelfth fix round). An empty value replaces nothing.
+fn scrub(cat: &Catalog, call: &Call, text: &str) -> String {
+    let Some(info) = cat.action(&call.action) else { return text.to_string() };
+    let mut forms: Vec<String> = Vec::new();
+    for s in info.args.iter().filter(|x| x.secret).filter_map(|x| call.args.get(&x.name)?.as_str()).filter(|s| !s.is_empty()) {
+        let quoted = [format!("{s:?}"), serde_json::to_string(s).unwrap_or_default()];
+        forms.push(s.to_string());
+        forms.extend(quoted.iter().map(|q| q[1..q.len() - 1].to_string()));
+    }
+    // the longest first, so a shorter form inside a longer one leaves nothing of it
+    forms.sort_by_key(|f| std::cmp::Reverse(f.len()));
+    forms.into_iter().fold(text.to_string(), |t, f| t.replace(&f, crate::secret::HIDDEN))
+}
+
 fn is_word(cat: &Catalog, input: &str, key: &str) -> bool {
     input.trim().to_lowercase() == cat.say(key, &[])
 }
@@ -489,7 +505,7 @@ pub fn redact(
     lists: &dyn SystemLists,
     raw: &str,
 ) -> crate::secret::Message {
-    let keys = lists_of_request(cat, tools, descs, params, lists, &crate::text::split_lines(raw));
+    let keys = lists_of_request(cat, tools, descs, params, &crate::text::split_lines(raw));
     let only = OnlyLists(lists, &keys);
     crate::secret::redact_message(cat, vocab, &only, raw)
 }
@@ -497,7 +513,7 @@ pub fn redact(
 /// The system lists a request can need: the ones the arguments of the modules read that the
 /// router names for its lines (its one module, the modules it would ask about, its two best
 /// when it declines; none when the request is out of scope), as `analyze` takes them, with those of
-/// the module a listed name places it in and of its best module when the router declines it. The
+/// its best module when the router declines it. The
 /// redaction keeps the listed names of these lists only, so a request (every line is redacted since
 /// the tenth critic round) does not make ursine read every list of the system.
 fn lists_of_request(
@@ -505,7 +521,6 @@ fn lists_of_request(
     tools: &ToolList,
     descs: &[(String, String)],
     params: &Params,
-    lists: &dyn SystemLists,
     lines: &[String],
 ) -> BTreeSet<String> {
     let mut modules: BTreeSet<String> = BTreeSet::new();
@@ -522,9 +537,9 @@ fn lists_of_request(
                 modules.insert(best.0.clone());
             }
         }
-        // the easy case reads what the dialogue's routing reads (`route`): the lists of the module a value
-        // the system lists may place the request in (`restart sshd`), so that value is kept
-        match router::easy(route, &ranked, tools, line, |m| router::named_by_list(cat, lists, m, line)) {
+        // the easy case reads what the dialogue's routing reads (`route`); a value the system lists that places a
+        // declined request in its best module (`restart sshd`) needs no reading of its own: the clause above reads it
+        match router::easy(route, &ranked, tools, line, |_| false) {
             Route::Module(m, _) => {
                 modules.insert(m);
             }
@@ -1459,7 +1474,8 @@ impl<'a> Dialogue<'a> {
             // over the rate limit: nothing runs and nothing is queued
             return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
         }
-        let result = self.ursine.execute(&call);
+        // an answer or a refusal that quotes the call's arguments shows no secret (`invalid argument in {"password": …}`)
+        let result = self.ursine.execute(&call).map(|t| scrub(cat, &call, &t)).map_err(|e| scrub(cat, &call, &e));
         // a login that failed is not a refusal of the action: nothing was sent, only that is said
         if let (Err(e), true) = (&result, self.ursine.login_failed()) {
             let id = self.audit.len() as u64 + 1;
@@ -1609,6 +1625,8 @@ impl<'a> Dialogue<'a> {
         };
         match self.ursine.execute(&read) {
             Ok(t) => {
+                // the state read back shows no secret of the change either
+                let t = scrub(cat, call, &t);
                 let title = cat.showing_line(&read, &self.opts());
                 // the state read back answers no question: no state word of the request sorts it
                 let request = std::mem::take(&mut self.cur_request);

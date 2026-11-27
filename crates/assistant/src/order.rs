@@ -154,10 +154,16 @@ fn spans<'t>(toks: &'t [Tok], words: &'t [String]) -> impl Iterator<Item = (usiz
 /// (`now`), no courtesy word, and only letters, digits and the signs a name holds inside a word
 /// (`- _ . / @ + # & ' ~ ( ) [ ] : %`), never a sign that ends a sentence at its end (`Cafe.`). A
 /// name a request could read as a second order (`Cafe and then reboot`, `JBL Flip and then forget`)
-/// is no name for certain.
+/// is no name for certain. Nor is a name with a word of the grammar (the twelfth fix round): a quantifier, a time,
+/// condition or negation word, a particle (`every`, `everything`, `later`, `not`, `off`, `tomorrow`): `stop everything`
+/// with a service named so is asked.
 fn name_safe(cat: &Catalog, name: &str) -> bool {
     norm(name).iter().all(|w| {
         !(cat.joining_words.contains(w)
+            || cat.all_words.contains(w)
+            || cat.look_quantifiers.contains(w)
+            || cat.time_words.contains(w)
+            || cat.particle_words.contains(w)
             || cat.change_verbs.contains(w)
             || cat.order_ends.contains(w)
             || cat.courtesy_words.contains(w))

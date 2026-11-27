@@ -41,18 +41,22 @@ pub struct Vocabulary {
     /// is one of them, or ends with one (`reconnect`, `disconnected`, `rejoin`), starts the grammar
     /// of [`After::Verb`] ([`Vocabulary::secret_action`]).
     pub secret_verbs: BTreeSet<String>,
-    /// The words such a line keeps besides [`Vocabulary::grammar`]: the cue words of the other
-    /// arguments and the object words of every change of those verbs (`network`, `ssid`, `device`).
+    /// The cue words of the other arguments and the object words of every change of those verbs (`network`,
+    /// `ssid`, `device`): with [`Vocabulary::grammar`], the words that need no list read ([`redact_message`]).
     pub verb_words: BTreeSet<String>,
     /// The grammar words: stopwords, linking words, determiners, prepositions, courtesy words, joining
     /// words, particles, and the time and condition words of the language file (`tomorrow`, `unless`).
-    /// No content; the only words a line of a secret action keeps besides its own words.
+    /// No content.
     pub grammar: BTreeSet<String>,
-    /// The words a line keeps before its first secret word besides the names of the trusted lists:
-    /// the grammar words and the words of the changes that take a secret (their verbs in every form,
-    /// their object words, the cue words of their other arguments). `office` in `use office for the wifi
-    /// password` is none of them.
-    pub secret_line: BTreeSet<String>,
+    /// The verbs of the changes that take a secret, in every form (`set`, `change`, `connect`): the one verb
+    /// the frame before a secret word may start with ([`frame_before`]).
+    pub frame_verbs: BTreeSet<String>,
+    /// The object phrases of the changes that take a secret (`wifi`, `wi fi network`, `new`, `user`): the
+    /// one phrase the frame before a secret word may hold ([`frame_before`]).
+    pub frame_phrases: Vec<Vec<String>>,
+    /// The object phrases of the changes of the connecting verbs (`wifi network`, `bluetooth device`,
+    /// `printer`): the one phrase the frame after such a verb may hold before the name ([`frame_after_verb`]).
+    pub verb_phrases: Vec<Vec<String>>,
     /// The object words and the cue words of the other arguments of a change whose sentence opens its
     /// secret with `with` (`wifi`, `network`, `ssid`): on a line that holds one, a value opener (`with`,
     /// `using`, `=`, `:`) opens a value whose word is hidden whatever it is, and an opener the message
@@ -89,6 +93,51 @@ fn choice_words(s: &str) -> Vec<String> {
         .filter(|t| !t.sym && !t.text.chars().all(char::is_numeric))
         .map(|t| t.text)
         .collect()
+}
+
+/// The words that introduce the name of the object (`the wifi network named Cafe`).
+const NAMING: &[&str] = &["named", "called"];
+/// The articles, read as determiners in the frame before a secret word (`set a new password`).
+const ARTICLES: &[&str] = &["a", "an"];
+
+/// The object phrases of an action ([`Vocabulary::frame_phrases`]): its object words, and for the object of each
+/// of its sentences (the first slot of an argument that is no secret and no choice) the cue words and lead of that
+/// argument and the words of the sentence right before the slot; each phrase the words after its last grammar
+/// word, without the cue words of a secret, the naming words and the verbs, a hyphen read both ways (`wi fi`,
+/// `wifi`).
+fn object_phrases(a: &crate::catalog::ActionInfo, v: &Vocabulary) -> Vec<Vec<String>> {
+    use crate::catalog::{Kind, Segment};
+    let drop: BTreeSet<String> = a.args.iter().filter(|x| x.secret).flat_map(|x| x.cues.iter()).flat_map(|c| words_of(c)).collect();
+    let mut src: Vec<String> = a.object_words.iter().cloned().collect();
+    for segs in std::iter::once(&a.segments).chain(a.alt.iter().map(|(_, s)| s)) {
+        let object = segs.iter().enumerate().find_map(|(k, s)| match s {
+            Segment::Slot(n) => a.arg(n).filter(|x| !x.secret && !matches!(x.kind, Kind::Choice(_))).map(|x| (k, x)),
+            Segment::Text(_) => None,
+        });
+        let Some((k, x)) = object else { continue };
+        src.extend(x.cues.iter().chain(&x.lead).cloned());
+        if let Some(Segment::Text(t)) = k.checked_sub(1).and_then(|p| segs.get(p)) {
+            src.push(t.clone());
+        }
+    }
+    let mut out = Vec::new();
+    for s in src {
+        for form in [s.clone(), s.replace('-', "")] {
+            let ws = words_of(&form);
+            let start = ws.iter().rposition(|w| v.grammar.contains(w)).map_or(0, |p| p + 1);
+            let tail: Vec<String> =
+                ws[start..].iter().filter(|w| !drop.contains(*w) && !NAMING.contains(&w.as_str()) && !v.frame_verbs.contains(*w)).cloned().collect();
+            if !tail.is_empty() {
+                out.push(tail);
+            }
+        }
+    }
+    out
+}
+
+/// The longest phrase of `phrases` that `words` start with: how many words it takes (0: none).
+fn phrase_at(words: &[&str], phrases: &[Vec<String>]) -> usize {
+    phrases.iter().filter(|p| p.len() <= words.len() && p.iter().zip(words).all(|(a, b)| a == b)).map(Vec::len).max().unwrap_or(0)
 }
 
 impl Vocabulary {
@@ -194,16 +243,21 @@ impl Vocabulary {
             .collect();
         v.secret_objects.retain(|w| !v.grammar.contains(w) && !elsewhere.contains(w));
         v.determiners = cat.determiners.iter().flat_map(|w| words_of(w)).collect();
-        // the function words of a request hold no value: kept there too (`which`, `how`, `show`)
-        v.secret_line = v.grammar.clone();
-        for set in [&cat.question_words, &cat.look_words, &cat.modal_words, &cat.auxiliary_words, &cat.filler_words, &cat.obligation_words, &cat.all_words] {
-            v.secret_line.extend(set.iter().flat_map(|w| words_of(w)));
+        // the frame of the changes that take a secret (the twelfth fix round): their verbs and object phrases
+        // before a secret word, the object phrases of the changes of the connecting verbs after such a verb
+        let secret: Vec<_> = cat.actions().iter().filter(|a| a.args.iter().any(|x| x.secret)).collect();
+        for a in &secret {
+            v.frame_verbs.extend(a.verb_family.iter().chain(&a.verb_forms).flat_map(|w| words_of(w)));
         }
-        for a in cat.actions().iter().filter(|a| a.args.iter().any(|x| x.secret)) {
-            let cues = a.args.iter().filter(|x| !x.secret).flat_map(|x| x.cues.iter());
-            let own = a.verb_family.iter().chain(&a.verb_forms).chain(&a.object_words).chain(cues);
-            v.secret_line.extend(own.flat_map(|w| words_of(w)));
-        }
+        let phrases = |acts: &[&crate::catalog::ActionInfo], v: &Vocabulary| {
+            let mut out: Vec<Vec<String>> = acts.iter().flat_map(|a| object_phrases(a, v)).collect();
+            out.sort();
+            out.dedup();
+            out
+        };
+        v.frame_phrases = phrases(&secret, &v);
+        let connecting: Vec<_> = cat.actions().iter().filter(|a| a.verb_family.iter().any(|w| family.contains(w))).collect();
+        v.verb_phrases = phrases(&connecting, &v);
         v
     }
 
@@ -226,7 +280,8 @@ impl Vocabulary {
         })
     }
 
-    /// A word a line of a secret action keeps: a grammar word or a word of the action itself.
+    /// A grammar word or a word of a secret action itself: no list can change whether a line of a secret action keeps
+    /// it ([`redact_message`] reads no list for a request of such words only).
     fn action_line(&self, w: &str) -> bool {
         self.grammar.contains(w) || self.verb_words.contains(w) || self.secret_verbs.contains(w)
     }
@@ -244,20 +299,25 @@ impl Vocabulary {
         for w in cues {
             v.cues.extend(words_of(w));
         }
-        v.determiners = ["the", "my", "this"].map(String::from).into();
-        // no change takes a secret here: the words before a secret word on its line are every word
-        v.secret_line = v.words.union(&v.plain).cloned().collect();
+        v.determiners = ["the", "my", "this", "a", "an"].map(String::from).into();
+        v.frame_of_words();
         v
     }
 
+    /// No change takes a secret in an explicit vocabulary: each of its words is a verb and an object phrase of
+    /// the frame before a secret word.
+    fn frame_of_words(&mut self) {
+        self.frame_verbs = self.words.clone();
+        self.frame_phrases = self.words.iter().map(|w| vec![w.clone()]).collect();
+    }
+
     pub fn with_words(mut self, extra: &[&str]) -> Vocabulary {
-        // an explicit vocabulary keeps every word before a secret word: so do its extra words
-        let every = self.secret_line.is_superset(&self.words);
+        let explicit = self.secret_verbs.is_empty() && self.frame_verbs == self.words;
         for w in extra {
             self.words.extend(words_of(w));
-            if every {
-                self.secret_line.extend(words_of(w));
-            }
+        }
+        if explicit {
+            self.frame_of_words();
         }
         self
     }
@@ -763,6 +823,28 @@ fn cue_tok(t: &Tok, vocab: &Vocabulary) -> bool {
         || vocab.cues.contains(&t.text)
 }
 
+/// A word with its look-alike letters folded and its marks removed, lowercased.
+fn fold_word(s: &str) -> String {
+    skeleton(&s.chars().map(look_alike).collect::<String>()).filter(|c| !invisible_mark(*c)).collect::<String>().to_lowercase()
+}
+
+/// The two-word forms of the secret word `login` that state its value (`bob signs in with office`, the twelfth fix
+/// round): a form of `sign` or `log`, then `in` or `on`, then a value opener (`with`, `using`), read folded; the two
+/// words are marked as secret words. Without the opener it is a question about who signs in (`who can log in on this
+/// computer`), no secret.
+fn login_marks(lines: &[Line], marks: &mut [Vec<bool>]) {
+    const VERBS: &[&str] = &["sign", "signs", "signed", "signing", "log", "logs", "logged", "logging"];
+    for (i, l) in lines.iter().enumerate() {
+        let w: Vec<String> = l.r.iter().map(|t| if t.sym { String::new() } else { fold_word(&t.text) }).collect();
+        for j in 0..w.len().saturating_sub(2) {
+            if VERBS.contains(&w[j].as_str()) && matches!(w[j + 1].as_str(), "in" | "on") && VALUE_OPENERS.contains(&w[j + 2].as_str()) {
+                marks[i][j] = true;
+                marks[i][j + 1] = true;
+            }
+        }
+    }
+}
+
 /// Is this word a verb of a secret action ([`Vocabulary::secret_action`]), read as a cue word is: as
 /// written and folded (look-alike letters, marks), whole and in each of its parts at a case boundary
 /// (`connectTo`, `joinCafeGuest`), and backwards on a line with a direction override. [`marks_of`]
@@ -771,7 +853,7 @@ fn action_tok(t: &Tok, vocab: &Vocabulary) -> bool {
     if t.sym {
         return false;
     }
-    let fold = |s: &str| skeleton(&s.chars().map(look_alike).collect::<String>()).filter(|c| !invisible_mark(*c)).collect::<String>().to_lowercase();
+    let fold = fold_word;
     let chars: Vec<char> = t.text.chars().collect();
     let mut cuts = t.starts.clone();
     cuts.push(chars.len());
@@ -800,6 +882,52 @@ fn read_lines(lines: &[String]) -> Vec<Line> {
 /// the name of a line of a connecting verb (`connect to Cafe with x`) they open the value too.
 pub const VALUE_OPENERS: &[&str] = &["with", "using"];
 
+/// The frame before a secret word on its line (the twelfth fix round), read backwards from it: `[a verb of a
+/// change that takes a secret, or an opener] [determiner] [a trusted name] [one object phrase]` (`change my wifi
+/// password`, `is my wifi password`, `reset bob password`). How many words at the end of `before` it reads; every
+/// word before them is hidden, also a word of the vocabulary (`use could for the wifi password`). `named` says
+/// whether the word at an index lies in a name of a trusted list said in full.
+fn frame_before(before: &[&Tok], named: &dyn Fn(usize) -> bool, vocab: &Vocabulary) -> usize {
+    let words: Vec<&str> = before.iter().map(|t| if t.sym { "" } else { t.text.as_str() }).collect();
+    let n = words.len();
+    let ends = |p: &Vec<String>| p.len() <= n && p.iter().zip(&words[n - p.len()..]).all(|(a, b)| a == b);
+    let mut e = n - vocab.frame_phrases.iter().filter(|p| ends(p)).map(Vec::len).max().unwrap_or(0);
+    while e > 0 && !before[e - 1].sym && named(e - 1) {
+        e -= 1;
+    }
+    if e > 0 && (vocab.determiners.contains(words[e - 1]) || ARTICLES.contains(&words[e - 1])) {
+        e -= 1;
+    }
+    if e > 0 && (vocab.frame_verbs.contains(words[e - 1]) || (words[e - 1] != "to" && SECRET_OPENERS.contains(&words[e - 1]))) {
+        e -= 1;
+    }
+    n - e
+}
+
+/// The frame after a connecting verb (the twelfth fix round): `[to] [determiner] [one object phrase of the changes of
+/// the verb] [named or called]`, in this order, each at most once (`connect to the wifi network named`, `connect the
+/// bluetooth device`). How many words of `after` it reads; the next word is the name whatever it is, and the one after
+/// it the password's place (`connect to the wifi network speaker office` hides both).
+fn frame_after_verb(after: &[&Tok], vocab: &Vocabulary) -> usize {
+    let words: Vec<&str> = after.iter().take_while(|t| !t.sym).map(|t| t.text.as_str()).collect();
+    let (mut k, mut step) = (0, 0);
+    while k < words.len() {
+        let m = if step < 3 { phrase_at(&words[k..], &vocab.verb_phrases) } else { 0 };
+        if step < 1 && words[k] == "to" {
+            (k, step) = (k + 1, 1);
+        } else if step < 2 && vocab.determiners.contains(words[k]) {
+            (k, step) = (k + 1, 2);
+        } else if m > 0 {
+            (k, step) = (k + m, 3);
+        } else if step < 4 && NAMING.contains(&words[k]) {
+            (k, step) = (k + 1, 4);
+        } else {
+            break;
+        }
+    }
+    k
+}
+
 /// The words a hidden prompt names its value by when the secret word itself is none of them.
 const SECRET_NOUN: &str = "secret";
 
@@ -811,11 +939,10 @@ const SECRET_NOUN: &str = "secret";
 /// `using` is a secret object as any other: its value must follow.
 ///
 /// A word of a change whose secret argument its sentence opens with `with` (`connect`, `join`,
-/// `wifi`, [`Vocabulary::secret_action`]) starts the grammar of a line of a secret action: grammar
-/// words and the action's own words ([`Vocabulary::action_line`]), then the name of the network or
-/// device, hidden unless it is a name of a trusted list said in full, then one word in the password's
-/// place, hidden whatever it is, then grammar words and the action's own words again; `with` or `using`
-/// opens the value anywhere on it. Every other word is hidden.
+/// `wifi`, [`Vocabulary::secret_action`]) starts the grammar of a line of a secret action: its frame
+/// ([`frame_after_verb`]), then the name of the network or device, hidden unless it is a name of a trusted
+/// list said in full, then one word in the password's place, hidden whatever it is, then nothing (the
+/// twelfth fix round); `with` or `using` opens the value anywhere on it. Every other word is hidden.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum After {
     /// Right after a secret word.
@@ -874,6 +1001,11 @@ struct Word<'w> {
     listed: Option<BTreeSet<usize>>,
     /// The raw token as typed, lowercased, signs around it removed: what a user name is compared to.
     whole: String,
+    /// A word of the frame after a connecting verb ([`frame_after_verb`]).
+    frame: bool,
+    /// A secret word on its own, or a word in a token that holds one (`wifi` in `wifi_password`): a word marked only by
+    /// being read joined with a word of another line (`data` before `password`) or in a login phrase is no such word.
+    own: bool,
 }
 
 impl Post {
@@ -890,7 +1022,8 @@ impl Post {
         }
         self.secret = true;
         self.owner = None;
-        self.object = if vocab.words.contains(&w.x.text) || vocab.cues.contains(&w.x.text) {
+        // a word of a login phrase (`signs in`) is no cue word: the prompt names a secret
+        self.object = if cue_tok(w.x, vocab) && (vocab.words.contains(&w.x.text) || vocab.cues.contains(&w.x.text)) {
             w.x.text.clone()
         } else {
             SECRET_NOUN.into()
@@ -902,6 +1035,9 @@ impl Post {
         let t = w.x.text.as_str();
         let sym = w.x.sym;
         let in_vocab = !sym && (vocab.words.contains(t) || vocab.plain.contains(t));
+        // a word marked a secret word only by being read joined with a word of another line (`data` before `\npassword`)
+        // or as part of a login phrase is kept nowhere: it may be the value (the twelfth fix round)
+        let cue_kept = in_vocab && w.cue && w.own;
         // the rest of a name already begun (`john.doe`: `doe`)
         if let Some((line, raw, kept)) = &self.name {
             if *line == w.line && !w.raw.is_empty() && w.raw.is_subset(raw) {
@@ -930,7 +1066,7 @@ impl Post {
                     self.restart(w, vocab);
                 }
                 self.at = CueOpened;
-                in_vocab
+                cue_kept
             }
             _ if w.cue => {
                 let was = self.at;
@@ -938,7 +1074,7 @@ impl Post {
                 self.at = Cue;
                 // a secret word of the vocabulary is no secret itself, except after a value or a
                 // word that fits nowhere, where it may be part of the value
-                in_vocab && !matches!(was, Value(_) | Broken)
+                cue_kept && !matches!(was, Value(_) | Broken)
             }
             Value(n) => {
                 self.at = Value(n + 1);
@@ -976,9 +1112,10 @@ impl Post {
                 self.at = Sign;
                 true
             }
-            // the name of the network or device: kept only as a name of a trusted list said in full
+            // the frame after the verb ([`frame_after_verb`]), then the name of the network or device: kept only
+            // as a name of a trusted list said in full
+            Verb if w.frame => true,
             Verb if w.listed.is_some() => name(self, w.listed.clone().unwrap_or_default(), true, Name),
-            Verb if vocab.action_line(t) => true,
             Verb => name(self, w.raw.clone(), false, Name),
             // the password's place, right after the name: hidden whatever it is (`connect to CafeGuest
             // office`, a word of the action's own; A4 of the tenth critic round)
@@ -986,10 +1123,9 @@ impl Post {
                 self.at = Rest;
                 false
             }
-            Rest if w.listed.is_some() => name(self, w.listed.clone().unwrap_or_default(), true, Rest),
-            // after it only grammar words: a word of the action there may be the password too (`join
-            // CafeGuest wifi office`)
-            Rest => vocab.grammar.contains(t),
+            // after it nothing but an opener: any word there may be the password, a grammar word or a trusted
+            // name too (`join Cafe Guest tomorrow`, the twelfth fix round)
+            Rest => false,
             Cue | Owner if t == "will" => {
                 self.at = Will;
                 true
@@ -1042,14 +1178,15 @@ impl std::fmt::Debug for RawWord {
 }
 
 impl RawWord {
-    /// The word as typed, signs that end a sentence or quote it taken off, case aside.
+    /// The word as typed, signs that end a sentence or quote it taken off.
     pub fn new(w: &str) -> RawWord {
-        RawWord(w.trim_matches(|c: char| ".,;!?\"'".contains(c)).to_lowercase())
+        RawWord(w.trim_matches(|c: char| ".,;!?\"'".contains(c)).to_string())
     }
 
-    /// Is `name` this word (case aside).
+    /// Is `name` this word, letter for letter: a name of a network or a device is case sensitive (`cafeguest` is no
+    /// `CafeGuest`).
     pub fn is(&self, name: &str) -> bool {
-        !self.0.is_empty() && self.0 == name.to_lowercase()
+        !self.0.is_empty() && self.0 == name
     }
 }
 
@@ -1076,9 +1213,12 @@ const SAFE: &str = "/.-_,;:?!'\"()=";
 /// closed lists of the language file, no word with a digit) and the names of the trusted lists said in
 /// full, on a line that holds content. A secret word or a word of a secret action
 /// ([`Vocabulary::secret_action`]) narrows what is kept: before it, a word that stands before an opener
-/// that leads to it is hidden (`office is my wifi password`), and on its own line every word but the
-/// grammar words, the words of the changes that take a secret and the trusted names (`use office for the
-/// wifi password`); from it on, the closed grammar of [`After`] only. On a line of a secret object
+/// that leads to it is hidden (`office is my wifi password`); from it on, the closed grammar of [`After`] only.
+/// Since the twelfth fix round a line kept to the frame (every line of a message with a secret word, the line of a
+/// connecting verb and each line next to it) keeps only the frame: before a secret word on its line the frame read
+/// backwards from it ([`frame_before`]: `[hidden] the wifi password` for `use could for the wifi password`), nothing on a
+/// line before the start, no word marked a secret word only by a reading joined across lines, no sign but `=` and
+/// `:`, and a token of signs alone is a marker. On a line of a secret object
 /// ([`Vocabulary::secret_objects`]), the word after a value opener is hidden whatever it is. A secret
 /// word inside a trusted name said in full (a user `keycloak`, a package `pinentry`) is no secret word,
 /// unless the whole name is one (`pass`, `passwd`).
@@ -1089,6 +1229,7 @@ const SAFE: &str = "/.-_,;:?!'\"()=";
 pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &[String]) -> Redaction {
     let read = read_lines(lines);
     let mut marks = cue_marks(&read, vocab);
+    login_marks(&read, &mut marks);
     let mut acts = marks_of(&read, &|t| action_tok(t, vocab));
     let names: Vec<Vec<String>> = trusted.iter().map(|n| n.split_whitespace().map(str::to_lowercase).collect()).collect();
     // per line and raw token: the longest trusted name said from it, and whether a name that is no
@@ -1130,7 +1271,41 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
     let order: Vec<(usize, usize)> = (0..read.len()).flat_map(|i| (0..read[i].r.len()).map(move |j| (i, j))).collect();
     let started = order.iter().find(|&&(i, j)| marks[i][j] || acts[i][j]).copied();
     let first = started.unwrap_or((usize::MAX, usize::MAX));
-    let cue_line = started.filter(|&(i, j)| marks[i][j]).map(|(i, _)| i);
+    // the lines kept to the frame of the change that takes a secret (the twelfth fix round): every line of a
+    // message with a secret word, a line of a connecting verb and each line next to it (an empty line between
+    // counts for nothing); there no word is kept that the frame does not read, vocabulary word or sign alike
+    let cue_any = marks.iter().flatten().any(|&m| m);
+    let own: Vec<Vec<bool>> = read
+        .iter()
+        .map(|l| {
+            let raws: Vec<BTreeSet<usize>> = l.r.iter().map(|t| l.raw_tokens(t)).collect();
+            let hit: Vec<bool> = l.r.iter().map(|t| cue_tok(t, vocab)).collect();
+            (0..l.r.len()).map(|j| (0..l.r.len()).any(|k| hit[k] && (k == j || !raws[k].is_disjoint(&raws[j])))).collect()
+        })
+        .collect();
+    let filled: Vec<usize> = (0..read.len()).filter(|&i| !read[i].raw.is_empty()).collect();
+    let mut strict = vec![cue_any; read.len()];
+    for (p, &i) in filled.iter().enumerate() {
+        if acts[i].iter().any(|&a| a) {
+            for n in [p.checked_sub(1), Some(p), Some(p + 1)].into_iter().flatten().filter_map(|n| filled.get(n)) {
+                strict[*n] = true;
+            }
+        }
+    }
+    let users: BTreeSet<String> = users.iter().map(|n| n.to_lowercase()).collect();
+    let named = |i: usize, raw: &BTreeSet<usize>| !raw.is_empty() && raw.iter().all(|&k| covered[i][k]);
+    // before the start, on its line, the frame read backwards from a secret word; nothing before a verb
+    let frame_from = started.map_or(0, |(i, j)| {
+        if !marks[i][j] {
+            return j;
+        }
+        let before: Vec<&Tok> = read[i].r[..j].iter().collect();
+        j - frame_before(&before, &|k| named(i, &read[i].raw_tokens(before[k])), vocab)
+    });
+    // after a connecting verb, the frame up to the name
+    let after: Vec<(usize, usize)> = order.iter().filter(|&&p| started.is_some_and(|s| !marks[s.0][s.1]) && p > first).copied().collect();
+    let toks: Vec<&Tok> = after.iter().map(|&(i, j)| &read[i].r[j]).collect();
+    let framed: BTreeSet<(usize, usize)> = after[..frame_after_verb(&toks, vocab)].iter().copied().collect();
     // a value said before its secret word (`office is my wifi password`, `X\nthat is the passcode`):
     // every word before the last opener that comes before the start is hidden (`to` opens no such value)
     let cut = order
@@ -1143,8 +1318,6 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
         })
         .last()
         .copied();
-    let users: BTreeSet<String> = users.iter().map(|n| n.to_lowercase()).collect();
-    let named = |i: usize, raw: &BTreeSet<usize>| !raw.is_empty() && raw.iter().all(|&k| covered[i][k]);
     let in_vocab = |w: &str| vocab.words.contains(w) || vocab.plain.contains(w);
     let object_line: Vec<bool> = read.iter().map(|l| l.r.iter().any(|x| vocab.secret_objects.contains(&x.text))).collect();
     let mut post = Post::new(After::Cue);
@@ -1157,6 +1330,8 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
         // per raw token: the words of it that are kept, and whether one of it is hidden
         let mut kept_in: Vec<Vec<usize>> = vec![Vec::new(); l.raw.len()];
         let mut hidden_in: Vec<bool> = vec![false; l.raw.len()];
+        // per raw token: a word of the reading lies in it (a token of signs alone has none)
+        let mut worded: Vec<bool> = vec![false; l.raw.len()];
         // a value opener on a line of a secret object: the next word that is no determiner is its value
         let mut open = false;
         for (j, x) in t.iter().enumerate() {
@@ -1168,13 +1343,14 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
                     .map(|&k| l.raw[k].trim_matches(|c: char| ",;!?".contains(c)).to_string())
                     .collect::<Vec<_>>()
                     .join(" ");
-                let w = Word { x, cue: marks[i][j], line: i, raw: raw.clone(), listed: listed[i].get(from).cloned().flatten(), whole };
+                let listed = listed[i].get(from).cloned().flatten();
+                let w = Word { x, cue: marks[i][j], line: i, raw: raw.clone(), listed, whole, frame: framed.contains(&(i, j)), own: own[i][j] };
                 post.keeps(&w, &users, vocab)
             } else if (i, j) == first {
                 if marks[i][j] {
-                    let w = Word { x, cue: true, line: i, raw: raw.clone(), listed: None, whole: String::new() };
+                    let w = Word { x, cue: true, line: i, raw: raw.clone(), listed: None, whole: String::new(), frame: false, own: own[i][j] };
                     post.restart(&w, vocab);
-                    content && in_vocab(&x.text)
+                    content && in_vocab(&x.text) && own[i][j]
                 } else {
                     // the verb itself is kept, as a word of the vocabulary or one of its forms; a prefix the
                     // vocabulary does not know (`Xk9connect`) or a misspelling (`conect`) hides it, and a
@@ -1191,12 +1367,13 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
                 if object_line[i] && (x.sym || VALUE_OPENERS.contains(&x.text.as_str())) {
                     open = true;
                 }
-                // before the first secret word on its line: the grammar, the words of the changes that take
-                // a secret, the trusted names
-                let own = cue_line != Some(i) || x.sym || vocab.secret_line.contains(&x.text) || named(i, &raw);
+                // on a line kept to the frame, before the start: the frame read backwards from the secret word
+                // on its line, nothing on a line before it
+                let own = !strict[i] || (i == first.0 && j >= frame_from);
                 !value && own && cut.is_none_or(|c| (i, j) >= c) && content && (x.sym || in_vocab(&x.text) || named(i, &raw))
             };
             for &k in &raw {
+                worded[k] = true;
                 if kept {
                     kept_in[k].push(j);
                 } else {
@@ -1211,7 +1388,8 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
         let (mut parts, mut masked, mut covers, mut digits): (Vec<String>, Vec<String>, Vec<usize>, Vec<bool>) = Default::default();
         let mut as_typed = aligned;
         for k in 0..l.raw.len() {
-            if hidden_in[k] {
+            // on a line kept to the frame a token of signs alone may be the password (`!`): no frame reads it
+            if hidden_in[k] || (strict[i] && !worded[k]) {
                 as_typed = false;
                 if parts.last().is_none_or(|p| p != HIDDEN) {
                     parts.push(HIDDEN.into());
@@ -1235,9 +1413,12 @@ pub fn redact(lines: &[String], vocab: &Vocabulary, trusted: &[String], users: &
                 continue;
             }
             let words: Vec<&str> = kept_in[k].iter().map(|&j| t[j].text.as_str()).collect();
+            // on a line kept to the frame only the signs the frame reads stay (`is:`): `password!` reaches the
+            // model as `password`
+            let signs = if strict[i] { "=:" } else { SAFE };
             let safe = aligned
                 && l.typed[k] == l.raw[k]
-                && l.raw[k].chars().all(|c| c.is_alphanumeric() || SAFE.contains(c))
+                && l.raw[k].chars().all(|c| c.is_alphanumeric() || signs.contains(c))
                 && (!words.is_empty() || l.raw[k].chars().count() == 1);
             if safe {
                 parts.push(l.orig[k].clone());

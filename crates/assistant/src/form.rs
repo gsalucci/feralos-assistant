@@ -258,7 +258,7 @@ impl<'a> Form<'a> {
         self.stood_for = s;
     }
 
-    /// A hidden word stood for an argument whose value in the call is not that word, case aside (another
+    /// A hidden word stood for an argument whose value in the call is not that word letter for letter (another
     /// value was picked or typed, or none): the word was dropped. (A name of a list said whole is never hidden,
     /// so the value's text is what the word is compared with.)
     fn word_unused(&self, call: &Call) -> bool {

@@ -350,10 +350,10 @@ fn the_redaction_records_what_each_marker_covers() {
     assert_eq!((h.covers, h.plain), (vec![1], true));
     let h = record("set the password to hunter2 not yet").expect("redacted");
     assert_eq!((h.covers, h.plain), (vec![3], true));
-    // the sign is dropped from the redacted line; since the eleventh round the grammar reads the line of
-    // the machine (`Hidden::line`), which keeps it, so the request asks for it as for any sign
+    // since the twelfth fix round a sign alone on a line of a secret word is hidden (it may be the password), so
+    // the line of the machine (`Hidden::line`) holds a marker for it, and the request is no certain order
     let h = record("# set the password to hunter2").expect("redacted");
-    assert_eq!((h.line.as_str(), h.plain), ("# set the password to [hidden]", true));
+    assert_eq!((h.line.as_str(), h.plain), ("[hidden] set the password to [hidden]", true));
     assert!(record("reboot the computer").is_none());
 }
 
@@ -3138,4 +3138,23 @@ fn every_list_declares_where_its_names_come_from() {
     assert!(no_trusted_text.iter().any(|p| p.contains("no text for entry_trusted_bluetooth")), "{no_trusted_text:?}");
     let labelled = with(&|v| v["list_sources"]["list_users.users"] = json!({"source": "trusted", "label": "users"}));
     assert!(labelled.iter().any(|p| p.contains("only a broadcast list has a trusted list, details or a label")), "{labelled:?}");
+}
+
+/// S6 of the eleventh critic round: a name of a trusted list that is a word of the grammar (a quantifier, a time, a
+/// condition, a negation, a particle) may be read as that word: `stop everything` with a service named `everything`
+/// is never certain, it asks.
+#[test]
+fn a_trusted_name_that_is_a_word_of_the_grammar_is_never_certain() {
+    let mut wrong = Vec::new();
+    for w in ["every", "everything", "all", "not", "never", "later", "unless", "off", "twice", "tomorrow"] {
+        let services = json!({"list_services.services": [{"name": w, "value": w}, {"name": "nginx", "value": "nginx"}]});
+        let line = format!("stop {w}");
+        if certain_for(services, "service_action", &line, json!({"name": w, "op": "stop"}), "name") {
+            wrong.push(line);
+        }
+    }
+    assert!(wrong.is_empty(), "certain for a name that is a word of the grammar: {wrong:?}");
+    // a name of no such word keeps the grammar
+    let services = json!({"list_services.services": [{"name": "nginx", "value": "nginx"}]});
+    assert!(certain_for(services, "service_action", "stop nginx", json!({"name": "nginx", "op": "stop"}), "name"));
 }

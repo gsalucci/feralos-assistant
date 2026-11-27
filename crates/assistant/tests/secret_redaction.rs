@@ -68,7 +68,7 @@ fn every_row_of_the_plans_table_gives_its_stated_text() {
             "[hidden] / [hidden] is my wifi password",
         ),
         // (since the eleventh round a token none of whose words is hidden is kept as typed, its signs with
-        // it: `is:`, `wifi_password`, `pwd:`)
+        // it: `is:`, `pwd:`)
         (
             "my wifi password is: / hunter2",
             &[],
@@ -82,7 +82,9 @@ fn every_row_of_the_plans_table_gives_its_stated_text() {
         // (since the seventh critic round the opener after the secret word is kept, content or not)
         ("my passwords are hunter2 and swordfish", &[], "[hidden] are [hidden]"),
         ("the passcode is 4821", &[], "the passcode is [hidden]"),
-        ("wifi_password hunter2", &[], "wifi_password [hidden]"),
+        // (since the twelfth fix round a token on a line of a secret word keeps only the signs the frame reads, `=` and
+        // `:`: `wifi_password` reaches the model as its words)
+        ("wifi_password hunter2", &[], "wifi password [hidden]"),
         ("my pw is hunter2", &[], "my pw is [hidden]"),
         ("pwd: hunter2", &[], "pwd: [hidden]"),
         // (since the eleventh round a token one word of which is hidden is hidden whole, its signs with it)

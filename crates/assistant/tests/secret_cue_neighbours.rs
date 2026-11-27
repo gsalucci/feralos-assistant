@@ -102,9 +102,9 @@ fn the_secret_after_the_cue_is_hidden_with_each_opener() {
         red(&format!("the key for the network guestnet is {S}")),
         "the key for the [hidden]"
     );
-    // (`use` is a function word of the language file: since the eleventh round kept before a secret word, as
-    // the grammar words are; no value stands there)
-    assert_eq!(red(&format!("use the key {S} for guestnet")), "use the key [hidden]");
+    // (`use` is no word of the frame before a secret word, a verb of a change that takes a secret or an opener: since
+    // the twelfth fix round it is hidden, as any word there may be the value)
+    assert_eq!(red(&format!("use the key {S} for guestnet")), "[hidden] the key [hidden]");
 }
 
 #[test]

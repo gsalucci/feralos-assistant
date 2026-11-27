@@ -227,3 +227,13 @@ fn a_question_about_a_state_keeps_the_read() {
         assert!(t.iter().all(|x| x.calls.is_empty()));
     }
 }
+
+/// The lists the redaction reads include those of the best module of a request the router declines (the module the
+/// embedding vote may place it in): `can you bring eth0` is declined, and the device `eth0` of the network module's
+/// list is kept for the model. Without that clause it is `can you bring [hidden]`.
+#[test]
+fn a_declined_request_keeps_a_name_of_its_best_modules_list() {
+    let entry = assistant::lists::ListEntry { name: "eth0".into(), value: serde_json::json!("eth0") };
+    let lists = assistant::lists::StaticLists([("get_network.devices".to_string(), vec![entry])].into_iter().collect());
+    assert_eq!(support::shown(&lists, "can you bring eth0"), "can you bring eth0");
+}
