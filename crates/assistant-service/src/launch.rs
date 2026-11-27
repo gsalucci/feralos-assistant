@@ -166,7 +166,7 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
                     let found = find_model(&folders, file)?;
                     // a file that is not the one the manifest names is never used
                     if let Some(entry) = manifest.iter().find(|e| e.name == file) {
-                        models::verify(entry, &found)?;
+                        models::verify_cached(entry, &found, &folder, &|line| eprintln!("{line}"))?;
                     }
                     found
                 }
@@ -211,21 +211,12 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
 /// A new key for the model servers of this start, readable by this user only. The servers read it
 /// with `--api-key-file`; the engines send it (`unix::post_json`).
 fn write_key(path: &Path) -> Result<(), String> {
-    use std::os::unix::fs::OpenOptionsExt;
     let mut random = [0u8; 32];
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut random))
         .map_err(|e| format!("no random bytes for the model servers' key: {e}"))?;
     let key: String = random.iter().map(|b| format!("{b:02x}")).collect();
-    let said = |e: std::io::Error| format!("{}: {e}", path.display());
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(said)?;
-    writeln!(file, "{key}").map_err(said)
+    unix::write_private(path, &format!("{key}\n")).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn log_dir() -> Result<PathBuf, String> {

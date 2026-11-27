@@ -311,3 +311,99 @@ fn a_service_killed_with_the_kill_signal_leaves_servers_that_the_next_start_ends
         "the old pair is gone: old {old:?} now {now:?}"
     );
 }
+
+/// A server that answers each connection with what `act` writes, then holds it open until the
+/// client closes it (a failed write ends `act`'s loop).
+fn talker(socket: &Path, act: impl Fn(&mut std::os::unix::net::UnixStream) + Send + 'static) {
+    let listener = UnixListener::bind(socket).unwrap();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            act(&mut stream);
+        }
+    });
+}
+
+#[test]
+fn a_server_that_sends_one_header_line_at_a_time_does_not_keep_the_request_alive() {
+    let d = folder("drip");
+    let socket = d.join("s.sock");
+    talker(&socket, |s| {
+        let _ = s.write_all(b"HTTP/1.1 200 OK\r\n");
+        // a line every 20 ms, for ever, until the client has gone: under a per-read time limit
+        // each line is on time
+        while s.write_all(b"X-Drip: 1\r\n").is_ok() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let failed = unix::request(
+        &socket,
+        "GET",
+        "/health",
+        None,
+        None,
+        Duration::from_millis(300),
+    )
+    .unwrap_err();
+    assert!(
+        failed.contains("did not end") || failed.contains("too long"),
+        "{failed}"
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_header_without_its_blank_line_is_cut_at_sixty_four_kibibytes() {
+    let d = folder("long");
+    let socket = d.join("s.sock");
+    talker(&socket, |s| {
+        let line = format!("X-Fill: {}\r\n", "a".repeat(1000));
+        let _ = s.write_all(b"HTTP/1.1 200 OK\r\n");
+        // far more than the cap, then silence kept open: the client must not wait for more
+        for _ in 0..200 {
+            if s.write_all(line.as_bytes()).is_err() {
+                return;
+            }
+        }
+        let _ = s.read(&mut [0u8; 1]);
+    });
+    let failed = unix::request(
+        &socket,
+        "GET",
+        "/health",
+        None,
+        None,
+        Duration::from_secs(60),
+    )
+    .unwrap_err();
+    assert!(failed.contains("too long"), "{failed}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_private_file_has_mode_0600_even_where_an_older_one_had_0644_and_a_link_is_not_followed() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = folder("private");
+    let key = d.join("model.key");
+    std::fs::write(&key, "old").unwrap();
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+    unix::write_private(&key, "new\n").unwrap();
+    assert_eq!(
+        std::fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(std::fs::read_to_string(&key).unwrap(), "new\n");
+
+    // a link in its place is replaced, the file it pointed at is not written
+    let victim = d.join("victim");
+    std::fs::write(&victim, "keep").unwrap();
+    std::fs::remove_file(&key).unwrap();
+    std::os::unix::fs::symlink(&victim, &key).unwrap();
+    unix::write_private(&key, "new\n").unwrap();
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
+    assert_eq!(
+        std::fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}

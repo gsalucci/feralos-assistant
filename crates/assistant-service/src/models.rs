@@ -8,7 +8,9 @@
 //! so no half file ever has the real name; an interrupted one resumes from the bytes it has.
 
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::path::{Component, Path, PathBuf};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -17,6 +19,8 @@ use sha2::{Digest, Sha256};
 /// Where the package installs the manifest.
 pub const SYSTEM_MANIFEST: &str = "/usr/share/feralos-assistant/models.toml";
 const FIX: &str = "run `assistant models fetch`";
+/// A download that brings no byte for this long is stopped (it resumes at the next fetch).
+const IDLE: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Entry {
@@ -39,6 +43,16 @@ struct Manifest {
 pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
     let manifest: Manifest = toml::from_str(text).map_err(|e| format!("models.toml: {e}"))?;
     for e in &manifest.model {
+        // a name is one plain file name: it is joined to the models folder, and a path in it
+        // (`../x`, `/etc/x`) would write outside it
+        let mut parts = Path::new(&e.name).components();
+        if !matches!((parts.next(), parts.next()), (Some(Component::Normal(n)), None) if n == e.name.as_str())
+        {
+            return Err(format!(
+                "models.toml: the name {:?} is not a plain file name",
+                e.name
+            ));
+        }
         if e.sha256.len() != 64 || !e.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(format!(
                 "models.toml: the SHA-256 of {} is not 64 hex digits",
@@ -88,6 +102,46 @@ fn mismatch(entry: &Entry, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// `verify`, but a file whose size, modification time and inode are those of the last check that
+/// found it right is not read again: the hash of a model file takes seconds. The record is a
+/// file in `state` (the service's own folder); `say` is told when a hash has to be made.
+// shortcut: a file changed in place with the same size, time and inode passes; the folders are
+// owned by the administrator or this user, so only its owner could, upgrade if that changes.
+pub fn verify_cached(
+    entry: &Entry,
+    path: &Path,
+    state: &Path,
+    say: &dyn Fn(&str),
+) -> Result<(), String> {
+    let record = state.join(format!("{}.checked", entry.name));
+    let stamp = std::fs::metadata(path).ok().map(|m| {
+        format!(
+            "{} {} {}.{} {} {}",
+            path.display(),
+            m.len(),
+            m.mtime(),
+            m.mtime_nsec(),
+            m.ino(),
+            entry.sha256.to_ascii_lowercase()
+        )
+    });
+    if stamp.is_some() && std::fs::read_to_string(&record).ok() == stamp {
+        return Ok(());
+    }
+    // the size is looked at first and every time, so a wrong size never costs a hash
+    if std::fs::metadata(path).is_ok_and(|m| m.len() == entry.size_bytes) {
+        say(&format!(
+            "checking model files: {} ({} bytes)",
+            entry.name, entry.size_bytes
+        ));
+    }
+    verify(entry, path)?;
+    if let Some(stamp) = stamp {
+        let _ = crate::unix::write_private(&record, &stamp);
+    }
+    Ok(())
+}
+
 /// `mismatch`, with the command that fixes it.
 pub fn verify(entry: &Entry, path: &Path) -> Result<(), String> {
     mismatch(entry, path).map_err(|e| format!("{e}; {FIX}"))
@@ -133,6 +187,16 @@ fn interrupted(name: &str, kept: u64, why: &str) -> String {
 /// Puts the file `entry` names into `folder`. `plain_ok` allows an address that is not https;
 /// the command line never sets it, only the tests that run a web server of their own.
 pub fn fetch_entry(entry: &Entry, folder: &Path, plain_ok: bool) -> Result<Fetched, String> {
+    fetch_entry_idle(entry, folder, plain_ok, IDLE)
+}
+
+/// `fetch_entry` with the time a download may bring no byte before it is stopped.
+pub fn fetch_entry_idle(
+    entry: &Entry,
+    folder: &Path,
+    plain_ok: bool,
+    idle: Duration,
+) -> Result<Fetched, String> {
     let name = &entry.name;
     let target = folder.join(name);
     if verify(entry, &target).is_ok() {
@@ -151,16 +215,54 @@ pub fn fetch_entry(entry: &Entry, folder: &Path, plain_ok: bool) -> Result<Fetch
     // a stop in the middle of one try costs one more try: the first answer may be a refusal of
     // the range, which starts the file again
     for _ in 0..2 {
-        let have = std::fs::metadata(&part).map_or(0, |m| m.len());
-        if have > entry.size_bytes {
+        // a link or a folder under the part file's name is never followed
+        let have = match std::fs::symlink_metadata(&part) {
+            Ok(m) if m.is_file() => m.len(),
+            Ok(_) => {
+                return Err(format!(
+                    "{name}: {} is not a plain file, remove it",
+                    part.display()
+                ))
+            }
+            Err(_) => 0,
+        };
+        if have >= entry.size_bytes {
+            // a part file that is already the whole file is put in place, not fetched again
+            if have == entry.size_bytes && mismatch(entry, &part).is_ok() {
+                std::fs::rename(&part, &target)
+                    .map_err(|e| format!("{}: {e}", target.display()))?;
+                return Ok(Fetched::Downloaded);
+            }
             let _ = std::fs::remove_file(&part);
             continue;
         }
-        if download(entry, url, &part, have, plain_ok)? {
+        if download(entry, url, &part, have, plain_ok, idle)? {
             return finish(entry, &part, &target);
         }
     }
     Err(format!("{name}: the server did not give the file"))
+}
+
+/// The web client: https only unless `plain_ok` (it holds for every address a redirect leads to).
+fn agent(plain_ok: bool) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .https_only(!plain_ok)
+        .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .build()
+        .into()
+}
+
+/// Where the bytes of a 206 answer start, from its `Content-Range: bytes 100-199/200`.
+fn range_start(response: &ureq::http::Response<ureq::Body>) -> Option<u64> {
+    let value = response.headers().get("content-range")?.to_str().ok()?;
+    value
+        .strip_prefix("bytes ")?
+        .split('-')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// One request. `Ok(true)`: the part file holds the whole size now; `Ok(false)`: the part file
@@ -171,52 +273,89 @@ fn download(
     part: &Path,
     have: u64,
     plain_ok: bool,
+    idle: Duration,
 ) -> Result<bool, String> {
     let name = &entry.name;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .https_only(!plain_ok)
-        .http_status_as_error(false)
-        .timeout_connect(Some(Duration::from_secs(30)))
-        .build()
-        .into();
-    let mut request = agent.get(url);
+    let mut request = agent(plain_ok).get(url);
     if have > 0 {
         request = request.header("Range", format!("bytes={have}-"));
     }
     let response = request
         .call()
         .map_err(|e| format!("{name}: {url} did not answer: {e}"))?;
+    let status = response.status().as_u16();
+    if status == 206 && have > 0 && range_start(&response) != Some(have) {
+        // the bytes that come are not the ones asked for: start again from nothing
+        let _ = std::fs::remove_file(part);
+        return Ok(false);
+    }
+    if status == 416 {
+        let _ = std::fs::remove_file(part);
+        return Ok(false);
+    }
+    if !(status == 200 || (status == 206 && have > 0)) {
+        return Err(format!("{name}: {url} answered {status}"));
+    }
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
         .open(part)
         .map_err(|e| format!("{}: {e}", part.display()))?;
-    let mut kept = have;
-    match response.status().as_u16() {
-        206 if have > 0 => {}
-        200 => {
-            // no range given: the whole file comes again
-            file.set_len(0)
-                .map_err(|e| format!("{}: {e}", part.display()))?;
-            kept = 0;
-        }
-        416 => {
-            let _ = std::fs::remove_file(part);
-            return Ok(false);
-        }
-        other => return Err(format!("{name}: {url} answered {other}")),
+    if !file.metadata().is_ok_and(|m| m.is_file()) {
+        return Err(format!(
+            "{name}: {} is not a plain file, remove it",
+            part.display()
+        ));
     }
-    let mut body = response.into_body().into_reader();
-    let mut chunk = vec![0u8; 1 << 20];
-    loop {
-        match body.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => {
-                file.write_all(&chunk[..n])
-                    .map_err(|e| format!("{}: {e}", part.display()))?;
-                kept += n as u64;
+    let mut kept = have;
+    if status == 200 {
+        // no range given: the whole file comes again
+        file.set_len(0)
+            .map_err(|e| format!("{}: {e}", part.display()))?;
+        kept = 0;
+    }
+    // The body is read on a thread so that a server that goes quiet is noticed: the reader
+    // never gets past one byte more than the file has, and this side stops waiting after `idle`.
+    let (send, chunks) = sync_channel::<std::io::Result<Vec<u8>>>(2);
+    let body = response.into_body().into_reader();
+    let allowed = entry.size_bytes - kept + 1;
+    std::thread::spawn(move || {
+        let mut body = body.take(allowed);
+        loop {
+            let mut chunk = vec![0u8; 1 << 20];
+            let sent = match body.read(&mut chunk) {
+                Ok(0) => return,
+                Ok(n) => {
+                    chunk.truncate(n);
+                    send.send(Ok(chunk))
+                }
+                Err(e) => send.send(Err(e)),
+            };
+            if sent.is_err() {
+                return;
             }
-            Err(e) => return Err(interrupted(name, kept, &e.to_string())),
+        }
+    });
+    loop {
+        match chunks.recv_timeout(idle) {
+            Ok(Ok(chunk)) => {
+                file.write_all(&chunk)
+                    .map_err(|e| format!("{}: {e}", part.display()))?;
+                kept += chunk.len() as u64;
+                if kept > entry.size_bytes {
+                    let _ = std::fs::remove_file(part);
+                    return Err(format!(
+                        "{name}: the server sent more than the {} bytes of the file; the download was thrown away",
+                        entry.size_bytes
+                    ));
+                }
+            }
+            Ok(Err(e)) => return Err(interrupted(name, kept, &e.to_string())),
+            Err(RecvTimeoutError::Timeout) => {
+                return Err(interrupted(name, kept, &format!("no byte for {idle:?}")))
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
         }
     }
     if kept < entry.size_bytes {
@@ -311,5 +450,19 @@ pub fn run(args: &[String]) -> Result<i32, String> {
             Ok(i32::from(failed))
         }
         other => Err(format!("unknown command models {other}\nusage: {USAGE}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::agent;
+
+    /// The library checks https for every address of a redirect too (it is checked at each hop of
+    /// one request), so the setting is what keeps a 302 to a plain address out.
+    #[test]
+    fn the_web_client_refuses_plain_addresses_unless_allowed_and_follows_redirects() {
+        assert!(agent(false).config().https_only());
+        assert!(!agent(true).config().https_only());
+        assert!(agent(false).config().max_redirects() > 0);
     }
 }

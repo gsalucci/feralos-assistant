@@ -9,7 +9,7 @@
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -17,6 +17,26 @@ use serde_json::Value;
 pub const KEY_FILE: &str = "model.key";
 /// More than this in one answer is not a model server's.
 const ANSWER_LIMIT: u64 = 64 << 20;
+/// A header longer than this without its blank line is not a model server's.
+const HEADER_LIMIT: usize = 64 << 10;
+
+/// Writes `content` to a new file at `path` that only this user can read, whatever was there:
+/// the old file (or a link put in its place) is removed first, so the mode of the new one holds
+/// and no link is followed.
+pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+        .mode(0o600)
+        .open(path)?
+        .write_all(content.as_bytes())
+}
 
 pub fn endpoint(socket: &Path) -> String {
     format!("unix://{}", socket.display())
@@ -44,8 +64,8 @@ fn decode_chunked(mut rest: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
-/// One request: the status and the body of the answer. `limit` is the longest the server may
-/// keep silent on one read or write.
+/// One request: the status and the body of the answer. `limit` is the longest the whole request
+/// may take: a server that sends a little at a time does not keep it alive.
 pub fn request(
     socket: &Path,
     method: &str,
@@ -56,9 +76,9 @@ pub fn request(
 ) -> Result<(u16, Vec<u8>), String> {
     let said = |what: &str, e: std::io::Error| format!("{}: {what}: {e}", socket.display());
     let mut stream = UnixStream::connect(socket).map_err(|e| said("connect", e))?;
-    stream
-        .set_read_timeout(Some(limit))
-        .map_err(|e| said("timeout", e))?;
+    let deadline = Instant::now() + limit;
+    // shortcut: a write is bounded per call, so a server that reads a byte at a time can stretch
+    // a large body; the bodies here are one JSON request, upgrade if one grows large.
     stream
         .set_write_timeout(Some(limit))
         .map_err(|e| said("timeout", e))?;
@@ -80,14 +100,37 @@ pub fn request(
         .write_all(body.unwrap_or_default())
         .map_err(|e| said("write", e))?;
     let mut raw = Vec::new();
-    stream
-        .take(ANSWER_LIMIT)
-        .read_to_end(&mut raw)
-        .map_err(|e| said("read", e))?;
-    let split = raw
-        .windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .ok_or("the answer has no end of header")?;
+    let mut chunk = [0u8; 16 << 10];
+    let mut split = None;
+    while (raw.len() as u64) < ANSWER_LIMIT {
+        let left = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+            .ok_or_else(|| format!("{}: the answer did not end in {limit:?}", socket.display()))?;
+        stream
+            .set_read_timeout(Some(left))
+            .map_err(|e| said("timeout", e))?;
+        let read = stream.read(&mut chunk).map_err(|e| match e.kind() {
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
+                format!("{}: the answer did not end in {limit:?}", socket.display())
+            }
+            _ => said("read", e),
+        });
+        match read? {
+            0 => break,
+            n => raw.extend_from_slice(&chunk[..n]),
+        }
+        if split.is_none() {
+            split = raw.windows(4).position(|w| w == b"\r\n\r\n");
+            if split.is_none() && raw.len() > HEADER_LIMIT {
+                return Err(format!(
+                    "{}: the answer's header is too long",
+                    socket.display()
+                ));
+            }
+        }
+    }
+    let split = split.ok_or("the answer has no end of header")?;
     let header = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
     let status = header
         .lines()

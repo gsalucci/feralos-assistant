@@ -7,8 +7,11 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use assistant_service::models::{check_folders, fetch_entry, parse, verify, Entry, Fetched};
+use assistant_service::models::{
+    check_folders, fetch_entry, fetch_entry_idle, parse, verify, verify_cached, Entry, Fetched,
+};
 use sha2::{Digest, Sha256};
+use std::time::Duration;
 
 const PAYLOAD: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz-the-bytes-of-a-model-file";
 
@@ -231,5 +234,211 @@ fn an_address_that_is_not_https_is_refused_before_any_request() {
         none.contains("no address") && none.contains("chat.gguf"),
         "{none}"
     );
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A web server of the test's own making: `answer` gets the number of the request, the stream
+/// and the start of the range asked, and writes whatever it wants.
+fn raw(answer: impl Fn(usize, TcpStream, Option<u64>) + Send + 'static) -> Web {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/model.gguf", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let seen = requests.clone();
+    std::thread::spawn(move || {
+        for (n, stream) in listener.incoming().enumerate() {
+            let Ok(stream) = stream else { return };
+            let range = read_head(&stream);
+            seen.lock().unwrap().push(range);
+            answer(n, stream, range);
+        }
+    });
+    Web { url, requests }
+}
+
+fn small_entry(url: String) -> Entry {
+    Entry {
+        size_bytes: 10,
+        sha256: hex(b"0123456789"),
+        ..entry(Some(url))
+    }
+}
+
+#[test]
+fn a_body_longer_than_the_size_is_stopped_at_one_byte_too_many_and_thrown_away() {
+    let d = folder("endless");
+    let sent = Arc::new(Mutex::new(0usize));
+    let counted = sent.clone();
+    let server = raw(move |_, mut out, _| {
+        let _ = out.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        // endless, but not for ever if the client does not stop: 32 MiB at most
+        let chunk = [b'x'; 1 << 16];
+        while *counted.lock().unwrap() < 32 << 20 && out.write_all(&chunk).is_ok() {
+            *counted.lock().unwrap() += chunk.len();
+        }
+    });
+    let e = small_entry(server.url.clone());
+    let refused = fetch_entry(&e, &d, true).unwrap_err();
+    assert!(refused.contains("more than"), "{refused}");
+    assert!(!d.join("chat.gguf.part").exists() && !d.join("chat.gguf").exists());
+    // the client stopped reading: far less than the 32 MiB the server was ready to send went
+    // into the part file (it is gone, so the check is the server's own count of what it wrote
+    // after the client closed, which stops at the socket buffers)
+    assert!(
+        *sent.lock().unwrap() < 32 << 20,
+        "the client read to the end"
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_name_that_is_not_one_plain_file_name_is_refused_in_the_manifest() {
+    for bad in [
+        "../outside.gguf",
+        "/etc/passwd",
+        "a/b.gguf",
+        "..",
+        ".",
+        "",
+        "x/",
+    ] {
+        let text = format!(
+            "[[model]]\nname = {bad:?}\nfile = \"f\"\nsize_bytes = 1\nsha256 = \"{}\"\n",
+            hex(b"x")
+        );
+        let refused = parse(&text).unwrap_err();
+        assert!(refused.contains("plain file name"), "{bad:?}: {refused}");
+    }
+}
+
+#[test]
+fn a_part_file_that_is_a_link_is_refused_and_its_target_is_left_alone() {
+    let d = folder("link");
+    let server = web(PAYLOAD, false, true);
+    let e = entry(Some(server.url.clone()));
+    let target = d.join("victim");
+    std::fs::write(&target, b"keep me").unwrap();
+    std::os::unix::fs::symlink(&target, d.join("chat.gguf.part")).unwrap();
+    let refused = fetch_entry(&e, &d, true).unwrap_err();
+    assert!(refused.contains("not a plain file"), "{refused}");
+    assert_eq!(std::fs::read(&target).unwrap(), b"keep me");
+    assert!(server.requests.lock().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_download_that_goes_quiet_is_stopped_after_the_idle_time_and_keeps_its_bytes() {
+    let d = folder("idle");
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let held = Mutex::new(held);
+    let server = raw(move |_, mut out, _| {
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            PAYLOAD.len()
+        );
+        let _ = out.write_all(head.as_bytes());
+        let _ = out.write_all(&PAYLOAD[..5]);
+        let _ = out.flush();
+        // quiet: the connection stays open until the test lets go
+        let _ = held.lock().unwrap().recv();
+    });
+    let e = entry(Some(server.url.clone()));
+    let stopped = fetch_entry_idle(&e, &d, true, Duration::from_millis(300)).unwrap_err();
+    assert!(
+        stopped.contains("no byte for") && stopped.contains("5 bytes kept"),
+        "{stopped}"
+    );
+    assert_eq!(
+        std::fs::read(d.join("chat.gguf.part")).unwrap(),
+        &PAYLOAD[..5]
+    );
+    drop(release);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_part_file_that_is_already_the_whole_file_is_put_in_place_without_a_request() {
+    let d = folder("whole");
+    let server = web(PAYLOAD, false, true);
+    let e = entry(Some(server.url.clone()));
+    std::fs::write(d.join("chat.gguf.part"), PAYLOAD).unwrap();
+    assert_eq!(fetch_entry(&e, &d, true), Ok(Fetched::Downloaded));
+    assert_eq!(std::fs::read(d.join("chat.gguf")).unwrap(), PAYLOAD);
+    assert!(
+        server.requests.lock().unwrap().is_empty(),
+        "nothing was asked"
+    );
+
+    // the whole size but other bytes: dropped and fetched again, not kept
+    std::fs::remove_file(d.join("chat.gguf")).unwrap();
+    let mut other = PAYLOAD.to_vec();
+    other[0] ^= 1;
+    std::fs::write(d.join("chat.gguf.part"), &other).unwrap();
+    assert_eq!(fetch_entry(&e, &d, true), Ok(Fetched::Downloaded));
+    assert_eq!(std::fs::read(d.join("chat.gguf")).unwrap(), PAYLOAD);
+    assert_eq!(*server.requests.lock().unwrap(), [None]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_partial_answer_that_starts_at_another_byte_is_not_appended() {
+    let d = folder("badrange");
+    let server = raw(|_, mut out, range| {
+        // asked from 7, answers with the bytes from 0 under a 206: appended, they would corrupt
+        let (status, from) = if range.is_some() {
+            ("206 Partial Content", 0)
+        } else {
+            ("200 OK", 0)
+        };
+        let head = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{}/{}\r\nConnection: close\r\n\r\n",
+            PAYLOAD.len(),
+            PAYLOAD.len() - 1,
+            PAYLOAD.len()
+        );
+        let _ = out.write_all(head.as_bytes());
+        let _ = out.write_all(PAYLOAD);
+    });
+    let e = entry(Some(server.url.clone()));
+    std::fs::write(d.join("chat.gguf.part"), &PAYLOAD[..7]).unwrap();
+    assert_eq!(fetch_entry(&e, &d, true), Ok(Fetched::Downloaded));
+    assert_eq!(std::fs::read(d.join("chat.gguf")).unwrap(), PAYLOAD);
+    assert_eq!(*server.requests.lock().unwrap(), [Some(7), None]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_file_that_was_found_right_is_not_hashed_again_until_it_changes() {
+    let d = folder("cached");
+    let e = entry(None);
+    let path = d.join("chat.gguf");
+    std::fs::write(&path, PAYLOAD).unwrap();
+    let said = Mutex::new(Vec::<String>::new());
+    let say = |l: &str| said.lock().unwrap().push(l.to_string());
+
+    verify_cached(&e, &path, &d, &say).unwrap();
+    assert_eq!(
+        said.lock().unwrap().len(),
+        1,
+        "the first start hashes and says so"
+    );
+    assert!(said.lock().unwrap()[0].contains("checking model files"));
+    verify_cached(&e, &path, &d, &say).unwrap();
+    assert_eq!(said.lock().unwrap().len(), 1, "the second start does not");
+
+    // a changed file (other bytes, same size) is hashed again and refused
+    let mut other = PAYLOAD.to_vec();
+    other[3] ^= 1;
+    std::fs::remove_file(&path).unwrap();
+    std::fs::write(&path, &other).unwrap();
+    let wrong = verify_cached(&e, &path, &d, &say).unwrap_err();
+    assert!(wrong.contains("SHA-256"), "{wrong}");
+    assert_eq!(said.lock().unwrap().len(), 2);
+
+    // a wrong size is said without a hash and without the progress line
+    std::fs::write(&path, &PAYLOAD[..10]).unwrap();
+    assert!(verify_cached(&e, &path, &d, &say)
+        .unwrap_err()
+        .contains("10 bytes"));
+    assert_eq!(said.lock().unwrap().len(), 2);
     let _ = std::fs::remove_dir_all(&d);
 }

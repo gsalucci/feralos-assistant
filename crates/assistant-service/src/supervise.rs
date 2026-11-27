@@ -229,7 +229,7 @@ fn run_once(spec: &Spec, probe: &Probe, report: &Report, slot: &Mutex<Slot>) -> 
     // shortcut: the record is written after the start, so a service killed in between leaves one
     // server nobody knows; upgrade to a parent-death signal when the process can set one safely.
     if let Some(socket) = &spec.socket {
-        let _ = std::fs::write(socket.with_extension("pid"), child.id().to_string());
+        let _ = crate::unix::write_private(&socket.with_extension("pid"), &child.id().to_string());
     }
     {
         let mut slot = slot.lock().ok()?;
