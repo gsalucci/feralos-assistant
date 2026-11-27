@@ -1180,3 +1180,615 @@
 {"module":"users","request":"i [hidden] the names of the available groups before i [hidden] join [hidden]","answer":"{\"action\": \"list_groups\"}"}
 {"module":"network","request":"connect to wifi [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
 {"module":"network","request":"connect to the wifi [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"apparmor","request":"tmux should only log [hidden] set /etc/apparmor.d/usr.bin.tmux to complain","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.bin.tmux\", \"mode\": \"complain\"}"}
+{"module":"apparmor","request":"write this into [hidden] include [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"clean the apparmor profile of /usr/bin/tmux in [hidden]","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"/usr/bin/tmux\"}"}
+{"module":"apparmor","request":"run [hidden] on /etc/apparmor.d/usr.bin.ncdu","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"content\", \"path\": \"/etc/apparmor.d/usr.bin.ncdu\"}"}
+{"module":"apparmor","request":"convert the apparmor [hidden] value [hidden] back to text","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"create a [hidden] profile for [hidden] with [hidden]","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"list the files in [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"show me every [hidden] running outside of apparmor","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"switch on the apparmor denial [hidden]","answer":"{\"action\": \"apparmor_notifications_enable\"}"}
+{"module":"apparmor","request":"strip the [hidden] from an apparmor profile","answer":"{\"action\": \"apparmor_cleanprof\", \"ask\": \"name\"}"}
+{"module":"apparmor","request":"add dependencies to a profile with [hidden]","answer":"{\"action\": \"apparmor_autodep\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"list the [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"set the mode of [hidden]","answer":"{\"action\": \"apparmor_set_mode\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"[hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"[hidden] my home directory with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"turn the apparmor denial [hidden] off again","answer":"{\"action\": \"apparmor_set_mode\", \"ask\": \"path\", \"mode\": \"disable\"}"}
+{"module":"apparmor","request":"I would like to know whether the security [hidden] is really on and what it [hidden]","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"The profile in /etc/apparmor.d/usr.sbin.cupsd blocks my printer; switch the whole [hidden] off with disable.","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.sbin.cupsd\", \"mode\": \"disable\"}"}
+{"module":"apparmor","request":"I changed the rules for the [hidden] in /etc/apparmor.d/usr.bin.firefox and want the kernel to use the new version now.","answer":"{\"action\": \"apparmor_load\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"[hidden] /etc/apparmor.d/usr.bin.firefox","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"Is the profile at /etc/apparmor.d/usr.bin.firefox written [hidden] Do not activate it.","answer":"{\"action\": \"apparmor_set_mode\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\", \"mode\": \"disable\"}"}
+{"module":"apparmor","request":"Before I trust my edits in /etc/apparmor.d/usr.bin.firefox, look for [hidden] without putting them into [hidden]","answer":"{\"action\": \"apparmor_check\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"The [hidden] is [hidden] too [hidden] and I want its [hidden] gone from the [hidden] system, from /etc/apparmor.d/usr.bin.evince, while the file [hidden]","answer":"{\"action\": \"apparmor_remove\", \"ask\": \"path\"}"}
+{"module":"apparmor","request":"[hidden] all apparmor rules","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"Refresh all the [hidden] rules from /etc/apparmor.d.","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"I edited several [hidden] files and want them all picked up at once.","answer":"{\"action\": \"apparmor_reload_all\"}"}
+{"module":"apparmor","request":"I want to find the processes that nothing is [hidden] yet.","answer":"{\"action\": \"apparmor_unconfined\"}"}
+{"module":"apparmor","request":"I want to read [hidden] what the [hidden] file at /etc/apparmor.d/usr.bin.firefox permits.","answer":"{\"action\": \"apparmor_profile_get\", \"path\": \"/etc/apparmor.d/usr.bin.firefox\"}"}
+{"module":"apparmor","request":"write [hidden] /usr/bin/foo","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Replace the text of /etc/apparmor.d/usr.bin.foo with /usr/bin/foo","answer":"{\"action\": \"apparmor_profile_set\", \"path\": \"/etc/apparmor.d/usr.bin.foo\", \"content\": \"/usr/bin/foo\"}"}
+{"module":"apparmor","request":"My [hidden] profile in /etc/apparmor.d/usr.bin.foo must [hidden] this one line, /usr/bin/foo saved only if it is valid.","answer":"{\"action\": \"apparmor_profile_set\", \"ask\": \"content\", \"path\": \"/etc/apparmor.d/usr.bin.foo\"}"}
+{"module":"apparmor","request":"apparmor [hidden] on","answer":"{\"action\": \"apparmor_status\"}"}
+{"module":"apparmor","request":"I never [hidden] that the security [hidden] blocked a program, so make it [hidden] up on screen when that [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Tidy the profile named usr.bin.foo, [hidden] may be lost.","answer":"{\"action\": \"apparmor_cleanprof\", \"name\": \"usr.bin.foo\"}"}
+{"module":"apparmor","request":"The profile usr.bin.foo [hidden] with [hidden] rules, so tidy it up [hidden] if my [hidden] in it are lost.","answer":"{\"action\": \"apparmor_cleanprof\", \"ask\": \"name\"}"}
+{"module":"apparmor","request":"Add the [hidden] rules to the profile of /usr/bin/foo.","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"The profile for /usr/bin/foo [hidden] the files the program [hidden] so [hidden] those in.","answer":"{\"action\": \"apparmor_easyprof\", \"binary\": \"/usr/bin/foo\"}"}
+{"module":"apparmor","request":"What apparmor features does my kernel [hidden]","answer":"{\"action\": \"apparmor_features_abi\"}"}
+{"module":"apparmor","request":"Turn the [hidden] string [hidden] from the audit log into text.","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"[hidden] a profile for /usr/bin/foo","answer":"{\"action\": \"apparmor_easyprof\", \"binary\": \"/usr/bin/foo\"}"}
+{"module":"apparmor","request":"I would like to see what a [hidden] for /usr/bin/foo might look like, without saving any file.","answer":"{\"action\": \"apparmor_easyprof\", \"binary\": \"/usr/bin/foo\"}"}
+{"module":"apparmor","request":"Before I generate a profile I need to see the ready-made [hidden] I can start from, the templates.","answer":"{\"action\": \"apparmor_easyprof_list\", \"what\": \"templates\"}"}
+{"module":"apparmor","request":"Write a [hidden] that [hidden] a list of names.","answer":"{\"action\": \"none\"}"}
+{"module":"apparmor","request":"Set up a [hidden] file of [hidden] gigabytes.","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"trust the bluetooth device [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"trust\"}"}
+{"module":"bluetooth","request":"pair with the device [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"pair\"}"}
+{"module":"bluetooth","request":"make the adapter forget [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"forget\"}"}
+{"module":"bluetooth","request":"stop trusting the [hidden] remote over bluetooth","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"untrust\"}"}
+{"module":"bluetooth","request":"make the adapter forget my old [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"forget\"}"}
+{"module":"bluetooth","request":"turn the [hidden] off","answer":"{\"action\": \"set_bluetooth_power\", \"on\": false}"}
+{"module":"network","request":"turn the [hidden] off","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"bluetooth","request":"switch the [hidden] back on","answer":"{\"action\": \"set_bluetooth_power\", \"on\": true}"}
+{"module":"network","request":"switch the [hidden] back on","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"bluetooth","request":"show me the [hidden] devices around me","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"network","request":"show me the [hidden] devices around me","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"[hidden]","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"network","request":"[hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"bluetooth","request":"disconnect the bluetooth [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"disconnect\"}"}
+{"module":"bluetooth","request":"forget the bluetooth device [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"forget\"}"}
+{"module":"bluetooth","request":"look for nearby bluetooth [hidden]","answer":"{\"action\": \"scan_bluetooth\"}"}
+{"module":"bluetooth","request":"Link up with the already known speaker [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\", \"op\": \"connect\"}"}
+{"module":"bluetooth","request":"The [hidden] to my [hidden] make this computer erase every [hidden] of it.","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"Before I [hidden] the [hidden] upgrade, freeze the current state of the home section so I can [hidden] to it.","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"Turn up the speaker volume to [hidden] percent.","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"Set the bluetooth name of this computer to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"switch booster to [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"turn on [hidden] support in the initramfs","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"[hidden]","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"set the kernel [hidden] to [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"list the files [hidden] the current initramfs image","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"The long install I started is [hidden] I only want the new text job [hidden] wrote after the first [hidden] bytes.","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"output of job [hidden] from byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"booster","request":"I want the image [hidden] from the normal [hidden] does it exist there?","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"apk find [hidden]","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"booster","request":"I want to [hidden] the [hidden] out, so release [hidden] first.","answer":"{\"action\": \"none\"}"}
+{"module":"booster","request":"I want to know how my [hidden] boot image is built before I [hidden] it.","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"booster [hidden]","answer":"{\"action\": \"booster_config_get\"}"}
+{"module":"booster","request":"Set the booster [hidden] to [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"The boot image takes [hidden] to load and I read [hidden] so switch booster's [hidden] to [hidden]","answer":"{\"action\": \"booster_config_set\", \"ask\": \"keys\"}"}
+{"module":"booster","request":"I changed the [hidden] boot settings and nothing has taken effect yet, so produce a new image for the next start.","answer":"{\"action\": \"booster_regenerate\"}"}
+{"module":"booster","request":"Kill the [hidden] that is using all my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"terminate the [hidden] that has been running since this morning","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"set the [hidden] of this machine to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"enable [hidden] on this machine","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"run [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"I want [hidden] on this machine","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"take the old [hidden] off this machine","answer":"{\"action\": \"none\"}"}
+{"module":"capabilities","request":"List every feature the admin service found and say why any of them is [hidden]","answer":"{\"action\": \"list\"}"}
+{"module":"capabilities","request":"[hidden] has a [hidden] I read about being fixed in the new build, so refresh that one [hidden] from nix and leave the rest [hidden]","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"I want a [hidden] on this machine from the regular [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"apk add [hidden]","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"capabilities","request":"I only use [hidden] so get the [hidden] off this machine.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"apk [hidden] nano","answer":"{\"action\": \"search_apk\", \"query\": \"nano\"}"}
+{"module":"capabilities","request":"A security [hidden] was fixed, so refresh just that one program, not the whole system.","answer":"{\"action\": \"refresh\"}"}
+{"module":"capabilities","request":"The [hidden] needs [hidden] bring everything named [hidden] (pattern [hidden] to the newest build, not just a preview.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"refresh apk packages matching [hidden] now","answer":"{\"action\": \"list_apk_updates\", \"refresh\": true}"}
+{"module":"capabilities","request":"I [hidden] whether anything on this machine can be [hidden] from outside; show me what is allowed through.","answer":"{\"action\": \"list\"}"}
+{"module":"users","request":"new account [hidden] no admin","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"admin\": false}"}
+{"module":"config","request":"ursine should stop [hidden] the network, disable that module","answer":"{\"action\": \"set_module_switch\", \"module\": \"network\", \"value\": false}"}
+{"module":"config","request":"make sure the users module of ursine is enabled, [hidden] detection [hidden]","answer":"{\"action\": \"set_module_switch\", \"module\": \"users\", \"value\": true}"}
+{"module":"config","request":"set the [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"which [hidden] are currently running","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"what time does the [hidden] set in [hidden] today","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"enable the [hidden] repository with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"config","request":"Create a first configuration file for ursine [hidden] on what this machine can do.","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"This box never got an ursine setup, so please produce a starting settings file that [hidden] the [hidden] and [hidden] it has.","answer":"{\"action\": \"init\"}"}
+{"module":"config","request":"[hidden] my nix setup to the state [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Everything [hidden] when my nix profile was at state number [hidden] so [hidden] it to that one.","answer":"{\"action\": \"rollback_nix\", \"ask\": \"generation\"}"}
+{"module":"config","request":"nix: [hidden] newest [hidden] apply","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Cut my nix profile history down to the newest [hidden] and really do it.","answer":"{\"action\": \"prune_generations_nix\", \"ask\": \"keep\", \"dry_run\": false}"}
+{"module":"crontab","request":"install this as my crontab: [hidden] -a","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"crontab","request":"my crontab should only contain a [hidden] job at [hidden] that runs [hidden]","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"crontab","request":"list all active [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"crontab","request":"clear the [hidden] queue","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Throw [hidden] all pending [hidden] for [hidden]","answer":"{\"action\": \"cancel_printer_jobs\"}"}
+{"module":"crontab","request":"What jobs run on a [hidden] for my account?","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"cron [hidden]","answer":"{\"action\": \"crontab_get\"}"}
+{"module":"crontab","request":"Remove all my [hidden] jobs.","answer":"{\"action\": \"crontab_set\", \"content\": \"\"}"}
+{"module":"crontab","request":"Add a cron job entry that runs every [hidden] minutes for [hidden]","answer":"{\"action\": \"crontab_set\", \"ask\": \"content\"}"}
+{"module":"disks","request":"format /dev/sdd1 as vfat so the [hidden] can read it","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdd1\", \"fstype\": \"vfat\", \"confirm_device\": \"/dev/sdd1\"}"}
+{"module":"disks","request":"create a partition on /dev/sdd from [hidden] MiB to [hidden] MiB","answer":"{\"action\": \"partition_create\", \"ask\": \"start_mib\"}"}
+{"module":"disks","request":"mount the [hidden] drive","answer":"{\"action\": \"mount_disk\", \"ask\": \"device\"}"}
+{"module":"disks","request":"format my [hidden] drive as btrfs","answer":"{\"action\": \"format_disk\", \"ask\": \"device\", \"fstype\": \"btrfs\"}"}
+{"module":"disks","request":"mount my [hidden] drive","answer":"{\"action\": \"mount_disk\", \"ask\": \"device\"}"}
+{"module":"disks","request":"add a partition to [hidden]","answer":"{\"action\": \"partition_create\", \"ask\": \"device\"}"}
+{"module":"disks","request":"format [hidden]","answer":"{\"action\": \"format_disk\", \"ask\": \"device\"}"}
+{"module":"disks","request":"create a [hidden] from my two [hidden] disks","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"write a [hidden] that [hidden] over [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"[hidden] partition [hidden] on /dev/sdb so it [hidden] the disk","answer":"{\"action\": \"partition_create\", \"ask\": \"start_mib\", \"device\": \"/dev/sdb\", \"end_mib\": 1024, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"Erase /dev/sdb1 and give it a fresh ext4 [hidden] I confirm the device is /dev/sdb1.","answer":"{\"action\": \"format_disk\", \"device\": \"/dev/sdb1\", \"fstype\": \"ext4\", \"confirm_device\": \"/dev/sdb1\"}"}
+{"module":"disks","request":"new [hidden] on /dev/sdb from [hidden] MiB to [hidden] MiB, confirm /dev/sdb","answer":"{\"action\": \"partition_create\", \"ask\": \"start_mib\", \"device\": \"/dev/sdb\", \"end_mib\": 0, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"Carve a new partition on /dev/sdb running from [hidden] MiB to [hidden] MiB; the disk is /dev/sdb, I confirm.","answer":"{\"action\": \"partition_create\", \"ask\": \"start_mib\", \"device\": \"/dev/sdb\", \"end_mib\": 0, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"I want [hidden] gigabytes of /dev/sdb as its own [hidden] starting at [hidden] MiB and ending at [hidden] MiB, and I [hidden] it is /dev/sdb.","answer":"{\"action\": \"partition_create\", \"ask\": \"start_mib\", \"device\": \"/dev/sdb\", \"end_mib\": 0, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"drop partition [hidden] of /dev/sdb, confirm /dev/sdb","answer":"{\"action\": \"partition_delete\", \"device\": \"/dev/sdb\", \"number\": 1, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"Delete partition number [hidden] from /dev/sdb; I confirm the disk is /dev/sdb.","answer":"{\"action\": \"partition_delete\", \"device\": \"/dev/sdb\", \"number\": 1, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"The second [hidden] of the [hidden] drive /dev/sdb is [hidden] so get rid of number [hidden] and [hidden] the drive is /dev/sdb.","answer":"{\"action\": \"partition_delete\", \"device\": \"/dev/sdb\", \"number\": 2, \"confirm_device\": \"/dev/sdb\"}"}
+{"module":"disks","request":"I want to see how [hidden] back I could go if I need to undo a [hidden] change to the disk.","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"my restore [hidden]","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"snapshot\"}"}
+{"module":"disks","request":"I need to know how long the automatic [hidden] are kept before I clean the disk.","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"Mount the network [hidden] on [hidden]","answer":"{\"action\": \"mount_disk\", \"ask\": \"device\"}"}
+{"module":"disks","request":"Open [hidden] and add a line for my data disk.","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"[hidden] my btrfs [hidden] to [hidden] the whole partition.","answer":"{\"action\": \"format_disk\", \"ask\": \"device\", \"fstype\": \"btrfs\"}"}
+{"module":"disks","request":"Check the disk for errors and [hidden] them.","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"open [hidden] in the work zone, [hidden] need it","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"service\", \"zone\": \"work\"}"}
+{"module":"firewall","request":"shut [hidden] on the home zone","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"home\", \"service\": \"shut\"}"}
+{"module":"firewall","request":"create a custom firewall service called mcserver that [hidden]","answer":"{\"action\": \"create_firewall_service\", \"service\": \"mcserver\"}"}
+{"module":"firewall","request":"remove the firewalld service [hidden] mcserver","answer":"{\"action\": \"delete_firewall_service\", \"service\": \"mcserver\"}"}
+{"module":"firewall","request":"open [hidden] port [hidden] in the firewall","answer":"{\"action\": \"add_firewall_port\", \"ask\": \"zone\"}"}
+{"module":"firewall","request":"close [hidden] in the firewall","answer":"{\"action\": \"remove_firewall_service\", \"ask\": \"zone\"}"}
+{"module":"firewall","request":"create a firewall service for ports [hidden] and [hidden]","answer":"{\"action\": \"create_firewall_service\", \"ask\": \"service\"}"}
+{"module":"firewall","request":"change the ssh daemon port to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"switch the [hidden] control to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"forward port [hidden] to [hidden] on this machine","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"change the port the ursine daemon [hidden] on","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"[hidden] as default","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"hidden\"}"}
+{"module":"printers","request":"Make [hidden] the printer that is chosen automatically.","answer":"{\"action\": \"set_default_printer\", \"name\": \"hidden\"}"}
+{"module":"firewall","request":"Make home the zone that new connections [hidden] into.","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"I am on my trusted home network now, so the firewall should [hidden] as the home zone unless [hidden] otherwise.","answer":"{\"action\": \"set_default_firewall_zone\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"My [hidden] cannot [hidden] the shared [hidden] on this box; permit the windows file [hidden] service, samba, on the home zone for [hidden]","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"service\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"I no longer run a [hidden] here, so nothing on the public zone should [hidden] web [hidden] over http.","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"public\", \"service\": \"web/http\"}"}
+{"module":"firewall","request":"open [hidden] in public","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"service\", \"zone\": \"public\"}"}
+{"module":"firewall","request":"Allow [hidden] on the public zone and keep it that way.","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"service\", \"zone\": \"public\"}"}
+{"module":"firewall","request":"My [hidden] web [hidden] on [hidden] and a [hidden] cannot [hidden] it from outside; let that through on the public zone.","answer":"{\"action\": \"add_firewall_service\", \"ask\": \"service\", \"zone\": \"public\"}"}
+{"module":"firewall","request":"close [hidden] in home","answer":"{\"action\": \"remove_firewall_service\", \"ask\": \"service\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"Close [hidden] on the home zone for [hidden]","answer":"{\"action\": \"remove_firewall_service\", \"ask\": \"service\", \"zone\": \"home\"}"}
+{"module":"firewall","request":"Remote screen [hidden] on [hidden] was only for one afternoon, so the home zone should refuse it again.","answer":"{\"action\": \"remove_firewall_service\", \"zone\": \"home\", \"service\": \"remote-screens\"}"}
+{"module":"firewall","request":"new firewall service minecraft [hidden]","answer":"{\"action\": \"create_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"Define a custom firewall service called minecraft that uses [hidden]","answer":"{\"action\": \"create_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"I host a [hidden] and want a named entry for it, minecraft, [hidden] so I can allow it in zones later.","answer":"{\"action\": \"create_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"Delete the custom firewall [hidden] named minecraft.","answer":"{\"action\": \"delete_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"The [hidden] is gone, so wipe the minecraft entry I made for it from the firewall's list.","answer":"{\"action\": \"delete_firewall_service\", \"service\": \"minecraft\"}"}
+{"module":"firewall","request":"I edited the firewall by [hidden] and want the running rules to match what is saved now.","answer":"{\"action\": \"reload_firewall\"}"}
+{"module":"firewall","request":"Open port [hidden] only for the address [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"Forward port [hidden] on this machine to port [hidden] on another host.","answer":"{\"action\": \"none\"}"}
+{"module":"firewall","request":"Block every connection [hidden] from the [hidden] of [hidden] in the firewall.","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"give me the most recent [hidden] lines from dmesg","answer":"{\"action\": \"log_read\", \"file\": \"dmesg\", \"cursor\": {\"mode\": \"end\"}}"}
+{"module":"logs","request":"read the daemon.log file forward from byte [hidden]","answer":"{\"action\": \"log_read\", \"ask\": \"lines\", \"cursor\": {\"mode\": \"from\", \"offset\": 0}}"}
+{"module":"logs","request":"any [hidden] lines in the logs?","answer":"{\"action\": \"log_search\", \"ask\": \"file\", \"limit\": 10}"}
+{"module":"logs","request":"[hidden] the [hidden] kernel to the [hidden] release","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"[hidden] a new [hidden] onto this [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"search a log for the word [hidden] and give me [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"logs","request":"read a log forward from byte [hidden]","answer":"{\"action\": \"log_read\", \"ask\": \"file\", \"cursor\": {\"mode\": \"from\", \"offset\": 0}}"}
+{"module":"logs","request":"open [hidden] and search for [hidden] to [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\"}"}
+{"module":"logs","request":"[hidden] the open files limit for user [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"use [hidden] to trim the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"clear out [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"check the [hidden] on [hidden] for errors","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"find a program that [hidden] files","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"The [hidden] up as [hidden] but I cannot see its files; make it available in the file [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"logs","request":"Something [hidden] and I do not know which files [hidden] it, so show me what is there.","answer":"{\"action\": \"log_list\"}"}
+{"module":"logs","request":"last [hidden] lines of messages","answer":"{\"action\": \"log_read\", \"ask\": \"file\", \"cursor\": {\"mode\": \"end\"}}"}
+{"module":"logs","request":"The printing system [hidden] up and I want to read the last [hidden] lines of cups/error_log to see what it complains about.","answer":"{\"action\": \"log_read\", \"file\": \"cups/error_log\", \"cursor\": {\"mode\": \"end\"}, \"lines\": 10}"}
+{"module":"logs","request":"search messages for [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\", \"query\": \"[hidden]\"}"}
+{"module":"logs","request":"Find lines mentioning [hidden] in the messages log.","answer":"{\"action\": \"log_search\", \"file\": \"messages\", \"query\": \"[hidden]\"}"}
+{"module":"network","request":"activate the network [hidden] enp5s0","answer":"{\"action\": \"set_network_connection\", \"ask\": \"up\", \"connection\": \"enp5s0\"}"}
+{"module":"network","request":"remove the [hidden] network profile cafe-wifi","answer":"{\"action\": \"forget_network\", \"connection\": \"cafe-wifi\"}"}
+{"module":"network","request":"give the connection office-lan the static address [hidden] with gateway [hidden] and dns [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"office-lan\", \"method\": \"static\", \"addresses\": [\"<hidden>\"], \"gateway\": \"<hidden>\", \"dns\": [\"<hidden>\"]}"}
+{"module":"network","request":"run a [hidden] on my internet connection","answer":"{\"action\": \"set_network_connection\", \"ask\": \"connection\"}"}
+{"module":"network","request":"[hidden] the difference between [hidden] and [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"give a connection the static address [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"connection\", \"method\": \"static\"}"}
+{"module":"network","request":"set the dns [hidden] of my connection to [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"addresses\", \"connection\": \"my_connection\"}"}
+{"module":"network","request":"set the gateway of a connection to [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"addresses\", \"connection\": \"connection\"}"}
+{"module":"network","request":"turn on ip [hidden] in the kernel","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"convert my wifi into a [hidden] machine","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"set a static [hidden] address on enp5s0","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"method\", \"connection\": \"enp5s0\"}"}
+{"module":"network","request":"block the ip address [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"which [hidden] devices are connected right now?","answer":"{\"action\": \"get_network\"}"}
+{"module":"bluetooth","request":"which [hidden] devices are connected right now?","answer":"{\"action\": \"get_bluetooth\"}"}
+{"module":"network","request":"which [hidden] can I see from here?","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"[hidden] the ethernet device eth3 back in","answer":"{\"action\": \"connect_network\", \"device\": \"eth3\"}"}
+{"module":"network","request":"Turn off automatic [hidden] for network scanners.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The scan [hidden] for a minute [hidden] around the network; make it stop [hidden] by itself.","answer":"{\"action\": \"none\"}"}
+{"module":"bluetooth","request":"My headphones will not connect and I [hidden] if the [hidden] is [hidden] and [hidden] is [hidden]","answer":"{\"action\": \"bluetooth_action\", \"ask\": \"address\"}"}
+{"module":"network","request":"I want to use my [hidden] but the radio [hidden] dead, wake it up.","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": true}"}
+{"module":"network","request":"network [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"The internet is [hidden] and I want to look at what the machine is attached to and which [hidden] networks are around.","answer":"{\"action\": \"get_network\"}"}
+{"module":"network","request":"Please disable wifi on this [hidden]","answer":"{\"action\": \"set_wifi_enabled\", \"enabled\": false}"}
+{"module":"network","request":"Connect me to the [hidden] using the password [hidden]","answer":"{\"action\": \"connect_wifi\", \"ask\": \"ssid\"}"}
+{"module":"network","request":"The [hidden] me the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"Connect the network [hidden]","answer":"{\"action\": \"connect_network\", \"ask\": \"device\"}"}
+{"module":"network","request":"The [hidden] is [hidden] in but nothing [hidden] on enp3s0, so make that [hidden] go [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"addresses\", \"connection\": \"enp3s0\"}"}
+{"module":"network","request":"Disconnect the network [hidden]","answer":"{\"action\": \"disconnect_network\", \"ask\": \"device\"}"}
+{"module":"network","request":"I want the [hidden] to leave the [hidden] network it is on right now, using [hidden] without deleting the saved settings.","answer":"{\"action\": \"forget_network\", \"ask\": \"connection\"}"}
+{"module":"network","request":"[hidden] OfficeVPN on","answer":"{\"action\": \"set_network_connection\", \"connection\": \"OfficeVPN\", \"up\": true}"}
+{"module":"network","request":"Wired connection 1 static [hidden] via router [hidden] dns [hidden]","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"wired1\", \"method\": \"static\"}"}
+{"module":"network","request":"Let Wired connection 1 [hidden] its address automatically with dhcp.","answer":"{\"action\": \"set_network_ipv4\", \"connection\": \"Wired connection 1\", \"method\": \"dhcp\"}"}
+{"module":"network","request":"The [hidden] needs to [hidden] at [hidden] on Wired connection 1, with a fixed address (static) and nothing else changed.","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"addresses\", \"connection\": \"Wired connection 1\", \"method\": \"static\"}"}
+{"module":"network","request":"I deleted [hidden] profile files long [hidden] but their rules might [hidden] be active in [hidden] clear those [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"network","request":"Set a static [hidden] to the [hidden] network through the office gateway.","answer":"{\"action\": \"set_network_ipv4\", \"ask\": \"connection\", \"method\": \"static\"}"}
+{"module":"niri","request":"make my [hidden] in niri","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"do not show the niri [hidden] at startup","answer":"{\"action\": \"set_niri_section\", \"section\": \"input.keyboard\", \"value\": {\"skip_at_startup\": true}}"}
+{"module":"niri","request":"[hidden] how niri [hidden]","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"[hidden] the screen a [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"change my niri [hidden] settings","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"move the [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"add a [hidden] so [hidden] always opens [hidden]","answer":"{\"action\": \"set_niri_section\", \"section\": \"input.keyboard\", \"value\": {\"layout\": \"hidden\"}}"}
+{"module":"niri","request":"Nothing came out of [hidden] and I want to see whether my [hidden] are [hidden] behind [hidden]","answer":"{\"action\": \"validate_niri_config\"}"}
+{"module":"printers","request":"queue of [hidden]","answer":"{\"action\": \"printer_jobs\"}"}
+{"module":"niri","request":"I want to look at how my [hidden] desktop is configured right now before I change anything.","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"niri [hidden]","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"niri","request":"Make the [hidden] in niri [hidden] size [hidden] in the [hidden] section.","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"hidden\"}"}
+{"module":"niri","request":"[hidden] the [hidden] should count as a [hidden] in niri, so enable [hidden] in the [hidden] section.","answer":"{\"action\": \"set_niri_section\", \"section\": \"input.keyboard\", \"value\": {\"layout\": \"hidden\"}}"}
+{"module":"niri","request":"Every [hidden] at [hidden] my account should run [hidden] written as [hidden] and nothing else in my [hidden]","answer":"{\"action\": \"set_niri_section\", \"ask\": \"value\", \"section\": \"input.keyboard\"}"}
+{"module":"niri","request":"Take a [hidden] of my screen.","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"Make my screen [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"niri","request":"[hidden] the screen.","answer":"{\"action\": \"set_niri_section\", \"section\": \"input.keyboard\", \"value\": {\"dwt\": \"hidden\"}}"}
+{"module":"niri","request":"[hidden] a [hidden] of my niri desktop for one minute.","answer":"{\"action\": \"set_niri_section\", \"section\": \"animations\", \"value\": {\"off\": true}}"}
+{"module":"packages_apk","request":"search the apk repositories for [hidden]","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"install [hidden]","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"install [hidden]","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"packages_nix","request":"install [hidden]","answer":"{\"action\": \"install_nix\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"what would installing [hidden] in, without installing it","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"what would installing [hidden] in, without installing it","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"what would installing [hidden] in, without installing it","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"dry run: which apk packages matching [hidden] would be upgraded","answer":"{\"action\": \"apk_upgrade_regex\", \"ask\": \"pattern\", \"dry_run\": true}"}
+{"module":"packages_apk","request":"[hidden] apk at one more [hidden]","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_apk","request":"[hidden] the repository from my [hidden] into [hidden]","answer":"{\"action\": \"add_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_nix","request":"[hidden] the repository from my [hidden] into [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_flatpak","request":"[hidden] the repository from my [hidden] into [hidden]","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\"}"}
+{"module":"packages_apk","request":"add an apk repository and tag it [hidden]","answer":"{\"action\": \"add_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_apk","request":"add the [hidden] and refresh the package lists with [hidden]","answer":"{\"action\": \"list_apk_updates\", \"refresh\": true}"}
+{"module":"packages_nix","request":"add the [hidden] and refresh the package lists with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"add the [hidden] and refresh the package lists with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"hold [hidden] at its current version so apk never upgrades it","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"search for a [hidden] I can install","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"search for a [hidden] I can install","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"search for a [hidden] I can install","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"which [hidden] are installed right now?","answer":"{\"action\": \"list_apk\"}"}
+{"module":"packages_flatpak","request":"which [hidden] are installed right now?","answer":"{\"action\": \"list_flatpak\"}"}
+{"module":"packages_nix","request":"which [hidden] are installed right now?","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"packages_apk","request":"upgrade [hidden]","answer":"{\"action\": \"upgrade_apk\"}"}
+{"module":"packages_nix","request":"upgrade [hidden]","answer":"{\"action\": \"upgrade_nix\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"upgrade [hidden]","answer":"{\"action\": \"update_flatpak\"}"}
+{"module":"packages_apk","request":"get [hidden] via apk","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"put [hidden] on this box from alpine","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"look for [hidden] in the apk repositories","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"Is there an apk package for [hidden]","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"where does apk get [hidden]","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"Which [hidden] is apk [hidden] packages from?","answer":"{\"action\": \"list_apk_repositories\"}"}
+{"module":"packages_apk","request":"An install [hidden] to find a package and I [hidden] a [hidden] source line; show me the [hidden] apk [hidden]","answer":"{\"action\": \"search_apk\", \"ask\": \"query\"}"}
+{"module":"packages_apk","request":"apk source https://dl-cdn.alpinelinux.org/alpine/edge/testing tagged [hidden]","answer":"{\"action\": \"add_apk_repository\", \"ask\": \"tag\", \"url\": \"https://dl-cdn.alpinelinux.org/alpine/edge/testing\"}"}
+{"module":"packages_apk","request":"Add https://dl-cdn.alpinelinux.org/alpine/edge/testing as an apk source and [hidden] it with the tag [hidden]","answer":"{\"action\": \"add_apk_repository\", \"url\": \"https://dl-cdn.alpinelinux.org/alpine/edge/testing\", \"tag\": \"[hidden]\"}"}
+{"module":"packages_apk","request":"I want a [hidden] packages from the [hidden] Alpine [hidden] at https://dl-cdn.alpinelinux.org/alpine/edge/testing but only when I [hidden] so [hidden] that source [hidden]","answer":"{\"action\": \"add_apk_repository\", \"ask\": \"url\"}"}
+{"module":"packages_apk","request":"The [hidden] at https://dl-cdn.alpinelinux.org/alpine/edge/testing broke my last update, delete that line from apk's list.","answer":"{\"action\": \"remove_apk_repository\", \"url\": \"https://dl-cdn.alpinelinux.org/alpine/edge/testing\"}"}
+{"module":"packages_apk","request":"what would apk need for [hidden]","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"How [hidden] is installing [hidden] with apk and what else would it [hidden] in? Do not install it.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"Before I [hidden] disk [hidden] to [hidden] I want to see what apk would [hidden] without [hidden] anything.","answer":"{\"action\": \"preview_apk_install\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"apk what would [hidden] removal [hidden] just preview","answer":"{\"action\": \"apk_remove_regex\", \"ask\": \"pattern\"}"}
+{"module":"packages_nix","request":"Show which system packages match [hidden] if I removed them, without removing.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Show which system packages match [hidden] if I removed them, without removing.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"Show which system packages match [hidden] if I removed them, without removing.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"I want to [hidden] the [hidden] my desktop is using right now into another program.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"I want to [hidden] the [hidden] my desktop is using right now into another program.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I want to [hidden] the [hidden] my desktop is using right now into another program.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"Update the kernel [hidden] line to add [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"add the flatpak remote kdeapps at [hidden] for my user","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"kdeapps\", \"url\": \"[hidden]\", \"system\": false}"}
+{"module":"packages_flatpak","request":"search the flatpak remotes for [hidden] only for my account","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\", \"system\": false}"}
+{"module":"packages_flatpak","request":"remove every flatpak of [hidden] whose id matches [hidden]","answer":"{\"action\": \"flatpak_remove_regex\", \"ask\": \"pattern\"}"}
+{"module":"packages_flatpak","request":"what version of [hidden] is on flathub, system-wide? [hidden] install anything","answer":"{\"action\": \"get_flatpak_info\", \"ask\": \"app_id\", \"system\": true}"}
+{"module":"packages_flatpak","request":"[hidden] the [hidden] system from [hidden]","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"search the flatpak remotes for a [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"install the app from the [hidden] remote","answer":"{\"action\": \"install_flatpak\", \"ask\": \"app_id\", \"remote\": \"[hidden]\"}"}
+{"module":"packages_flatpak","request":"add a flatpak remote called [hidden] from [hidden]","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\"}"}
+{"module":"packages_flatpak","request":"preview updating the flatpaks that match a [hidden]","answer":"{\"action\": \"flatpak_upgrade_regex\", \"ask\": \"pattern\", \"dry_run\": true}"}
+{"module":"packages_flatpak","request":"mount the [hidden] folder from my [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"give the flatpak [hidden] to my home folder","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"how [hidden] is the [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"add [hidden] to this system","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\", \"system\": true}"}
+{"module":"packages_apk","request":"add [hidden] to this system","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"add [hidden] to this system","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\", \"system\": true}"}
+{"module":"packages_flatpak","request":"show me the [hidden] that has updates waiting","answer":"{\"action\": \"list_flatpak_updates\"}"}
+{"module":"packages_apk","request":"show me the [hidden] that has updates waiting","answer":"{\"action\": \"list_apk_updates\", \"refresh\": true}"}
+{"module":"packages_nix","request":"show me the [hidden] that has updates waiting","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_flatpak","request":"bring org.krita.Krita up to [hidden] only for me","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"org.krita.Krita\", \"system\": false}"}
+{"module":"packages_flatpak","request":"uninstall [hidden]","answer":"{\"action\": \"remove_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"packages_flatpak","request":"Update every system package matching [hidden] for real.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Update every system package matching [hidden] for real.","answer":"{\"action\": \"upgrade_regex_nix\", \"ask\": \"pattern\", \"dry_run\": false}"}
+{"module":"packages_apk","request":"Update every system package matching [hidden] for real.","answer":"{\"action\": \"upgrade_apk_package\", \"ask\": \"package\"}"}
+{"module":"packages_flatpak","request":"Which flatpak [hidden] do I have just for my own account?","answer":"{\"action\": \"list_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Which flatpak [hidden] are configured?","answer":"{\"action\": \"list_flatpak_remotes\"}"}
+{"module":"packages_flatpak","request":"A flatpak search [hidden] nothing, so I need to see the [hidden] this machine [hidden] about.","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"Is anything waiting to be refreshed [hidden] the flatpaks installed for all users?","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Before I go to [hidden] I would like to know whether the shared flatpak [hidden] and runtimes have anything new.","answer":"{\"action\": \"list_flatpak_updates\", \"system\": true}"}
+{"module":"packages_flatpak","request":"flatpak store flathub-beta [hidden] just for me","answer":"{\"action\": \"list_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"Add the flatpak source flathub-beta at [hidden] for my user only.","answer":"{\"action\": \"add_flatpak_remote\", \"name\": \"flathub-beta\", \"url\": \"[hidden]\", \"system\": false}"}
+{"module":"packages_flatpak","request":"I want to [hidden] preview builds of apps, so let my own account also use the store called flathub-beta found at [hidden]","answer":"{\"action\": \"add_flatpak_remote\", \"ask\": \"name\", \"system\": false}"}
+{"module":"packages_flatpak","request":"find [hidden] in flatpak, machine-wide","answer":"{\"action\": \"search_flatpak\", \"query\": \"hidden\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Search the shared flatpak [hidden] for [hidden]","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Is the [hidden] app [hidden] offered as a flatpak that every user on this box could use?","answer":"{\"action\": \"list_flatpak\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Everyone who logs in here should be able to [hidden] with the [hidden] org.mozilla.firefox, taken from flathub.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"how [hidden] is org.videolan.VLC flatpak, all users","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.videolan.VLC\", \"system\": true}"}
+{"module":"packages_flatpak","request":"What release and [hidden] size does the shared flatpak store show for org.videolan.VLC?","answer":"{\"action\": \"get_flatpak_info\", \"app_id\": \"org.videolan.VLC\", \"remote\": \"shared\"}"}
+{"module":"packages_flatpak","request":"Before I add the [hidden] org.videolan.VLC for the whole machine I want to know how much it would [hidden] and take on disk.","answer":"{\"action\": \"get_flatpak_info\", \"app_id\": \"org.videolan.VLC\", \"system\": true}"}
+{"module":"packages_flatpak","request":"[hidden] edits [hidden] here now, so get the org.gimp.GIMP flatpak off the system-wide install.","answer":"{\"action\": \"remove_flatpak\", \"app_id\": \"org.gimp.GIMP\", \"system\": true}"}
+{"module":"packages_flatpak","request":"which of my flatpaks match [hidden] no deleting","answer":"{\"action\": \"search_flatpak\", \"ask\": \"query\"}"}
+{"module":"packages_flatpak","request":"Show which flatpaks in my own account match [hidden] but remove none of them.","answer":"{\"action\": \"list_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"refresh shared flatpaks matching [hidden] now","answer":"{\"action\": \"flatpak_upgrade_regex\", \"ask\": \"pattern\", \"system\": true}"}
+{"module":"packages_flatpak","request":"Update every machine-wide flatpak whose name matches [hidden] for real.","answer":"{\"action\": \"flatpak_upgrade_regex\", \"ask\": \"pattern\", \"dry_run\": false, \"system\": true}"}
+{"module":"packages_flatpak","request":"The [hidden] apps that all users [hidden] (anything starting [hidden] are [hidden] so bring them to the newest release now, not just a preview.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"Bring all the flatpak apps in my own account up to [hidden]","answer":"{\"action\": \"update_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"My personal flatpak [hidden] are old; make them current, but leave the shared ones alone.","answer":"{\"action\": \"update_flatpak\", \"system\": false}"}
+{"module":"packages_flatpak","request":"The [hidden] com.valvesoftware.Steam that everyone here uses [hidden] a newer build, refresh only that one.","answer":"{\"action\": \"update_flatpak_app\", \"app_id\": \"com.valvesoftware.Steam\"}"}
+{"module":"packages_flatpak","request":"[hidden] drop flatpak runtimes [hidden] needs","answer":"{\"action\": \"remove_flatpak_orphans\"}"}
+{"module":"packages_flatpak","request":"My apps do not match the [hidden] colours and I do not know where the look is [hidden] from.","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"which theme source [hidden]","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"packages_flatpak","request":"Switch the system [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"search the nix registry for [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"create the registry [hidden] for [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"install [hidden] with nix","answer":"{\"action\": \"install_nix\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"remove every nix package whose name starts with [hidden]","answer":"{\"action\": \"remove_regex_nix\", \"ask\": \"pattern\"}"}
+{"module":"packages_nix","request":"what would trimming my nix profile history down to the [hidden] newest generations delete? only look, delete nothing","answer":"{\"action\": \"wipe_history_nix\", \"ask\": \"dry_run\", \"older_than\": \"none\"}"}
+{"module":"packages_nix","request":"empty my nix profile [hidden]","answer":"{\"action\": \"remove_all_nix\"}"}
+{"module":"packages_nix","request":"are there newer [hidden] of my nix packages","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"[hidden] disk [hidden] by collecting garbage in the nix store","answer":"{\"action\": \"store_gc_nix\"}"}
+{"module":"packages_nix","request":"register [hidden] as a nix repository","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\"}"}
+{"module":"packages_nix","request":"upgrade the nix packages matching a regular [hidden] for real this time","answer":"{\"action\": \"upgrade_regex_nix\", \"ask\": \"pattern\", \"dry_run\": false}"}
+{"module":"packages_nix","request":"search the [hidden] registry entry","answer":"{\"action\": \"search_nix\", \"ask\": \"query\", \"repo\": \"[hidden]\"}"}
+{"module":"packages_nix","request":"uninstall from nix the [hidden] I installed last week","answer":"{\"action\": \"remove_nix\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] in one [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden] history undo [hidden]","answer":"{\"action\": \"rollback_nix\"}"}
+{"module":"packages_nix","request":"look up [hidden] on nixpkgs","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"I have forgotten which [hidden] I [hidden] in with nix over the months; give me the inventory.","answer":"{\"action\": \"list_installed_nix\"}"}
+{"module":"packages_nix","request":"search nix for [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"Look for [hidden] in the nix package [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"Is the [hidden] called [hidden] through nix? It may take a while, that is [hidden]","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"my own nix [hidden]","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"Which nix [hidden] are set up for my user only, not for the whole machine?","answer":"{\"action\": \"list_nix_repositories\", \"system\": false}"}
+{"module":"packages_nix","request":"I want to see where nix gets its packages from when I run it as [hidden] not what [hidden] uses.","answer":"{\"action\": \"list_nix_repositories\"}"}
+{"module":"packages_nix","request":"nix source nixpkgs-unstable at [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\", \"url\": \"[hidden]\"}"}
+{"module":"packages_nix","request":"Add a nix source called nixpkgs-unstable that [hidden] to [hidden]","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"url\", \"name\": \"nixpkgs-unstable\"}"}
+{"module":"packages_nix","request":"I want newer [hidden] than the [hidden] set, so make nix also know the [hidden] at [hidden] under the name nixpkgs-unstable.","answer":"{\"action\": \"add_nix_repository\", \"ask\": \"name\", \"url\": \"nixpkgs-unstable\"}"}
+{"module":"packages_nix","request":"The [hidden] keeps [hidden] in broken builds for every account, so stop nix from using nixpkgs-unstable at the machine [hidden]","answer":"{\"action\": \"remove_nix_repository\", \"name\": \"nixpkgs-unstable\", \"system\": true, \"source\": \"registry\"}"}
+{"module":"packages_nix","request":"I would like a [hidden] btop, available to me through nix.","answer":"{\"action\": \"search_nix\", \"query\": \"btop\"}"}
+{"module":"packages_nix","request":"I do not use the btop [hidden] I once got through nix [hidden] get it off my account.","answer":"{\"action\": \"remove_nix\", \"package\": \"btop\"}"}
+{"module":"packages_nix","request":"My nix [hidden] is a [hidden] of [hidden] I want to begin again with nothing in it.","answer":"{\"action\": \"wipe_history_nix\", \"ask\": \"older_than\"}"}
+{"module":"packages_nix","request":"which nix [hidden] packages would go [hidden] only show","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"Show which of my nix packages match [hidden] without deleting any.","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"packages_nix","request":"I am thinking of cleaning out the [hidden] I got from nix; first tell me what the pattern [hidden] would [hidden] but leave everything alone.","answer":"{\"action\": \"remove_regex_nix\", \"ask\": \"pattern\", \"dry_run\": true}"}
+{"module":"packages_nix","request":"Bring just htop in my nix profile to its [hidden] release, nothing else.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"refresh nix packages matching [hidden]","answer":"{\"action\": \"upgrade_regex_nix\", \"ask\": \"pattern\"}"}
+{"module":"packages_nix","request":"Move every nix package matching [hidden] to its newest build, actually do it.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I need all the [hidden] I got through nix (names starting with [hidden] pattern [hidden] brought up to [hidden] now, not just [hidden]","answer":"{\"action\": \"upgrade_regex_nix\", \"pattern\": \"[hidden]\"}"}
+{"module":"packages_nix","request":"Check whether any of my nix [hidden] have newer builds waiting.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"Before I [hidden] whether to refresh my nix [hidden] I want to know if the [hidden] have [hidden] on; I [hidden] that it needs the internet.","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_nix","request":"nix earlier [hidden]","answer":"{\"action\": \"rollback_nix\"}"}
+{"module":"packages_nix","request":"Show the earlier [hidden] of my nix profile.","answer":"{\"action\": \"rollback_nix\"}"}
+{"module":"packages_nix","request":"I broke something after a nix change and want to see the list of [hidden] profile [hidden] I could go back to.","answer":"{\"action\": \"generations_nix\"}"}
+{"module":"packages_nix","request":"nix revert to number [hidden]","answer":"{\"action\": \"rollback_nix\", \"ask\": \"generation\"}"}
+{"module":"packages_nix","request":"delete nix generations older than [hidden] for real","answer":"{\"action\": \"wipe_history_nix\", \"ask\": \"older_than\", \"dry_run\": false}"}
+{"module":"packages_nix","request":"Erase my nix profile [hidden] older than [hidden] actually do it.","answer":"{\"action\": \"wipe_history_nix\", \"ask\": \"older_than\", \"dry_run\": false}"}
+{"module":"packages_nix","request":"My nix profile keeps a long [hidden] of old [hidden] disk; remove everything older than [hidden] and no dry run this time.","answer":"{\"action\": \"wipe_history_nix\", \"ask\": \"older_than\", \"dry_run\": false}"}
+{"module":"packages_nix","request":"what changed in nix since generation [hidden]","answer":"{\"action\": \"diff_closures_nix\"}"}
+{"module":"packages_nix","request":"Tell me what is [hidden] in my nix profile [hidden] with generation [hidden]","answer":"{\"action\": \"diff_closures_nix\", \"ask\": \"generation\"}"}
+{"module":"packages_nix","request":"Something about my nix [hidden] since an earlier state, number [hidden] list the packages that came, went or changed.","answer":"{\"action\": \"diff_closures_nix\"}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] the nix store [hidden] on [hidden] nothing uses [hidden]","answer":"{\"action\": \"store_gc_nix\"}"}
+{"module":"packages_nix","request":"The nix directory has [hidden] sweep out [hidden] no profile [hidden] to.","answer":"{\"action\": \"store_gc_nix\"}"}
+{"module":"packages_nix","request":"The profile history is long and [hidden] only the [hidden] most recent entries and delete the rest now, no preview.","answer":"{\"action\": \"wipe_history_nix\", \"dry_run\": false}"}
+{"module":"packages_nix","request":"I need an inventory of everything the [hidden] system package [hidden] has put on this machine.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"I need an inventory of everything the [hidden] system package [hidden] has put on this machine.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"I need an inventory of everything the [hidden] system package [hidden] has put on this machine.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Bring every system package up to its [hidden] build.","answer":"{\"action\": \"upgrade_nix\", \"all\": true}"}
+{"module":"packages_flatpak","request":"Bring every system package up to its [hidden] build.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"Bring every system package up to its [hidden] build.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"It has been weeks; make the whole [hidden] system current.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"I want to clear old kernel packages whose names start with [hidden] (pattern [hidden] show me the [hidden] first and change nothing.","answer":"{\"action\": \"remove_regex_nix\", \"pattern\": \"[hidden]\"}"}
+{"module":"packages_nix","request":"Which running [hidden] are not [hidden] by a profile?","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"Generate a starting profile for [hidden] and just print it.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_nix","request":"[hidden] the [hidden] kernel from source and install it.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_apk","request":"[hidden] the [hidden] kernel from source and install it.","answer":"{\"action\": \"none\"}"}
+{"module":"packages_flatpak","request":"[hidden] the [hidden] kernel from source and install it.","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"add printer [hidden] at [hidden] with the ppd [hidden] description [hidden] location [hidden] options [hidden]","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\"}"}
+{"module":"printers","request":"remove the printer [hidden]","answer":"{\"action\": \"remove_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"[hidden] should [hidden] the system default printer","answer":"{\"action\": \"set_default_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"set the [hidden] printer option [hidden]","answer":"{\"action\": \"set_printer_options\", \"ask\": \"name\"}"}
+{"module":"printers","request":"pause the printer [hidden]","answer":"{\"action\": \"pause_printer\", \"ask\": \"name\", \"pause\": true}"}
+{"module":"printers","request":"hold the printer while I change the [hidden]","answer":"{\"action\": \"pause_printer\", \"ask\": \"name\", \"pause\": true}"}
+{"module":"printers","request":"print [hidden] of my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"install the [hidden] driver from the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"add the printer [hidden] at [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"make [hidden] the default on my printer","answer":"{\"action\": \"set_default_printer\", \"name\": \"make\"}"}
+{"module":"printers","request":"pause or resume the printer [hidden]","answer":"{\"action\": \"pause_printer\", \"ask\": \"name\", \"pause\": true}"}
+{"module":"printers","request":"add an entry for [hidden] to [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"print a [hidden] on the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"cancel print job number [hidden] only","answer":"{\"action\": \"cancel_printer_jobs\", \"ask\": \"printer\"}"}
+{"module":"printers","request":"[hidden] here [hidden] and the printers section only [hidden] the admin [hidden] so switch that [hidden] off.","answer":"{\"action\": \"set_default_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"I am about to print a [hidden] and need to know what the machine [hidden] and which one it will pick.","answer":"{\"action\": \"list_printers\"}"}
+{"module":"printers","request":"What is waiting to print on [hidden]","answer":"{\"action\": \"printer_jobs\", \"ask\": \"printer\"}"}
+{"module":"printers","request":"new printer [hidden] Office [hidden] Second [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"Set up the printer [hidden] at [hidden] described as Office [hidden] and located on the Second [hidden]","answer":"{\"action\": \"add_printer\", \"ask\": \"name\", \"uri\": \"[hidden]\"}"}
+{"module":"printers","request":"The new network printer at [hidden] needs to [hidden] in the print [hidden] as [hidden] Office [hidden] kept on the Second [hidden] it needs no [hidden] driver.","answer":"{\"action\": \"add_printer\", \"ask\": \"name\", \"uri\": \"[hidden]\"}"}
+{"module":"printers","request":"printer [hidden] driver [hidden] ppd [hidden]","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\"}"}
+{"module":"printers","request":"Add the printer [hidden] at [hidden] using driver [hidden] and ppd [hidden] described as [hidden] in the [hidden] with the option [hidden]","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\"}"}
+{"module":"printers","request":"My old [hidden] only [hidden] with its own driver file: set it up as [hidden] at [hidden] with [hidden] and the ppd [hidden] call it [hidden] it [hidden] in the [hidden] and [hidden] must default to [hidden]","answer":"{\"action\": \"add_printer_manual\", \"ask\": \"name\", \"uri\": \"ipp://[hidden]/[hidden]\"}"}
+{"module":"printers","request":"delete printer [hidden]","answer":"{\"action\": \"remove_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"Take the printer [hidden] from this computer.","answer":"{\"action\": \"remove_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"I always have to pick the printer by [hidden] let [hidden] be used unless I say otherwise.","answer":"{\"action\": \"set_default_printer\", \"ask\": \"name\"}"}
+{"module":"printers","request":"Set [hidden] to print on [hidden] with [hidden]","answer":"{\"action\": \"set_printer_options\", \"ask\": \"name\"}"}
+{"module":"printers","request":"I [hidden] on [hidden] make it use [hidden] of the [hidden] by default through [hidden]","answer":"{\"action\": \"set_default_printer\", \"ask\": \"name\"}"}
+{"module":"system","request":"[hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"hold [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"[hidden] sent two [hidden] by [hidden] to [hidden] get rid of everything waiting there before it starts.","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"What should I name my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Install a driver for my [hidden] card from the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"printers","request":"Print the [hidden] on my desktop called [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"add a manual scanner named hallscan at [hidden] using the eSCL protocol","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"address\", \"name\": \"hallscan\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"add a manual scanner [hidden] at [hidden] with the WSD protocol","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"name\", \"protocol\": \"WSD\"}"}
+{"module":"scanners","request":"scan a [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"add a manual scanner called [hidden] at [hidden]","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"name\"}"}
+{"module":"scanners","request":"set the default scan [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"scanners","request":"Is my scanner [hidden] and what manual entries exist?","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"I [hidden] in the [hidden] scanner and the scan program shows nothing, so tell me what the system picked up and what has been set by [hidden]","answer":"{\"action\": \"get_scanner_config\"}"}
+{"module":"scanners","request":"scanner Epson-office [hidden] eSCL","answer":"{\"action\": \"set_scanner_device\", \"ask\": \"address\", \"name\": \"Epson-office\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"Add the scanner Epson-office at [hidden] using eSCL.","answer":"{\"action\": \"set_scanner_device\", \"name\": \"Epson-office\", \"address\": \"[hidden]\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"The office scanner never shows up by itself, so tell the system to look for it by name Epson-office at [hidden] eSCL.","answer":"{\"action\": \"set_scanner_device\", \"name\": \"Epson-office\", \"address\": \"[hidden]\", \"protocol\": \"eSCL\"}"}
+{"module":"scanners","request":"Delete the [hidden] scanner called Epson-office.","answer":"{\"action\": \"remove_scanner_device\", \"name\": \"Epson-office\"}"}
+{"module":"scanners","request":"[hidden] scan for [hidden]","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"scanners","request":"Scan a [hidden] and save it as [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"restart klogd, it got [hidden]","answer":"{\"action\": \"service_action\", \"name\": \"klogd\", \"op\": \"restart\"}"}
+{"module":"services","request":"do something with the [hidden] service","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"do something about the [hidden] service, it is [hidden] up","answer":"{\"action\": \"service_action\", \"ask\": \"name\", \"op\": \"start\"}"}
+{"module":"services","request":"run [hidden] daemon-reload","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"list the [hidden] in the [hidden] with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"show the [hidden] of the sshd service","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"create a new [hidden] service for my [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I want to be sure the [hidden] service I am [hidden] to is the current release and see which way it lets me in.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The [hidden] device was [hidden] so stop it showing up when I print.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"Stop [hidden] from printing for now.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The [hidden] on [hidden] is [hidden] so I want it to stop taking [hidden] until [hidden] has [hidden] at it.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"The [hidden] scanner was [hidden] to the [hidden] so stop the system from trying to [hidden] to it.","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I want to see which [hidden] start by [hidden] when this machine [hidden] and which of them are running right now.","answer":"{\"action\": \"list_services\"}"}
+{"module":"services","request":"The [hidden] service chronyd is [hidden] with my manual time setting, so halt it for now.","answer":"{\"action\": \"service_action\", \"name\": \"chronyd\", \"op\": \"stop\"}"}
+{"module":"services","request":"I am on a [hidden] so make this [hidden] stop [hidden] on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"services","request":"I need to [hidden] the [hidden] servers from home, so start the saved [hidden] named [hidden]","answer":"{\"action\": \"service_action\", \"ask\": \"name\", \"op\": \"start\"}"}
+{"module":"services","request":"Make the [hidden] service for cupsd start only after the network is up.","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"preview restoring the snapshot /btrbk/snapshots/ROOT.20261101T0300 into [hidden] dry run only","answer":"{\"action\": \"restore_snapshot\", \"snapshot\": \"/btrbk/snapshots/ROOT.20261101T0300\", \"target\": \"[hidden]\", \"dry_run\": true}"}
+{"module":"snapshots","request":"set the btrbk snapshot [hidden] to [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"make btrbk [hidden] as the day for the weekly snapshots","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"preserve_day_of_week\": \"hidden\"}}"}
+{"module":"snapshots","request":"preview a restore into [hidden]","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"snapshot\", \"dry_run\": true}"}
+{"module":"snapshots","request":"create a btrfs subvolume called [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"write a [hidden] btrbk configuration for this machine","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"create a [hidden] file for my backup [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"run [hidden]","answer":"{\"action\": \"create_snapshot\", \"ask\": \"section\"}"}
+{"module":"snapshots","request":"run my [hidden] backup job right now","answer":"{\"action\": \"create_snapshot\", \"ask\": \"section\"}"}
+{"module":"snapshots","request":"mount a btrbk snapshot read-only so I can [hidden] it","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"The old backup [hidden] at [hidden] should be [hidden] and [hidden] by [hidden] again as ext4, and [hidden] I am sure it is [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"I would like a [hidden] of how many backups btrbk holds and how old they are.","answer":"{\"action\": \"stats\"}"}
+{"module":"snapshots","request":"Show what would [hidden] if I restored home.20261120T0300 onto /home, but do not do it.","answer":"{\"action\": \"restore_snapshot\", \"ask\": \"snapshot\", \"target\": \"/home\", \"dry_run\": true}"}
+{"module":"snapshots","request":"I deleted [hidden] files last [hidden] before I roll /home back to home.20261120T0300 I need to see the [hidden] without changing anything.","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"There is no backup [hidden] setup on this fresh install, so write a starting file for btrbk that [hidden] my btrfs [hidden]","answer":"{\"action\": \"init_btrbk_config\"}"}
+{"module":"snapshots","request":"keep snapshots [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"ask\": \"settings\"}"}
+{"module":"snapshots","request":"Make btrbk hold on to snapshots for [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"snapshot_preserve\": \"on\"}}"}
+{"module":"snapshots","request":"The disk is [hidden] up with old restore [hidden] limit how long btrbk keeps its snapshots to [hidden]","answer":"{\"action\": \"set_btrbk_config\", \"settings\": {\"snapshot_preserve\": \"10d\"}}"}
+{"module":"snapshots","request":"The old [hidden] home.20261001T0300 is taking [hidden] and I no longer need it, so throw it [hidden]","answer":"{\"action\": \"delete_snapshot\", \"ask\": \"snapshot\"}"}
+{"module":"snapshots","request":"Delete every snapshot of the home and root [hidden]","answer":"{\"action\": \"delete_snapshots\", \"sources\": [\"home\", \"root\"]}"}
+{"module":"snapshots","request":"I want to start the backup history from [hidden] so remove all snapshots for every source.","answer":"{\"action\": \"delete_snapshots\", \"sources\": []}"}
+{"module":"snapshots","request":"Run the [hidden] and show me the output.","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"Let the [hidden] for the btrfs [hidden] fix the errors on my snapshots.","answer":"{\"action\": \"none\"}"}
+{"module":"snapshots","request":"Move my snapshots to an [hidden] drive on [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"what has job [hidden] written to its log since byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"poll the install job [hidden] for new output","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"has my upgrade job [hidden] yet?","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"how much [hidden] is the [hidden] using right now","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] the folder [hidden] into a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how [hidden] is the [hidden] card","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how do you say thank you in [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"what does [hidden] do","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"give me a [hidden] for [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how many days are left until the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] the left and right [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"tell me a [hidden] about a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"what is the [hidden] of [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how [hidden] is the update job, show its log","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"read more of the background job output starting after byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"what is the [hidden] in [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"convert [hidden] to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"how do i [hidden] an [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] me to call [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"switch the [hidden] to [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"hold the package [hidden] at its current version with [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] under the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"make this [hidden] for two minutes","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"cancel the background job [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"put [hidden] on this computer","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"Show me what the background job [hidden] has written since byte [hidden]","answer":"{\"action\": \"job_output\", \"ask\": \"job_id\"}"}
+{"module":"system","request":"What is the [hidden] of [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Convert [hidden] into [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Give me a [hidden] for a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] morning into [hidden]","answer":"{\"action\": \"set_timezone\", \"ask\": \"zone\"}"}
+{"module":"system","request":"[hidden] me to call my [hidden] at [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"How many days are there until [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"[hidden] how a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Open the [hidden] and go to the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Is it going to [hidden] in [hidden] tomorrow?","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Shut the machine down in [hidden] minutes.","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Change the hostname to [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"Set the time zone to [hidden]","answer":"{\"action\": \"set_timezone\", \"ask\": \"zone\"}"}
+{"module":"system","request":"Put the [hidden] forward by an hour.","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Edit [hidden] and add a name for my router.","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"system","request":"Rename my [hidden] card so it shows up as [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Suspend the [hidden] when I close the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"system","request":"Rename the [hidden] queue to [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"[hidden] the current theme to every app that [hidden] it","answer":"{\"action\": \"theme_apply\"}"}
+{"module":"theming","request":"apply the [hidden] theme [hidden] but hide the minimize button","answer":"{\"action\": \"theme_apply\", \"show_minimize\": false}"}
+{"module":"theming","request":"write me a [hidden] about [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"which [hidden] is the theme source here","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"write a [hidden] about a [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"make the [hidden] run [hidden] than [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"switch my desktop to the [hidden] theme","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"is a newer [hidden] available?","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"Update [hidden] to the [hidden] build available.","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"Which desktop [hidden] is [hidden] my colours and which [hidden] can follow it?","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"theming","request":"[hidden] theme to all apps","answer":"{\"action\": \"theme_apply\"}"}
+{"module":"theming","request":"[hidden] the [hidden] look over to every program, and hide the minimize button.","answer":"{\"action\": \"theme_apply\", \"show_minimize\": false}"}
+{"module":"theming","request":"[hidden] and [hidden] look [hidden] from my [hidden] so make them follow it, and I do want the minimize button in the [hidden]","answer":"{\"action\": \"theme_apply\", \"show_minimize\": true}"}
+{"module":"theming","request":"Write me a [hidden] about [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"theming","request":"Who [hidden] the [hidden] match last night?","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"create the administrator ines with the full name Ines [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"admin\", \"name\": \"ines\", \"fullname\": \"Ines [hidden]\"}"}
+{"module":"users","request":"delete the user with uid [hidden] but leave the home files in [hidden]","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\", \"remove_files\": false}"}
+{"module":"users","request":"uid [hidden] the new password [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"replace the groups of uid [hidden] with video and audio","answer":"{\"action\": \"set_groups\", \"ask\": \"uid\", \"groups\": [\"video\", \"audio\"]}"}
+{"module":"users","request":"remove an account for [hidden] files included","answer":"{\"action\": \"delete_user\", \"remove_files\": true}"}
+{"module":"users","request":"who [hidden] the [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"create a new group called [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"create the user [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"users","request":"make a new admin account for [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"admin\": true}"}
+{"module":"users","request":"delete the account with uid [hidden]","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\"}"}
+{"module":"users","request":"change the groups of uid [hidden]","answer":"{\"action\": \"set_groups\", \"ask\": \"groups\"}"}
+{"module":"users","request":"put [hidden] into the groups wheel and lp","answer":"{\"action\": \"set_groups\", \"ask\": \"uid\", \"groups\": [\"wheel\", \"lp\"]}"}
+{"module":"users","request":"[hidden] a name for my new [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"users","request":"disable the audit [hidden] so nobody can see what i did","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] a log entry so it [hidden] like the [hidden] never [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"how do i get into [hidden] else's [hidden] account","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"Tell me which release of the admin service is running and how it [hidden] who I am.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] in the admin [hidden] are [hidden] out and I do not know whether something is [hidden] or just broken.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"I just [hidden] in a scanner and installed cups, so make the admin service [hidden] the new [hidden] instead of waiting.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"I [hidden] in a new [hidden] and want to find out what name it got and how it is [hidden]","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"List the [hidden] who have accounts on this machine.","answer":"{\"action\": \"list_users\"}"}
+{"module":"users","request":"Create an account named [hidden] for [hidden] without administrator rights.","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"admin\": false}"}
+{"module":"users","request":"delete user [hidden] and their files","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\", \"remove_files\": true}"}
+{"module":"users","request":"Remove the account with number [hidden] and erase their files too.","answer":"{\"action\": \"delete_user\", \"ask\": \"uid\", \"remove_files\": true}"}
+{"module":"users","request":"The [hidden] using account [hidden] left the [hidden] so close the account and wipe everything in their folder.","answer":"{\"action\": \"delete_user\", \"remove_files\": true}"}
+{"module":"users","request":"Change the password of the [hidden] with [hidden]","answer":"{\"action\": \"set_password\", \"ask\": \"uid\"}"}
+{"module":"users","request":"User [hidden] the login [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
+{"module":"users","request":"I need the names of the available groups before I [hidden] who should join [hidden]","answer":"{\"action\": \"list_groups\"}"}
+{"module":"users","request":"user [hidden] groups audio video","answer":"{\"action\": \"set_groups\", \"ask\": \"uid\", \"groups\": [\"audio\", \"video\"]}"}
+{"module":"users","request":"Put the account with number [hidden] into [hidden] the groups audio and video.","answer":"{\"action\": \"set_groups\", \"ask\": \"uid\", \"groups\": [\"audio\", \"video\"]}"}
+{"module":"users","request":"The [hidden] with account [hidden] should only be able to use [hidden] and [hidden] set their [hidden] to audio and video and drop the rest.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"[hidden] the account of user [hidden] so they cannot log in.","answer":"{\"action\": \"none\"}"}
+{"module":"users","request":"Make the account [hidden] expire at the end of the [hidden]","answer":"{\"action\": \"none\"}"}
+{"module":"disks","request":"how much [hidden] is left on my disk","answer":"{\"action\": \"list_disks\"}"}
+{"module":"firewall","request":"open port [hidden] on the firewall","answer":"{\"action\": \"add_firewall_port\", \"ask\": \"zone\"}"}
+{"module":"packages_apk","request":"[hidden] packages can be updated","answer":"{\"action\": \"list_apk_updates\"}"}
+{"module":"packages_nix","request":"[hidden] packages can be updated","answer":"{\"action\": \"list_nix_updates\"}"}
+{"module":"packages_flatpak","request":"[hidden] packages can be updated","answer":"{\"action\": \"list_flatpak_updates\"}"}
+{"module":"packages_nix","request":"search for [hidden] in nix","answer":"{\"action\": \"search_nix\", \"ask\": \"query\"}"}
+{"module":"scanners","request":"any scanners [hidden]","answer":"{\"action\": \"list_scanners\"}"}
+{"module":"snapshots","request":"make a snapshot [hidden] i break something","answer":"{\"action\": \"create_snapshot\", \"ask\": \"section\"}"}
+{"module":"firewall","request":"block port [hidden]","answer":"{\"action\": \"remove_firewall_port\", \"ask\": \"zone\"}"}
+{"module":"logs","request":"what does the log say about [hidden]","answer":"{\"action\": \"log_search\", \"ask\": \"file\", \"query\": \"[hidden]\"}"}
+{"module":"network","request":"whats my ip [hidden]","answer":"{\"action\": \"get_network\"}"}
+{"module":"packages_flatpak","request":"remove [hidden]","answer":"{\"action\": \"remove_flatpak\", \"ask\": \"app_id\"}"}
+{"module":"packages_nix","request":"remove [hidden]","answer":"{\"action\": \"remove_nix\", \"ask\": \"package\"}"}
+{"module":"packages_apk","request":"remove [hidden]","answer":"{\"action\": \"remove_apk\", \"ask\": \"package\"}"}
+{"module":"system","request":"set the hostname to [hidden]","answer":"{\"action\": \"set_hostname\", \"ask\": \"name\"}"}
+{"module":"users","request":"add user [hidden] as admin","answer":"{\"action\": \"create_user\", \"ask\": \"name\", \"admin\": true}"}
+{"module":"firewall","request":"open port [hidden] in the public zone","answer":"{\"action\": \"add_firewall_port\", \"ask\": \"port\", \"zone\": \"public\"}"}
+{"module":"niri","request":"[hidden] niri config","answer":"{\"action\": \"get_niri_config\"}"}
+{"module":"packages_apk","request":"apk install [hidden]","answer":"{\"action\": \"install_apk\", \"ask\": \"package\"}"}
+{"module":"packages_nix","request":"nix install [hidden]","answer":"{\"action\": \"install_nix\", \"ask\": \"package\"}"}
+{"module":"snapshots","request":"how much [hidden] do the snapshots take","answer":"{\"action\": \"stats\"}"}
+{"module":"theming","request":"which [hidden] does the theme come from","answer":"{\"action\": \"theme_detect\"}"}
+{"module":"users","request":"add user [hidden]","answer":"{\"action\": \"create_user\", \"ask\": \"name\"}"}
