@@ -11,7 +11,7 @@ description = "The assistant's session service: the socket, the conversations be
 [dependencies]
 assistant-proto.workspace = true
 # The user of the process at the other end of the service's socket, asked of the kernel (unsafe code is forbidden here).
-rustix = { version = "1", features = ["net", "process"] }
+rustix = { version = "1", features = ["net", "process", "event"] }
 # Blocking client: the health address of a model server, and the download of the model files (https only, see `models.rs`).
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 # The size and SHA-256 of a model file, and the manifest `models.toml` that names them.

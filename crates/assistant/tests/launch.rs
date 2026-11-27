@@ -408,3 +408,38 @@ fn models_check_names_the_file_that_is_wrong_and_start_refuses_it() {
     assert_eq!(run(&["models", "check"]).0, 0);
     let _ = std::fs::remove_dir_all(&home);
 }
+
+#[test]
+fn the_model_servers_are_started_on_socket_files_with_a_key_that_only_the_user_can_read() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = home_of("closed");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("run")).unwrap();
+    std::fs::create_dir_all(home.join("models")).unwrap();
+    for model in ["chat.gguf", "embedding.gguf"] {
+        std::fs::write(home.join("models").join(model), "").unwrap();
+    }
+    // a model server that writes down how it was started and ends
+    let program = home.join("llama-server");
+    std::fs::write(&program, "#!/bin/sh\necho \"$@\" >> args.txt\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let guard = Stopped(home.clone());
+    let (code, text) = assistant(
+        &home,
+        &["start", "--models", "models", "--llama-server", program.to_str().unwrap()],
+    );
+    assert_eq!(code, 2, "{text}");
+    let args = std::fs::read_to_string(home.join("args.txt")).unwrap();
+    let run = home.join("run");
+    for name in ["chat", "embedding"] {
+        let host = format!("--host {}/{name}.sock", run.display());
+        assert!(args.contains(&host), "{args}");
+    }
+    assert!(args.contains(&format!("--api-key-file {}/model.key", run.display())), "{args}");
+    assert!(!args.contains("--port") && !args.contains("127.0.0.1"), "no port on the loopback: {args}");
+    let key = run.join("model.key");
+    assert_eq!(std::fs::metadata(&key).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(std::fs::read_to_string(&key).unwrap().trim().len(), 64);
+    drop(guard);
+    let _ = std::fs::remove_dir_all(&home);
+}

@@ -843,6 +843,12 @@ pub fn run(
         socket,
         lock: Some(lock),
     };
+    // the lock is ours, so a server still running on one of these sockets belongs to a service that
+    // was killed: end it before the new one starts
+    let sockets: Vec<PathBuf> = config.servers.iter().filter_map(|(s, _)| s.socket.clone()).collect();
+    for line in crate::supervise::reap_leftovers(&sockets) {
+        eprintln!("service: {line}");
+    }
     for (index, (spec, probe)) in config.servers.into_iter().enumerate() {
         let report = inbox.clone();
         let supervised = supervise(

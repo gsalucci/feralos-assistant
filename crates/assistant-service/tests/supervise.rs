@@ -12,6 +12,7 @@ fn spec(script: &str) -> Spec {
         program: "/bin/sh".into(),
         args: vec!["-c".into(), script.into()],
         ready_marker: READY_MARKER.into(),
+        socket: None,
     }
 }
 

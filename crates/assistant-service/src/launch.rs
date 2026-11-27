@@ -18,6 +18,7 @@ use crate::serve::{bind, default_socket, panic_line, run, Config, Factory, FakeE
 use crate::supervise::{
     health_probe, llama_server, shared_args, threads, with_cache_cap, CHAT_ARGS, EMBEDDING_ARGS,
 };
+use crate::unix;
 use assistant_proto::settings::Settings;
 
 pub const USAGE: &str = "assistant [OPTIONS]         the conversation in this terminal; starts the service when none runs\n       assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n       assistant models check|fetch   the model files: are they right, download them (assistant models for the options)\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --manifest FILE        the model files' manifest (default: /usr/share/feralos-assistant/models.toml)\n  --no-model-servers     start no model server (for tests of the service)";
@@ -119,23 +120,18 @@ fn find_model(folders: &[PathBuf], name: &str) -> Result<PathBuf, String> {
         })
 }
 
-/// A port of the loopback that is free now.
-/// shortcut: the port is let go before the server takes it, so another program can take it in
-/// between (the server then fails to start and says so). Upgrade with the move to a socket file
-/// (`--host <path>.sock`), which also closes the servers to the other users of the machine.
-fn free_port() -> Result<u16, String> {
-    std::net::TcpListener::bind(("127.0.0.1", 0))
-        .and_then(|l| l.local_addr())
-        .map(|a| a.port())
-        .map_err(|e| format!("no free port on the loopback: {e}"))
-}
-
 fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
     // a panic writes where it happened, never what it said: that can be what a person typed
     std::panic::set_hook(Box::new(|info| eprintln!("{}", panic_line(info))));
     let o = options(args)?;
     let settings = o.settings.clone()?;
     let idle_seconds = o.idle_seconds.unwrap_or(settings.idle_seconds);
+    // the servers' sockets and key sit in the folder of the service's own socket (mode 0700)
+    let folder = std::path::absolute(&o.socket)
+        .ok()
+        .and_then(|s| s.parent().map(Path::to_path_buf))
+        .ok_or("the socket path has no folder")?;
+    let key_file = folder.join(unix::KEY_FILE);
     let mut servers = Vec::new();
     let mut endpoints = Vec::new();
     if o.model_servers {
@@ -175,17 +171,18 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
                     found
                 }
             };
-            let port = free_port()?;
-            endpoints.push(format!("http://127.0.0.1:{port}"));
+            let socket = folder.join(format!("{name}.sock"));
+            endpoints.push(unix::endpoint(&socket));
             let spec = llama_server(
                 name,
                 &o.llama_server,
                 &model,
                 &shared,
                 threads(&cpuinfo),
-                port,
+                &socket,
+                &key_file,
             );
-            servers.push((spec, health_probe(port)));
+            servers.push((spec, health_probe(socket)));
         }
     }
     let factory = match endpoints.as_slice() {
@@ -193,6 +190,9 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
         _ => FakeEngine::factory(),
     };
     let bound = bind(&o.socket)?;
+    if o.model_servers {
+        write_key(&key_file)?;
+    }
     let config = Config {
         idle: (idle_seconds > 0).then(|| Duration::from_secs(idle_seconds)),
         servers,
@@ -206,6 +206,26 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
         let _ = writeln!(out, "{LISTENING}").and_then(|()| out.flush());
     });
     Ok(0)
+}
+
+/// A new key for the model servers of this start, readable by this user only. The servers read it
+/// with `--api-key-file`; the engines send it (`unix::post_json`).
+fn write_key(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut random = [0u8; 32];
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut random))
+        .map_err(|e| format!("no random bytes for the model servers' key: {e}"))?;
+    let key: String = random.iter().map(|b| format!("{b:02x}")).collect();
+    let said = |e: std::io::Error| format!("{}: {e}", path.display());
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(said)?;
+    writeln!(file, "{key}").map_err(said)
 }
 
 fn log_dir() -> Result<PathBuf, String> {

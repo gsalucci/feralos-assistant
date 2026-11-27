@@ -1,6 +1,7 @@
 # The model files of this version of the assistant: the name each has in the models folder
 # (/usr/share/feralos-assistant/models, or ~/.local/share/feralos-assistant/models), the file it
-# is, and its SHA-256. `assistant models fetch` (not built yet) downloads and checks them; the
+# is, and its SHA-256. `assistant models check` tests the files against this list and `assistant models fetch`
+# downloads and checks them. A file may carry `url = "https://..."` (https only); none does yet, because the
 # download address is decided with the owner (the plan's open question 3).
 [[model]]
 name = "chat.gguf"

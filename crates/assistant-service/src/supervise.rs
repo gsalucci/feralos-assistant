@@ -12,6 +12,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// The model flags of the language model's server, one argument per line.
 pub const CHAT_ARGS: &str = include_str!("../../../data/model-servers/chat.args");
@@ -82,27 +83,31 @@ pub struct Spec {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub ready_marker: String,
+    /// The socket file the server listens on. A stale one is removed before each start, and the
+    /// server's process number is kept beside it (`<socket>.pid`) while it runs, so a server a
+    /// killed service left behind can be found (`reap_leftovers`).
+    pub socket: Option<PathBuf>,
 }
 
-/// A llama-server on the loopback: the shared model flags, then what belongs to this machine and
-/// this start. `--device none`: the processor only, as measured.
+/// A llama-server on a socket file of the service's folder, closed by a key: the shared model
+/// flags, then what belongs to this machine and this start. `--device none`: the processor only,
+/// as measured.
 pub fn llama_server(
     name: &str,
     program: &Path,
     model: &Path,
     shared: &[String],
     threads: usize,
-    port: u16,
+    socket: &Path,
+    key_file: &Path,
 ) -> Spec {
     let mut args = vec!["-m".to_string(), model.display().to_string()];
     args.extend(["-t".to_string(), threads.to_string()]);
     args.extend(shared.iter().cloned());
-    args.extend(
-        ["--device", "none", "--host", "127.0.0.1", "--port"]
-            .iter()
-            .map(|s| (*s).to_string()),
-    );
-    args.push(port.to_string());
+    args.extend(["--device", "none", "--host"].map(String::from));
+    args.push(socket.display().to_string());
+    args.push("--api-key-file".to_string());
+    args.push(key_file.display().to_string());
     Spec {
         name: name.to_string(),
         model: model
@@ -112,6 +117,7 @@ pub fn llama_server(
         program: program.to_path_buf(),
         args,
         ready_marker: READY_MARKER.to_string(),
+        socket: Some(socket.to_path_buf()),
     }
 }
 
@@ -132,18 +138,21 @@ pub enum Change {
 pub type Probe = Box<dyn Fn() -> Result<(), String> + Send>;
 pub type Report = Box<dyn Fn(Change) + Send>;
 
-/// `GET /health` of a llama-server on the loopback.
-pub fn health_probe(port: u16) -> Probe {
+/// `GET /health` of a llama-server on a socket file (the health address needs no key).
+pub fn health_probe(socket: PathBuf) -> Probe {
     Box::new(move || {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(std::time::Duration::from_secs(10)))
-            .build()
-            .into();
-        agent
-            .get(&format!("http://127.0.0.1:{port}/health"))
-            .call()
-            .map(|_| ())
-            .map_err(|e| format!("its health address did not answer: {e}"))
+        match crate::unix::request(
+            &socket,
+            "GET",
+            "/health",
+            None,
+            None,
+            Duration::from_secs(10),
+        ) {
+            Ok((200, _)) => Ok(()),
+            Ok((status, _)) => Err(format!("its health address answered {status}")),
+            Err(e) => Err(format!("its health address did not answer: {e}")),
+        }
     })
 }
 
@@ -189,6 +198,10 @@ impl Drop for Supervised {
 
 /// Why one run of the server ended, or `None` when it was stopped on purpose.
 fn run_once(spec: &Spec, probe: &Probe, report: &Report, slot: &Mutex<Slot>) -> Option<String> {
+    // a socket file a server that was killed left is not ours to bind to
+    if let Some(socket) = &spec.socket {
+        let _ = std::fs::remove_file(socket);
+    }
     let (reader, writer) = match std::io::pipe() {
         Ok(pipe) => pipe,
         Err(e) => return Some(format!("{}: no pipe for its output: {e}", spec.name)),
@@ -213,6 +226,11 @@ fn run_once(spec: &Spec, probe: &Probe, report: &Report, slot: &Mutex<Slot>) -> 
             ))
         }
     };
+    // shortcut: the record is written after the start, so a service killed in between leaves one
+    // server nobody knows; upgrade to a parent-death signal when the process can set one safely.
+    if let Some(socket) = &spec.socket {
+        let _ = std::fs::write(socket.with_extension("pid"), child.id().to_string());
+    }
     {
         let mut slot = slot.lock().ok()?;
         slot.child = Some(child);
@@ -257,6 +275,9 @@ fn run_once(spec: &Spec, probe: &Probe, report: &Report, slot: &Mutex<Slot>) -> 
         (slot.child.take(), slot.stopping)
     };
     let status = child.and_then(|mut c| c.wait().ok());
+    if let Some(socket) = &spec.socket {
+        let _ = std::fs::remove_file(socket.with_extension("pid"));
+    }
     if stopping {
         return None;
     }
@@ -290,6 +311,59 @@ pub fn supervise(spec: Spec, probe: Probe, report: Report) -> Supervised {
     }
 }
 
+/// Ends the model servers that a service killed with the kill signal left running, by the records
+/// `<socket>.pid` it kept, and removes each record. A process is signalled only when its command
+/// line (`/proc/<number>/cmdline`, read again after a handle to the process is held, so a number
+/// that was reused cannot be hit) holds `--host <socket>`; any other process is left alone.
+/// Returns one line for each server ended or left alone.
+pub fn reap_leftovers(sockets: &[PathBuf]) -> Vec<String> {
+    use rustix::event::{poll, PollFd, PollFlags};
+    use rustix::process::{pidfd_open, pidfd_send_signal, Pid, PidfdFlags, Signal};
+    let names_socket = |pid: u32, socket: &Path| {
+        std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|raw| {
+            let args: Vec<&[u8]> = raw.split(|b| *b == 0).collect();
+            args.windows(2)
+                .any(|w| w[0] == b"--host" && w[1] == socket.as_os_str().as_encoded_bytes())
+        })
+    };
+    let mut said = Vec::new();
+    for socket in sockets {
+        let record = socket.with_extension("pid");
+        let number = std::fs::read_to_string(&record)
+            .ok()
+            .and_then(|t| t.trim().parse::<u32>().ok());
+        let _ = std::fs::remove_file(&record);
+        let name = socket
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let Some((number, pid)) =
+            number.and_then(|n| Some((n, Pid::from_raw(i32::try_from(n).ok()?)?)))
+        else {
+            continue;
+        };
+        if !names_socket(number, socket) {
+            if Path::new(&format!("/proc/{number}")).exists() {
+                said.push(format!(
+                    "{name}: process {number} is not a model server of this service, left alone"
+                ));
+            }
+            continue;
+        }
+        let Ok(handle) = pidfd_open(pid, PidfdFlags::empty()) else {
+            continue;
+        };
+        if !names_socket(number, socket) || pidfd_send_signal(&handle, Signal::KILL).is_err() {
+            continue;
+        }
+        // the handle is readable when the process has ended
+        let _ = poll(&mut [PollFd::new(&handle, PollFlags::IN)], None);
+        said.push(format!(
+            "{name}: ended server {number} that a service killed earlier left running"
+        ));
+    }
+    said
+}
+
 /// Resident memory of process `pid` in KiB, from the text of its `/proc/<pid>/status`.
 pub fn resident_kib(status: &str) -> Option<u64> {
     status
@@ -313,14 +387,16 @@ mod tests {
             Path::new("/usr/share/feralos-assistant/models/chat.gguf"),
             &with_cache_cap(shared_args(CHAT_ARGS), 512),
             4,
-            40123,
+            Path::new("/run/feralos-assistant/chat.sock"),
+            Path::new("/run/feralos-assistant/model.key"),
         );
         let line = spec.args.join(" ");
         assert_eq!(
             line,
             "-m /usr/share/feralos-assistant/models/chat.gguf -t 4 -c 4096 --parallel 1 \
              --load-mode none --cache-type-k f16 --cache-type-v f16 --jinja --chat-template-kwargs \
-             {\"enable_thinking\":false} --cache-ram 512 --device none --host 127.0.0.1 --port 40123"
+             {\"enable_thinking\":false} --cache-ram 512 --device none --host /run/feralos-assistant/chat.sock \
+             --api-key-file /run/feralos-assistant/model.key"
         );
         assert_eq!(spec.model, "chat.gguf");
         // the default cap is in the shared flags, and it is the default of the settings

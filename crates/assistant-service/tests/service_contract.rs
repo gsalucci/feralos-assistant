@@ -273,6 +273,7 @@ fn stand_in_server(gate: std::sync::mpsc::Receiver<()>) -> (Spec, Probe) {
             "echo 'srv listening on http://127.0.0.1:1'; exec tail -f /dev/null".into(),
         ],
         ready_marker: assistant_service::supervise::READY_MARKER.into(),
+        socket: None,
     };
     // the health check answers when the test lets it: readiness is an event of the test
     let probe: Probe = Box::new(move || gate.recv().map_err(|e| e.to_string()));

@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use assistant_service::unix;
 use serde_json::{json, Value};
 use toolgen::{Param, Tool, ToolList};
 
@@ -252,11 +253,38 @@ fn server_failure(e: &str) -> String {
     )
 }
 
-fn agent(timeout_secs: u64) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(timeout_secs)))
-        .build()
-        .into()
+/// How a model server is reached: over the web (an `http://` address, the servers of `assistant chat`
+/// and of the measurements), or over a socket file (a `unix://` address, the servers the service
+/// runs, closed by a key; `assistant_service::unix`).
+pub struct Link {
+    agent: ureq::Agent,
+    timeout: Duration,
+}
+
+fn agent(timeout_secs: u64) -> Link {
+    let timeout = Duration::from_secs(timeout_secs);
+    Link {
+        agent: ureq::Agent::config_builder()
+            .timeout_global(Some(timeout))
+            .build()
+            .into(),
+        timeout,
+    }
+}
+
+impl Link {
+    fn post_json(&self, endpoint: &str, path: &str, body: &Value) -> Result<Value, String> {
+        if unix::socket_of(endpoint).is_some() {
+            return unix::post_json(endpoint, path, body, self.timeout);
+        }
+        self.agent
+            .post(&format!("{endpoint}{path}"))
+            .send_json(body)
+            .map_err(|e| e.to_string())?
+            .body_mut()
+            .read_json()
+            .map_err(|e| e.to_string())
+    }
 }
 
 /// The model's side of the dialogue, live: one request per module and request line, the answer
@@ -267,7 +295,7 @@ pub struct HttpProposer<'a> {
     tools: ToolList,
     endpoint: String,
     model: String,
-    agent: ureq::Agent,
+    agent: Link,
 }
 
 impl<'a> HttpProposer<'a> {
@@ -296,12 +324,7 @@ impl<'a> HttpProposer<'a> {
             Some((module, &schema)),
         );
         self.agent
-            .post(&format!("{}/v1/chat/completions", self.endpoint))
-            .send_json(&body)
-            .map_err(|e| e.to_string())?
-            .body_mut()
-            .read_json()
-            .map_err(|e| e.to_string())
+            .post_json(&self.endpoint, "/v1/chat/completions", &body)
     }
 }
 
@@ -339,15 +362,11 @@ pub fn action_docs(cat: &Catalog) -> Vec<String> {
 }
 
 pub fn embed_texts(
-    agent: &ureq::Agent,
+    agent: &Link,
     endpoint: &str,
     texts: &[String],
 ) -> Result<Vec<Vec<f64>>, String> {
-    let mut reply = agent
-        .post(&format!("{endpoint}/v1/embeddings"))
-        .send_json(json!({ "input": texts }))
-        .map_err(|e| e.to_string())?;
-    let v: Value = reply.body_mut().read_json().map_err(|e| e.to_string())?;
+    let v = agent.post_json(endpoint, "/v1/embeddings", &json!({ "input": texts }))?;
     let mut rows = vec![Vec::new(); texts.len()];
     for d in v["data"].as_array().ok_or("no data")? {
         let i = d["index"].as_u64().ok_or("no index")? as usize;
@@ -369,7 +388,7 @@ pub fn embed_texts(
 /// answer is `None`, which the engine reads as "no candidate is certain".
 pub struct HttpRanker {
     endpoint: String,
-    agent: ureq::Agent,
+    agent: Link,
     names: Vec<String>,
     docs: Vec<String>,
     vectors: Option<Vec<Vec<f64>>>,
