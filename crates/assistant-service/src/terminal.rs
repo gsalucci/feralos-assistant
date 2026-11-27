@@ -188,6 +188,8 @@ pub fn run(args: &[String]) -> i32 {
         }
     };
     let erase = std::io::IsTerminal::is_terminal(&std::io::stdout());
+    // nothing typed ahead is shown while the service is waited for: it may be a password
+    let _held = tty::hold();
     let term = Terminal {
         read: &mut tty::read_line,
         size: &mut tty::terminal_screen,

@@ -14,7 +14,7 @@ use crate::dialogue::{Dialogue, Params, Proposal, Proposer, Ranker};
 use crate::model::{HttpProposer, HttpRanker};
 use crate::socket::{LiveLists, Session, SocketUrsine, DEFAULT_SOCKET};
 use assistant_service::serve::Notifier;
-use assistant_service::tty::{read_line, terminal_screen};
+use assistant_service::tty::{hold, read_line, terminal_screen};
 
 pub const USAGE: &str = "assistant chat [--socket PATH] [--model-endpoint URL] [--embedding-endpoint URL] [--model NAME] [--password-from-stdin]\n\nchat: talk to ursine at its socket (default /run/ursine.sock) as the person who runs the command;\nthe language model is a llama-server at --model-endpoint (default http://127.0.0.1:8080), the\nembedding model a llama-server started with --embedding at --embedding-endpoint (default\nhttp://127.0.0.1:8081). The password is asked once, when ursine is first needed, at the terminal;\nwhen the input is not a terminal no password is read, unless --password-from-stdin says that the\nline after the first request that needs ursine is the password.";
 
@@ -268,6 +268,8 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
     }
     let started = Instant::now();
     let mut hidden = false;
+    // nothing typed ahead is shown while the model or the daemon is waited for: it may be a password
+    let _held = hold();
     loop {
         prompt("> ");
         let Some(line) = read_line(hidden) else {

@@ -23,5 +23,9 @@ serde_json.workspace = true
 # Echo off for hidden values and the terminal size: a safe wrapper over libc (unsafe code is forbidden here).
 termios = "0.3"
 
+[dev-dependencies]
+# A pseudo-terminal for the test of what the terminal shows of a paste.
+rustix = { version = "1", features = ["pty", "event"] }
+
 [lints]
 workspace = true

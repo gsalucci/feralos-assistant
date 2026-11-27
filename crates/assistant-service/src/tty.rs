@@ -65,11 +65,120 @@ fn quiet_terminal() -> Result<Quiet, String> {
     Ok(restore)
 }
 
+/// The terminal kept from showing what is typed between two lines read, for a whole conversation
+/// ([`hold`]); its settings are put back when this is dropped.
+pub struct Hold(#[allow(dead_code)] Quiet);
+
+/// Keeps the terminal from showing anything typed while the program is not reading a line (it waits
+/// for the model or the service): a line typed or pasted ahead may be the answer to a hidden prompt
+/// that has not opened yet, and the terminal itself would have shown it as it came in. Only the
+/// line being read is shown, by [`read_line`] itself. `None` when the input is no terminal.
+/// shortcut: a kill by the interrupt key while the program waits leaves the echo off unless the
+/// shell puts the terminal back (bash does); upgrade with a signal handler if a shell that does not matters.
+pub fn hold() -> Option<Hold> {
+    if !std::io::stdin().is_terminal() {
+        return None;
+    }
+    let saved = termios::Termios::from_fd(0).ok()?;
+    let mut held = saved;
+    held.c_lflag &= !(termios::ECHO | termios::ECHONL);
+    let restore = Quiet(saved);
+    termios::tcsetattr(0, termios::TCSANOW, &held).ok()?;
+    Some(Hold(restore))
+}
+
+/// The terminal set to hand over every byte as it is typed and show none: [`edit_line`] shows the
+/// line itself, up to its end, so the line after it in a paste is never shown. The interrupt key is a
+/// byte like any other (it ends the input), so the settings are always put back here.
+fn typing_terminal() -> Result<Quiet, String> {
+    let said = |e: std::io::Error| format!("the terminal cannot be read: {e}");
+    let saved = termios::Termios::from_fd(0).map_err(said)?;
+    let mut typing = saved;
+    typing.c_lflag &= !(termios::ECHO | termios::ECHONL | termios::ICANON | termios::ISIG);
+    typing.c_cc[termios::VMIN] = 1;
+    typing.c_cc[termios::VTIME] = 0;
+    let restore = Quiet(saved);
+    termios::tcsetattr(0, termios::TCSANOW, &typing).map_err(said)?;
+    Ok(restore)
+}
+
+/// One line typed at a terminal that shows nothing itself: each byte is shown on `out` as it is
+/// read, up to the line end, and no byte after it is read. Erase (backspace, delete), erase the line
+/// (Ctrl-U) and erase a word (Ctrl-W) edit it; an escape sequence (an arrow key) is dropped; the end
+/// key (Ctrl-D) on an empty line and the interrupt key (Ctrl-C) end the input (`None`). Other control
+/// characters are kept and not shown.
+fn edit_line(input: &mut impl BufRead, out: &mut impl std::io::Write) -> Option<String> {
+    let mut line: Vec<u8> = Vec::new();
+    // 0: none, 1: after the escape key, 2: inside its sequence
+    let mut escape = 0u8;
+    let erase = |line: &mut Vec<u8>, out: &mut dyn std::io::Write| {
+        // one character, all the bytes of it
+        while line.last().is_some_and(|b| b & 0xC0 == 0x80) {
+            line.pop();
+        }
+        if line.pop().is_some() {
+            let _ = out.write_all(b"\x08 \x08");
+        }
+    };
+    loop {
+        let byte = match input.fill_buf() {
+            Ok([]) | Err(_) => return (!line.is_empty()).then(|| String::from_utf8_lossy(&line).into_owned()),
+            Ok(buf) => buf[0],
+        };
+        input.consume(1);
+        match (escape, byte) {
+            (1, b'[' | b'O') => escape = 2,
+            (1, _) => escape = 0,
+            (2, b) => escape = if (0x40..=0x7e).contains(&b) { 0 } else { 2 },
+            (_, b'\n' | b'\r') => {
+                let _ = out.write_all(b"\n");
+                let _ = out.flush();
+                return Some(String::from_utf8_lossy(&line).into_owned());
+            }
+            (_, INTERRUPT) => return None,
+            (_, 0x04) if line.is_empty() => return None,
+            (_, 0x1b) => escape = 1,
+            (_, 0x7f | 0x08) => erase(&mut line, &mut *out),
+            (_, 0x15) => {
+                while !line.is_empty() {
+                    erase(&mut line, &mut *out);
+                }
+            }
+            (_, 0x17) => {
+                while line.last() == Some(&b' ') {
+                    erase(&mut line, &mut *out);
+                }
+                while line.last().is_some_and(|b| *b != b' ') {
+                    erase(&mut line, &mut *out);
+                }
+            }
+            (_, b) if b < 0x20 && b != b'\t' => line.push(b),
+            (_, b) => {
+                line.push(b);
+                let _ = out.write_all(&[b]);
+            }
+        }
+        let _ = out.flush();
+    }
+}
+
 /// One line of standard input without its line end; `None` at the end of the input. With `hidden`
 /// on a terminal nothing typed is shown; when that cannot be had, or the interrupt key is pressed,
-/// nothing is read (`None`). A pipe shows nothing anyway.
+/// nothing is read (`None`). A pipe shows nothing anyway. An ordinary line at a terminal is shown by
+/// [`edit_line`], never by the terminal: a paste of a request and its password on the next line shows
+/// the request only, and the password waits, unshown, for the hidden prompt.
 pub fn read_line(hidden: bool) -> Option<String> {
     let terminal = std::io::stdin().is_terminal();
+    if terminal && !hidden {
+        let _typing = match typing_terminal() {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("{e}");
+                return None;
+            }
+        };
+        return edit_line(&mut std::io::stdin().lock(), &mut std::io::stdout());
+    }
     let _quiet = if hidden && terminal {
         match quiet_terminal() {
             Ok(q) => Some(q),
@@ -170,6 +279,23 @@ mod tests {
         // outside a hidden prompt the byte is a character like another
         let mut shown = Typed(vec![b"a\x03b\n"]);
         assert_eq!(take_line(&mut shown, false), Ok(Some("a\u{3}b".into())));
+    }
+
+    #[test]
+    fn a_line_at_a_terminal_is_shown_and_edited_by_the_program_up_to_its_end() {
+        let mut shown = Vec::new();
+        // erase one character (of two bytes), an arrow key dropped, the line end; the next line is not read
+        let mut typed = Typed(vec![b"ab\xc3\xa9\x7fc\x1b[Dd\n", b"secret\n"]);
+        assert_eq!(edit_line(&mut typed, &mut shown), Some("abcd".into()));
+        assert_eq!(shown, b"ab\xc3\xa9\x08 \x08cd\n");
+        assert_eq!(typed.0, vec![&b"secret\n"[..]]);
+        // erase the line and erase a word
+        let mut shown = Vec::new();
+        assert_eq!(edit_line(&mut Typed(vec![b"xy\x15list the uu\x17users\n"]), &mut shown), Some("list the users".into()));
+        // the interrupt key and the end key on an empty line end the input; at the end of the input a line is kept
+        assert_eq!(edit_line(&mut Typed(vec![b"abc\x03"]), &mut Vec::new()), None);
+        assert_eq!(edit_line(&mut Typed(vec![b"\x04"]), &mut Vec::new()), None);
+        assert_eq!(edit_line(&mut Typed(vec![b"abc", b""]), &mut Vec::new()), Some("abc".into()));
     }
 
     #[test]
