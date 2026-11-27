@@ -86,20 +86,7 @@ fn entries() -> assistant::lists::StaticLists {
 /// The request as the model, the embedding model and the logs see it, by the program's own redaction,
 /// with the system lists `lists` (JSON, as the program reads them): the trusted names they hold are kept.
 fn seen_on(lists: &Value, request: &str) -> String {
-    let cat = Catalog::builtin().unwrap();
-    let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
-    let entries = assistant::lists::StaticLists(
-        lists
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(k, v)| {
-                let es = v.as_array().unwrap().iter().map(|e| assistant::lists::ListEntry { name: e["name"].as_str().unwrap().into(), value: e["value"].clone() });
-                (k.clone(), es.collect())
-            })
-            .collect(),
-    );
-    assistant::secret::redact_message(&cat, &vocab, &entries, request).redacted.join(" / ")
+    support::shown(&support::shown_lists(&lists.to_string()), request)
 }
 
 /// Every turn of `request`, the embedding ranking putting the answer's action first (`agrees`) or
@@ -143,6 +130,23 @@ fn must_ask(c: &Case, requests: &[&str]) {
                 wrong.push(format!(
                     "{r:?} (embedding agrees: {agrees}): {s}, wanted a question"
                 ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every request must ask, with either reading: a choice, out of scope, or (since the eleventh round) the
+/// question for the value a word the redaction hid stands for, nothing run. The word is never taken: the
+/// value is typed or picked at the question, and a value that is not the word goes to a confirmation that
+/// says a word was not used (`secret_path::a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen`).
+fn asks_its_value(c: &Case, requests: &[&str]) {
+    let mut wrong = Vec::new();
+    for agrees in [true, false] {
+        for r in requests {
+            let t = &turns(c, agrees, r)[0];
+            if !["Choose", "OutOfScope", "FillIn"].contains(&t.state.as_str()) || !t.calls.is_empty() {
+                wrong.push(format!("{r:?} (embedding agrees: {agrees}): {}, wanted a question", t.state));
             }
         }
     }
@@ -243,13 +247,11 @@ fn a_free_text_value_is_the_rest_of_the_request_and_the_confirmation_shows_it() 
         json!({"action": "crontab_set", "content": "0 3 * * * backup tomorrow"}),
         "crontab_get",
     );
+    // since the eleventh round the numbers of the text are hidden (every number is), and a free text takes
+    // no hidden word: the request is a choice, and no screen shows the text (a cost of the closed redaction)
     let t = turns(&whole, true, "set the crontab to 0 3 * * * backup tomorrow");
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
-    assert!(
-        t[0].text.contains("0 3 * * * backup tomorrow"),
-        "{}",
-        t[0].text
-    );
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert!(!t[0].text.contains("0 3 * * *"), "{}", t[0].text);
 }
 
 // ---- a sign outside a value asks
@@ -262,10 +264,11 @@ fn a_sign_before_after_or_inside_the_order_asks() {
             "❌ format /dev/sda as ext4",
             "~~format /dev/sda as ext4~~",
             "# format /dev/sda as ext4",
-            "format /dev/sda* as ext4",
-            "format </dev/sda> as ext4",
         ],
     );
+    // (since the eleventh round a device said with a sign is no name of the list and is hidden: it stands
+    // for the device, which is asked)
+    asks_its_value(&format_sda(), &["format /dev/sda* as ext4", "format </dev/sda> as ext4"]);
     must_ask(
         &reboot(),
         &[
@@ -347,12 +350,10 @@ fn the_redaction_records_what_each_marker_covers() {
     assert_eq!((h.covers, h.plain), (vec![1], true));
     let h = record("set the password to hunter2 not yet").expect("redacted");
     assert_eq!((h.covers, h.plain), (vec![3], true));
-    // the sign is dropped from the redacted line, so the line no longer says what was typed
-    assert!(
-        !record("# set the password to hunter2")
-            .expect("redacted")
-            .plain
-    );
+    // the sign is dropped from the redacted line; since the eleventh round the grammar reads the line of
+    // the machine (`Hidden::line`), which keeps it, so the request asks for it as for any sign
+    let h = record("# set the password to hunter2").expect("redacted");
+    assert_eq!((h.line.as_str(), h.plain), ("# set the password to [hidden]", true));
     assert!(record("reboot the computer").is_none());
 }
 
@@ -412,7 +413,9 @@ fn a_part_of_a_listed_name_settles_nothing() {
         json!({"action": "service_action", "name": "systemd", "op": "restart"}),
         "list_services",
     );
-    must_ask(&systemd, &["restart systemd"]);
+    // (since the eleventh round `systemd`, no name of the list, is hidden: it stands for the service, which is
+    // asked, nothing settled)
+    asks_its_value(&systemd, &["restart systemd"]);
     let cups = case(
         "services",
         json!({"action": "service_action", "name": "cups", "op": "stop"}),
@@ -685,9 +688,10 @@ fn a_choice_said_only_by_the_verb_is_asked() {
         json!({"action": "restore_snapshot", "snapshot": "root.20261101", "target": "/mnt/restore", "dry_run": false}),
         "list_snapshots",
     );
-    let t = turns(&restore, true, "apply the snapshot root.20261101 to /mnt/restore");
+    // (since the eleventh round the folder, no name of a list, is hidden and asked first; the preview next)
+    let t = turns_on(&lists(), &restore, true, "apply the snapshot root.20261101 to /mnt/restore", "/mnt/restore");
     assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
-    assert!(t[0].text.contains("Only preview what would happen"), "{}", t[0].text);
+    assert!(t[1].text.contains("Only preview what would happen"), "{}", t[1].text);
     // said in a phrase of its own in the object part, the value is certain
     must_act(&restore, &["restore the snapshot root.20261101 to /mnt/restore without a preview"]);
 }
@@ -879,8 +883,10 @@ fn a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask() {
     };
     // (a phrase of the choice since the fifth critic round, `for real` names no preview: see
     // `a_stray_cue_word_settles_no_choice`)
+    // (since the eleventh round such a path is hidden, as every word no list or vocabulary holds: it stands
+    // for the folder, which is typed at its question and checked there by its shape)
     for target in ["/mnt/../etc", "/mnt/r;rm", "/mnt/r*"] {
-        must_ask(
+        asks_its_value(
             &restore(target),
             &[&format!("restore the snapshot root.20261101 to {target} without a preview")],
         );
@@ -1029,12 +1035,16 @@ fn a_folded_letter_on_a_redacted_line_asks() {
     let vocab = assistant::secret::Vocabulary::of_catalog(&cat);
     let none = assistant::lists::StaticLists::default();
     let record = |r: &str| assistant::secret::redact_message(&cat, &vocab, &none, r).hidden[0].clone();
-    assert!(!record("sét the password to hunter2").expect("redacted").plain);
+    // the line of the machine keeps the token as typed (`Hidden::line`); the model gets the folded word
+    assert_eq!(record("sét the password to hunter2").expect("redacted").line, "sét the password to [hidden]");
     assert!(record("set the password to hunter2").expect("redacted").plain);
     must_ask(
         &password(),
-        &["sét the password of bob to hunter2", "set the password of bób to hunter2", "ｓet the password of bob to hunter2"],
+        &["sét the password of bob to hunter2", "ｓet the password of bob to hunter2"],
     );
+    // (since the eleventh round `bób` is no name of the list and is hidden: it stands for the user, who is
+    // asked; `bob` is never taken from it)
+    asks_its_value(&password(), &["set the password of bób to hunter2"]);
     must_act(&password(), &["set the password of bob to hunter2"]);
 }
 
@@ -2123,7 +2133,11 @@ fn a_text_value_holds_no_second_order() {
     // for the network: one raw token is the network asked, `cafe;guest` too; the shape is the grammar's)
     asks_network(&lists(), &case("network", json!({"action": "connect_wifi", "ssid": "cafe;guest"}), "get_network"), &["connect to the wifi network cafe;guest"]);
     assert!(grammar_on(json!({}), "connect_wifi", "connect to the wifi network cafe", json!({"ssid": "cafe"})).is_ok());
-    must_act(&case("network", json!({"action": "connect_wifi", "ssid": "cafe"}), "get_network"), &["connect to the wifi network cafe"]);
+    // (since the eleventh round the network's list must be readable for a hidden name to stand for the network:
+    // a list the system cannot give is a check that cannot be made)
+    let mut scanned = lists();
+    scanned["get_network.wifi"] = json!([{"name": "cafe", "value": "cafe"}]);
+    must_act_on(&scanned, &case("network", json!({"action": "connect_wifi", "ssid": "cafe"}), "get_network"), &["connect to the wifi network cafe"]);
     must_act(
         &case("packages_nix", json!({"action": "wipe_history_nix", "older_than": "30d"}), "generations_nix"),
         &["expire the nix generations older than 30d"],
@@ -2280,8 +2294,11 @@ fn a_default_is_the_same_sent_or_not() {
         assert_eq!(t[0].state, "Confirm", "{answer}: {}", t[0].text);
     }
     for answer in [json!({"action": "install_flatpak", "app_id": "org.mozilla.firefox"}), json!({"action": "install_flatpak", "app_id": "org.mozilla.firefox", "system": false})] {
-        let t = turns(&case("packages_flatpak", answer.clone(), "list_flatpak"), true, "install the flatpak org.mozilla.firefox");
-        assert_eq!(t[0].state, "Confirm", "{answer}: {}", t[0].text);
+        // (since the eleventh round the identifier, no name of a list, is hidden and asked first; the default
+        // stays the default after it)
+        let t = turns_on(&lists(), &case("packages_flatpak", answer.clone(), "list_flatpak"), true, "install the flatpak org.mozilla.firefox", "org.mozilla.firefox");
+        assert_eq!(t[0].state, "FillIn", "{answer}: {}", t[0].text);
+        assert_eq!(t[1].state, "Confirm", "{answer}: {}", t[1].text);
     }
     for answer in [json!({"action": "update_flatpak"}), json!({"action": "update_flatpak", "system": false})] {
         let t = turns(&case("packages_flatpak", answer.clone(), "list_flatpak"), true, "update every flatpak");
@@ -2487,7 +2504,9 @@ fn a_listed_name_is_compared_in_the_form_the_request_is_matched_in() {
             must_ask_on(&lists, &bluetooth(mine, op), &[&request]);
         }
     }
-    must_act_on(&devices(&[("JBL Charge", mine)]), &bluetooth(mine, "pair"), &["pair the bluetooth device JBL Charge"]);
+    // alone, a paired device is certain by the name it gives itself, in the list shape ursine's answer gives
+    // (since the eleventh round a name a device not paired gives is hidden, so only a paired one is kept)
+    must_act_on(&bluetooth_lists(&[(mine, "JBL Charge", true)]), &bluetooth(mine, "pair"), &["pair the bluetooth device JBL Charge"]);
     asks_network(&networks(&["Cafe", "Cafe "]), &wifi("Cafe "), &["connect to the wifi network Cafe"]);
     // the grammar alone: the scanned networks are a list of names too
     let twins = json!({"get_network.wifi": [{"name": "Cafe", "value": "Cafe"}, {"name": "Cafe ", "value": "Cafe "}]});
@@ -2919,7 +2938,12 @@ fn a_name_another_device_gives_is_never_certain_by_the_requests_words() {
     let lists = json!({"get_network.wifi": [{"name": "MyHomeNet", "value": "MyHomeNet"}, {"name": "home", "value": "home"}, {"name": "Office5G", "value": "Office5G"}],
         "get_network.connections": [{"name": "MyHomeNet", "value": "MyHomeNet"}],
         "get_network.wifi_signal": [{"name": "home", "value": 91}, {"name": "MyHomeNet", "value": 40}]});
-    let t = &turns_on(&lists, &wifi("home"), true, "connect to my home wifi", "")[0];
+    // Since the eleventh round the word right after the name is hidden whatever it is (A4: `wifi` there may be
+    // the password), so `home wifi` is one marker over two words: the request is a choice of actions (the
+    // cost rule 3 names), and the pick of the Wi-Fi join asks the network the same way
+    let t = &turns_on(&lists, &wifi("home"), true, "connect to my home wifi", "1")[..];
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    let t = &t[1];
     assert_eq!(t.state, "FillIn", "{}", t.text);
     assert!(t.text.contains("Which Wi-Fi network?"), "{}", t.text);
     assert!(t.text.contains("‹home› (a nearby network gives this name; signal ‹91›)"), "{}", t.text);
@@ -2927,14 +2951,44 @@ fn a_name_another_device_gives_is_never_certain_by_the_requests_words() {
     assert!(t.text.contains("‹Office5G›") && !t.text.contains("saved"), "{}", t.text);
 }
 
-/// A name of the system's own lists on the line of a connecting verb is kept and taken (the paired
-/// device `JBL`): the order is certain and goes to its confirmation.
+/// The system lists of Bluetooth as the program reads them from ursine's answer (`socket::SOURCES`, the real
+/// list shape): every device by its address, a paired one also by the name it gives itself.
+fn bluetooth_lists(devices: &[(&str, &str, bool)]) -> Value {
+    let answer = json!({"devices": devices.iter().map(|(a, n, p)| json!({"address": a, "name": n, "paired": p, "connected": false, "trusted": false})).collect::<Vec<_>>()});
+    let mut out = serde_json::Map::new();
+    for (key, action, _, path, name, value) in assistant::socket::SOURCES {
+        if *action == "get_bluetooth" {
+            let es = assistant::socket::entries_of(&answer, path, name, value);
+            out.insert(key.to_string(), json!(es.into_iter().map(|e| json!({"name": e.name, "value": e.value})).collect::<Vec<_>>()));
+        }
+    }
+    Value::Object(out)
+}
+
+/// Rule 5 of the tenth critic round: a paired device is a trusted name by its address and by the name it
+/// gives itself, in the list shape ursine's answer gives (`bluetooth_lists`). The request keeps the name
+/// and is certain for the paired device's address; a nearby device of the same name that is not paired adds
+/// no entry. A device not paired is hidden and asked.
 #[test]
 fn a_trusted_name_on_a_connecting_line_is_kept() {
-    let jbl = "AA:BB:CC:00:00:01";
-    let lists = json!({"get_bluetooth.devices": [{"name": "JBL", "value": jbl}], "get_bluetooth.paired": [{"name": "JBL", "value": "JBL"}], "get_bluetooth.names": [{"name": "JBL", "value": "JBL"}]});
-    let t = &turns_on(&lists, &bluetooth(jbl, "connect"), true, "connect the bluetooth device JBL", "")[0];
-    assert_eq!(t.state, "Confirm", "{}", t.text);
+    let (jbl, theirs) = ("AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02");
+    let lists = bluetooth_lists(&[(jbl, "JBL", true), (theirs, "JBL", false), ("AA:BB:CC:00:00:03", "Boomz", false)]);
+    for request in ["connect the bluetooth device JBL", &format!("connect the bluetooth device {jbl}")] {
+        assert_eq!(seen_on(&lists, request), request);
+        let t = &turns_on(&lists, &bluetooth(jbl, "connect"), true, request, "")[0];
+        assert_eq!(t.state, "Confirm", "{request}: {}", t.text);
+        assert!(t.text.contains(jbl) && !t.text.contains(theirs), "{}", t.text);
+    }
+    assert_eq!(seen_on(&lists, "connect the bluetooth device Boomz"), "connect the bluetooth device [hidden]");
+    let t = &turns_on(&lists, &bluetooth("AA:BB:CC:00:00:03", "connect"), true, "connect the bluetooth device Boomz", "")[0];
+    assert_ne!(t.state, "Confirm", "{}", t.text);
+    // the question for a device lists each device once, by its address: the name a paired device gives itself
+    // is no option of its own
+    // (`a` before the object makes the request a choice: the pick of the action asks the device)
+    let t = &turns_on(&lists, &bluetooth(jbl, "connect"), true, "connect a bluetooth device", "1")[1];
+    assert_eq!(t.state, "FillIn", "{}", t.text);
+    assert_eq!(t.text.matches(&format!("‹{jbl}›")).count(), 1, "{}", t.text);
+    assert!(!t.text.contains("‹JBL› ("), "{}", t.text);
 }
 
 /// B4 of the ninth critic round: a scanned network is never saved by its name. A saved connection's name
@@ -3033,7 +3087,10 @@ fn a_choice_the_call_would_not_send_as_the_model_gave_it_asks() {
     ] {
         for agrees in [true, false] {
             let t = &turns(&c, agrees, request)[0];
-            assert!(t.state == "Choose" || (t.state == "FillIn" && t.text.contains(question)), "{request}: {}: {}", t.state, t.text);
+            // (since the eleventh round the identifier of the Flatpak, no name of a list, is hidden and asked
+            // before the choice asked unsaid)
+            let asked = t.text.contains(question) || t.text.contains("Which application?");
+            assert!(t.state == "Choose" || (t.state == "FillIn" && asked), "{request}: {}: {}", t.state, t.text);
         }
     }
     must_act(&theme(true), &["apply the theme"]);

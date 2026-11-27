@@ -46,10 +46,11 @@ fn the_module_where_the_system_lists_the_name_comes_first() {
         let t = ask(BIN, REMOVE, &lists, "remove firefox\n");
         let l = lines(&t[0].text);
         assert_eq!(l.len(), 3, "{}", t[0].text);
-        assert!(
-            l[0].contains(word) && l[0].contains("firefox"),
-            "{key}: {l:?}"
-        );
+        assert!(l[0].contains(word), "{key}: {l:?}");
+        // the name is shown where a trusted list holds it; `list_installed.packages` is no list the
+        // catalogue declares, so since the eleventh round its name is hidden from the model and no option
+        // shows it
+        assert_eq!(l[0].contains("firefox"), key == "list_apk.packages", "{key}: {l:?}");
     }
 }
 

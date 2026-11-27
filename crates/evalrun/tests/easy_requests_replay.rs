@@ -23,7 +23,8 @@ fn sim(tag: &str, unrecorded: u64) -> serde_json::Value {
     );
     let v = serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap();
     // (one request of the file has no recorded answer since the tenth round: `connect to the wifi [hidden]`, the
-    // name of the network hidden on the line of a connecting verb; the network is asked at its own question)
+    // name of the network hidden on the line of a connecting verb; the network is asked at its own question; six
+    // more since the eleventh round, when every line is redacted and a value no trusted list holds is hidden)
     assert_eq!(v["missing_answers"], unrecorded, "{tag}");
     v["careful"].clone()
 }
@@ -46,7 +47,7 @@ fn direct(v: &serde_json::Value) -> i64 {
 /// certain is wrong, so each of the 113 is the action the request means.
 #[test]
 fn the_easy_requests_open_with_their_answer() {
-    let v = sim("hammer-ft3", 1);
+    let v = sim("hammer-ft3", 7);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -66,7 +67,8 @@ fn the_easy_requests_open_with_their_answer() {
     // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`, which has no recorded
     // answer, so its question for the network is a choice now (one direct answer fewer, until it is recorded)
-    assert_eq!(direct(&v), 72, "{v}");
+    // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
+    assert_eq!(direct(&v), 69, "{v}");
     assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
@@ -84,7 +86,7 @@ fn the_easy_requests_open_with_their_answer() {
 /// module in the embedding ranking), and nothing wrong is certain for a change.
 #[test]
 fn the_untrained_model_gains_without_a_new_wrong_candidate() {
-    let v = sim("hammer-q4-ask", 1);
+    let v = sim("hammer-q4-ask", 7);
     assert_eq!(n(&v, "requests"), 131);
     let wrong = n(&v, "wrong_read");
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
@@ -101,7 +103,8 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it; and one read whose model answer holds a choice value the call would not send asks (C4 of the ninth round)
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`, which has no recorded
     // answer, so its question for the network is a choice now (one direct answer fewer, until it is recorded)
-    assert_eq!(direct(&v), 66, "{v}");
+    // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
+    assert_eq!(direct(&v), 64, "{v}");
     assert_eq!(wrong, 0, "{v}");
     for k in [
         "wrong_change",
@@ -118,7 +121,7 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
 /// questions; 116 before the block device and everyday name changes), and nothing shown as certain is wrong.
 #[test]
 fn round_four_easy_requests_open_with_their_answer() {
-    let v = sim("hammer-ft4", 0);
+    let v = sim("hammer-ft4", 6);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -138,7 +141,8 @@ fn round_four_easy_requests_open_with_their_answer() {
     // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`; its answer is recorded,
     // and its question for the network is a choice (a scanned network is never certain): one direct answer fewer
-    assert_eq!(direct(&v), 72, "{v}");
+    // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
+    assert_eq!(direct(&v), 69, "{v}");
     assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
@@ -156,7 +160,7 @@ fn round_four_easy_requests_open_with_their_answer() {
 /// behind a change of its module for an order.
 #[test]
 fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
-    let v = sim("hammer-q4-r4", 0);
+    let v = sim("hammer-q4-r4", 6);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -172,7 +176,8 @@ fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     // the ninth round: `change the password of anna` names a password and gives none, so its reply is the hidden prompt (Rule S) instead of the question for it
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`; its answer is recorded,
     // and its question for the network is a choice (a scanned network is never certain): one direct answer fewer
-    assert_eq!(direct(&v), 67, "{v}");
+    // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
+    assert_eq!(direct(&v), 65, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

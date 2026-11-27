@@ -585,7 +585,9 @@ fn the_message_after_a_secret_object_without_its_value_reaches_no_model_or_log()
     assert!(!a.secret_next, "{}", a.text);
     r.say("cancel", 2);
     r.say(next, 3);
-    assert!(r.received().iter().any(|t| t.contains(next)), "the request after a given value was hidden");
+    // read as a request: its words reach the model, the canary hidden as every word no list or vocabulary
+    // holds (the eleventh round)
+    assert!(r.received().iter().any(|t| t.contains("show the users [hidden]")), "the request after a given value was not read as one");
     assert!(!r.everything().contains(CANARY));
     let _ = std::fs::remove_dir_all(&r.dir);
 }
@@ -827,6 +829,49 @@ fn no_secret_object_of_the_sweep_lets_its_next_line_through() {
             }
         }
     }
+    // the eleventh round: the inputs of the tenth critic round. A1: a value opener with nothing after it gets the
+    // hidden prompt and the line typed next reaches nothing; A2 to A6: the password (or the condition) in its
+    // place reaches nothing
+    let canary = "Kq9nextZz";
+    let mut lines: Vec<(String, bool)> = [
+        "connect to the wifi CafeGuest with", "join CafeGuest using", "join CafeGuest =", "connect to the wifi network CafeGuest, it is:",
+        "join the wifi CafeGuest using the following:", "connect to the wifi network CafeGuest with this", "connect to the wifi network Home with",
+        "connect to CafeGuest using:",
+    ]
+    .map(|l| (l.to_string(), true))
+    .to_vec();
+    for v in ["conect to", "conncet to", "connnect to", "jion", "\u{441}\u{43e}nnect to", "c\u{3bf}nnect to", "con\u{ad}nect to", "con\u{200b}nect to", "c0nnect to", "connectTo", "connectin to"] {
+        lines.push((format!("{v} CafeGuest with {canary}"), false));
+        lines.push((format!("{v} CafeGuest {canary}"), false));
+    }
+    lines.push((format!("joinCafeGuest {canary}"), false));
+    for o in ["add the wifi network CafeGuest with", "get connected to the wifi CafeGuest using", "use the wifi CafeGuest with", "switch to the wifi CafeGuest with", "keep me connected to CafeGuest using"] {
+        lines.push((format!("{o} {canary}"), false));
+    }
+    for l in ["connect to the wifi network CafeGuest", "connect to CafeGuest", "join CafeGuest wifi", "join CafeGuest"] {
+        lines.push((format!("{l} {canary}"), false));
+    }
+    for o in ["my wifi authentication is", "the authentication for bob is", "set the authentication of the network to"] {
+        lines.push((format!("{o} {canary}"), false));
+    }
+    for l in ["connect to wifi", "connect to the wifi network", "join the wifi network"] {
+        lines.push((format!("{l} {canary}"), false));
+    }
+    for (ki, (line, prompt)) in lines.iter().enumerate() {
+        runs += 1;
+        let mut r = rig(&format!("sweep-tenth{ki}"), ConfirmPolicy::EveryChange);
+        let a = r.say(line, 1);
+        if a.tag == Tag::Secret {
+            r.say(canary, 2);
+        }
+        for ans in ["1", "do it", "cancel"] {
+            r.say(ans, 3);
+        }
+        let leaked = r.received().into_iter().any(|t| t.contains(canary)) || r.everything().contains(canary);
+        if leaked || (*prompt && a.tag != Tag::Secret) {
+            wrong.push(format!("{line:?}: {:?}, the canary leaked: {leaked}", a.tag));
+        }
+    }
     eprintln!("secret sweep: {runs} messages, {} wrong", wrong.len());
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
@@ -921,6 +966,11 @@ fn a_name_another_device_chose_is_never_kept_on_a_secret_line() {
         ("letmein for the wifi password", "letmein"),
         // a nearby device of that name, whose list the redaction reads: never kept
         ("sunshine, the pin of my bluetooth speaker", "sunshine"),
+        // the tenth critic round: before the first secret word on its line only the grammar, the function
+        // words and the words of the changes that take a secret are kept (a stated limit of the ninth round)
+        ("use office for the wifi password", "office"),
+        ("make office my wifi password", "office"),
+        ("office, my wifi password", "office"),
     ]
     .into_iter()
     .enumerate()
@@ -1027,7 +1077,9 @@ fn a_condition_on_a_connecting_line_is_shown() {
     let r = rig("s4", ConfirmPolicy::EveryChange);
     assert_eq!(
         r.d.shown_request("connect to the wifi network CafeGuest only if Home is down"),
-        "connect to the wifi network [hidden] if home is down"
+        // `Home`, the saved connection, is a trusted name: kept as typed (since the eleventh round a kept token
+        // keeps its case)
+        "connect to the wifi network [hidden] if Home is down"
     );
     assert_eq!(r.d.shown_request("connect to CafeGuest now unless busy"), "connect to [hidden] unless busy");
     assert_eq!(r.d.shown_request("tomorrow connect to CafeGuest"), "tomorrow connect to [hidden]");
@@ -1046,7 +1098,8 @@ fn a_condition_on_a_connecting_line_is_shown() {
 #[test]
 fn a_state_word_is_no_connecting_verb_and_an_unknown_prefix_is_hidden() {
     let r = rig("state", ConfirmPolicy::EveryChange);
-    assert_eq!(r.d.shown_request("which wireless devices are connected right now?"), "which wireless devices are connected right now?");
+    // `wireless` is no word of the vocabulary: hidden since the eleventh round, as every such word is
+    assert_eq!(r.d.shown_request("which wireless devices are connected right now?"), "which [hidden] devices are connected right now?");
     assert!(!r.d.shown_request("Kq9xjoin CafeGuest").to_lowercase().contains("kq9"));
 }
 
@@ -1059,15 +1112,16 @@ fn a_trusted_name_before_the_secret_word_is_kept() {
 my password is Xk9value"), "apk remove pinentry / my password is [hidden]");
 }
 
-/// S5: a word of the vocabulary that holds a secret word with another meaning (`authentication`: the
-/// stem `auth`) is no secret word; a secret word exactly stays one, also where it might be a verb
-/// (`pin`: no action has it as a verb, so it asks).
+/// A5 of the tenth critic round: `authentication` is a secret word again (the ninth round's reading of it as a
+/// word with another meaning kept its value when that value was a word of the vocabulary: `my wifi
+/// authentication is office`). The cost: a question about the authentication method gets the hidden prompt,
+/// as `pin ripgrep` does (`pin` is a secret word and the verb of no action).
 #[test]
-fn a_vocabulary_word_with_another_meaning_is_no_secret_word() {
+fn a_vocabulary_word_that_holds_a_secret_stem_is_a_secret_word() {
     let mut r = rig("s5", ConfirmPolicy::EveryChange);
     let a = r.say("which authentication method does the daemon use for connections", 1);
-    assert_ne!(a.tag, Tag::Secret, "{}", a.text);
-    assert_eq!(r.d.shown_request("which authentication method does the daemon use"), "which authentication method does the daemon use");
+    assert_eq!(a.tag, Tag::Secret, "{}", a.text);
+    r.say("", 2);
     let b = r.say("pin ripgrep to version 13 in my nix profile", 2);
     assert_eq!(b.tag, Tag::Secret, "{}", b.text);
 }
@@ -1093,4 +1147,207 @@ fn the_guided_forms_secret_question_is_read_hidden() {
     }
     assert!(c.secret_next, "the password question would be echoed: {}", c.text);
     assert_eq!(r.d.shown_request("Hunter2xyz"), "[hidden]");
+}
+
+// ---- the eleventh round: the closed redaction (the tenth critic round's findings, A1 to A6)
+
+/// What reached a model, the embedding model, an audit record, the audit file, a file of the state
+/// folder or the echo of a message: the places a canary must never be.
+fn leaked(r: &Rig, canary: &str) -> Vec<String> {
+    let mut all = r.received();
+    for e in std::fs::read_dir(&r.dir).unwrap().flatten() {
+        all.push(std::fs::read_to_string(e.path()).unwrap_or_default());
+    }
+    all.into_iter().filter(|t| holds_word(t, canary)).collect()
+}
+
+/// A1: a value opener with nothing after it on a line of a secret action (`with`, `using`, `=`, `:`, `is`,
+/// a determiner after it) opens the hidden prompt, also with no secret word, and the line typed next
+/// reaches nothing.
+#[test]
+fn a1_a_value_opener_with_nothing_after_it_gets_the_hidden_prompt() {
+    for (i, first) in [
+        "connect to the wifi CafeGuest with",
+        "join CafeGuest using",
+        "join CafeGuest =",
+        "connect to the wifi network CafeGuest, it is:",
+        "join the wifi CafeGuest using the following:",
+        "connect to the wifi network CafeGuest with this",
+        "connect to the wifi network Home with",
+        "connect to CafeGuest using:",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("a1-{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_eq!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
+        assert!(a.secret_next, "{first:?}: the front ends would echo the next line");
+        r.say("Kq9nextZz", 2);
+        assert!(leaked(&r, "Kq9nextZz").is_empty(), "{first:?}: {:?}", leaked(&r, "Kq9nextZz"));
+        assert!(!r.everything().contains("Kq9nextZz"), "{first:?}");
+    }
+}
+
+/// A2: a connecting verb misspelled, disguised or glued to the next word leaves the line hidden word by
+/// word: the password reaches nothing, a word no list or vocabulary holds (the canary) or a word of the
+/// vocabulary in the password's place (`office`).
+#[test]
+fn a2_a_misspelled_or_disguised_connecting_verb_leaves_no_password_in_clear() {
+    let verbs = [
+        "conect to", "conncet to", "connnect to", "jion", "\u{441}\u{43e}nnect to", "c\u{3bf}nnect to", "con\u{ad}nect to",
+        "con\u{200b}nect to", "c0nnect to", "connectTo", "connectin to",
+    ];
+    for (i, v) in verbs.iter().enumerate() {
+        for (k, line) in [format!("{v} CafeGuest with Kq9nextZz"), format!("{v} CafeGuest Kq9nextZz"), format!("{v} CafeGuest office")].iter().enumerate() {
+            let secret = line.rsplit(' ').next().unwrap();
+            let mut r = rig(&format!("a2b-{i}-{k}"), ConfirmPolicy::EveryChange);
+            r.say(line, 1);
+            assert!(leaked(&r, secret).is_empty(), "{line:?}: {secret} reached {:?}", leaked(&r, secret));
+        }
+    }
+    let mut r = rig("a2-glued", ConfirmPolicy::EveryChange);
+    r.say("joinCafeGuest office", 1);
+    assert!(leaked(&r, "office").is_empty(), "{:?}", leaked(&r, "office"));
+}
+
+/// A3: a Wi-Fi join said with no connecting verb: the password after `with` or `using` reaches nothing,
+/// any word (the canary) or a word of the vocabulary (`office`).
+#[test]
+fn a3_a_wifi_join_without_a_connecting_verb_leaves_no_password_in_clear() {
+    for (i, opening) in [
+        "add the wifi network CafeGuest with",
+        "get connected to the wifi CafeGuest using",
+        "use the wifi CafeGuest with",
+        "switch to the wifi CafeGuest with",
+        "keep me connected to CafeGuest using",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for secret in ["Kq9nextZz", "office"] {
+            let line = format!("{opening} {secret}");
+            let mut r = rig(&format!("a3-{i}-{secret}"), ConfirmPolicy::EveryChange);
+            r.say(&line, 1);
+            assert!(leaked(&r, secret).is_empty(), "{line:?}: {secret} reached {:?}", leaked(&r, secret));
+        }
+    }
+}
+
+/// A4: on a line of a connecting verb the word right after the name of the network or device is hidden
+/// whatever it is, also a word of the action's own (`office`, `speaker`, `manual`, after `wifi`).
+#[test]
+fn a4_the_word_after_a_one_word_name_is_hidden_whatever_it_is() {
+    for (i, line) in [
+        "connect to the wifi network CafeGuest office",
+        "connect to CafeGuest speaker",
+        "join CafeGuest wifi office",
+        "join CafeGuest manual",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let secret = line.rsplit(' ').next().unwrap();
+        let mut r = rig(&format!("a4-{i}"), ConfirmPolicy::EveryChange);
+        r.say(line, 1);
+        for ans in ["1", "do it", "cancel"] {
+            r.say(ans, 2);
+        }
+        assert!(leaked(&r, secret).is_empty(), "{line:?}: {secret} reached {:?}", leaked(&r, secret));
+    }
+}
+
+/// A5: `authentication` is a secret word again: its value reaches nothing, a word no list holds or a word
+/// of the vocabulary.
+#[test]
+fn a5_the_value_of_an_authentication_reaches_nothing() {
+    for (i, opening) in ["my wifi authentication is", "the authentication for bob is", "set the authentication of the network to"].into_iter().enumerate() {
+        for secret in ["Kq9nextZz", "office"] {
+            let line = format!("{opening} {secret}");
+            let mut r = rig(&format!("a5-{i}-{secret}"), ConfirmPolicy::EveryChange);
+            r.say(&line, 1);
+            assert!(leaked(&r, secret).is_empty(), "{line:?}: {secret} reached {:?}", leaked(&r, secret));
+        }
+    }
+}
+
+/// A6: a hidden word that stands for the network (`tmrw`, `eventually`, `perhaps`) is asked at the
+/// question for the network; a network picked that is not that word leaves the order not certain: the
+/// confirmation says a word was not used. A network picked that is the word needs no such line.
+#[test]
+fn a6_a_hidden_word_taken_for_the_network_is_never_dropped_unseen() {
+    let note = catalog().say("word_not_used", &[]);
+    for (i, line) in ["connect to wifi tmrw", "connect to the wifi network eventually", "join the wifi network perhaps"].into_iter().enumerate() {
+        let word = line.rsplit(' ').next().unwrap();
+        let mut r = rig_with(&format!("a6-{i}"), ConfirmPolicy::EveryChange, true);
+        let a = r.say(line, 1);
+        assert!(a.tag == Tag::FillIn && a.text.contains("Which Wi-Fi network?"), "{line:?}: {:?} {}", a.tag, a.text);
+        r.say("1", 2);
+        // the password of the network, at its hidden question
+        let b = r.say(TYPED, 3);
+        assert_eq!(b.tag, Tag::Confirm, "{line:?}: {}", b.text);
+        assert!(b.text.contains(&note), "{line:?}: the confirmation does not say a word was not used:\n{}", b.text);
+        assert!(leaked(&r, word).is_empty(), "{line:?}: {:?}", leaked(&r, word));
+    }
+    let mut r = rig_with("a6-same", ConfirmPolicy::EveryChange, true);
+    let a = r.say("join the wifi network CafeGuest", 1);
+    let n = a.text.lines().find_map(|l| l.split_once(". ").filter(|(_, rest)| rest.starts_with("‹CafeGuest›")).map(|(n, _)| n.trim().to_string()));
+    r.say(&n.unwrap_or_else(|| panic!("CafeGuest is not offered: {}", a.text)), 2);
+    let b = r.say(TYPED, 3);
+    assert_eq!(b.tag, Tag::Confirm, "{}", b.text);
+    assert!(!b.text.contains(&note), "{}", b.text);
+}
+
+/// Rule 5 of the tenth critic round: `join CafeGuest` (the name hidden) reaches the question for the network;
+/// it was answered as out of scope after the ninth round. The router scores `join` alone under the floor of
+/// out of scope, so the connecting verb names the module of the change it opens: a choice of its actions, and
+/// the pick of the Wi-Fi join asks the network.
+#[test]
+fn join_and_a_name_reaches_the_question_for_the_network() {
+    let mut r = rig_with("join-name", ConfirmPolicy::EveryChange, true);
+    assert_eq!(r.d.shown_request("join CafeGuest"), "join [hidden]");
+    let a = r.say("join CafeGuest", 1);
+    assert_eq!(a.tag, Tag::Choose, "{}", a.text);
+    let i = a.options.iter().position(|o| o.action == "connect_wifi").unwrap_or_else(|| panic!("no Wi-Fi join: {}", a.text));
+    let b = r.say(&(i + 1).to_string(), 2);
+    assert!(b.tag == Tag::FillIn && b.text.contains("Which Wi-Fi network?"), "{:?}: {}", b.tag, b.text);
+    assert!(leaked(&r, "CafeGuest").is_empty(), "{:?}", leaked(&r, "CafeGuest"));
+}
+
+/// Rule 1 of the tenth critic round: every line is redacted, a secret word in it or not. A word of the
+/// language file is kept (`please`, `uninstall`), a word with a digit only as a value of a choice (`ext4`), a
+/// number never, also one a text of the data holds (`1`, `8080`, `30d`), and any other word is hidden. A token
+/// with a sign the redaction does not show reaches the model as its words, a token of signs alone only when it
+/// is one sign.
+#[test]
+fn every_line_keeps_the_closed_vocabulary_only() {
+    let r = rig("closed", ConfirmPolicy::EveryChange);
+    assert_eq!(r.d.shown_request("please uninstall htop"), "please uninstall [hidden]");
+    assert_eq!(r.d.shown_request("format the disk as ext4"), "format the disk as ext4");
+    assert_eq!(r.d.shown_request("delete partition 1 of sda"), "delete partition [hidden] of [hidden]");
+    assert_eq!(r.d.shown_request("open port 8080 for 30d"), "open port [hidden] for [hidden]");
+    assert_eq!(r.d.shown_request("show wifi#$% now"), "show wifi now");
+    assert_eq!(r.d.shown_request("show !@#$ wifi ?"), "show wifi ?");
+}
+
+/// Rule 2 of the tenth critic round: a value opener the message ends with opens the hidden prompt only on a
+/// message of a secret action or a secret object; on any other it is a word of the request.
+#[test]
+fn a_value_opener_at_the_end_of_another_request_opens_no_prompt() {
+    for (i, line) in ["show the users with", "list the services using", "restart nginx ="].into_iter().enumerate() {
+        let mut r = rig(&format!("opener{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(line, 1);
+        assert_ne!(a.tag, Tag::Secret, "{line:?}: {}", a.text);
+    }
+}
+
+/// On the line of a connecting verb, `with`, `using`, `=` or `:` opens the value: the word after it is hidden
+/// also when it is a grammar word (`please`), which the place after the password's keeps.
+#[test]
+fn a_value_opener_on_a_connecting_line_hides_a_grammar_word_after_it() {
+    for (i, line) in ["connect to the wifi network CafeGuest with please", "join CafeGuest = please", "join CafeGuest using please"].into_iter().enumerate() {
+        let mut r = rig(&format!("grammar-value{i}"), ConfirmPolicy::EveryChange);
+        r.say(line, 1);
+        assert!(leaked(&r, "please").is_empty(), "{line:?}: {:?}", leaked(&r, "please"));
+    }
 }

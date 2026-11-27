@@ -53,6 +53,8 @@ struct Tok {
     low: String,
     /// The raw tokens a hidden marker covers; `None` for any other token.
     covers: Option<usize>,
+    /// A marker over one raw token of digits only (`secret::Hidden::digits`).
+    digits: bool,
 }
 
 /// The request cut at white space, the end sign taken off. An error when the redaction changed
@@ -65,6 +67,8 @@ fn tokens(line: &str, hidden: Option<&Hidden>, ends: &[char]) -> Result<Vec<Tok>
         .map(|h| h.covers.clone())
         .unwrap_or_default()
         .into_iter();
+    let digits = hidden.map(|h| h.digits.clone()).unwrap_or_default();
+    let mut m = 0;
     let mut out: Vec<Tok> = line
         .split_whitespace()
         .map(|t| {
@@ -77,6 +81,10 @@ fn tokens(line: &str, hidden: Option<&Hidden>, ends: &[char]) -> Result<Vec<Tok>
                     Some(covers.next().unwrap_or(0))
                 } else {
                     None
+                },
+                digits: marker && {
+                    m += 1;
+                    digits.get(m - 1).copied().unwrap_or(false)
                 },
             }
         })
@@ -192,6 +200,9 @@ struct Listed {
     twins: bool,
     /// The other names of every list of the module, in [`norm`] form.
     others: Vec<Vec<String>>,
+    /// The other names of the same value in a list another device fills that has a trusted list: a paired
+    /// device by the name it gives itself (`socket::SOURCES`).
+    aliases: Vec<String>,
 }
 
 fn listed(
@@ -212,15 +223,25 @@ fn listed(
     let all: Vec<crate::lists::ListEntry> = module_lists(cat, action).iter().flat_map(|k| lists.entries(k).unwrap_or_default()).collect();
     let twins = entries.iter().filter(|x| norm(&x.name) == name).count() > 1
         || all.iter().any(|x| x.name != entry.name && crate::secret::look_key(&x.name) == look);
-    let others = all.iter().map(|x| norm(&x.name)).filter(|n| *n != name && !n.is_empty()).collect();
-    Some(Listed { entry, key, twins, others })
+    let aliased = cat.list_sources.get(&key).is_some_and(|s| s.broadcast() && s.trusted.is_some());
+    let aliases: Vec<String> =
+        entries.iter().filter(|x| aliased && x.value == entry.value && x.name != entry.name).map(|x| x.name.clone()).collect();
+    let others = all
+        .iter()
+        .filter(|x| !aliases.contains(&x.name))
+        .map(|x| norm(&x.name))
+        .filter(|n| *n != name && !n.is_empty())
+        .collect();
+    Some(Listed { entry, key, twins, others, aliases })
 }
 
 fn listed_name(arg: &ArgInfo, listed: Option<&Listed>) -> Option<Vec<String>> {
     // (a name two entries hold is said all the same: [`blocked`] makes the call that sends it ask, and
     // another call tried with it still takes the request)
-    let e = &listed?.entry;
+    let l = listed?;
+    let e = &l.entry;
     let mut out = vec![e.name.clone()];
+    out.extend(l.aliases.iter().cloned());
     if let Some(n) = e
         .value
         .as_u64()
@@ -511,6 +532,10 @@ pub struct Reading {
     /// Choice arguments whose sent value is their default and that the request does not say: they
     /// are not sent, so the default holds whether or not the model wrote it (`apply the theme`).
     pub defaulted: Vec<String>,
+    /// Arguments a word the redaction hid stands for, each with the place of its marker among the
+    /// markers of the line (0 for the first): their values are asked (they are in `unstated` too), and
+    /// the order stays certain only when the answer is that word (`crate::form::Form::set_stood_for`).
+    pub stood_for: Vec<(String, usize)>,
 }
 
 /// The OBJECT-PART of an order, `toks[from..end]`: every token placed, or the first one that is
@@ -528,7 +553,9 @@ fn object_part(
     objects: &[Vec<String>],
     object_args: &[&str],
     verb: &str,
-    hid: &mut Vec<String>,
+    sent: &Args,
+    lists: &dyn SystemLists,
+    hid: &mut Vec<(String, usize)>,
 ) -> Result<bool, String> {
     let secrets: Vec<&ArgInfo> = action
         .args
@@ -641,25 +668,56 @@ fn object_part(
             let said_before = toks[..j]
                 .iter()
                 .any(|x| cue_of(s, &x.low) || crate::rules::stem_hit(std::slice::from_ref(&x.low)));
-            if j > k && j < end && toks[j].covers == Some(1) && said_before {
+            // the cue word right before may have been read as an object word (`change my password [hidden]`)
+            let prev = toks[..j].iter().rev().find(|t| t.covers.is_some() || !cat.determiners.contains(&t.low));
+            let opened = j > k || prev.is_some_and(|t| t.covers.is_none() && opens(&t.low));
+            if opened && j < end && toks[j].covers == Some(1) && said_before {
                 secret_used[i] = true;
                 k = j + 1;
                 continue 'next;
             }
         }
-        // a name the redaction hid (`connect to the wifi network [hidden]`): one raw token, after the cue
-        // words of an argument whose list another device fills, once; that value is asked whatever the
-        // words say (Rule N), so the hidden word is never read
-        let broadcast = action.args.iter().filter(|a| {
-            !a.secret && !hid.contains(&a.name) && list_key(a, action).is_some_and(|key| cat.list_sources.get(&key).is_some_and(|s| s.broadcast()))
+        // a word the redaction hid (`install [hidden]`, `connect to the wifi network [hidden]`): one raw
+        // token, once per argument, for an argument that takes one word and that the call does not send:
+        // after its cue words, or alone where it is the object of the order or its list is one another
+        // device fills. Its value is asked (Rule N for such a list), so the hidden word is never read, and the
+        // order stays certain only when the answer is that word (`Reading::stood_for`, rule 4 of the tenth
+        // critic round: `connect to wifi tmrw` never drops `tmrw` unseen)
+        let broadcast_arg = |a: &ArgInfo| list_key(a, action).is_some_and(|key| cat.list_sources.get(&key).is_some_and(|s| s.broadcast()));
+        let open = action.args.iter().filter(|a| {
+            !a.secret
+                && a.derived_from.is_none()
+                && !a.multiline
+                && !matches!(a.kind, Kind::Choice(_))
+                && !hid.iter().any(|(n, _)| *n == a.name)
+                // a list the system cannot give is a check that cannot be made: no word stands for its value
+                && list_key(a, action).is_none_or(|key| lists.entries(&key).is_some())
+                && (broadcast_arg(a) || (!sent.contains_key(&a.name) && !a.one_of.iter().any(|m| sent.contains_key(m))))
         });
-        for a in broadcast {
-            let mut j = k;
+        for a in open {
+            // the words that place a value of this argument: its cue words, or its whole lead right before it
+            // (`to the last`), as for a value said ([`value_at`]); the word before may have been read as an
+            // object word (`port`): it places the value too
+            let led = lead_cue(cat, action, a).and_then(|c| lead_at(cat, toks, k, end, &c));
+            let mut j = led.unwrap_or(k);
             while j < end && toks[j].covers.is_none() && (cue_of(a, &toks[j].low) || cat.determiners.contains(&toks[j].low)) {
                 j += 1;
             }
-            if j < end && toks[j].covers == Some(1) {
-                hid.push(a.name.clone());
+            let prev = toks[..j].iter().rev().find(|t| t.covers.is_some() || !cat.determiners.contains(&t.low));
+            let cued = led.is_some() || toks[k..j].iter().any(|t| cue_of(a, &t.low)) || prev.is_some_and(|t| t.covers.is_none() && cue_of(a, &t.low));
+            // a number is stood for only by a hidden token of digits (`1gib` is no partition number)
+            let number = matches!(a.kind, Kind::Number { .. } | Kind::NumberList { .. });
+            let marker = toks[..j].iter().filter(|t| t.covers.is_some()).count();
+            if number && !toks.get(j).is_some_and(|t| t.digits) {
+                continue;
+            }
+            if j < end && toks[j].covers == Some(1) && (cued || broadcast_arg(a) || object_args.contains(&a.name.as_str())) {
+                hid.push((a.name.clone(), marker));
+                // a unit after the hidden number, when the argument is a size in that unit (`2000 mib`)
+                let kind = a.name.rsplit('_').next().unwrap_or("");
+                if toks.get(j + 1).is_some_and(|u| j + 1 < end && u.covers.is_none() && cat.unit_families.iter().any(|f| f.contains(kind) && f.contains(&u.low))) {
+                    j += 1;
+                }
                 if let Some(i) = vals.iter().position(|v| v.arg.name == a.name) {
                     placed[i] = true;
                 }
@@ -935,7 +993,7 @@ fn order_of(
     let mut placed: Vec<bool> = vals.iter().map(|v| by_verb.contains(&v.arg.name.as_str())).collect();
     let object_args = object_args(action);
     let mut hid = Vec::new();
-    let object = object_part(cat, action, toks, i, end, &vals, &mut placed, &objects, &object_args, verb, &mut hid)?;
+    let object = object_part(cat, action, toks, i, end, &vals, &mut placed, &objects, &object_args, verb, &sent, lists, &mut hid)?;
     // an argument that names the owner of the object is no object: `cancel the printer hp` says no jobs
     if !object && action.args.iter().any(|a| owner(action, a)) {
         return Err("(the object is not said)".into());
@@ -948,7 +1006,7 @@ fn order_of(
         .iter()
         .zip(&placed)
         .any(|(v, p)| *p && !by_verb.contains(&v.arg.name.as_str()) && object_args.contains(&v.arg.name.as_str()))
-        || hid.iter().any(|n| object_args.contains(&n.as_str()));
+        || hid.iter().any(|(n, _)| object_args.contains(&n.as_str()));
     if named && !none && !object && !by_value {
         return Err("(the object is not named)".into());
     }
@@ -977,11 +1035,12 @@ fn order_of(
             reading.unstated.push(v.arg.name.clone());
         }
     }
-    for n in hid {
-        if !reading.unstated.contains(&n) {
-            reading.unstated.push(n);
+    for (n, _) in &hid {
+        if !reading.unstated.contains(n) {
+            reading.unstated.push(n.clone());
         }
     }
+    reading.stood_for = hid;
     // a choice asked unsaid (the user's installation or the system's, a preview or the real run) is said
     // or asked, also when the model left it out (`update every flatpak`)
     for a in action.args.iter().filter(|a| a.ask_unsaid && !sent.contains_key(&a.name)) {

@@ -200,11 +200,14 @@ fn rig() -> Rig {
 }
 
 impl Rig {
+    /// The model's answer for `request`, keyed by what the model receives of it: the request as the
+    /// dialogue redacts it (every line is redacted since the eleventh round).
     fn teach(&self, module: &str, request: &str, answer: Value) {
+        let shown = self.d.shown_request(request);
         self.script
             .0
             .borrow_mut()
-            .insert((module.into(), request.into()), answer);
+            .insert((module.into(), shown), answer);
     }
 }
 

@@ -45,6 +45,10 @@ fn two_partitions_and_one_answer_is_a_choice() {
 #[test]
 fn one_partition_stays_certain() {
     let request = "delete partition 2 on /dev/sda";
-    let t = ask(BIN, &delete(request, 2), LISTS, &format!("{request}\n"));
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    // (since the eleventh round the number is hidden as every number is: it stands for the partition, which
+    // is asked, and the number typed there is that word, so the confirmation says nothing more)
+    let t = ask(BIN, &delete(request, 2), LISTS, &format!("{request}\n2\n"));
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(!t[1].text.contains("A word you typed is not part of this action"), "{}", t[1].text);
 }

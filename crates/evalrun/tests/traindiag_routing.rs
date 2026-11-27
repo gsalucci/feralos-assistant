@@ -33,9 +33,12 @@ fn a_request_the_easy_case_places_is_not_a_router_failure() {
 
 #[test]
 fn a_request_only_the_vote_places_carries_the_vote_class() {
-    let request = "ripgrep dependencies";
+    // (since the eleventh round every line is redacted: `ripgrep dependencies`, the request of this test until then,
+    // hides `ripgrep`, and a hidden stated value is a class of its own; a request of words of the vocabulary only
+    // reaches the models as typed)
+    let request = "dependencies";
     let answers = serde_json::json!({"module": "packages_apk", "request": request,
-        "answer": r#"{"action": "search_apk", "query": "ripgrep"}"#});
+        "answer": r#"{"action": "search_apk", "query": "dependencies"}"#});
     let ranks = serde_json::json!({"request": request,
         "ranking": ["search_apk", "info_apk", "install_apk"]});
     let mut d = open("vote", &format!("{answers}\n"), &format!("{ranks}\n"));

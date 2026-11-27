@@ -397,12 +397,11 @@ fn the_other_nouns_for_the_object_and_the_pronouns_are_accounted_for() {
         json!({"action": "set_scanner_device", "name": "hallscan", "address": "http://192.168.1.77/eSCL", "protocol": "eSCL"}),
         "list_scanners",
     );
-    must_act(
-        &scanner,
-        // (`using the eSCL protocol` asks since the second critic round: the lead of an argument names it
-        // only right before its value, `using the protocol eSCL`)
-        &["add the manual scanner named hallscan at http://192.168.1.77/eSCL using the protocol eSCL"],
-    );
+    // (`using the eSCL protocol` asks since the second critic round: the lead of an argument names it
+    // only right before its value, `using the protocol eSCL`.) Since the eleventh round the new name and
+    // the address are hidden (no list holds them, the address holds numbers): each stands for its argument,
+    // which is asked
+    must_act(&scanner, &["add the manual scanner named hallscan at http://192.168.1.77/eSCL using the protocol eSCL"]);
     let profile = case(
         "network",
         json!({"action": "set_network_connection", "connection": "home", "up": false}),
@@ -437,7 +436,6 @@ fn a_part_of_a_listed_name_asks() {
         &[
             "stop the cups service",
             "stop the cups service every day",
-            "stop the ngin service",
             "stop the network service and the system",
             "stop the network service and the cups service",
             // two words that point at two entries name two objects
@@ -445,6 +443,13 @@ fn a_part_of_a_listed_name_asks() {
             "stop the cups networkd service",
         ],
     );
+    // since the eleventh round `ngin`, no name of the list and no word of the vocabulary, is hidden: it
+    // stands for the service, which is asked with nothing settled (a pick that is not `ngin` goes to a
+    // confirmation that says a word was not used)
+    for agrees in [true, false] {
+        let s = first(&stop, agrees, "stop the ngin service");
+        assert!(["FillIn", "Choose"].contains(&s.as_str()), "stop the ngin service (embedding agrees: {agrees}): {s}");
+    }
 }
 
 // ---- C: a read stays certain only for a request that is a plain look
@@ -723,7 +728,7 @@ fn a_secret_argument_accounts_for_one_marker() {
     let none = assistant::lists::StaticLists::default();
     // the grammar reads the redacted line, each marker covering the raw tokens given
     let left = |line: &str, covers: &[usize]| {
-        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true };
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![false; covers.len()] };
         assistant::order::order(&cat, action, line, Some(&hidden), &sent, &none).map(|_| ())
     };
     assert_eq!(left("change the password of bob to [hidden]", &[1]), Ok(()));
@@ -806,7 +811,9 @@ fn a_family_holds_no_word_weaker_than_its_action() {
     lacks("partition_delete", &["uninstall"]);
     let crontab = case("crontab", json!({"action": "crontab_set", "content": "0 3 * * * backup"}), "crontab_get");
     must_choose(&crontab, &["put 0 3 * * * backup in my crontab", "install 0 3 * * * backup in my crontab"]);
-    must_act(&crontab, &["replace my crontab with 0 3 * * * backup"]);
+    // since the eleventh round the numbers of the text are hidden, and a free text takes no hidden word: a
+    // choice, the text asked after the pick (a cost of the closed redaction)
+    must_choose(&crontab, &["replace my crontab with 0 3 * * * backup"]);
     let groups = case("users", json!({"action": "set_groups", "name": "bob", "groups": ["wheel"]}), "list_users");
     must_choose(&groups, &["put bob in the group wheel", "give bob the group wheel", "assign bob to the group wheel"]);
 }
@@ -892,4 +899,22 @@ fn the_base_form_check_holds_both_ways() {
     for w in ["shred", "ping", "embed", "mkfs", "bring", "build", "drive", "reboot", "halt", "press", "access", "reset"] {
         assert!(base(w), "{w} was refused as a base form");
     }
+}
+
+/// Rule 4 of the tenth critic round: a word the redaction hid stands for the object of an order (`install
+/// [hidden]`) or for an argument after its cue word: that value is asked (`unstated`), and the reading says
+/// which marker stood for it, so the form can compare the answer with the word. A marker over two raw
+/// tokens stands for nothing: the order is not certain.
+#[test]
+fn a_hidden_word_stands_for_an_asked_argument() {
+    let cat = Catalog::builtin().unwrap();
+    let none = assistant::lists::StaticLists::default();
+    let read = |line: &str, covers: &[usize]| {
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![false; covers.len()] };
+        assistant::order::order(&cat, cat.action("install_apk").unwrap(), line, Some(&hidden), &assistant::catalog::Args::new(), &none)
+    };
+    let r = read("install [hidden]", &[1]).expect("an order");
+    assert_eq!(r.unstated, ["package"]);
+    assert_eq!(r.stood_for, [("package".to_string(), 0)]);
+    assert!(read("install [hidden]", &[2]).is_err());
 }

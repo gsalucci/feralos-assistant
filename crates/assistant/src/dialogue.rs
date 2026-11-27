@@ -336,7 +336,11 @@ struct Opt {
     action: String,
     /// What the model proposed for this action; empty for a candidate the code scored.
     proposed: Args,
+    /// The line as the screens show it (redacted).
     line: String,
+    /// The line the grounding and the grammar read on this machine: every word the redaction hid a
+    /// marker (`secret::Hidden::line`), every other token as typed.
+    local: String,
     line_no: Option<usize>,
 }
 
@@ -485,21 +489,23 @@ pub fn redact(
     lists: &dyn SystemLists,
     raw: &str,
 ) -> crate::secret::Message {
-    let keys = lists_of_request(cat, tools, descs, params, &crate::text::split_lines(raw));
+    let keys = lists_of_request(cat, tools, descs, params, lists, &crate::text::split_lines(raw));
     let only = OnlyLists(lists, &keys);
     crate::secret::redact_message(cat, vocab, &only, raw)
 }
 
 /// The system lists a request can need: the ones the arguments of the modules read that the
 /// router names for its lines (its one module, the modules it would ask about, its two best
-/// when it declines; none when the request is out of scope), as `analyze` takes them. The
-/// redaction keeps the listed names of these lists only, so a request that holds a secret
-/// cue word does not make ursine read every list of the system.
+/// when it declines; none when the request is out of scope), as `analyze` takes them, with those of
+/// the module a listed name places it in and of its best module when the router declines it. The
+/// redaction keeps the listed names of these lists only, so a request (every line is redacted since
+/// the tenth critic round) does not make ursine read every list of the system.
 fn lists_of_request(
     cat: &Catalog,
     tools: &ToolList,
     descs: &[(String, String)],
     params: &Params,
+    lists: &dyn SystemLists,
     lines: &[String],
 ) -> BTreeSet<String> {
     let mut modules: BTreeSet<String> = BTreeSet::new();
@@ -508,8 +514,17 @@ fn lists_of_request(
         // users list among them
         let ranked = router::rank_for(tools, descs, line, params.text, &|_| true);
         let route = router::decide(&ranked, line, params.router_threshold, params.ask);
-        // no list is read here: this decides which lists will be
-        match router::easy(route, &ranked, tools, line, |_| false) {
+        // a request the router declines may be placed by the embedding vote in the router's best module
+        // (`router::second_vote`): its lists are read too, so a name the system lists there is kept for the
+        // model (`turn eth0 off`); every line is redacted since the tenth critic round
+        if let (Route::Decline(score), Some(best)) = (&route, ranked.first()) {
+            if *score > 0.0 {
+                modules.insert(best.0.clone());
+            }
+        }
+        // the easy case reads what the dialogue's routing reads (`route`): the lists of the module a value
+        // the system lists may place the request in (`restart sshd`), so that value is kept
+        match router::easy(route, &ranked, tools, line, |m| router::named_by_list(cat, lists, m, line)) {
             Route::Module(m, _) => {
                 modules.insert(m);
             }
@@ -746,6 +761,17 @@ impl<'a> Dialogue<'a> {
         // the answer to a hidden prompt is never shown, whatever it holds
         if self.hidden_prompt() {
             return crate::secret::HIDDEN.to_string();
+        }
+        // the number of an option the open screen shows is a pick, shown as typed; any other number is
+        // hidden as every number is (the tenth critic round)
+        let shown = match &self.mode {
+            Mode::Choose { opts, .. } => opts.len(),
+            Mode::Fill { .. } => self.form.options_shown(),
+            _ => 0,
+        };
+        let t = raw.trim();
+        if t.parse::<usize>().is_ok_and(|n| n.to_string() == t && (1..=shown).contains(&n)) {
+            return t.to_string();
         }
         self.redact_message(raw).redacted.join(" / ")
     }
@@ -1691,7 +1717,7 @@ impl<'a> Dialogue<'a> {
         let mut unlisted = a.clone();
         unlisted.args.iter_mut().for_each(|x| x.list = None);
         let none = crate::lists::StaticLists::default();
-        evaluate(self.cat, &unlisted, &o.proposed, &o.line, &none).sent
+        evaluate(self.cat, &unlisted, &o.proposed, &o.local, &none).sent
     }
 
     /// The modules a request nobody can serve is nearest to: at most three, and only those whose
@@ -1730,6 +1756,10 @@ impl<'a> Dialogue<'a> {
             self.ranker.as_deref_mut(),
         );
         let score_of = |m: &str| ranked.iter().find(|r| r.0 == m).map_or(0.0, |r| r.1);
+        // what the grounding reads: the person's tokens, every one the redaction hid a marker, so a value
+        // the model proposes is grounded in the words as typed (`/dev/sdd1`, `@daily`) and never in a
+        // hidden one
+        let local = hidden.map_or(line, |h| h.line.as_str());
         let tops: Vec<String> = match &route {
             Route::Decline(_) => Vec::new(),
             Route::Module(m, _) => vec![m.clone()],
@@ -1743,11 +1773,19 @@ impl<'a> Dialogue<'a> {
         let mut tops = tops;
         if tops.is_empty() {
             let best = ranked.first().map_or(0.0, |r| r.1);
-            if self.params.decline == Decline::OutOfScope || best < self.params.oos_floor {
-                return Verdict::OutOfScope(self.nearest(line));
+            // a connecting verb whose name the redaction hid (`join CafeGuest`): the router cannot score the
+            // name, so the verb names the module of the change it opens, as a choice (never certain)
+            let joined = shown.contains(crate::secret::HIDDEN).then(|| self.connecting_module(line)).flatten();
+            if let Some(m) = joined.filter(|_| self.params.decline == Decline::Choose) {
+                declined = true;
+                tops = vec![m];
+            } else {
+                if self.params.decline == Decline::OutOfScope || best < self.params.oos_floor {
+                    return Verdict::OutOfScope(self.nearest(line));
+                }
+                declined = true;
+                tops = ranked.iter().take(2).map(|r| r.0.clone()).collect();
             }
-            declined = true;
-            tops = ranked.iter().take(2).map(|r| r.0.clone()).collect();
         }
         // a question for a missing value names its action: it is judged like an action answer, and
         // the value it asks for is then part of the fill-in questions (`asked`)
@@ -1791,7 +1829,7 @@ impl<'a> Dialogue<'a> {
         if matches!(route, Route::AskModule(_)) && idx.iter().any(Option::is_some) {
             let listed = |i: usize, args: &Args| {
                 let a = &cat.actions()[i];
-                let sent = evaluate(cat, a, args, shown, &self.lists).sent;
+                let sent = evaluate(cat, a, args, local, &self.lists).sent;
                 a.args
                     .iter()
                     .any(|x| x.list.is_some() && sent.contains_key(&x.name))
@@ -1841,12 +1879,13 @@ impl<'a> Dialogue<'a> {
                 action: cat.actions()[i].name.clone(),
                 proposed,
                 line: shown.to_string(),
+                local: local.to_string(),
                 line_no,
             }
         };
         let one = |this: &Self, i: usize| -> Verdict {
             let o = opt_of(i);
-            let ev = evaluate(cat, &cat.actions()[i], &o.proposed, shown, &this.lists);
+            let ev = evaluate(cat, &cat.actions()[i], &o.proposed, local, &this.lists);
             Verdict::One(o, ev)
         };
         if declined {
@@ -1907,7 +1946,7 @@ impl<'a> Dialogue<'a> {
             let o0 = opt_of(*i);
             let ev0 = std::cell::OnceCell::new();
             let ev_of =
-                || ev0.get_or_init(|| evaluate(cat, action, &o0.proposed, shown, &self.lists));
+                || ev0.get_or_init(|| evaluate(cat, action, &o0.proposed, local, &self.lists));
             let pair_ok = !self.scorer.in_pair(*i)
                 || named
                 || (action.read_only
@@ -1922,7 +1961,7 @@ impl<'a> Dialogue<'a> {
                         .scorer
                         .partners(*i)
                         .iter()
-                        .all(|&p| self.scorer.settled(cat, *i, p, line, ev_of())));
+                        .all(|&p| self.scorer.settled(cat, *i, p, local, ev_of())));
             // the router itself chose the module by its score (not the vote, not the easy case):
             // the code reading that names the action alone stands in for the embedding reading. A
             // read stands in only for a request that is no command, and the answer holds only the
@@ -1997,14 +2036,17 @@ impl<'a> Dialogue<'a> {
                 // code reading or a listed value): the whole request is an order of the change, or a
                 // question of the read, that says no more than the values sent; an asked argument
                 // stands for no word (`order`, docs/designs/interaction-contract.md)
-                let text = if hidden.is_some() { shown } else { line };
+                // the grammar reads the line on this machine, every word the redaction hid a marker
+                let text = local;
                 // the request of a hidden prompt, its value typed: the grammar reads the value where the
                 // message ended (`set the password of bob to [hidden]`); the model read it as it was
                 let given = self.typed_secret.is_some() && line_no.is_none();
                 let marked = given.then(|| {
-                    let mut h = hidden.cloned().unwrap_or(Hidden { covers: Vec::new(), plain: true });
+                    let mut h = hidden.cloned().unwrap_or(Hidden { covers: Vec::new(), plain: true, line: line.to_string(), digits: Vec::new() });
                     h.covers.push(1);
-                    (format!("{shown} {}", crate::secret::HIDDEN), h)
+                    h.digits.push(false);
+                    h.line = format!("{} {}", h.line, crate::secret::HIDDEN);
+                    (h.line.clone(), h)
                 });
                 let grammar = if action.read_only { crate::order::look } else { crate::order::order };
                 // (a request that names no opener before the value reads as it was: `change my password`)
@@ -2022,6 +2064,28 @@ impl<'a> Dialogue<'a> {
                     // the value the verb says is sent; a choice the request does not state in its
                     // own words is asked
                     let reading = parsed.unwrap_or_default();
+                    // the words the redaction hid that stand for an asked argument, read from the line as the
+                    // dialogue has it: the form compares the answer with them (rule 4 of the tenth critic round)
+                    if let Some(h) = hidden.filter(|h| h.plain) {
+                        let words: Vec<&str> = line.split_whitespace().collect();
+                        let (mut at, mut spans) = (0usize, Vec::new());
+                        for tok in h.line.split_whitespace() {
+                            let n = if tok == crate::secret::HIDDEN { h.covers.get(spans.len()).copied().unwrap_or(0) } else { 1 };
+                            if tok == crate::secret::HIDDEN {
+                                spans.push(at..at + n);
+                            }
+                            at += n;
+                        }
+                        let aligned = at == words.len();
+                        ev.stood_for = reading
+                            .stood_for
+                            .iter()
+                            .map(|(n, m)| {
+                                let word = spans.get(*m).filter(|_| aligned).map_or(String::new(), |r| words[r.clone()].join(" "));
+                                (n.clone(), crate::secret::RawWord::new(&word))
+                            })
+                            .collect();
+                    }
                     for (name, value) in reading.implied {
                         ev.fill.retain(|n| *n != name);
                         ev.sent.insert(name, value);
@@ -2055,6 +2119,21 @@ impl<'a> Dialogue<'a> {
             }
         }
         Verdict::Choose(list.into_iter().map(opt_of).collect())
+    }
+
+    /// The module of the change a connecting verb of the line opens (`secret::Vocabulary::secret_action`:
+    /// `join`, `connect`, a misspelling of one): the module of the first change whose sentence opens its
+    /// secret with `with` and whose verb forms the vocabulary takes them from.
+    fn connecting_module(&self, line: &str) -> Option<String> {
+        let words: Vec<String> = line.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+        if !words.iter().any(|w| self.vocab.secret_action(w)) {
+            return None;
+        }
+        self.cat
+            .actions()
+            .iter()
+            .find(|a| a.args.iter().any(|x| x.secret) && a.verb_forms.iter().any(|f| self.vocab.secret_verbs.contains(f)))
+            .map(|a| a.module.clone())
     }
 
     /// The one action of `module` that changes something without destroying, and that has an on or
@@ -2118,8 +2197,8 @@ impl<'a> Dialogue<'a> {
                 // the text a search looks for, said after "about" or "for" or in quotes, is not
                 // asked for when the model left it out: condition 3 grounds it as its own value
                 if let Some(a) = self.cat.action(&o.action) {
-                    if carry_search(a, &mut o.proposed, &ev.fill, &o.line) {
-                        let again = evaluate(self.cat, a, &o.proposed, &o.line, &self.lists);
+                    if carry_search(a, &mut o.proposed, &ev.fill, &o.local) {
+                        let again = evaluate(self.cat, a, &o.proposed, &o.local, &self.lists);
                         for (name, value) in again.sent {
                             if !ev.sent.contains_key(&name) {
                                 ev.fill.retain(|n| *n != name);
@@ -2161,21 +2240,23 @@ impl<'a> Dialogue<'a> {
         let mut ev = ev;
         if let Some(a) = self.cat.action(&o.action) {
             crate::ground::ask_broadcast(self.cat, a, &mut ev, &self.lists);
-            self.form.set_suggested(suggestions(a, &ev.fill, &o.line));
+            self.form.set_suggested(suggestions(a, &ev.fill, &o.local));
             // a value code matches to the request instead of asking for it: the login user for "my".
             // The entries of a system list that a word of the request points at are the short
             // choice of the question, never settled. A change with a matched value never runs
             // directly: its confirmation shows the value.
             let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
             let mut settled: Vec<(String, (String, Value))> = Vec::new();
-            if let Some(login) = &self.login_user {
-                let me = own_user(a, &ev.fill, &ev.sent, &o.line, login, &self.lists, &known);
+            // never while a word the redaction hid stands in the request: it may be the user the person named
+            // (`change the password of bob on my computer`, `bob` no name of the list)
+            if let Some(login) = self.login_user.as_ref().filter(|_| !o.local.contains(crate::secret::HIDDEN)) {
+                let me = own_user(a, &ev.fill, &ev.sent, &o.local, login, &self.lists, &known);
                 settled.extend(me);
             }
             let unsettled = |n: &&String| !settled.iter().any(|s| s.0 == **n);
             let asked: Vec<String> = ev.fill.iter().filter(unsettled).cloned().collect();
             let lists = &self.lists;
-            let offered = near_listed(self.cat, a, &asked, &ev.sent, &o.line, lists, &known);
+            let offered = near_listed(self.cat, a, &asked, &ev.sent, &o.local, lists, &known);
             // an asked value the request says nothing for is the one entry of its default list
             // (the default zone of the firewall): matched by code, so the confirmation shows it
             for x in a.args.iter().filter(|x| asked.contains(&x.name)) {
@@ -2196,6 +2277,7 @@ impl<'a> Dialogue<'a> {
             action: o.action.clone(),
             args: ev.sent,
         };
+        self.form.set_stood_for(ev.stood_for);
         let screen = self.form.begin(call, ev.fill, ev.which, multi, now);
         self.form.set_bad(self.rounds);
         let mut r = self.after_form(screen, multi, false);
@@ -2271,15 +2353,15 @@ impl<'a> Dialogue<'a> {
             self.rounds = 0;
             let mut o = opts[i].clone();
             let a: &ActionInfo = cat.action(&o.action).expect("a listed action");
-            let mut ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
+            let mut ev = evaluate(cat, a, &o.proposed, &o.local, &self.lists);
             // a listed name the request states is not asked for again
-            let listed = carry_listed(cat, a, &mut o.proposed, &ev.fill, &o.line, &self.lists);
+            let listed = carry_listed(cat, a, &mut o.proposed, &ev.fill, &o.local, &self.lists);
             // nor is a new name or another value the request states by its shape
             let known = |w: &str| self.vocab.words.contains(w) || self.vocab.plain.contains(w);
             // nor is the text a search looks for, said after "about" or "for" or in quotes
-            let searched = carry_search(a, &mut o.proposed, &ev.fill, &o.line);
-            if carry_stated(a, &mut o.proposed, &ev.fill, &o.line, &known) || listed || searched {
-                ev = evaluate(cat, a, &o.proposed, &o.line, &self.lists);
+            let searched = carry_search(a, &mut o.proposed, &ev.fill, &o.local);
+            if carry_stated(a, &mut o.proposed, &ev.fill, &o.local, &known) || listed || searched {
+                ev = evaluate(cat, a, &o.proposed, &o.local, &self.lists);
             }
             return self.proceed(&o, ev, multi, o.line_no, now);
         }

@@ -340,10 +340,12 @@ fn destructive_wordings_use_the_verb_families() {
             n.1 += 1;
         }
     }
-    // a new password is always hidden from the model, so that action is only ever asked about
+    // a new password is always hidden from the model, so that action is only ever asked about; since the tenth
+    // critic round every line is redacted, so are the actions whose object no trusted list holds and no word of
+    // the vocabulary says (a number, a path, a port, a generation count): their values are hidden from the model
     assert_eq!(cat.actions().iter().filter(|a| a.destructive).count(), 51);
-    assert_eq!(per.len(), 50);
-    assert!(!per.contains_key("set_password"));
+    let asked_only: Vec<&str> = cat.actions().iter().filter(|a| a.destructive && !per.contains_key(&a.name)).map(|a| a.name.as_str()).collect();
+    assert_eq!(asked_only, ["prune_generations_nix", "remove_firewall_port", "partition_create", "restore_snapshot", "set_password"]);
     let short: Vec<String> = per
         .iter()
         .filter(|(_, (with, all))| with * 10 < all * 9)
@@ -514,6 +516,28 @@ fn every_round_four_frame_without_an_example_is_listed() {
     assert!(missing.is_empty(), "not listed:\n{}", missing.join("\n"));
     let stale: Vec<&str> = listed.iter().filter(|l| !found.contains(**l)).copied().collect();
     assert!(stale.is_empty(), "listed, but they give an example:\n{}", stale.join("\n"));
+}
+
+/// Each block of that section that gives its count in its heading (`**The router sends it nowhere
+/// (112).**`) lists that many frames: the headings are written by hand, and the tenth critic round found
+/// six of them wrong.
+#[test]
+fn every_count_in_a_heading_of_the_frames_without_an_example_is_the_count_of_its_list() {
+    let note = std::fs::read_to_string("../../docs/designs/training.md").unwrap();
+    let section = note.split("### Round four frames that give no example").nth(1).unwrap();
+    let section = section.split("\n### ").next().unwrap();
+    let mut wrong = Vec::new();
+    for block in section.split("\n**").skip(1) {
+        let heading = block.split(".**").next().unwrap();
+        let Some(n) = heading.rsplit_once(" (").and_then(|(_, n)| n.strip_suffix(')')).and_then(|n| n.parse::<usize>().ok()) else {
+            continue;
+        };
+        let listed = block.lines().filter(|l| l.starts_with("action ") || l.starts_with("unserved ") || l.starts_with("other: ")).count();
+        if listed != n {
+            wrong.push(format!("{heading}: lists {listed}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// A share of the set keeps every frame and about that share of its examples.

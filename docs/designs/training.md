@@ -436,13 +436,13 @@ What to read: in `results/dialogue/hammer-ft4/summary-dev-careful.md` and `summa
 
 ### Round four frames that give no example
 
-185 of the 5,091 frames of round four gave no example at seed 1, 187 did once the generator stopped putting a typo on the verb of a destructive action; on 2026-11-25, after the router work of that day and the rule that `profile` counts for a module only next to a word of that module, the command below gives 167 (the last two lists of this section; the lists above were not pruned of frames that give an example again). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185. On 2026-11-26 the command gives 159, and the lists hold exactly those: the test `every_round_four_frame_without_an_example_is_listed` checks both ways since then (a listed frame that gives an example fails it too), so every frame that gives an example again was taken out of the lists below, and a paragraph whose count is 0 names frames that all give one again. After the second critic round on the grammar (later on 2026-11-26) the command gives 156, and the count of each list was set to the lines it holds. After the third critic round it gives 157: eight listed frames give an example again and were taken out, nine are new (the list of that round). After the fifth critic round it gives 161: nine listed frames give an example again and were taken out, thirteen are new (the last list), and the count of each list is again the lines it holds. After the seventh critic round it gives 173: eighteen listed frames give an example again and were taken out, thirty are new (the last list), and the count of each list is again the lines it holds. After the eighth critic round (the ninth round of fixes) it gives 169: twenty-one listed frames give an example again and were taken out, seventeen are new (the last list), and the count of each list is again the lines it holds.
+185 of the 5,091 frames of round four gave no example at seed 1, 187 did once the generator stopped putting a typo on the verb of a destructive action; on 2026-11-25, after the router work of that day and the rule that `profile` counts for a module only next to a word of that module, the command below gives 167 (the last two lists of this section; the lists above were not pruned of frames that give an example again). The test `every_round_four_frame_without_an_example_is_listed` fails when a frame of round four gives no example and is not in one of the lists below. To print the lines again (the cause is at the end of each generator line; filter on it for one list): The list moves with any change of the router that changes one routing of the set, because the generator draws from one seeded stream: the ask of the packages question at ratio 0.65 (step two of the which-module work) moved it from 201 to 206 frames, and the place nouns that no longer hide the verb that stands alone (`~filler:`, step four) from 206 to 195, and `device` and `machine` taken out of the place nouns again together with the packages question that no longer loses a close group to an outside module (step five) from 195 to 185. On 2026-11-26 the command gives 159, and the lists hold exactly those: the test `every_round_four_frame_without_an_example_is_listed` checks both ways since then (a listed frame that gives an example fails it too), so every frame that gives an example again was taken out of the lists below, and a paragraph whose count is 0 names frames that all give one again. After the second critic round on the grammar (later on 2026-11-26) the command gives 156, and the count of each list was set to the lines it holds. After the third critic round it gives 157: eight listed frames give an example again and were taken out, nine are new (the list of that round). After the fifth critic round it gives 161: nine listed frames give an example again and were taken out, thirteen are new (the last list), and the count of each list is again the lines it holds. After the seventh critic round it gives 173: eighteen listed frames give an example again and were taken out, thirty are new (the last list), and the count of each list is again the lines it holds. After the eighth critic round (the ninth round of fixes) it gives 169: twenty-one listed frames give an example again and were taken out, seventeen are new (the last list), and the count of each list is again the lines it holds. After the ninth critic round it gave 168, and six headings kept counts their lists no longer had (112, 1, 1, 4, 17 and 17 for lists of 110, 0, 0, 1, 4 and 4); the test `every_count_in_a_heading_of_the_frames_without_an_example_is_the_count_of_its_list` holds every count since the tenth critic round. After the tenth critic round (every line redacted, 2026-11-27) it gives 303: twenty-six listed frames give an example again and were taken out, 161 are new (the last lists, one for each cause), and the count of each list is the lines it holds. The set itself moved too: 23,991 of its 46,219 examples state the values of an action and 15,069 ask for one, against 33,504 and 5,556 of 46,197 before, because a value no trusted list holds is hidden from the model and the model is trained to ask for it; 26 actions keep no example that states their values (`install_apk`, `install_nix`, `install_flatpak`, `set_timezone`, `set_hostname`, `create_user`, `partition_create`, `add_firewall_port`, `restore_snapshot` among them). No typo lands on a word of a destructive action's verb phrases either since that round (a misspelled word is hidden, so it would take the family word away), and six wordings of `upgrade_regex_nix` and `apk_upgrade_regex` (three each, in `round2-packages.json`, `round4-packages.json` and `phrases.json`) say `refresh and update` or `refresh and upgrade` instead of `refresh` alone, which keeps nine in ten of their stated examples holding a word of the family.
 
 ```bash
 target/release/evalrun trainset --out /tmp/claude-1000/fa-round4-set --seed 1 | grep ' round four: ' | sed -E 's/^no example from the frame //; s/#[0-9]+ round four:/:/; s/ \(([^()]*)\)$//'
 ```
 
-**The router sends it nowhere (112).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
+**The router sends it nowhere (107).** The router declines the request and the action's module is not its best module with a score, so the product would not ask the model either. These are the frames for the router work: mostly one or two words without a word of the module ("{device} up", "scan bt", "find {query}"), a terminal command the router's word lists lack (`lpoptions`, `userdel`, `aa-decode`), a typo in the only word that names the module ("bluetoth", "pritner"), or a long sentence whose words several modules share.
 
 ```text
 action apparmor_decode: "=readable form of {hex}"
@@ -459,7 +459,6 @@ action crontab_get: "=my sheduled jobs"
 action format_disk: {"t":"=mkfs.{fstype}","args":{"fstype":"{fstype}"}}
 action get_bluetooth: "=bluetoothctl info"
 action get_bluetooth: "=bluetoothctl show"
-action get_bluetooth: "=bluetoth status"
 action get_bluetooth: "=bt [working|up|ok]?"
 action get_bluetooth: "=bt devices"
 action get_bluetooth: "=bt on or off"
@@ -496,7 +495,6 @@ action poweroff: "=halt"
 action poweroff: "=power off[ now|]"
 action printer_jobs: "=lpq -P {printer}"
 action printer_jobs: "=lpstat -o {printer}"
-action reboot: "+cycle the machine"
 action refresh: "=detect again"
 action refresh: "=rescan capabilites"
 action refresh: "=redetect capabilties"
@@ -537,7 +535,6 @@ action list_scanners: "=is a scaner plugged in"
 action get_scanner_config: "=scaner config"
 action get_firewall: "=firewal status"
 action set_firewall_enabled: {"t":"=disable firewal","plus":{"enabled":false}}
-action set_hostname: "+call this machine {name}"
 action set_timezone: "=tz {zone}"
 action set_wifi_enabled: "=wlan {enabled}"
 action set_wifi_enabled: {"t":"=disable wfii","plus":{"enabled":false}}
@@ -582,7 +579,7 @@ action cancel_printer_jobs: "=clear queue {printer}"
 action list_nix_updates: "=available updates"
 ```
 
-**Frames that gave an example until the words of short modules counted only in their own sense (1).** Words that a short module holds only by a parameter name or an action sentence (`build`, `start`, `end`, `number`, `point`, `preview`) count for it only in that sense now, and the daemon status has the words `info` and `build`; the scores of every module shift a little, the router answers some wordings differently, the values the generator draws shift with it, and 13 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+**Frames that gave an example until the words of short modules counted only in their own sense (0).** Words that a short module holds only by a parameter name or an action sentence (`build`, `start`, `end`, `number`, `point`, `preview`) count for it only in that sense now, and the daemon status has the words `info` and `build`; the scores of every module shift a little, the router answers some wordings differently, the values the generator draws shift with it, and 13 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
 
 ```text
 ```
@@ -592,7 +589,7 @@ action list_nix_updates: "=available updates"
 ```text
 ```
 
-**Frames that gave an example until the name of a package manager and the typo rule moved the draws (1).** A package manager name alone no longer places a request that scores under the floor of out-of-scope requests, and does not take a request from a module whose own name or synonym the request says; an identifier asked about in another module is no Flatpak application; a typo no longer lands in a part of a wording that states a value in its own text (the niri curve `linear`). The routes and the draws of the values shift with them, and 5 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
+**Frames that gave an example until the name of a package manager and the typo rule moved the draws (0).** A package manager name alone no longer places a request that scores under the floor of out-of-scope requests, and does not take a request from a module whose own name or synonym the request says; an identifier asked about in another module is no Flatpak application; a typo no longer lands in a part of a wording that states a value in its own text (the niri curve `linear`). The routes and the draws of the values shift with them, and 5 frames that gave an example before give none at seed 1. They are listed so that the test keeps its value; none of them is a request of a case file.
 
 ```text
 ```
@@ -651,65 +648,218 @@ action apparmor_profile_get: "=cat a profile file"
 ```text
 ```
 
-**Frames that give no example since the fifth critic round on the grammar (4).** On 2026-11-26 the families of `partition_delete`, `theme_apply`, `booster_regenerate`, `delete_user`, `forget_network`, `remove_printer`, `upgrade_apk_package` and five other actions lost words whose plain meaning is another action, the training wordings that used them were reworded, and the order objects and phrases of the choices changed the routing of some frames; the generator draws from one seeded stream, so the values it draws moved. 8 frames the router sends nowhere and 5 whose lines the overlap guards cut. None of them is a request of a case file:
+**Frames that give no example since the fifth critic round on the grammar (1).** On 2026-11-26 the families of `partition_delete`, `theme_apply`, `booster_regenerate`, `delete_user`, `forget_network`, `remove_printer`, `upgrade_apk_package` and five other actions lost words whose plain meaning is another action, the training wordings that used them were reworded, and the order objects and phrases of the choices changed the routing of some frames; the generator draws from one seeded stream, so the values it draws moved. 8 frames the router sends nowhere and 5 whose lines the overlap guards cut. None of them is a request of a case file:
 
 ```text
 action set_password: "=chnage the password of {name}"
 ```
 
-**Frames that give no example since the seventh critic round on the grammar (17).** On 2026-11-26 every word after a secret word became hidden but the closed grammar of the order, the secret words gained `code`, `login`, `wpa`, `pw` at the start of a word and the misspellings one or two edits from `password`, `passwd`, `passphrase` and `passcode`, and the filtering of the firewall lost the verbs `start` and `stop`. The redacted lines and the verbs the generator draws change, the values it draws shift with them, and these frames that gave an example give none at seed 1 (the router sends them nowhere, the overlap guards cut every line, or every line equals an earlier one). None of them is a request of a case file.
+**Frames that give no example since the seventh critic round on the grammar (2).** On 2026-11-26 every word after a secret word became hidden but the closed grammar of the order, the secret words gained `code`, `login`, `wpa`, `pw` at the start of a word and the misspellings one or two edits from `password`, `passwd`, `passphrase` and `passcode`, and the filtering of the firewall lost the verbs `start` and `stop`. The redacted lines and the verbs the generator draws change, the values it draws shift with them, and these frames that gave an example give none at seed 1 (the router sends them nowhere, the overlap guards cut every line, or every line equals an earlier one). None of them is a request of a case file.
 
 ```text
 action search_apk: "=find me a {query}"
 action search_apk: "=search {query}"
-action list_flatpak_remotes: "=which repos do i have"
-action remove_flatpak: "=drop {app_id}"
 ```
 
-**Frames that give no example since the eighth critic round on the grammar and the secrets (17).** On 2026-11-26 the hidden prompt (Rule S), the scanned list read for a Wi-Fi connect, and the lists of names another device controls (Rule N) moved the draws of the seeded stream; no listed frame was written for this round. By cause: the router sends it nowhere (11), the overlap guards cut every line (4), every line equals an earlier one (2).
+**Frames that give no example since the eighth critic round on the grammar and the secrets (2).** On 2026-11-26 the hidden prompt (Rule S), the scanned list read for a Wi-Fi connect, and the lists of names another device controls (Rule N) moved the draws of the seeded stream; no listed frame was written for this round. By cause: the router sends it nowhere (11), the overlap guards cut every line (4), every line equals an earlier one (2).
 
 ```text
-action apparmor_autodep: "=run autodep on {path}"
-action remove_firewall_service: "=block {service}"
 action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
 action set_password: "=password change {name}"
 ```
 
-**Frames that give no example since the ninth critic round on the grammar and the secrets (32).** On 2026-11-26 the redaction became an allow-list (the line of a connecting verb hides the name of a network or device and the word in the password's place, the words before an opener that leads to a secret word are hidden, a name another device chose is never kept), the time and condition words joined the language file, the printer queues became a list another device can name, and `authentication` stopped being a secret word; the seeded draws moved with it, and no listed frame was written for this round; 33 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those of their round). By cause: the router sends it nowhere (19), the overlap guards cut every line (7), every line equals an earlier one (6). Three wordings of `theme_apply` were reworded in this round to say a word of its family again, which moved the draws once more.
+**Frames that give no example since the ninth critic round on the grammar and the secrets (13).** On 2026-11-26 the redaction became an allow-list (the line of a connecting verb hides the name of a network or device and the word in the password's place, the words before an opener that leads to a secret word are hidden, a name another device chose is never kept), the time and condition words joined the language file, the printer queues became a list another device can name, and `authentication` stopped being a secret word; the seeded draws moved with it, and no listed frame was written for this round; 33 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those of their round). By cause: the router sends it nowhere (19), the overlap guards cut every line (7), every line equals an earlier one (6). Three wordings of `theme_apply` were reworded in this round to say a word of its family again, which moved the draws once more.
 
 ```text
-action add_firewall_service: "=unblock {service} in {zone}"
 action apparmor_check: "=test {path}[ pls|]"
-action apparmor_cleanprof: "+tidy up one of my profiles"
 action apparmor_decode: "=decdoe {hex}"
-action apparmor_decode: "the value is {hex}, turn it into text"
-action apparmor_load: "=reload the profile {path}"
-action apparmor_set_mode: "=set {path} to {mode}"
 action bluetooth_action: {"t":"=dissconnect {address}","plus":{"op":"disconnect"}}
-action booster_regenerate: "=rebuild the initrd"
-action connect_network: "=nmcli dev connect {device}"
 action connect_network: "=reconnect {device}"
 action connect_wifi: "=get on {ssid}"
-action create_user: {"t":"=add user {name} for {fullname} without sudo","plus":{"admin":false}}
-action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
-action disconnect_network: "=disconnect {device} now"
 action disconnect_network: "=dissconnect {device}"
-action disconnect_network: "=nmcli dev disconnect {device}"
-action generations_nix: "=what nix generations do i have[?|]"
-action job_output: "={job_id} done[?|]"
-action list_flatpak_remotes: "=repos"
-action search_apk: "=look for a {query}"
 action search_nix: "=find {query}"
-action search_nix: "=look for a {query}"
 action service_action: {"t":"+have {name} come up by itself when the machine boots","plus":{"op":"enable"}}
-action service_action: {"t":"+unregister {name} from boot","plus":{"op":"disable"}}
-action set_hostname: "this laptop is called {name} from now on"
 action set_password: "=passwd {name}"
-action set_password: "=reset {name}'s password"
 action unmount_disk: "can i unplug {device}? eject it first"
 unserved apparmor: "+copy the profile {path} to my home folder"
 unserved apparmor: "+run {binary} under the profile {path} with aa-exec"
 unserved firewall: "+open {port} only for the address 192.168.1.10"
+```
+
+**Frames that give no example since the tenth critic round: every line equals an earlier one (133).** Every line the frame generates redacts to a line of another frame of its action: since the tenth critic round every line is redacted, a value no trusted list holds is hidden (a package to install, a number, a new name), and wordings that differ only in such a value become one line.
+
+```text
+action add_firewall_port: "=firewall-cmd --add-port={port} --permanent"
+action add_firewall_port: "=firewall-cmd --zone={zone} --add-port={port}"
+action add_firewall_service: "=firewall-cmd --add-service={service}"
+action add_flatpak_remote: "=flatpak remote-ad {name} {url}"
+action add_printer_manual: {"t":"=add printer manualy","args":{}}
+action apparmor_autodep: "=autodep"
+action apparmor_autodep: "=sudo aa-autodep {path}"
+action apparmor_check: "=apparmor_parser -Q"
+action apparmor_check: "=chekc {path}"
+action apparmor_cleanprof: "=aa-cleanprof"
+action apparmor_cleanprof: "=cleanprof"
+action apparmor_cleanprof: "=sudo aa-cleanprof {name}"
+action apparmor_decode: "=aa-decode pls"
+action apparmor_decode: "=decode hex {hex}"
+action apparmor_decode: "=decode"
+action apparmor_decode: "=sudo aa-decode {hex}"
+action apparmor_features_abi: "=aa-features-abi --extract"
+action apparmor_features_abi: "=sudo aa-features-abi"
+action apparmor_load: "=laod {path}"
+action apparmor_profile_get: "=shwo {path}"
+action apparmor_remove: "=unlaod {path}"
+action apparmor_remove_unknown: "=aa-remove-unknown"
+action apparmor_remove_unknown: "=sudo aa-remove-unknown"
+action apparmor_set_mode: {"t":"=aa-complain","plus":{"mode":"complain"}}
+action apparmor_status: "=apparmor staus"
+action apparmor_unconfined: "=aa-unconfined --paranoid"
+action apparmor_unconfined: "=sudo aa-unconfined"
+action bluetooth_action: {"t":"=conect {address}","plus":{"op":"connect"}}
+action booster_config_get: "=booster cofnig"
+action booster_config_set: {"t":"=booster compression={compression}","args":{"keys":{"compression":"{compression}"}}}
+action booster_config_set: {"t":"=booster universal false","args":{"keys":{"universal":"false"}}}
+action booster_config_set: {"t":"=booster {booster_bool_key}={booster_bool}","args":{"keys":{"{booster_bool_key}":"{booster_bool}"}}}
+action create_firewall_service: "=firewall-cmd --permanent --new-service={service}"
+action crontab_set: "=crontab -e"
+action delete_firewall_service: "=firewall-cmd --permanent --delete-service={service}"
+action disconnect_network: "=ifdown {device}"
+action generations_nix: "=list nix generatons"
+action generations_nix: "=nix generaitons"
+action generations_nix: "=nix genrations"
+action generations_nix: "=nix gens"
+action get_btrbk_config: "=btrbk conifg"
+action get_network: "=online?"
+action get_niri_config: "=less config.kdl"
+action get_scanner_config: "=cat /etc/sane.d/airscan.conf"
+action get_scanner_config: "=scanner settigns"
+action install_apk: "=apk ad {package}"
+action install_flatpak: "=flatpak instal {app_id}"
+action install_nix: "=instal {package}"
+action install_nix: "=nix instal {package}"
+action install_nix: "=nix-env -iA nixpkgs.{package}"
+action list_apk: "=apk pakages"
+action list_apk_repositories: "=alpine mirors"
+action list_apk_repositories: "=apk mirrors"
+action list_apk_repositories: "=apk reops"
+action list_apk_repositories: "=apk repositorys"
+action list_apk_repositories: "=list apk repostories"
+action list_apk_updates: "=apk outdated"
+action list_apk_updates: "=apk udpates"
+action list_apk_updates: "=apk upgradable"
+action list_apk_updates: {"t":"=apk update && apk list --upgradable","plus":{"refresh":true}}
+action list_flatpak_remotes: "=flatpak remots"
+action list_installed_nix: "=nix pakages"
+action list_nix_repositories: "=nix registries"
+action list_nix_updates: "=nix udpates"
+action log_read: {"t":"=cat /var/log/{file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action log_read: {"t":"=less /var/log/{file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action pause_printer: {"t":"=puase printer {name}","plus":{"pause":true}}
+action preview_apk_install: "=apk add --simualte {package}"
+action preview_apk_install: "=apk add --simulate {package}"
+action preview_apk_install: "=preveiw apk add {package}"
+action reboot: "=systemctl reboot"
+action refresh: "=refesh capabilities"
+action reload_firewall: "=firewall-cmd --complete-reload"
+action remove_apk: "=apk del"
+action remove_firewall_port: "=firewall-cmd --remove-port={port} --permanent"
+action remove_firewall_port: "=firewall-cmd --zone={zone} --remove-port={port}"
+action remove_flatpak_orphans: "=flatpak autoremove"
+action service_action: {"t":"=/etc/init.d/{name} restart","plus":{"op":"restart"}}
+action set_btrbk_config: {"t":"=btrbk btrfs_commit_delete yes","args":{"settings":{"btrfs_commit_delete":"yes"}}}
+action set_btrbk_config: {"t":"=btrbk compression {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
+action set_btrbk_config: {"t":"=btrbk incremental yes","args":{"settings":{"incremental":"yes"}}}
+action set_groups: "=change someones groups"
+action set_hostname: "=hostname {name}"
+action set_network_connection: {"t":"=disconnect vpn {connection}","plus":{"up":false}}
+action set_network_connection: {"t":"=vpn off","plus":{"up":false}}
+action set_network_connection: {"t":"=vpn on","plus":{"up":true}}
+action set_niri_section: {"t":"=border {width} niri","args":{"section":"layout","value":{"border_width":"{width}"}}}
+action set_niri_section: {"t":"=focus ring {width}px niri","args":{"section":"layout","value":{"focus_ring_width":"{width}"}}}
+action set_niri_section: {"t":"=niri border-width {width}","args":{"section":"layout","value":{"border_width":"{width}"}}}
+action set_niri_section: {"t":"=niri cursor {cursor_size}","args":{"section":"cursor","value":{"size":"{cursor_size}"}}}
+action set_niri_section: {"t":"=niri layout gaps={gaps}","args":{"section":"layout","value":{"gaps":"{gaps}"}}}
+action set_niri_section: {"t":"=niri mouse {profile}","args":{"section":"input.mouse","value":{"accel_profile":"{profile}"}}}
+action set_niri_section: {"t":"=niri numlock off","args":{"section":"input.keyboard","value":{"numlock":false}}}
+action set_niri_section: {"t":"=niri screenshot-path {shot_path}","args":{"section":"screenshot","value":{"path":"{shot_path}"}}}
+action set_niri_section: {"t":"=niri slowdown {slowdown}","args":{"section":"animations","value":{"slowdown":"{slowdown}"}}}
+action set_niri_section: {"t":"=niri window-open {ms}ms","args":{"section":"animations","value":{"window_open_ms":"{ms}"}}}
+action set_printer_options: "=lpoptions -p {name} -o {options}"
+action set_timezone: "=swich timezone to {zone}"
+action stats: "=snapshot totals"
+action theme_detect: "=theming tragets"
+action theme_get: "=light or dark[?|]"
+action upgrade_apk: "=apk upgarde"
+action upgrade_nix: {"t":"=nix-env -u","plus":{"all":true}}
+action validate_niri_config: "=validte niri config"
+action validate_niri_config: "=verify config.kdl"
+unserved apparmor: "=aa-logprof"
+unserved booster: "=update-grub"
+unserved capabilities: "=lsmod"
+unserved capabilities: "=lspci"
+unserved capabilities: "=lsusb"
+unserved disks: "=fsck {device}"
+unserved logs: "=logrotate -f /etc/logrotate.conf"
+unserved network: "=curl ifconfig.me"
+unserved network: "=speedtest-cli"
+unserved network: "=traceroute [example.org|1.1.1.1]"
+unserved niri: "=niri msg outputs"
+unserved packages_apk: "=apk info -L {package}"
+unserved packages_flatpak: "=flatpak install ./app.flatpakref"
+unserved packages_flatpak: "=flatpak override --filesystem=home {app_id}"
+unserved packages_flatpak: "=flatpak ps"
+unserved packages_flatpak: "=flatpak repair"
+unserved packages_nix: "=nix develop"
+unserved packages_nix: "=nix repl"
+unserved packages_nix: "=nix why-depends {package}"
+unserved packages_nix: "=nix-shell -p {package}"
+unserved printers: "=lp [report.pdf|notes.txt]"
+unserved scanners: "=scanimage > page.pnm"
+unserved scanners: "=simple-scan"
+unserved services: "=top"
+unserved snapshots: "=btrbk archive"
+unserved system: "=battery level"
+unserved system: "=free -h"
+unserved system: "=shutdown -h +10"
+```
+
+**Frames that give no example since the tenth critic round: the router sends it nowhere (17).** The router declines the request and the action's module is not its best module with a score: the line the embedding vote reads is the redacted line since the tenth critic round, and with its values hidden the vote no longer places the request.
+
+```text
+action apparmor_decode: "name={hex} in the audit line, what does it say"
+action job_output: "=whats {job_id} doing"
+action list_apk_updates: "=available updates"
+action list_flatpak: "=flatpack list"
+action list_flatpak_remotes: "=list repos"
+action list_flatpak_updates: "=available updates"
+action list_users: "=lsit users"
+action log_list: "=which logs are there, just the names"
+action log_list: "not the content, only which logs exist"
+action reboot: "+boot the computer again"
+action refresh: "=update capabilities"
+action search_apk: "=search for {query}"
+action set_hostname: "{name}, that is what this computer should be called"
+action set_password: "=reset password {name}"
+action set_password: "{name} is locked out, new password pls"
+action set_timezone: "+put this computer on {zone} time"
+action theme_get: "=theme colros"
+```
+
+**Frames that give no example since the tenth critic round: the overlap guards cut every line (11).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one: hiding the values made more lines alike.
+
+```text
+action add_apk_repository: "=add apk repostory {url}"
+action add_printer_manual: {"t":"=lpadmin -p {name} -v {uri} -m {driver}","args":{"name":"{name}","uri":"{uri}","driver":"{driver}","ppd":""}}
+action apparmor_autodep: "=autodep {path}"
+action apparmor_autodep: "=autodpe {path}"
+action apparmor_check: "=apparmor_parser --skip-kernel-load {path}"
+action apparmor_check: "=apparmor_parser -Q -K {path}"
+action apparmor_profile_get: "=less {path}"
+action apparmor_profile_set: "=write {path}: {content}"
+action get_scanner_config: "=scanner configuration"
+action remove_apk_repository: "=delete mirror {url}"
+action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 ```
 
 ### Round four measured, 2026-11-24

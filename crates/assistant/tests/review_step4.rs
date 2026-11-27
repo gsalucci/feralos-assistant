@@ -48,7 +48,8 @@ fn create_a_user(unknown: bool) -> (Reply, String) {
         "create the user bob with the full name Bob as a normal user",
         1,
     );
-    let mut answers = ["Bob", "2"].into_iter();
+    // (since the eleventh round `bob` and `Bob`, which no list holds, are hidden from the model and asked)
+    let mut answers = ["bob", "Bob", "2"].into_iter();
     for t in 2..8 {
         r = match r.tag {
             Tag::Choose => d.message("1", t),

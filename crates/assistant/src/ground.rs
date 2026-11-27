@@ -24,6 +24,9 @@ pub struct Eval {
     /// A user said as digits that the system lists as an account number and as a login name:
     /// neither is sent, the person is asked which is meant (the digits).
     pub which: Option<String>,
+    /// The arguments a word the redaction hid stands for, with that word (in memory only): set by the
+    /// grammar of a certain order, compared with the answer by the form.
+    pub stood_for: Vec<(String, crate::secret::RawWord)>,
 }
 
 enum G {
@@ -52,15 +55,16 @@ fn ground_text(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) ->
         return G::No;
     }
     if let Some(es) = &entries {
-        // a name of the system list: equal to a listed one by code point, and said by the person
-        let Some(e) = listed(es, v) else {
+        // a name of the system list: equal to a listed one by code point, and said by the person; of the
+        // entries of that value, the one the person said (a paired device by its address or by the name it
+        // gives itself: `socket::SOURCES`)
+        if listed(es, v).is_none() {
             return G::No;
-        };
-        let sp = spans(line, &e.name);
-        return if sp.is_empty() {
-            G::No
-        } else {
-            G::Yes(e.value.clone(), sp)
+        }
+        let mut said = es.iter().filter(|e| e.value == *v || v.as_str().is_some_and(|s| s == e.name)).map(|e| (e, spans(line, &e.name)));
+        return match said.find(|(_, sp)| !sp.is_empty()) {
+            Some((e, sp)) => G::Yes(e.value.clone(), sp),
+            None => G::No,
         };
     }
     match v.as_str() {
@@ -474,10 +478,13 @@ pub fn evaluate(
             .collect();
         // each cue word labels the nearest span within two words (a tie goes to the span after
         // it, so "from 100 to 2000" labels 100 with "from" and 2000 with "to")
+        // a word the redaction hid stands where a value may: a cue word next to it labels it, not a value
+        // further off (`the snapshot root.20261101 to [hidden]`: `to` is the target's)
         let all: Vec<Span> = group
             .iter()
             .filter_map(|&i| grounded[i].as_ref())
             .flat_map(|g| g.1.iter().copied())
+            .chain(crate::text::spans(line, crate::secret::HIDDEN))
             .collect();
         let mut labels: Vec<(Span, usize)> = Vec::new();
         for (wi, (w, _, _)) in words.iter().enumerate() {
@@ -722,8 +729,10 @@ pub fn carry_stated(
         if proposed.get(&x.name).is_some_and(|v| !v.is_null()) {
             continue;
         }
+        // a word the redaction hid may be such a value too: it counts, and is never carried
+        let hidden = |i: usize| tokens[i] == crate::secret::HIDDEN;
         let fits: Vec<usize> = (0..tokens.len())
-            .filter(|&i| crate::shape::ok(shape, tokens[i]) && !known(&tokens[i].to_lowercase()))
+            .filter(|&i| hidden(i) || (crate::shape::ok(shape, tokens[i]) && !known(&tokens[i].to_lowercase())))
             .collect();
         let cued: Vec<usize> = fits
             .iter()
@@ -733,6 +742,9 @@ pub fn carry_stated(
         let ((&[i], _) | (_, &[i])) = (fits.as_slice(), cued.as_slice()) else {
             continue;
         };
+        if hidden(i) {
+            continue;
+        }
         proposed.insert(x.name.clone(), Value::String(tokens[i].to_string()));
         changed = true;
     }

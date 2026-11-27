@@ -81,11 +81,17 @@ fn product_modules(id: &str) -> Vec<String> {
 
 #[test]
 fn router_cases_routes_a_declined_request_as_the_product_does_with_the_family_vote() {
-    let id = "ask-module-packages-612";
+    // (`ask-module-packages-612`, `how big is the download for blender?`, until the eleventh round: since then every
+    // line is redacted, `blender` is hidden and the embedding reading of the redacted line is not recorded, so the
+    // family vote cannot place it; this request reaches the models as typed)
+    let id = "ask-module-packages-607";
     let mut product = product_modules(id);
     let mut reported = router_cases_modules(id);
+    // the modules, each once (the product may offer two actions of one module)
     product.sort();
+    product.dedup();
     reported.sort();
+    reported.dedup();
     assert!(!product.is_empty(), "the product offers the family");
     assert_eq!(reported, product);
 }

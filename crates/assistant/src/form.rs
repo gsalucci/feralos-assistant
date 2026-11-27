@@ -183,6 +183,12 @@ pub struct Form<'a> {
     /// Answers offered as numbered options for a typed text argument, by argument name
     /// (`crate::ground::suggestions`); any other answer is still typed.
     suggested: std::collections::BTreeMap<String, Vec<String>>,
+    /// The words the redaction hid that stand for an asked argument, by argument
+    /// (`crate::order::Reading::stood_for`), in memory only: the call stays certain only when its value
+    /// is that word; otherwise it goes to the confirmation, which says a word was not used.
+    stood_for: Vec<(String, crate::secret::RawWord)>,
+    /// The confirmation that opens next says a word of the request was not used.
+    unused_word: bool,
 }
 
 /// The longest system list a question prints whole, and the most matches it prints; a longer list
@@ -242,7 +248,24 @@ impl<'a> Form<'a> {
             pending_which: None,
             read_cut: Default::default(),
             suggested: Default::default(),
+            stood_for: Vec::new(),
+            unused_word: false,
         }
+    }
+
+    /// The hidden words that stand for the arguments the next `begin` asks.
+    pub fn set_stood_for(&mut self, s: Vec<(String, crate::secret::RawWord)>) {
+        self.stood_for = s;
+    }
+
+    /// A hidden word stood for an argument whose value in the call is not that word, case aside (another
+    /// value was picked or typed, or none): the word was dropped. (A name of a list said whole is never hidden,
+    /// so the value's text is what the word is compared with.)
+    fn word_unused(&self, call: &Call) -> bool {
+        self.stood_for.iter().any(|(name, word)| {
+            let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), String::from);
+            !call.args.get(name).is_some_and(|v| word.is(&text(v)))
+        })
     }
 
     /// The answers to offer for the arguments the next `begin` asks.
@@ -334,6 +357,7 @@ impl<'a> Form<'a> {
 
     pub fn start(&mut self) -> Screen {
         self.near.clear();
+        self.stood_for.clear();
         self.guessed = false;
         self.confirm_reads = false;
         self.cut_pick = false;
@@ -522,8 +546,15 @@ impl<'a> Form<'a> {
         arg: &ArgInfo,
     ) -> Option<(Vec<ListEntry>, usize, Option<String>)> {
         let a = self.cat.action(&fill.action)?;
-        let all = self.lists.entries(&Self::list_key_of(a, arg)?)?;
-        let (numbered, first, note) = self.select(fill, arg, &all);
+        let key = Self::list_key_of(a, arg)?;
+        let all = self.lists.entries(&key)?;
+        // a list another device fills that has a trusted list: one option per value, so a paired device is
+        // listed by its address, not again by the name it gives itself (that name is still read when typed)
+        let aliased = self.cat.list_sources.get(&key).is_some_and(|s| s.broadcast() && s.trusted.is_some());
+        let mut values = Vec::new();
+        let one: Vec<ListEntry> =
+            all.iter().filter(|e| !aliased || (!values.contains(&e.value) && { values.push(e.value.clone()); true })).cloned().collect();
+        let (numbered, first, note) = self.select(fill, arg, &one);
         *self.shown.borrow_mut() = Some(Shown {
             action: fill.action.clone(),
             arg: arg.name.clone(),
@@ -1400,7 +1431,10 @@ impl<'a> Form<'a> {
             );
             return s;
         }
-        let unseen = self.cut_pick || (self.guessed && !reads);
+        // a word of the request that stood for an argument and was not used: the call is not certain, it
+        // goes to the confirmation, which says so
+        self.unused_word = self.word_unused(&call);
+        let unseen = self.cut_pick || (self.guessed && !reads) || self.unused_word;
         if direct && !self.confirm_reads && !unseen && !self.list_unreadable(&call) {
             return self.would_run(call, false);
         }
@@ -1535,10 +1569,12 @@ impl<'a> Form<'a> {
             repeat,
         };
         let conf = Confirmation::open(cat, &call, &inputs, now);
+        let unused = std::mem::take(&mut self.unused_word);
         let text = format!(
-            "{}\n{}\n{}",
+            "{}\n{}{}\n{}",
             cat.say("confirm_intro", &[]),
             conf.text,
+            if unused { format!("\n{}", cat.say("word_not_used", &[])) } else { String::new() },
             cat.say(
                 if a.destructive {
                     "confirm_options_typed"
@@ -1690,6 +1726,15 @@ impl Form<'_> {
 
 impl Form<'_> {
     /// Is the field now asked a secret one: the answer is typed hidden and must never be echoed.
+    /// How many numbered options the open question shows (the entries of its list on the screen last
+    /// drawn, or its fixed options): a number among them is a pick, no value of the person's.
+    pub fn options_shown(&self) -> usize {
+        let State::Fill(f) = &self.state else { return 0 };
+        let Some(arg) = self.cat.action(&f.action).and_then(|a| a.arg(&f.asked[f.idx])) else { return 0 };
+        let listed = self.shown.borrow().as_ref().filter(|s| s.action == f.action && s.arg == arg.name).map_or(0, |s| s.numbered.len());
+        listed.max(self.options(f, arg).len())
+    }
+
     pub fn asking_secret(&self) -> bool {
         match &self.state {
             State::Fill(f) => self

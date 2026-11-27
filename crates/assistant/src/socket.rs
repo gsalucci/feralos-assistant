@@ -481,12 +481,14 @@ pub const SOURCES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "path",
         "",
     ),
+    // every device by its address, and a paired one also by the name it gives itself (its value the
+    // address): a paired device is a trusted name both ways (`Catalog::entry_trusted`)
     (
         "get_bluetooth.devices",
         "get_bluetooth",
         "{}",
         "devices",
-        "address",
+        "address|name?paired=true",
         "",
     ),
     // the devices already paired: the entries of the list above that no nearby device names
@@ -773,14 +775,25 @@ pub fn entries_of(result: &Value, path: &str, name: &str, value: &str) -> Vec<Li
         });
         return pairs.map(plain).collect();
     }
+    // `first|second?key=want`: an entry named by the first field for every item, and one named by the
+    // second for each item whose field `key` reads `want`, both with the value of `value` (the first field
+    // when it is empty)
+    if let Some((first, second)) = name.split_once('|') {
+        let value = if value.is_empty() { first } else { value };
+        let mut out = entries_of(result, path, first, value);
+        out.extend(entries_of(result, path, second, value));
+        return out;
+    }
     if let Some((name, (key, want))) = name
         .split_once('?')
         .and_then(|(n, c)| Some((n, c.split_once('=')?)))
     {
         let kept = found.into_iter().filter(|e| text(&e[key]) == want);
         return kept
-            .filter_map(|e| e[name].as_str().map(String::from))
-            .map(plain)
+            .filter_map(|e| {
+                let n = e[name].as_str()?.to_string();
+                Some(if value.is_empty() { plain(n) } else { ListEntry { name: n, value: e[value].clone() } })
+            })
             .collect();
     }
     found
@@ -855,8 +868,8 @@ mod tests {
         assert!(list_action("delete_user", r#"{"name":"bob"}"#).is_err());
     }
 
-    /// The nearby Bluetooth devices: all of them, the paired ones (no other device names those), and the
-    /// name each gives itself; the scanned networks with their signal. From ursine's own types.
+    /// The nearby Bluetooth devices: all of them (a paired one also by the name it gives itself), the paired
+    /// ones (no other device names those), and the name each gives itself; the scanned networks with their signal. From ursine's own types.
     #[test]
     fn the_lists_of_names_other_devices_give_are_read_with_what_tells_them_apart() {
         let device = |address: &str, name: &str, paired: bool| ursine_api::BluetoothDevice {
@@ -866,7 +879,9 @@ mod tests {
         let names = |es: Vec<ListEntry>| es.into_iter().map(|e| (e.name, e.value)).collect::<Vec<_>>();
         let row = |key: &str| SOURCES.iter().find(|s| s.0 == key).copied().unwrap();
         let read = |key: &str, v: &Value| { let (_, _, _, path, name, value) = row(key); names(entries_of(v, path, name, value)) };
-        assert_eq!(read("get_bluetooth.devices", &view), [("AA:00".into(), json!("AA:00")), ("BB:00".into(), json!("BB:00"))]);
+        // a paired device is listed by its address and by the name it gives itself, both with its address
+        // (rule 5 of the tenth critic round); a device not paired only by its address
+        assert_eq!(read("get_bluetooth.devices", &view), [("AA:00".into(), json!("AA:00")), ("BB:00".into(), json!("BB:00")), ("JBL Charge".into(), json!("AA:00"))]);
         assert_eq!(read("get_bluetooth.paired", &view), [("AA:00".into(), json!("AA:00"))]);
         assert_eq!(read("get_bluetooth.names", &view), [("AA:00".into(), json!("JBL Charge")), ("BB:00".into(), json!("new"))]);
         let wifi = serde_json::to_value(json!({"wifi": [ursine_api::WifiNetwork { ssid: "Cafe".into(), signal: 70, security: "wpa2".into(), active: false }]})).unwrap();

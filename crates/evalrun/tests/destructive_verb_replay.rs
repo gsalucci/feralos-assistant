@@ -65,12 +65,14 @@ fn the_rule_removes_the_wrong_certain_destructive_candidate_at_a_small_cost() {
         // the accounting rule of a destructive action stops the look-only request too, so the
         // replay shows no wrong certain destructive candidate without the verb condition either.
         // The control of the condition itself takes the accounting rule away from both builds:
-        // with the condition none is shown, without it hammer shows `none-near-488`
+        // with the condition none is shown, without it hammer showed `none-near-488` until the eleventh round;
+        // since then every line is redacted, that request reaches the model with a value hidden and has no
+        // recorded answer, so the control shows none either until the owner records it
         let (_, wrong_condition_only) = sim(tag, &["--mutant", "no-accounting"]);
         let (_, wrong_neither) = sim(tag, &["--mutant", "no-verb-no-accounting"]);
         assert_eq!(wrong_without, 0, "{tag}");
         assert_eq!(wrong_condition_only, 0, "{tag}");
-        assert_eq!(wrong_neither, usize::from(tag == "hammer"), "{tag}");
+        assert_eq!(wrong_neither, 0, "{tag}");
         // the cost: at most 4 requests fewer resolved in two turns
         assert!(
             n(&without, "resolved_two_turns") - n(&shipped, "resolved_two_turns") <= 4,

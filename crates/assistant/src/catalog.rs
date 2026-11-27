@@ -1206,11 +1206,12 @@ impl Catalog {
     pub fn entry_trusted(&self, key: &str, name: &str, lists: &dyn crate::lists::SystemLists) -> bool {
         match self.list_sources.get(key) {
             Some(s) if s.source == "trusted" => true,
-            Some(s) if s.broadcast() => s
-                .trusted
-                .as_deref()
-                .and_then(|t| lists.entries(t))
-                .is_some_and(|es| es.iter().any(|e| e.name == name)),
+            // a name of the trusted list, or a name of this list whose entry has the value of a trusted entry
+            // (a paired device by the name it gives itself: `socket::SOURCES`)
+            Some(s) if s.broadcast() => s.trusted.as_deref().and_then(|t| lists.entries(t)).is_some_and(|es| {
+                es.iter().any(|e| e.name == name)
+                    || lists.entries(key).unwrap_or_default().iter().any(|m| m.name == name && es.iter().any(|e| e.value == m.value))
+            }),
             _ => false,
         }
     }

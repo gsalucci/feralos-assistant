@@ -97,7 +97,7 @@ pub const SECRET_OPENERS: &[&str] = &[
 const SPELLED: &[&str] = &["password", "passwd", "passphrase", "passcode"];
 
 /// The edits (a letter added, removed, changed, or two swapped) from `a` to `b`.
-fn edits(a: &str, b: &str) -> usize {
+pub(crate) fn edits(a: &str, b: &str) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
     for (i, row) in d.iter_mut().enumerate() {
@@ -132,14 +132,6 @@ fn misspelled(w: &str) -> bool {
 /// word. A listed name that is one stays a secret word where a request says it (`secret::redact`).
 pub fn whole_secret_word(w: &str) -> bool {
     misspelled(w) || SECRET_STEMS.iter().any(|(s, _)| *s == w)
-}
-
-/// A secret word exactly: a stem whole (`pin`, `key`, `login`) or a word that holds a long stem
-/// (`passwords`, `apikeys`). Never a misspelling or a short stem inside a longer word
-/// (`authentication`): [`crate::secret::redact`] reads those as no secret word in a word the
-/// vocabulary knows with another meaning.
-pub fn exact_secret_word(w: &str) -> bool {
-    SECRET_STEMS.iter().any(|(s, place)| *s == w || (*place == Place::Anywhere && w.contains(s)))
 }
 
 /// Does a word, given as its parts (cut at case boundaries; a separator already ended the word),

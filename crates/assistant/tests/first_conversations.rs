@@ -380,7 +380,9 @@ fn a_new_name_the_request_states_is_carried_into_the_picked_action() {
     );
     assert!(t[1].text.contains("The full name"), "{}", t[1].text);
     // a request that states no name, or two words that could be one with no cue word before, is asked
-    for request in ["create a user", "create a user for fatest1 and fatest2"] {
+    // (since the eleventh round a name no list holds is hidden: `zq9new` after its cue word is never carried, as
+    // the marker it is, and `fatest2` hidden next to `fatest1` keeps `fatest1` from being carried alone)
+    for request in ["create a user", "create a user for fatest1 and fatest2", "create a user called zq9new"] {
         let t = ask(BIN, "", USERS, &format!("{request}\n1\n"));
         assert!(
             t[1].text.contains("What is the user name"),
@@ -390,23 +392,22 @@ fn a_new_name_the_request_states_is_carried_into_the_picked_action() {
     }
 }
 
-/// "open port 8080 on the firewall": the question for the port offers the number with each
-/// protocol, and the number of an offer answers it.
+/// "open port 8080 on the firewall": the question for the port offered the number with each protocol
+/// until the eleventh round; the number is hidden since then, as every number is, so the question offers
+/// nothing taken from the request and the port is typed.
 #[test]
 fn a_port_number_the_request_states_is_offered_with_its_protocols() {
     let zones = r#"{"get_firewall.zones": [{"name": "public", "value": "public"}]}"#;
-    let t = ask(BIN, "", zones, "open port 8080 on the firewall\n1\n1\n1\n");
+    // since the eleventh round the number is hidden as every number is: the question for the port offers
+    // nothing taken from the request (an option would show the hidden word), and the port is typed
+    let t = ask(BIN, "", zones, "open port 8080 on the firewall\n1\n1\n8080/tcp\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     assert!(t[0].text.contains("1. Allow "), "{}", t[0].text);
     let port = t
         .iter()
         .find(|x| x.text.contains("Which port"))
         .expect("the port is asked");
-    assert!(
-        port.text.contains("1. ‹8080/tcp›\n2. ‹8080/udp›"),
-        "{}",
-        port.text
-    );
+    assert!(!port.text.contains("‹8080/tcp›"), "{}", port.text);
     let last = t.last().unwrap();
     assert_eq!(last.state, "Confirm", "{}", last.text);
     assert!(

@@ -112,10 +112,12 @@ fn a_read_found_at_once_runs_in_one_turn_and_shows_its_sentence() {
 
 #[test]
 fn a_change_waits_for_do_it_and_a_second_do_it_runs_nothing() {
-    let t = ask(APK, None, "apk install ripgrep\ndo it\ndo it\n");
-    assert_eq!(t[0].state, "Confirm");
-    assert!(t[0].calls.is_empty());
-    assert_eq!(t[1].state, "Executed");
+    // (since the eleventh round `ripgrep`, a name no list holds, is hidden from the model and asked first)
+    let t = ask(APK, None, "apk install ripgrep\nripgrep\ndo it\ndo it\n");
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].calls.is_empty());
+    assert_eq!(t[2].state, "Executed");
     assert_eq!(calls(&t), 1, "two do it in a row give one call");
 }
 
@@ -158,14 +160,17 @@ fn swapped_positions_ask_and_the_right_order_is_grounded() {
     let t = ask(
         p,
         Some(LISTS),
-        "create a partition on sda from 100 to 2000 MiB\ncancel\ncreate a partition on sda from 100 to 2000 MiB.\n",
+        "create a partition on sda from 100 to 2000 MiB\ncancel\ncreate a partition on sda from 100 to 2000 MiB.\n100\n2000\n",
     );
-    // swapped values are no values of the request: both are asked, and the words they would have been
-    // are no part of the order, so the request is a choice (a question for the two values before the
-    // grammar of an order)
-    assert_eq!(t[0].state, "Choose");
+    // swapped values are no values of the request: both are asked. Since the eleventh round the numbers
+    // are hidden from the model as every number is, so both requests ask both values, each hidden word
+    // standing for its argument; the values typed at the questions are those words, so the confirmation
+    // says nothing more
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
     assert_eq!(t[1].state, "Cancelled");
-    assert_eq!(t[2].state, "Confirm", "{}", t[2].text);
+    assert_eq!(t[2].state, "FillIn", "{}", t[2].text);
+    assert_eq!(t[4].state, "Confirm", "{}", t[4].text);
+    assert!(!t[4].text.contains("A word you typed is not part of this action"), "{}", t[4].text);
     assert_eq!(calls(&t), 0);
 }
 
@@ -228,11 +233,13 @@ fn a_read_on_line_two_of_a_paste_is_confirmed_and_names_its_line() {
 fn a_destructive_change_accepts_only_its_typed_string() {
     let p = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
 "#;
-    let t = ask(p, Some(LISTS), "delete partition 2 of sda\ndo it\n");
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    // (since the eleventh round the partition number is hidden as every number is, and asked first)
+    let t = ask(p, Some(LISTS), "delete partition 2 of sda\n2\ndo it\n");
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
     assert_eq!(calls(&t), 0);
-    let t = ask(p, Some(LISTS), "delete partition 2 of sda\nsda\n");
-    assert_eq!(calls(&t), 1, "{}", t[1].text);
+    let t = ask(p, Some(LISTS), "delete partition 2 of sda\n2\nsda\n");
+    assert_eq!(calls(&t), 1, "{}", t[2].text);
 }
 
 #[test]
@@ -343,8 +350,11 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         APK,
-        "apk install ripgrep\n",
+        "apk install ripgrep\nripgrep\n",
     );
+    // (since the eleventh round the package, a name no list holds, is asked first)
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    let t = &t[1..];
     assert_eq!(t[0].state, "RunChange", "{}", t[0].text);
     assert_eq!(t[0].calls.len(), 1);
     assert!(
@@ -361,9 +371,9 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive"],
         APK,
-        "apk install ripgrep\n",
+        "apk install ripgrep\nripgrep\n",
     );
-    assert_eq!(t[0].state, "Confirm");
+    assert_eq!(t[1].state, "Confirm");
     assert_eq!(calls(&t), 0);
     // a destructive change still waits for its typed string under every setting
     let d = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
@@ -371,17 +381,17 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         d,
-        "delete partition 2 of sda\ndo it\n",
+        "delete partition 2 of sda\n2\ndo it\n",
     );
-    assert_eq!(t[0].state, "Confirm");
+    assert_eq!(t[1].state, "Confirm");
     assert_eq!(calls(&t), 0);
     // a paste: even a directly running action is confirmed when it comes from a multi-line message
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         APK,
-        "@multi who painted the mona lisa\\napk install ripgrep\n",
+        "@multi who painted the mona lisa\\napk install ripgrep\nripgrep\n",
     );
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
 }
 
 #[test]
@@ -402,10 +412,13 @@ fn the_two_added_destructive_actions_need_their_typed_string_under_both_policies
             vec!["--confirm", "every"],
             vec!["--confirm", "destructive", "--unconfirmed", "all"],
         ] {
-            let t = ask_with(&flags, p, &format!("{req}\ndo it\n"));
-            assert_eq!(t[0].state, "Confirm", "{req}: {}", t[0].text);
+            // (since the eleventh round the user number is hidden as every number is, and asked first)
+            let asked = if req.contains("1001") { "1001\n" } else { "" };
+            let t = ask_with(&flags, p, &format!("{req}\n{asked}do it\n"));
+            let c = t.len() - 2;
+            assert_eq!(t[c].state, "Confirm", "{req}: {}", t[c].text);
             assert_eq!(calls(&t), 0, "do it is never accepted for {req}");
-            let t = ask_with(&flags, p, &format!("{req}\n{word}\n"));
+            let t = ask_with(&flags, p, &format!("{req}\n{asked}{word}\n"));
             assert_eq!(calls(&t), 1, "{req}: {}", t.last().unwrap().text);
         }
     }
@@ -419,14 +432,18 @@ fn a_value_that_is_in_the_request_but_not_on_the_systems_list_is_not_certain() {
     // the span is the person's own words, but it is no device of the machine: the device is asked,
     // and since the grammar of an order (2026-11-26) the words it would have been are no part of the
     // order, so the request is a choice first; after the pick the real values are offered, nothing runs
+    // Since the eleventh round `external`, no word of the vocabulary, is hidden from the model: it stands for
+    // the device, which is asked at once with the real values; the pick is not that word, so the
+    // confirmation says a word was not used
     let t = ask(wrong, Some(lists), "mount my external drive\n1\n");
-    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
-    assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
     assert!(
-        t[1].text.contains("/dev/sda"),
+        t[0].text.contains("/dev/sda"),
         "the real values are offered: {}",
-        t[1].text
+        t[0].text
     );
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].text.contains("A word you typed is not part of this action"), "{}", t[1].text);
     assert_eq!(calls(&t), 0);
     // a listed device named in the request is grounded
     let right = r#"{"module":"disks","request":"mount /dev/sdd1","answer":{"action":"mount_disk","device":"/dev/sdd1"}}
@@ -449,3 +466,17 @@ const LISTS: &str = r#"{
  "list_users.users": [{"name": "bob", "value": 1001}],
  "list_groups.groups": [{"name": "wheel", "value": "wheel"}]
 }"#;
+
+/// Rule 4 of the tenth critic round: a change that would run without a confirmation runs only when the value
+/// typed at the question is the word the redaction hid in its place; another value goes to the confirmation,
+/// which says a word of the request was not used.
+#[test]
+fn a_hidden_word_that_the_answer_is_not_sends_the_change_to_its_confirmation() {
+    let flags = ["--confirm", "destructive", "--unconfirmed", "all"];
+    let t = ask_with(&flags, APK, "apk install ripgrep\nripgrep\n");
+    assert_eq!(t[1].state, "RunChange", "{}", t[1].text);
+    let t = ask_with(&flags, APK, "apk install ripgrep\nfd\n");
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].text.contains("A word you typed is not part of this action"), "{}", t[1].text);
+    assert_eq!(calls(&t), 0);
+}

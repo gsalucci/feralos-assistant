@@ -144,6 +144,16 @@ impl Rig {
         a
     }
 
+    /// As `ask`; a question for a value is then answered with `typed` (a value the redaction hid from the
+    /// model, typed at its question: since the eleventh round a number is hidden as every number is).
+    fn ask_typed(&mut self, request: &str, action: &str, typed: &str) -> Reply {
+        let a = self.ask(request, action);
+        if a.tag == Tag::FillIn {
+            return self.say(typed);
+        }
+        a
+    }
+
     /// The request, and the pick of the action when the request is a choice.
     fn ask(&mut self, request: &str, action: &str) -> Reply {
         let mut a = self.say(request);
@@ -325,16 +335,13 @@ fn a_listed_service_is_confirmed_and_an_unlisted_one_is_asked_after_the_pick() {
         .borrow()
         .iter()
         .any(|k| k == "list_services.services"));
-    // a name the system does not list is shown as said, and asked for after the pick; the screen
-    // of options itself reads no list for the options, only the check of the listed value did
+    // a name the system does not list is asked for after the pick; the screen of options itself reads no
+    // list for the options, only the check of the listed value did. Since the eleventh round the name is
+    // hidden from the model and from every screen (it was shown as said before)
     let mut r = rig_ranked(answer("nosuch"), all(), "ok", "list_services");
     let c = r.say("restart the nosuch service");
     assert_eq!(c.tag, Tag::Choose, "{}", c.text);
-    assert!(
-        c.text.contains("‹Restart› the service ‹nosuch›"),
-        "{}",
-        c.text
-    );
+    assert!(c.text.contains("‹Restart› a service") && !c.text.contains("nosuch"), "{}", c.text);
     let i = c.options.iter().position(|o| o.action == "service_action");
     let p = r.say(&(i.unwrap() + 1).to_string());
     assert_eq!(p.tag, Tag::FillIn, "{}", p.text);
@@ -465,10 +472,12 @@ fn the_one_entry_a_word_points_at_is_offered_and_never_settled() {
     let files = entries(&["messages", "auth.log", "dinit/sshd.log", "kern.log"]);
     let answer = json!({"action": "log_read", "cursor": {"mode": "end"}});
     let mut r = rig(answer, lists(&[("log_list.files", files)]));
+    // (since the eleventh round `kern`, no word of the vocabulary and no name of the list, is hidden: it points
+    // at nothing, so the question offers every file, and the pick is made by its number)
     let a = r.ask("show the end of the kern log", "log_read");
     assert_eq!(a.tag, Tag::FillIn, "{}", a.text);
-    assert!(a.text.contains("1. ‹kern.log›"), "{}", a.text);
-    let a = r.say("1");
+    let n = a.text.lines().find_map(|l| l.split_once(". ").filter(|(_, rest)| rest.starts_with("‹kern.log›")).map(|(n, _)| n.trim().to_string()));
+    let a = r.say(&n.unwrap_or_else(|| panic!("kern.log is not offered: {}", a.text)));
     assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
     assert_eq!(r.calls.borrow()[0].args["file"], json!("kern.log"));
 }
@@ -502,10 +511,12 @@ fn my_means_the_login_user_and_another_name_in_the_request_is_asked_about() {
 #[test]
 fn the_text_after_about_or_in_quotes_is_the_text_a_search_looks_for() {
     let files = || lists(&[("log_list.files", entries(&["messages", "auth.log"]))]);
+    // (since the eleventh round a word no list or vocabulary holds is hidden from the model and the line of the
+    // machine, so these texts are words of the vocabulary; `sshd`, `disk error` and `session opened` hold a
+    // hidden word and are asked, below)
     for (request, query) in [
-        ("what does the log say about sshd", "sshd"),
-        ("search the log for disk error", "disk error"),
-        ("find \"session opened\" in a log", "session opened"),
+        ("search the log for network service", "network service"),
+        ("find \"network service\" in a log", "network service"),
     ] {
         // whether the request is certain or a choice whose pick is this action
         let mut r = rig(json!({"action": "log_search"}), files());
@@ -518,6 +529,14 @@ fn the_text_after_about_or_in_quotes_is_the_text_a_search_looks_for() {
             q.text
         );
         assert_ne!(q.asked.as_deref(), Some("query"), "{request}: {}", q.text);
+    }
+    // a text with a hidden word is never carried: it is asked, never shown
+    for (request, word) in [("what does the log say about sshd", "sshd"), ("search the log for disk error", "error"), ("find \"session opened\" in a log", "session")] {
+        let mut r = rig(json!({"action": "log_search"}), files());
+        let q = r.ask(request, "log_search");
+        let call = q.call.clone().unwrap_or_else(|| Call::new("none"));
+        assert!(call.args.get("query").is_none_or(|v| !v.to_string().contains(word)), "{request}: {}", q.text);
+        assert!(!q.text.contains(word), "{request}: {}", q.text);
     }
 }
 
@@ -714,7 +733,7 @@ fn a_change_the_system_shows_to_do_nothing_is_said_and_neither_confirmed_nor_run
         close("23/tcp"),
         firewall(Some(&["public 80/tcp", "home 23/tcp"])),
     );
-    let a = r.ask_first(&request("23/tcp"), "remove_firewall_port");
+    let a = r.ask_typed(&request("23/tcp"), "remove_firewall_port", "23/tcp");
     assert_eq!(a.tag, Tag::Info, "{}", a.text);
     assert!(
         a.text.ends_with(
@@ -729,12 +748,12 @@ fn a_change_the_system_shows_to_do_nothing_is_said_and_neither_confirmed_nor_run
     assert!(r.calls.borrow().is_empty());
     // an open port is confirmed by its typed string as before
     let mut r = rig(close("80/tcp"), firewall(Some(&["public 80/tcp"])));
-    let c = r.ask_first(&request("80/tcp"), "remove_firewall_port");
+    let c = r.ask_typed(&request("80/tcp"), "remove_firewall_port", "80/tcp");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert_eq!(c.typed.as_deref(), Some("80/tcp"));
     // what the system cannot show is not assumed: the confirmation as before
     let mut r = rig(close("23/tcp"), firewall(None));
-    let c = r.ask_first(&request("23/tcp"), "remove_firewall_port");
+    let c = r.ask_typed(&request("23/tcp"), "remove_firewall_port", "23/tcp");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
 
     let services = || {

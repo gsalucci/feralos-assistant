@@ -67,8 +67,10 @@ fn a_second_clause_of_known_words_asks_and_the_plain_install_stays_certain() {
     let answer = serde_json::json!({"action": "install_nix", "package": "hello"});
     for (request, wanted) in [
         ("install hello with nix and then show the list", "Choose"),
-        ("nix install hello", "Confirm"),
-        ("install the nix package hello", "Confirm"),
+        // (since the eleventh round `hello`, a name no list holds, is hidden from the model: the order is
+        // certain and the package is asked)
+        ("nix install hello", "FillIn"),
+        ("install the nix package hello", "FillIn"),
         ("install hello with nix", "Choose"),
         ("install hello with nix, thanks", "Choose"),
     ] {

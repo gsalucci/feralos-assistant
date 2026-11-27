@@ -10,7 +10,7 @@
 {"service":{"type":"screen","conversation":"main","seq":4,"blocks":[{"kind":"person","text":"[hidden]"}],"input":{"kind":"busy"}}}
 {"service":{"type":"screen","conversation":"main","seq":5,"blocks":[{"kind":"assistant","text":"Showing: The disks and partitions"},{"kind":"untrusted","lines":["format_enabled: false","disks:","  name  path      kind  size  removable  read_only","  sda   /dev/sda  disk  1T    false      false"]}],"input":{"kind":"line"}}}
 {"front":{"type":"say","conversation":"main","reply_to":5,"text":"what is the weather"}}
-{"service":{"type":"screen","conversation":"main","seq":6,"blocks":[{"kind":"person","text":"what is the weather"}],"input":{"kind":"busy"}}}
+{"service":{"type":"screen","conversation":"main","seq":6,"blocks":[{"kind":"person","text":"what is the [hidden]"}],"input":{"kind":"busy"}}}
 {"service":{"type":"screen","conversation":"main","seq":7,"blocks":[{"kind":"assistant","text":"ursine has no action for that. Say guided form to pick an action yourself."}],"input":{"kind":"line"}}}
 {"front":{"type":"say","conversation":"main","reply_to":7,"text":"please delete the saved network connection cafe-wifi"}}
 {"service":{"type":"screen","conversation":"main","seq":8,"blocks":[{"kind":"person","text":"please delete the saved network connection cafe-wifi"}],"input":{"kind":"busy"}}}

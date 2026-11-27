@@ -350,11 +350,15 @@ fn a_port_with_no_zone_said_takes_the_default_zone_and_nothing_to_close_is_said_
         json!({"action": "remove_firewall_port"}),
         firewall(&["public 22/tcp"]),
     );
+    // (since the eleventh round the number is hidden as every number is: the port is asked first, with no
+    // option taken from the request, and the port typed there is checked against the open ports)
     let a = r.ask("block port 23", "remove_firewall_port");
+    assert_eq!(a.asked.as_deref(), Some("port"), "{}", a.text);
+    let a = r.say("23/tcp");
     assert_eq!(a.tag, Tag::Info, "{}", a.text);
     assert_eq!(
         a.text,
-        "Close the port ‹23/tcp› in the firewall zone ‹public›\nClose the port ‹23/udp› in the firewall zone ‹public›\nThat port is not open in that zone, so there is nothing to close. Nothing was run."
+        "Close the port ‹23/tcp› in the firewall zone ‹public›\nThat port is not open in that zone, so there is nothing to close. Nothing was run."
     );
     // open with one protocol: the protocol is asked, tcp first, and the confirmation shows the
     // zone that was taken
@@ -364,8 +368,8 @@ fn a_port_with_no_zone_said_takes_the_default_zone_and_nothing_to_close_is_said_
     );
     let q = r.ask("block port 22", "remove_firewall_port");
     assert_eq!(q.asked.as_deref(), Some("port"), "{}", q.text);
-    assert!(q.text.contains("1. ‹22/tcp›\n2. ‹22/udp›"), "{}", q.text);
-    let c = r.say("1");
+    assert!(!q.text.contains("‹22/tcp›"), "an option would show the hidden word: {}", q.text);
+    let c = r.say("22/tcp");
     assert_eq!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(
         c.text
@@ -380,12 +384,13 @@ fn a_port_with_no_zone_said_takes_the_default_zone_and_nothing_to_close_is_said_
     );
     let q = r.ask("block port 22 in the zone home", "remove_firewall_port");
     assert_eq!(q.asked.as_deref(), Some("port"), "{}", q.text);
-    let c = r.say("1");
+    let c = r.say("22/tcp");
     assert!(c.text.contains("in the firewall zone ‹home›"), "{}", c.text);
     // no default listed: the zone is asked as before
     let zones = lists(&[("get_firewall.zones", entries(&["block", "home", "public"]))]);
     let mut r = rig(json!({"action": "remove_firewall_port"}), zones);
     let q = r.ask("block port 23", "remove_firewall_port");
+    let q = if q.asked.as_deref() == Some("port") { r.say("23/tcp") } else { q };
     assert_eq!(q.asked.as_deref(), Some("zone"), "{}", q.text);
     assert!(r.calls.borrow().is_empty());
 }

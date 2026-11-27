@@ -269,6 +269,17 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
             s
         }
     };
+    let vocab = crate::secret::Vocabulary::of_catalog(cat);
+    let tools = crate::catalog::builtin_tools();
+    let descs = crate::router::descriptions(crate::router::STEP1, &tools);
+    let keyed = lists.clone();
+    let shown = |r: &str| -> String {
+        if r.contains(crate::secret::HIDDEN) {
+            return r.to_string();
+        }
+        crate::dialogue::redact(cat, &vocab, &tools, &descs, &params, &keyed, r).redacted.join(" / ")
+    };
+    let answers: BTreeMap<(String, String), Value> = answers.into_iter().map(|((m, r), v)| ((m, shown(&r)), v)).collect();
     let mut d = Dialogue::new(
         cat,
         crate::catalog::builtin_tools(),
@@ -284,9 +295,16 @@ fn ask(cat: &Catalog, args: &[String]) -> Result<i32, String> {
             "--rankings FILE is required: the embedding reading cannot be switched off".into(),
         );
     };
-    d.set_ranker(Box::new(crate::dialogue::RecordedRanker::open(
-        std::path::Path::new(&p),
-    )?));
+    let ranker = crate::dialogue::RecordedRanker::open(std::path::Path::new(&p))?;
+    // the files hold the request as the person types it; the stand-ins answer what the model and the
+    // embedding model receive of it, the request as the dialogue redacts it with the lists given (every
+    // line is redacted since the tenth critic round). A request that holds the marker is that text.
+    let recorded: Vec<(String, Vec<String>)> = std::mem::take(&mut *ranker.0.borrow_mut()).into_iter().collect();
+    for (r, ranking) in recorded {
+        let key = shown(&r);
+        ranker.0.borrow_mut().insert(key, ranking);
+    }
+    d.set_ranker(Box::new(ranker));
     let mut now = 0u64;
     let mut hidden = false;
     for raw in script.lines() {

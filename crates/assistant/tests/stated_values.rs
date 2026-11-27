@@ -108,7 +108,10 @@ fn an_address_the_candidate_carries_keeps_it_certain() {
         request,
         serde_json::json!({"action": "set_network_ipv4", "connection": "Wired connection 1", "method": "static", "addresses": ["10.0.0.5/24"]}),
     );
-    let t = ask(BIN, &p, LISTS, &format!("{request}\n"));
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
-    assert!(t[0].text.contains("‹10.0.0.5/24›"), "{}", t[0].text);
+    // (since the eleventh round the address, which holds numbers, is hidden from the model: it stands for the
+    // addresses, which are asked, and the address typed there is that word)
+    let t = ask(BIN, &p, LISTS, &format!("{request}\n10.0.0.5/24\n"));
+    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert!(t[1].text.contains("‹10.0.0.5/24›"), "{}", t[1].text);
 }

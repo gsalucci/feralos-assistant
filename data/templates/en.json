@@ -367,6 +367,7 @@
   "which_name_option": "the user with the login name {value}, number {number}",
   "number_taken_unchecked": "{value} was taken as an account number, not as a login name, and was not checked: the system could not list the users.",
   "entry_gone": "The earlier entry {name} is gone from the list. Here is the list as it is now.",
+  "word_not_used": "A word you typed is not part of this action. Check that it is what you want.",
   "word_list": "list",
   "list_long": "There are {total} to choose from. Type a name or a part of one, or say list to see them.",
   "list_matches": "These {n} of {total} match. Say list to see all {total}.",

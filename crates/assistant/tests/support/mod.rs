@@ -439,6 +439,36 @@ pub fn ask(bin: &str, proposals: &str, lists: &str, script: &str) -> Vec<Turn> {
     ask_ranked(bin, proposals, None, lists, script)
 }
 
+/// The system lists of a lists file (JSON, as `assistant ask --lists` reads it).
+pub fn shown_lists(lists: &str) -> StaticLists {
+    let v: Value = serde_json::from_str(lists).unwrap_or(json!({}));
+    StaticLists(
+        v.as_object()
+            .map(|o| {
+                o.iter()
+                    .map(|(k, es)| {
+                        let es = es.as_array().cloned().unwrap_or_default();
+                        let es = es.iter().map(|e| ListEntry { name: e["name"].as_str().unwrap_or_default().into(), value: e["value"].clone() });
+                        (k.clone(), es.collect())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+    )
+}
+
+/// A request as the dialogue redacts it with `lists`: what the model, the embedding model and the logs
+/// receive (`assistant::dialogue::redact`, the default settings).
+pub fn shown(lists: &StaticLists, request: &str) -> String {
+    static CAT: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    let cat = CAT.get_or_init(|| Catalog::builtin().unwrap());
+    let vocab = assistant::secret::Vocabulary::of_catalog(cat);
+    let tools = assistant::catalog::builtin_tools();
+    let descs = assistant::router::descriptions(assistant::router::STEP1, &tools);
+    let params = assistant::dialogue::Params::default();
+    assistant::dialogue::redact(cat, &vocab, &tools, &descs, &params, lists, request).redacted.join(" / ")
+}
+
 /// [`ask`] with the embedding rankings given (`rankings`, one JSON line each: the request and the
 /// actions the embedding puts first), for a request whose second reading does not agree.
 pub fn ask_ranked(

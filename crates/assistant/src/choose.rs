@@ -220,6 +220,9 @@ impl Scorer {
     /// not (b), no value of the shape `p` requires (c), or "all" where `i` needs nothing more and
     /// `p` needs a value (e).
     pub fn settled(&self, cat: &Catalog, i: usize, p: usize, line: &str, ev: &Eval) -> bool {
+        // `line` is the line of the machine (`secret::Hidden::line`): a word the redaction hid is no word
+        // of either action here; the grammar of the order that follows places it or refuses the request
+        let line = &line.replace(crate::secret::HIDDEN, " ");
         let (a, b) = (&cat.actions()[i], &cat.actions()[p]);
         if !a.read_only && asks(cat, line) {
             return false;

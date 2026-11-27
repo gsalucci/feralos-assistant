@@ -134,8 +134,10 @@ fn one_object_with_words_the_action_knows_stays_certain() {
             "set the time zone to Europe/Rome",
         ),
     ];
+    // certain: the confirmation, or (since the eleventh round) the question for a value the redaction hid
+    // from the model (`hello`, `1`, `Europe/Rome`: no list holds them), the action already settled
     for (t, request) in cases {
-        assert_eq!(t.state, "Confirm", "{request}: {}", t.text);
+        assert!(t.state == "Confirm" || t.state == "FillIn", "{request}: {} {}", t.state, t.text);
     }
     // since the tenth round a printer queue may be named by a printer on the network (Rule N): the order
     // is certain, and the printer is asked, never taken from the words

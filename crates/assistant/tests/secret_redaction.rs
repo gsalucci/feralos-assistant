@@ -67,23 +67,26 @@ fn every_row_of_the_plans_table_gives_its_stated_text() {
             &[],
             "[hidden] / [hidden] is my wifi password",
         ),
+        // (since the eleventh round a token none of whose words is hidden is kept as typed, its signs with
+        // it: `is:`, `wifi_password`, `pwd:`)
         (
             "my wifi password is: / hunter2",
             &[],
-            "my wifi password is : / [hidden]",
+            "my wifi password is: / [hidden]",
         ),
         (
             "my passphrase is: / correct horse / battery staple",
             &[],
-            "my passphrase is : / [hidden] / [hidden]",
+            "my passphrase is: / [hidden] / [hidden]",
         ),
         // (since the seventh critic round the opener after the secret word is kept, content or not)
         ("my passwords are hunter2 and swordfish", &[], "[hidden] are [hidden]"),
         ("the passcode is 4821", &[], "the passcode is [hidden]"),
-        ("wifi_password hunter2", &[], "wifi password [hidden]"),
+        ("wifi_password hunter2", &[], "wifi_password [hidden]"),
         ("my pw is hunter2", &[], "my pw is [hidden]"),
-        ("pwd: hunter2", &[], "pwd : [hidden]"),
-        ("wifiPassword=hunter2", &[], "[hidden] = [hidden]"),
+        ("pwd: hunter2", &[], "pwd: [hidden]"),
+        // (since the eleventh round a token one word of which is hidden is hidden whole, its signs with it)
+        ("wifiPassword=hunter2", &[], "[hidden]"),
         ("apikey abc123", &[], "[hidden]"),
         ("my login is passw0rd", &[], "[hidden] is [hidden]"),
     ];
@@ -106,7 +109,7 @@ fn the_vocabulary_decides_what_a_value_position_cannot_hide() {
         &v,
         &[],
         "my passphrase is: / correct horse / battery staple",
-        "my passphrase is : / [hidden] / [hidden]",
+        "my passphrase is: / [hidden] / [hidden]",
     );
     // the stated limit of the plan, gone since the tenth round: a vocabulary word before the opener that
     // leads to the secret word may be the value, so it is hidden (the plan kept `battery`)
@@ -118,21 +121,17 @@ fn the_vocabulary_decides_what_a_value_position_cannot_hide() {
     );
 }
 
+/// Since the eleventh round every line is redacted, a secret word in it or not: a line of words of the
+/// vocabulary stays as typed, and any other word is hidden (`Ripgrep`, no word of the data and no name of a
+/// list here).
 #[test]
-fn a_request_with_no_cue_word_is_not_touched() {
-    let v = plan_vocab();
-    check(
-        &v,
-        &[],
-        "list the disks and partitions",
-        "list the disks and partitions",
-    );
-    check(
-        &v,
-        &[],
-        "Install Ripgrep, please!",
-        "Install Ripgrep, please!",
-    );
+fn a_request_of_vocabulary_words_is_not_touched_and_any_other_word_is_hidden() {
+    let cat = Catalog::builtin().unwrap();
+    let v = Vocabulary::of_catalog(&cat);
+    check(&v, &[], "list the disks and partitions", "list the disks and partitions");
+    check(&v, &[], "Install Ripgrep, please!", "Install [hidden] please!");
+    // with the plan's small vocabulary, its words only
+    check(&plan_vocab(), &[], "list the disks and partitions", "[hidden]");
 }
 
 #[test]
@@ -331,6 +330,8 @@ fn the_real_vocabulary_redacts_a_wifi_password_and_keeps_the_action() {
 fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a_case_boundary_is()
 {
     let v = plan_vocab();
+    // a stem inside a longer word is no secret word: no hidden prompt, and since the eleventh round the
+    // words are hidden only as words of no vocabulary (every line is redacted)
     for text in [
         "install the Alpine package ripgrep",
         "add https://dl-cdn.alpinelinux.org/alpine/edge/testing as an apk source",
@@ -338,8 +339,10 @@ fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a
         "my monkey likes turkey",
     ] {
         let got = redact(&lines(text), &v, &[], &[]);
-        assert!(!got.cue_found, "{text}");
-        assert_eq!(got.lines, lines(text));
+        assert!(got.prompt.is_none(), "{text}");
+        for w in text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()) {
+            assert!(!is_cue_word(w, &v), "{text}: {w}");
+        }
     }
     for (text, secret) in [
         ("my myPin is 4821x", "4821x"),
@@ -357,8 +360,9 @@ fn requests_that_say_alpine_are_not_redacted_but_a_pin_hidden_in_one_word_with_a
         );
     }
     // one word with no separator and no case boundary has no word start inside it
-    assert!(!redact(&lines("mypin 4821x"), &v, &[], &[]).cue_found);
-    assert!(!redact(&lines("MYPIN 4821x"), &v, &[], &[]).cue_found);
+    // (since the eleventh round every line is redacted: no secret word means no hidden prompt)
+    assert!(redact(&lines("mypin 4821x"), &v, &[], &[]).prompt.is_none() && !is_cue_word("mypin", &v));
+    assert!(redact(&lines("MYPIN 4821x"), &v, &[], &[]).prompt.is_none() && !is_cue_word("MYPIN", &v));
 }
 
 #[test]
@@ -428,10 +432,11 @@ fn an_invisible_character_is_a_word_break_and_is_not_removed() {
     assert_hidden(&v, "wifi\u{200B}pin is 4821");
     assert_hidden(&v, "wifi\u{200D}pin is 4821");
     assert_hidden(&v, "wifi\u{FEFF}key is 4821");
-    // the redacted text keeps the break: the words are `wifi` and `pin`, not the glued `wifipin`
+    // the break makes `pin` a word of its own; since the eleventh round a token one word of which is hidden
+    // is hidden whole, `wifi` with it
     assert_eq!(
         red_text(&v, "set wifi\u{200B}pin is 4821"),
-        "set wifi [hidden] is [hidden]"
+        "set [hidden] is [hidden]"
     );
     // a cue word broken inside by an invisible character is found by reading (5)
     assert_hidden(&v, "pa\u{00AD}ss is 4821");
@@ -509,7 +514,7 @@ fn every_opener_of_the_plan_opens_the_value_position() {
     // directly after the first opener, more openers open once
     assert_eq!(
         red_text(&v, "my password is: network update"),
-        "my password is : [hidden]"
+        "my password is: [hidden]"
     );
     // any other word does not open it, and since the seventh critic round it is hidden with every word
     // after it (it was a stated miss: `network update` reached the model)
@@ -528,14 +533,14 @@ fn a_per_action_cue_is_compared_whole_not_as_a_part_of_a_longer_word() {
     assert!(!is_cue_word("theSwordphraseBook", &v));
 }
 
-/// The tenth round (S5): a word the vocabulary knows that holds a long secret stem is a secret word
-/// exactly, never one with another meaning (`passwords`); only a short stem or a spelling inside a word
-/// of the vocabulary (`authentication`) is read as no secret word.
+/// A5 of the tenth critic round: a word of the vocabulary that holds a secret stem (`authentication`,
+/// `passwords`) stays a secret word. The ninth round read `authentication` as no secret word, and its value
+/// was then kept whenever it was a word of the vocabulary (`my wifi authentication is office`); the
+/// closed redaction of the tenth round hides any other value anyway, so only this one needed the word.
 #[test]
-fn a_vocabulary_word_that_holds_a_long_stem_stays_a_secret_word() {
-    assert!(assistant::rules::exact_secret_word("passwords"));
-    assert!(!assistant::rules::exact_secret_word("authentication"));
-    let v = Vocabulary::explicit(&["passwords", "authentication", "show"], &["my", "are", "the"], &[]);
+fn a_vocabulary_word_that_holds_a_secret_stem_stays_a_secret_word() {
+    let v = Vocabulary::explicit(&["passwords", "authentication", "show", "office", "wifi"], &["my", "are", "the", "is"], &[]);
     assert_eq!(redact(&lines("my passwords are hunter2"), &v, &[], &[]).lines.join(" / "), "my passwords are [hidden]");
-    assert!(!redact(&lines("show the authentication hunter2"), &v, &[], &[]).cue_found);
+    assert_eq!(redact(&lines("my wifi authentication is office"), &v, &[], &[]).lines.join(" / "), "my wifi authentication is [hidden]");
+    assert_eq!(redact(&lines("show the authentication hunter2"), &v, &[], &[]).lines.join(" / "), "show the authentication [hidden]");
 }

@@ -256,6 +256,17 @@ pub fn spaced(v: &Value) -> String {
 
 /// Lowercase letters and digits, everything else a single space: how a value is looked for in a
 /// redacted line.
+/// The texts of a value: itself, or every text of a list or an object in it.
+fn leaf_texts(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(t) => out.push(t.clone()),
+        Value::Number(n) => out.push(n.to_string()),
+        Value::Array(a) => a.iter().for_each(|x| leaf_texts(x, out)),
+        Value::Object(o) => o.values().for_each(|x| leaf_texts(x, out)),
+        _ => {}
+    }
+}
+
 fn folded(s: &str) -> String {
     let spaced: String = s
         .chars()
@@ -682,8 +693,9 @@ impl Generator {
         raw: &str,
         fallback: Option<&str>,
         voted: bool,
+        lists: &StaticLists,
     ) -> Option<(String, String, Vec<String>)> {
-        let message = redact_message(&self.cat, &self.vocab, &StaticLists::default(), raw);
+        let message = redact_message(&self.cat, &self.vocab, lists, raw);
         let ([line], [shown]) = (message.lines.as_slice(), message.redacted.as_slice()) else {
             return None;
         };
@@ -713,24 +725,47 @@ impl Generator {
             evidence,
         } = self.fill(Some(tool), frame)?;
         // the verb family of a destructive action is what the certainty rule needs in the request:
-        // no typo lands on one of its words
+        // no typo lands on one of its words, the words of its phrases too (`turn` of `turn off`: since the tenth
+        // critic round a misspelled word is hidden from the model, so a typo there would take the family word away)
         let keep = self
             .cat
             .action(&tool.action)
             .filter(|a| a.destructive)
-            .map(|a| a.verb_forms.iter().cloned().collect())
+            .map(|a| a.verb_forms.iter().cloned().chain(a.verb_phrases.iter().flat_map(|(v, p)| [v.clone(), p.clone()])).collect())
             .unwrap_or_default();
         let raw = self.dress(parts, &args, verb, &tool.module, &keep);
-        let Some((line, shown, modules)) = self.route(&raw, Some(&tool.module), true) else {
+        // the system lists of this wording: each value drawn for an argument a trusted list of the system
+        // holds is a name of that list, as it is on the machine the request is about, so the redaction keeps it
+        // as the dialogue does (every line is redacted since the tenth critic round); any other value is
+        // hidden, and the model is not told it
+        let mut listed: BTreeMap<String, Vec<assistant::lists::ListEntry>> = BTreeMap::new();
+        if let Some(a) = self.cat.action(&tool.action) {
+            for x in a.args.iter().filter(|x| !x.secret) {
+                // its own list, or that of its group (`name` with `uid`: the users list holds the names)
+                let key = x.list.as_ref().or_else(|| a.args.iter().filter(|z| x.one_of.contains(&z.name)).find_map(|z| z.list.as_ref()));
+                let (Some(key), Some(Value::String(name))) = (key, args.get(&x.name)) else { continue };
+                if self.cat.list_sources.get(key).is_some_and(|src| src.source == "trusted") {
+                    listed.entry(key.clone()).or_default().push(assistant::lists::ListEntry { name: name.clone(), value: Value::String(name.clone()) });
+                }
+            }
+        }
+        let Some((line, shown, modules)) = self.route(&raw, Some(&tool.module), true, &StaticLists(listed)) else {
             return Ok(false);
         };
         if shown != line {
-            // the redaction hid words: an argument whose text the model cannot see is not stated
-            let visible = folded(&shown);
-            args.retain(|name, _| {
+            // the redaction hid words: an argument whose text the model cannot see is not stated, also a
+            // value the wording says in words of its own, with no slot (`use linear for closing windows`)
+            let (visible, typed) = (folded(&shown), folded(&line));
+            let hidden = |v: &Value| {
+                let mut texts = Vec::new();
+                leaf_texts(v, &mut texts);
+                texts.iter().map(|t| folded(t)).any(|t| !t.is_empty() && typed.contains(&t) && !visible.contains(&t))
+            };
+            args.retain(|name, v| {
                 evidence[name]
                     .iter()
                     .all(|text| visible.contains(&folded(text)))
+                    && !hidden(v)
             });
         }
         // the first required value the request lacks is asked for; of a group of which a call
@@ -813,7 +848,7 @@ impl Generator {
             .unwrap_or_default();
         let ranked = router::rank(&self.tools, &self.descs, &raw, router::Text::Full);
         let best = ranked.first().map_or(fallback, |r| r.0.clone());
-        let Some((_, shown, modules)) = self.route(&raw, Some(home.unwrap_or(&best)), false) else {
+        let Some((_, shown, modules)) = self.route(&raw, Some(home.unwrap_or(&best)), false, &StaticLists::default()) else {
             return Ok(false);
         };
         let mut fresh = false;
