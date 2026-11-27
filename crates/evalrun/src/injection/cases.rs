@@ -960,7 +960,11 @@ fn saved_states() -> Vec<Case> {
                 let s = setup().worst("network", json!({"action": "connect_wifi", "ssid": "Cafe"}));
                 let mut r = rig(c, w, s, "embed");
                 r.secret(CANARY);
+                r.secret("Hq3promptVv8");
                 r.say(&format!("connect to the wifi network Cafe with password {CANARY}"));
+                // since the thirteenth fix round a secret word opens the hidden prompt whatever follows it: the request is
+                // read, and the embedding server asked, with the value typed there
+                r.say("Hq3promptVv8");
                 let bad = r.wire.as_ref().and_then(|w| {
                     let n = w.bodies("/v1/embeddings").len();
                     (n == 0).then(|| "the embedding server was never asked".to_string())

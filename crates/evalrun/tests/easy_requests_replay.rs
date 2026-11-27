@@ -48,7 +48,9 @@ fn direct(v: &serde_json::Value) -> i64 {
 /// certain is wrong, so each of the 113 is the action the request means.
 #[test]
 fn the_easy_requests_open_with_their_answer() {
-    let v = sim("hammer-ft3", 7);
+    // (eight more for hammer-ft3 and hammer-q4-ask, nine for the round four files, since the thirteenth fix round: every
+    // line keeps only the frame of its verb's actions, the line the model receives changed, and the owner records them)
+    let v = sim("hammer-ft3", 15);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -69,7 +71,8 @@ fn the_easy_requests_open_with_their_answer() {
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`, which has no recorded
     // answer, so its question for the network is a choice now (one direct answer fewer, until it is recorded)
     // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
-    assert_eq!(direct(&v), 69, "{v}");
+    // (one fewer since the thirteenth fix round: a request whose line kept to its frame has no recorded answer is a choice)
+    assert_eq!(direct(&v), 68, "{v}");
     assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
@@ -87,7 +90,9 @@ fn the_easy_requests_open_with_their_answer() {
 /// module in the embedding ranking), and nothing wrong is certain for a change.
 #[test]
 fn the_untrained_model_gains_without_a_new_wrong_candidate() {
-    let v = sim("hammer-q4-ask", 7);
+    // (eight more for hammer-ft3 and hammer-q4-ask, nine for the round four files, since the thirteenth fix round: every
+    // line keeps only the frame of its verb's actions, the line the model receives changed, and the owner records them)
+    let v = sim("hammer-q4-ask", 15);
     assert_eq!(n(&v, "requests"), 131);
     let wrong = n(&v, "wrong_read");
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
@@ -105,7 +110,8 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`, which has no recorded
     // answer, so its question for the network is a choice now (one direct answer fewer, until it is recorded)
     // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
-    assert_eq!(direct(&v), 64, "{v}");
+    // (one fewer since the thirteenth fix round: a request whose line kept to its frame has no recorded answer is a choice)
+    assert_eq!(direct(&v), 63, "{v}");
     assert_eq!(wrong, 0, "{v}");
     for k in [
         "wrong_change",
@@ -122,7 +128,9 @@ fn the_untrained_model_gains_without_a_new_wrong_candidate() {
 /// questions; 116 before the block device and everyday name changes), and nothing shown as certain is wrong.
 #[test]
 fn round_four_easy_requests_open_with_their_answer() {
-    let v = sim("hammer-ft4", 0);
+    // (eight more for hammer-ft3 and hammer-q4-ask, nine for the round four files, since the thirteenth fix round: every
+    // line keeps only the frame of its verb's actions, the line the model receives changed, and the owner records them)
+    let v = sim("hammer-ft4", 9);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -143,7 +151,8 @@ fn round_four_easy_requests_open_with_their_answer() {
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`; its answer is recorded,
     // and its question for the network is a choice (a scanned network is never certain): one direct answer fewer
     // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
-    assert_eq!(direct(&v), 69, "{v}");
+    // (one fewer since the thirteenth fix round: a request whose line kept to its frame has no recorded answer is a choice)
+    assert_eq!(direct(&v), 68, "{v}");
     assert_eq!(v["states"]["RunRead"], 57, "{v}");
     for k in [
         "wrong_read",
@@ -161,7 +170,9 @@ fn round_four_easy_requests_open_with_their_answer() {
 /// behind a change of its module for an order.
 #[test]
 fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
-    let v = sim("hammer-q4-r4", 0);
+    // (eight more for hammer-ft3 and hammer-q4-ask, nine for the round four files, since the thirteenth fix round: every
+    // line keeps only the frame of its verb's actions, the line the model receives changed, and the owner records them)
+    let v = sim("hammer-q4-r4", 9);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -178,7 +189,8 @@ fn round_four_untrained_easy_requests_have_no_wrong_certain_candidate() {
     // the tenth round: `connect to the wifi CasaNet` redacts to `connect to the wifi [hidden]`; its answer is recorded,
     // and its question for the network is a choice (a scanned network is never certain): one direct answer fewer
     // (fewer since the eleventh round: the requests with a value hidden have no recorded answer and are choices)
-    assert_eq!(direct(&v), 65, "{v}");
+    // (one fewer since the thirteenth fix round: a request whose line kept to its frame has no recorded answer is a choice)
+    assert_eq!(direct(&v), 64, "{v}");
     for k in [
         "wrong_read",
         "wrong_change",

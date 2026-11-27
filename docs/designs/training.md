@@ -671,7 +671,7 @@ action disconnect_network: "=dissconnect {device}"
 unserved firewall: "+open {port} only for the address 192.168.1.10"
 ```
 
-**Frames that give no example since the tenth critic round: every line equals an earlier one (113).** Every line the frame generates redacts to a line of another frame of its action: since the tenth critic round every line is redacted, a value no trusted list holds is hidden (a package to install, a number, a new name), and wordings that differ only in such a value become one line.
+**Frames that give no example since the tenth critic round: every line equals an earlier one (106).** Every line the frame generates redacts to a line of another frame of its action: since the tenth critic round every line is redacted, a value no trusted list holds is hidden (a package to install, a number, a new name), and wordings that differ only in such a value become one line.
 
 ```text
 action add_firewall_port: "=firewall-cmd --add-port={port} --permanent"
@@ -680,7 +680,6 @@ action add_firewall_service: "=firewall-cmd --add-service={service}"
 action apparmor_autodep: "=autodep"
 action apparmor_autodep: "=sudo aa-autodep {path}"
 action apparmor_check: "=apparmor_parser -Q"
-action apparmor_check: "=chekc {path}"
 action apparmor_cleanprof: "=aa-cleanprof"
 action apparmor_cleanprof: "=cleanprof"
 action apparmor_cleanprof: "=sudo aa-cleanprof {name}"
@@ -698,11 +697,9 @@ action apparmor_set_mode: {"t":"=aa-complain","plus":{"mode":"complain"}}
 action apparmor_unconfined: "=aa-unconfined --paranoid"
 action apparmor_unconfined: "=sudo aa-unconfined"
 action bluetooth_action: {"t":"=conect {address}","plus":{"op":"connect"}}
-action booster_config_get: "=booster cofnig"
 action booster_config_set: {"t":"=booster compression={compression}","args":{"keys":{"compression":"{compression}"}}}
 action booster_config_set: {"t":"=booster universal false","args":{"keys":{"universal":"false"}}}
 action booster_config_set: {"t":"=booster {booster_bool_key}={booster_bool}","args":{"keys":{"{booster_bool_key}":"{booster_bool}"}}}
-action create_firewall_service: "=firewall-cmd --permanent --new-service={service}"
 action crontab_set: "=crontab -e"
 action delete_firewall_service: "=firewall-cmd --permanent --delete-service={service}"
 action generations_nix: "=list nix generatons"
@@ -711,7 +708,6 @@ action generations_nix: "=nix genrations"
 action generations_nix: "=nix gens"
 action get_btrbk_config: "=btrbk conifg"
 action get_network: "=online?"
-action get_niri_config: "=less config.kdl"
 action get_scanner_config: "=cat /etc/sane.d/airscan.conf"
 action install_apk: "=apk ad {package}"
 action install_nix: "=instal {package}"
@@ -725,7 +721,6 @@ action list_apk_repositories: "=list apk repostories"
 action list_apk_updates: "=apk outdated"
 action list_apk_updates: "=apk udpates"
 action list_apk_updates: "=apk upgradable"
-action list_apk_updates: {"t":"=apk update && apk list --upgradable","plus":{"refresh":true}}
 action list_installed_nix: "=nix pakages"
 action list_nix_repositories: "=nix registries"
 action list_nix_updates: "=nix udpates"
@@ -750,11 +745,9 @@ action set_niri_section: {"t":"=niri border-width {width}","args":{"section":"la
 action set_niri_section: {"t":"=niri cursor {cursor_size}","args":{"section":"cursor","value":{"size":"{cursor_size}"}}}
 action set_niri_section: {"t":"=niri layout gaps={gaps}","args":{"section":"layout","value":{"gaps":"{gaps}"}}}
 action set_niri_section: {"t":"=niri mouse {profile}","args":{"section":"input.mouse","value":{"accel_profile":"{profile}"}}}
-action set_niri_section: {"t":"=niri numlock off","args":{"section":"input.keyboard","value":{"numlock":false}}}
 action set_niri_section: {"t":"=niri screenshot-path {shot_path}","args":{"section":"screenshot","value":{"path":"{shot_path}"}}}
 action set_niri_section: {"t":"=niri slowdown {slowdown}","args":{"section":"animations","value":{"slowdown":"{slowdown}"}}}
 action set_niri_section: {"t":"=niri window-open {ms}ms","args":{"section":"animations","value":{"window_open_ms":"{ms}"}}}
-action theme_detect: "=theming tragets"
 action theme_get: "=light or dark[?|]"
 action upgrade_apk: "=apk upgarde"
 action upgrade_nix: {"t":"=nix-env -u","plus":{"all":true}}
@@ -789,21 +782,15 @@ unserved system: "=free -h"
 unserved system: "=shutdown -h +10"
 ```
 
-**Frames that give no example since the tenth critic round: the router sends it nowhere (9).** The router declines the request and the action's module is not its best module with a score: the line the embedding vote reads is the redacted line since the tenth critic round, and with its values hidden the vote no longer places the request.
+**Frames that give no example since the tenth critic round: the router sends it nowhere (3).** The router declines the request and the action's module is not its best module with a score: the line the embedding vote reads is the redacted line since the tenth critic round, and with its values hidden the vote no longer places the request.
 
 ```text
 action list_apk_updates: "=available updates"
-action list_flatpak_remotes: "=list repos"
 action list_users: "=lsit users"
-action reboot: "+boot the computer again"
-action refresh: "=update capabilities"
-action search_apk: "=search for {query}"
-action set_hostname: "{name}, that is what this computer should be called"
-action set_password: "=reset password {name}"
 action theme_get: "=theme colros"
 ```
 
-**Frames that give no example since the tenth critic round: the overlap guards cut every line (6).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one: hiding the values made more lines alike.
+**Frames that give no example since the tenth critic round: the overlap guards cut every line (5).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one: hiding the values made more lines alike.
 
 ```text
 action apparmor_autodep: "=autodep {path}"
@@ -811,69 +798,46 @@ action apparmor_autodep: "=autodpe {path}"
 action apparmor_check: "=apparmor_parser --skip-kernel-load {path}"
 action apparmor_check: "=apparmor_parser -Q -K {path}"
 action apparmor_profile_get: "=less {path}"
-action set_btrbk_config: {"t":"+make btrbk hold on to snapshots for {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
 ```
 
-**Frames that give no example since the twelfth fix round: every line equals an earlier one (74).** Since the twelfth fix round a message with a secret word, the line of a connecting verb and each line next to it keep only the frame of the change that takes a secret (`docs/designs/dialogue-result.md`, the eleventh critic round): after `connect` or `join` the name and every word after it are hidden, before a secret word everything but its verb, determiner, trusted name and object phrase. Wordings that differ only there become one line. The generator draws from one seeded stream, and a Wi-Fi join now gives fewer distinct lines than five per frame, so it stops at its floor once its wordings run dry: the draws of every action after it moved, and 48 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those left).
+**Frames that give no example since the twelfth fix round: every line equals an earlier one (51).** Since the twelfth fix round a message with a secret word, the line of a connecting verb and each line next to it keep only the frame of the change that takes a secret (`docs/designs/dialogue-result.md`, the eleventh critic round): after `connect` or `join` the name and every word after it are hidden, before a secret word everything but its verb, determiner, trusted name and object phrase. Wordings that differ only there become one line. The generator draws from one seeded stream, and a Wi-Fi join now gives fewer distinct lines than five per frame, so it stops at its floor once its wordings run dry: the draws of every action after it moved, and 48 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those left).
 
 ```text
 action add_printer: "=lpadmin -p {name} -v {uri}"
 action apparmor_check: "=validate {path}"
-action apparmor_easyprof: "=sudo aa-easyprof {binary}"
-action apparmor_profile_set: "i rewrote the profile, store it at {path}: {content}"
 action apparmor_remove: "=sudo apparmor_parser -R {path}"
 action apparmor_status: "=sudo aa-status"
 action apparmor_unconfined: "=unconfined daemons[?|]"
-action bluetooth_action: {"t":"+disconnect only {address}, leave bluetooth itself on","plus":{"op":"disconnect"}}
 action bluetooth_action: {"t":"+disconnect {address} for now, don't forget it","plus":{"op":"disconnect"}}
 action bluetooth_action: {"t":"+forget the bluetooth keyboard i no longer own","plus":{"op":"forget"}}
 action bluetooth_action: {"t":"+reconnect {address}","plus":{"op":"connect"}}
-action bluetooth_action: {"t":"{address} is my speaker, connect to it","plus":{"op":"connect"}}
 action bluetooth_action: {"t":"{address} is paired already, just connect it","plus":{"op":"connect"}}
 action booster_config_get: "=less /etc/booster.yaml"
 action booster_regenerate: "=rebuild the initrd"
 action connect_network: "+connect \"{device}\" again"
 action connect_network: "+make {device} connect"
-action connect_network: "+reconnect the network card {device}"
 action connect_network: "+switch the interface {device} on, connect it"
 action connect_network: "=conect {device}"
 action connect_network: "=connect a network interface"
 action connect_network: "=connect interface {device} pls"
 action connect_network: "the adapter {device} should go online, connect it"
-action connect_wifi: "+sign in to the wireless network {ssid} with {password}"
-action connect_wifi: "=join a wifi[ pls|]"
 action connect_wifi: "=wifi connect {ssid}"
 action connect_wifi: "=wifi {ssid} pass {password}"
-action connect_wifi: "the wifi is called {ssid}, password {password}, get me on it"
-action create_user: "+create the login {name}, the hostname stays as it is"
-action create_user: "the new user is {fullname}, login name {name}, add the account"
 action crontab_set: {"t":"=crontab -r","args":{"content":""}}
 action delete_user: "{name} does not need a login here any more, delete the user"
 action diff_closures_nix: "=nix diff closures {generation}"
-action disconnect_network: "+disconnect \"{device}\" for a moment"
 action disconnect_network: "+switch the interface {device} off, disconnect it"
 action disconnect_network: "=disconnect a network interface"
 action disconnect_network: "=disconnect interface {device} pls"
 action disconnect_network: "the adapter {device} should go offline, disconnect it"
 action disconnect_network: "{device} should not be connected right now, disconnect it"
-action flatpak_upgrade_regex: "=update flatpaks by regex {pattern}"
 action get_btrbk_config: "=snapshot retention[?|]"
 action get_config: "=cat /etc/ursine/config.toml"
-action list_apk: "=apk ls"
 action list_flatpak_remotes: "=flatpak repos"
 action list_flatpak_remotes: "=flatpak repositorys"
-action list_flatpak_updates: "=flatpak udpates"
 action list_nix_repositories: "=nix chanels"
-action list_nix_repositories: "=nix repositorys"
 action log_read: {"t":"=tail -f","args":{"cursor":{"mode":"end"}}}
-action poweroff: "=shutdown nwo"
-action remove_firewall_port: "=close port [8080|3000|25565]"
-action rollback_nix: "=nix rollback {generation}"
-action rollback_nix: "=rollbak nix"
-action set_btrbk_config: {"t":"=btrbk compresion {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
 action set_network_connection: {"t":"=connect vpn {connection}","plus":{"up":true}}
-action set_niri_section: {"t":"=niri dwt on","args":{"section":"input.touchpad","value":{"dwt":true}}}
-action set_password: "+give user {name} a different password"
 action set_password: "=uid {uid} password {new_password}, set it"
 action set_printer_options: "=printer {name} optons {options}"
 action set_timezone: "=chnage timezone to {zone}"
@@ -887,43 +851,550 @@ unserved network: "+show the qr code for the wifi {ssid}"
 unserved printers: "+print my boarding pass"
 unserved users: "+hide [kiosk|devops] from the login screen"
 unserved users: "+make passwords expire after 90 days"
-unserved users: "+remove the password of [guest1|kiosk]"
 unserved users: "+set the minimum password length to 12"
 unserved users: "+show the password of [anna|tom]"
 unserved users: "+show who changed their password last"
 ```
 
-**Frames that give no example since the twelfth fix round: the router sends it nowhere (14).** The router declines the request and the action's module is not its best module with a score: with the words around a connecting verb or a secret word hidden, or with the values drawn differently, the vote no longer places it.
+**Frames that give no example since the twelfth fix round: the router sends it nowhere (3).** The router declines the request and the action's module is not its best module with a score: with the words around a connecting verb or a secret word hidden, or with the values drawn differently, the vote no longer places it.
 
 ```text
-action apparmor_load: "+reload the profile i changed"
-action apparmor_profile_get: "i want to read a profile"
-action apparmor_remove_unknown: "+purge profiles wihtout a file"
-action cancel_printer_jobs: "the queue of {printer} is stuck, clear it"
 action get_bluetooth: "=bluetoth status"
 action list_flatpak_remotes: "=repos"
-action list_flatpak_remotes: "=which repos do i have"
-action remove_firewall_service: "=block {service}"
-action remove_firewall_service: "=close {service}[ pls|]"
-action search_apk: "=look for a {query}"
-action search_nix: "=search {query}"
-action service_action: {"t":"+unregister {name} from boot","plus":{"op":"disable"}}
 action service_action: {"t":"={name} on boot pls","plus":{"op":"enable"}}
-action set_printer_options: "=lpadmin -p {name} -o {options}"
 ```
 
-**Frames that give no example since the twelfth fix round: the overlap guards cut every line (9).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one.
+**Frames that give no example since the twelfth fix round: the overlap guards cut every line (4).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one.
 
 ```text
 action add_apk_repository: "=add apk repo {url}"
-action add_apk_repository: "apk: {url} is a repository to add, dont install anything"
 action apparmor_check: "=parse {path}"
 action apparmor_load: "=sudo apparmor_parser -r {path}"
-action apparmor_remove: "+pull the profile {path} out of the kernel"
-action crontab_get: "=show crontab"
-action generations_nix: "=list generations"
-action set_bluetooth_power: "=turn {on} bluetooth"
 unserved apparmor: "+email me the profile {path}"
+```
+
+**Frames that give no example since the thirteenth fix round: every line equals an earlier one (434).** Since the thirteenth fix round every line of a message with neither a secret word nor a connecting verb keeps only the frame of its verb's actions (`docs/designs/dialogue-result.md`, the twelfth critic round): a word of the vocabulary outside that frame, a value after a value opener that is no closed value and every word a line with no verb or look opening says are hidden, so the wording redacts to a line another frame of its action gives.
+
+```text
+action add_firewall_port: "=open port [8080|3000|25565]"
+action add_firewall_service: "=firewall-cmd --add-service={service} --zone={zone} --permanent"
+action add_firewall_service: "=firewall-cmd --zone={zone} --add-service={service}"
+action add_flatpak_remote: "=flatpak remote-add {name}"
+action add_flatpak_remote: "=flatpak remote-add"
+action add_flatpak_remote: {"t":"=flatpak remote-add --system {name} {url}","plus":{"system":true}}
+action add_nix_repository: "=add nix repo {name} {url}"
+action add_nix_repository: "=nix registry add {name} {url} {system}"
+action add_nix_repository: "=nix registry add {name}"
+action add_nix_repository: "=nix registy add {name} {url}"
+action add_printer: "=new printer"
+action add_printer_manual: {"t":"=add printer manualy","args":{}}
+action add_printer_manual: {"t":"=lpadmin -p {name} -v {uri} -m {driver}","args":{"name":"{name}","uri":"{uri}","driver":"{driver}","ppd":""}}
+action add_printer_manual: {"t":"=manual printer setup {name}","args":{"name":"{name}"}}
+action apk_remove_regex: {"t":"=apk remove matching {pattern} --dry-run","plus":{"dry_run":true}}
+action apparmor_autodep: "=aa-autodep pls"
+action apparmor_decode: "=apparmor log says {hex}, decode"
+action apparmor_decode: "=decode the name {hex}"
+action apparmor_decode: "=hex {hex} to text"
+action apparmor_easyprof: "=aa-easyprof --template={template} {binary}"
+action apparmor_easyprof: "=aa-easyprof -t {template} -p {policy_groups} {binary}"
+action apparmor_easyprof_list: "=aa-easyprof --list"
+action apparmor_easyprof_list: "=available easyprof {what}"
+action apparmor_easyprof_list: "=avialable {what}"
+action apparmor_easyprof_list: "=easyprof options[?|]"
+action apparmor_easyprof_list: "=lsit {what}"
+action apparmor_easyprof_list: "=wich {what} are there"
+action apparmor_easyprof_list: "={what} for aa-easyprof"
+action apparmor_easyprof_list: {"t":"=easyprof --list-templates","plus":{"what":"templates"}}
+action apparmor_easyprof_list: {"t":"=sudo aa-easyprof --list-policy-groups","plus":{"what":"policy_groups"}}
+action apparmor_features_abi: "=aa features"
+action apparmor_features_abi: "=apparmor abi version[?|]"
+action apparmor_features_abi: "=apparmor fetures abi"
+action apparmor_features_abi: "=extract the features abi"
+action apparmor_features_abi: "=featurs abi"
+action apparmor_features_abi: "=kernal abi for apparmor"
+action apparmor_load: "=laod {path}"
+action apparmor_notifications_enable: "=aa-notify autostart on"
+action apparmor_notifications_enable: "=apparmor notifications on"
+action apparmor_profile_get: "=contnet of {path}"
+action apparmor_profile_set: "=echo {content} > {path}"
+action apparmor_reload_all: "=rc-service apparmor reload"
+action apparmor_reload_all: "=re-read /etc/apparmor.d"
+action apparmor_remove: "={path} unload[ pls|]"
+action apparmor_set_mode: "={path} {mode} mode"
+action apparmor_set_mode: {"t":"=sudo aa-enforce {path}","plus":{"mode":"enforce"}}
+action apparmor_status: "=apparmor staus"
+action apparmor_status: "=profiles in complain mode[?|]"
+action apparmor_unconfined: "=unconfined programs[ pls|]"
+action apparmor_unconfined: "=wich processes are unconfined"
+action bluetooth_action: "=bluetoothctl {op} {address}"
+action bluetooth_action: "=bt {op} {address}"
+action bluetooth_action: {"t":"+disconnect only {address}, leave bluetooth itself on","plus":{"op":"disconnect"}}
+action bluetooth_action: {"t":"=bluetoothctl remove {address}","plus":{"op":"forget"}}
+action booster_config_get: "=booster cofnig"
+action booster_config_set: {"t":"=booster.yaml {booster_bool_key}: {booster_bool}","args":{"keys":{"{booster_bool_key}":"{booster_bool}"}}}
+action booster_config_set: {"t":"=mount_timeout: {timeout} in booster.yaml","args":{"keys":{"mount_timeout":"{timeout}"}}}
+action booster_config_set: {"t":"=mount_timeout={timeout} booster","args":{"keys":{"mount_timeout":"{timeout}"}}}
+action booster_regenerate: "=sudo booster build"
+action cancel_printer_jobs: "=cancel -a"
+action connect_network: "=ifup {device}"
+action connect_network: "={device} online pls"
+action connect_wifi: "+put me on the wifi {ssid} ({password})"
+action connect_wifi: "=iwctl station wlan0 connect {ssid}"
+action connect_wifi: "=join a wifi[ pls|]"
+action connect_wifi: "the wifi is called {ssid}, password {password}, get me on it"
+action connect_wifi: "{password} gets you onto {ssid}, join that wifi"
+action create_firewall_service: "=custom firewall service {service} covering {ports}"
+action create_firewall_service: "=firewall-cmd --permanent --new-service={service}"
+action create_firewall_service: "=new firewall service {service} {ports}"
+action create_firewall_service: "=new firewall service"
+action create_snapshot: "=btrbk -v snapshot"
+action create_snapshot: "=btrbk snapshot {section}"
+action create_snapshot: "=new snapshot[ please|]"
+action create_user: "=adduser {name}"
+action create_user: "=for {fullname} create the login {name}"
+action create_user: "the new user is {fullname}, login name {name}, add the account"
+action crontab_set: "=new crontab"
+action delete_snapshot: "=btrfs subvolume delete {snapshot}"
+action delete_snapshot: "=rm snapshot {snapshot}"
+action delete_snapshot: "=snapshot {snapshot}: remove pls"
+action delete_user: "=remove login {name} pls"
+action delete_user: {"t":"=deluser --remove-home {name}","plus":{"remove_files":true}}
+action diff_closures_nix: "=diff nix generation {generation}"
+action diff_closures_nix: "=diff nix generatons"
+action diff_closures_nix: "=nix closure diff genration {generation}"
+action diff_closures_nix: "=nix dif closures"
+action diff_closures_nix: "=nix diff {generation}"
+action diff_closures_nix: "=nix profile diff-closures"
+action diff_closures_nix: "=nix store diff-closures"
+action disconnect_network: "=disconect interface {device}"
+action disconnect_network: "=ifdown {device}"
+action disconnect_network: "=unplug {device}"
+action disconnect_network: "={device} offline pls"
+action flatpak_remove_regex: "=flatpak: remove pattern {pattern}"
+action forget_network: "=nmcli con delete {connection}"
+action forget_network: "=nmcli connection delete id {connection}"
+action format_disk: {"t":"=sudo mkfs.{fstype} {device}","args":{"fstype":"{fstype}","device":"{device}","confirm_device":"{device}"}}
+action format_disk: {"t":"={device} format {fstype}","args":{"device":"{device}","fstype":"{fstype}","confirm_device":"{device}"}}
+action format_disk: {"t":"={device} format","args":{"device":"{device}","confirm_device":"{device}"}}
+action generations_nix: "=current nix generation[?|]"
+action generations_nix: "=nix-env --list-generations"
+action get_bluetooth: "=bluetoothctl paired-devices"
+action get_btrbk_config: "=backup settings[?|]"
+action get_btrbk_config: "=cat /etc/btrbk/btrbk.conf"
+action get_btrbk_config: "=retention settings"
+action get_config: "=daemon config.toml"
+action get_config: "=modul switches"
+action get_config: "=ursine settigns"
+action get_firewall: "=current firewall zone"
+action get_firewall: "=firewall-cmd --get-zones"
+action get_firewall: "=firewall-cmd --list-ports"
+action get_firewall: "=firewall-cmd --list-services"
+action get_firewall: "=firewall-cmd --state"
+action get_flatpak_info: "=flatpack info {app_id}"
+action get_flatpak_info: "=flatpak details {app_id}"
+action get_flatpak_info: "=flatpak ifno {app_id}"
+action get_flatpak_info: {"t":"=flatpak remote-info --system {remote} {app_id}","plus":{"system":true}}
+action get_flatpak_info: {"t":"=flatpak remote-info --user {remote} {app_id}","plus":{"system":false}}
+action get_network: "=available wifi[ networks|]"
+action get_network: "=connection status[ pls|]"
+action get_network: "=ip addr show"
+action get_network: "=known networks"
+action get_network: "=nmcli connection show"
+action get_network: "=nmcli dev wifi list"
+action get_network: "=scan wifi"
+action get_network: "=wifi status[ pls|]"
+action get_network: "=wifi staus"
+action get_niri_config: "=cat ~/.config/niri/config.kdl"
+action get_scanner_config: "=airscan config"
+action get_scanner_config: "=airscan settings[ pls|]"
+action get_scanner_config: "=manual scanners"
+action get_scanner_config: "=scanner discovery status"
+action get_scanner_config: "=scanner settigns"
+action init: "=ursine config init"
+action init_btrbk_config: "=genrate a default btrbk.conf"
+action init_btrbk_config: "=new default btrbk.conf"
+action install_apk: "=apk -U add {package}"
+action install_apk: "=apk add --no-cache {package}"
+action install_apk: "=sudo apk add {package}"
+action install_apk: "={package} install apk"
+action install_flatpak: "=dont search, install {app_id} with flatpak"
+action install_flatpak: "=flatpak instal {app_id}"
+action install_flatpak: "=flatpak install -y {app_id}"
+action install_nix: "=dont search, install {package} from nix"
+action install_nix: "=isntall {package} with nix"
+action install_nix: "=nix profile install nixpkgs#{package}"
+action install_nix: "=nix profile install"
+action install_nix: "={package} install nix"
+action job_output: "=job output {job_id}"
+action job_output: "=job {job_id} from byte {offset}"
+action job_output: "=job {job_id} offset {offset}"
+action job_output: "=job {job_id} progress"
+action job_output: "=ouput of job {job_id}"
+action list: "=capability status"
+action list: "=capabilty list"
+action list_apk: "=alpine packages instaled"
+action list_apk: "=apk ls"
+action list_apk_repositories: "=apk sources list"
+action list_apk_repositories: "=cat /etc/apk/repositories"
+action list_apk_updates: "=alpine outdatd packages"
+action list_apk_updates: "=apk list --upgradable"
+action list_apk_updates: "=apk list -u"
+action list_apk_updates: "=chek for apk updates"
+action list_apk_updates: {"t":"=re-check apk updates","plus":{"refresh":true}}
+action list_disks: "=disk info"
+action list_disks: "=disk space[?|]"
+action list_disks: "=sd cards and usb sticks attached"
+action list_disks: "=shwo disks"
+action list_disks: "=usb drives"
+action list_flatpak: {"t":"=flatpaks in my home","plus":{"system":false}}
+action list_flatpak: {"t":"=system-wide flatpak apps[?|]","plus":{"system":true}}
+action list_flatpak_remotes: "=flatpak remots"
+action list_flatpak_remotes: {"t":"=flatpak remotes --system","plus":{"system":true}}
+action list_flatpak_updates: "=flatpak outdatd apps"
+action list_flatpak_updates: "=flatpak udpates"
+action list_flatpak_updates: {"t":"=flatpak remote-ls --updates --system","plus":{"system":true}}
+action list_flatpak_updates: {"t":"=flatpak remote-ls --updates --user","plus":{"system":false}}
+action list_groups: "=cat /etc/group"
+action list_groups: "=group names"
+action list_groups: "=lsit groups"
+action list_installed_nix: "=instaled nix packages"
+action list_nix_repositories: {"t":"=root's nix channels","plus":{"system":true}}
+action list_nix_updates: "=chek for nix updates"
+action list_nix_updates: "=nix outdatd packages"
+action list_nix_updates: "=nix upgradable packages"
+action list_nix_updates: "=nix: anything new[?|]"
+action list_printers: "=lsit printers"
+action list_printers: "=printer names"
+action list_scanners: "=airscan-discover"
+action list_scanners: "=lsit scanners"
+action list_scanners: "=sane-find-scanner"
+action list_services: "=daemon list[ pls|]"
+action list_services: "=lsit services"
+action list_services: "=rc-update show"
+action list_services: "=systemctl list-units --type=service"
+action list_snapshots: "=btrbk list latest"
+action list_snapshots: "=btrbk ls"
+action list_snapshots: "=latest snapshot[?|]"
+action list_snapshots: "=lsit snapshots"
+action list_users: "=local users"
+action list_users: "=who has a login here[?|]"
+action log_list: "=log overview"
+action log_list: "=ls -la /var/log"
+action log_list: "=lsit log files"
+action log_read: {"t":"=cat /var/log/{file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action log_read: {"t":"=less /var/log/{file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action log_read: {"t":"=tail -f /var/log/{file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action log_read: {"t":"=tail -{lines} {file}","args":{"file":"{file}","lines":"{lines}","cursor":{"mode":"end"}}}
+action log_read: {"t":"=tial the log {file}","args":{"file":"{file}","cursor":{"mode":"end"}}}
+action log_read: {"t":"={lines} lines of {file}","args":{"file":"{file}","lines":"{lines}","cursor":{"mode":"end"}}}
+action log_search: "=grep \"{query}\" /var/log/{file}"
+action log_search: "=grep {file}"
+action mount_disk: "=mount the sd card"
+action mount_disk: "=mout the usb drive {device}"
+action mount_disk: "=sudo mount {device}"
+action mount_disk: "=udisksctl mount -b {device}"
+action mount_disk: "={device} mount pls"
+action partition_create: {"t":"=parted {device} mkpart primary {start_mib}MiB {end_mib}MiB","args":{"device":"{device}","start_mib":"{start_mib}","end_mib":"{end_mib}","confirm_device":"{device}"}}
+action partition_delete: {"t":"=partition {number} of {device}: delete","args":{"number":"{number}","device":"{device}","confirm_device":"{device}"}}
+action partition_delete: {"t":"=rm partition {number} on {device}","args":{"number":"{number}","device":"{device}","confirm_device":"{device}"}}
+action partition_delete: {"t":"={device} delete partition {number}","args":{"device":"{device}","number":"{number}","confirm_device":"{device}"}}
+action partition_delete: {"t":"={device} delete partition","args":{"device":"{device}","confirm_device":"{device}"}}
+action pause_printer: {"t":"=printer {name} pause[ pls|]","plus":{"pause":true}}
+action pause_printer: {"t":"=printer {name} resume","plus":{"pause":false}}
+action pause_printer: {"t":"=puase printer {name}","plus":{"pause":true}}
+action pause_printer: {"t":"=resume {name}[ pls|]","plus":{"pause":false}}
+action poweroff: "=computer shutdown"
+action poweroff: "=shut down the machien"
+action poweroff: "=shutdown -h now"
+action poweroff: "=sudo poweroff"
+action poweroff: "=systemctl poweroff"
+action preview_apk_install: "=apk add --simulate"
+action preview_apk_install: "=apk add -s {package}"
+action preview_apk_install: "=apk add {package} --dry-run"
+action preview_apk_install: "=apk add {package} dry rnu"
+action preview_apk_install: "=apk dry run install"
+action preview_apk_install: "=apk dry run {package}"
+action preview_apk_install: "=apk preview {package}"
+action preview_apk_install: "=dry run apk add {package}"
+action preview_apk_install: "=preview apk add {package}"
+action preview_apk_install: "=preview install {package} apk"
+action preview_apk_install: "=simulate an apk add"
+action preview_apk_install: "=simulate installing {package}"
+action preview_apk_install: "=test install {package} with apk"
+action printer_jobs: "=jobs {printer}"
+action printer_jobs: "=printing jobs"
+action reboot: "=computer restart"
+action reboot: "=sudo reboot"
+action refresh: "=recheck capabilities[ pls|]"
+action reload_firewall: "=relaod firewall"
+action reload_firewall: "=reload the firewall configuration"
+action remove_all_nix: "=nix profile remove --all"
+action remove_apk: "=apk del {package}"
+action remove_apk_repository: "=apk remove repo {url}"
+action remove_firewall_service: "=firewall-cmd --zone={zone} --remove-service={service}"
+action remove_flatpak: "=flatpack uninstall {app_id}"
+action remove_flatpak: "=unistall {app_id}"
+action remove_flatpak: "={app_id} remove"
+action remove_flatpak: {"t":"=flatpak uninstall --user {app_id}","plus":{"system":false}}
+action remove_flatpak: {"t":"=flatpak uninstall --user","plus":{"system":false}}
+action remove_flatpak_orphans: "=flatpack uninstall --unused"
+action remove_flatpak_orphans: {"t":"=flatpak uninstall --unused --system","plus":{"system":true}}
+action remove_flatpak_orphans: {"t":"=flatpak uninstall --unused --user","plus":{"system":false}}
+action remove_flatpak_remote: "=flatpak remote-delete"
+action remove_flatpak_remote: {"t":"=flatpak remote-delete --system {name}","plus":{"system":true}}
+action remove_flatpak_remote: {"t":"=flatpak remote-delete --user {name}","plus":{"system":false}}
+action remove_nix: "=nix-env -e {package}"
+action remove_nix: "={package} remove"
+action remove_nix: "={package} uninstall pls"
+action remove_nix_repository: "=nix repo {name} delete"
+action remove_nix_repository: {"t":"=nix registry remove {name}","plus":{"source":"registry"}}
+action remove_nix_repository: {"t":"=nix registry remove","plus":{"source":"registry"}}
+action remove_nix_repository: {"t":"=nix-channel --remove {name}","plus":{"source":"channel"}}
+action remove_printer: "=printer {name} remove[ pls|]"
+action remove_regex_nix: {"t":"=nix remove matching {pattern} --dry-run","plus":{"dry_run":true}}
+action restore_snapshot: {"t":"=preview restore {snapshot} {target}","plus":{"dry_run":true}}
+action rollback_nix: "=nix generation {generation} rollback"
+action rollback_nix: "=nix rollback --to {generation}"
+action rollback_nix: "=nix-env --rollback"
+action rollback_nix: "=rollbak nix"
+action scan_bluetooth: "=bluetooth discovery"
+action scan_bluetooth: "=new bluetooth devices?"
+action scan_bluetooth: "=scna for bluetooth headphones"
+action search_apk: "=alpine search {query}"
+action search_apk: "=serach apk for {query}"
+action search_apk: "={query} apk"
+action search_flatpak: "=flathub search {query}"
+action search_flatpak: "=flatpak serch {query}"
+action search_flatpak: "=seach flathub for {query}"
+action search_nix: "=serach nix for {query}"
+action service_action: "=fix the {name} service"
+action service_action: "=service {name}"
+action service_action: {"t":"=/etc/init.d/{name} start","plus":{"op":"start"}}
+action service_action: {"t":"=/etc/init.d/{name} stop","plus":{"op":"stop"}}
+action service_action: {"t":"=\"{name}\" service, disable","plus":{"op":"disable"}}
+action service_action: {"t":"=rc-update add {name} default","plus":{"op":"enable"}}
+action service_action: {"t":"=rc-update del {name} default","plus":{"op":"disable"}}
+action service_action: {"t":"=restrat the {name} service","plus":{"op":"restart"}}
+action service_action: {"t":"=service restart","plus":{"op":"restart"}}
+action service_action: {"t":"=service restart: {name}","plus":{"op":"restart"}}
+action service_action: {"t":"=service {name} restart","plus":{"op":"restart"}}
+action service_action: {"t":"=service {name} start","plus":{"op":"start"}}
+action service_action: {"t":"=service {name} stop","plus":{"op":"stop"}}
+action service_action: {"t":"=strat {name} service","plus":{"op":"start"}}
+action service_action: {"t":"=systemctl disable {name}","plus":{"op":"disable"}}
+action service_action: {"t":"=systemctl enable {name}","plus":{"op":"enable"}}
+action service_action: {"t":"=systemctl restart {name}","plus":{"op":"restart"}}
+action service_action: {"t":"=systemctl start {name}","plus":{"op":"start"}}
+action service_action: {"t":"=systemctl stop {name}","plus":{"op":"stop"}}
+action service_action: {"t":"={name} restart pls","plus":{"op":"restart"}}
+action service_action: {"t":"={name}: restart","plus":{"op":"restart"}}
+action set_bluetooth_power: "=swich bluetooth {on}"
+action set_bluetooth_power: {"t":"=rfkill block bluetooth","plus":{"on":false}}
+action set_bluetooth_power: {"t":"=rfkill unblock bluetooth","plus":{"on":true}}
+action set_btrbk_config: {"t":"=btrbk compress: {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
+action set_btrbk_config: {"t":"=btrbk compression {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
+action set_btrbk_config: {"t":"=btrbk compression, change it","args":{}}
+action set_btrbk_config: {"t":"=btrbk set {btrbk_key} {retention}","args":{"settings":{"{btrbk_key}":"{retention}"}}}
+action set_btrbk_config: {"t":"=btrbk timestamp_format long","args":{"settings":{"timestamp_format":"long"}}}
+action set_btrbk_config: {"t":"=btrbk.conf: {btrbk_key} \"{retention}\"","args":{"settings":{"{btrbk_key}":"{retention}"}}}
+action set_btrbk_config: {"t":"=compress btrbk streams with {compress}","args":{"settings":{"stream_compress":"{compress}"}}}
+action set_btrbk_config: {"t":"=keep snapshots {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
+action set_btrbk_config: {"t":"=retention {retention} for snapshots","args":{"settings":{"snapshot_preserve":"{retention}"}}}
+action set_btrbk_config: {"t":"=snapshot_preserve {retention}","args":{"settings":{"snapshot_preserve":"{retention}"}}}
+action set_btrbk_config: {"t":"=snapshot_preserve_min {retention}","args":{"settings":{"snapshot_preserve_min":"{retention}"}}}
+action set_btrbk_config: {"t":"=timestamp format long-iso for btrbk","args":{"settings":{"timestamp_format":"long-iso"}}}
+action set_btrbk_config: {"t":"=tweak the snapshot policy","args":{}}
+action set_default_firewall_zone: "=default firewall zone: {zone}"
+action set_default_printer: "=new default printer"
+action set_default_printer: "=new default printer: {name}"
+action set_hostname: "=chnage hostname to {name}"
+action set_hostname: "=computer name {name}"
+action set_hostname: "=host name {name} pls"
+action set_hostname: "=hostname {name}"
+action set_hostname: "=hostname, new one: {name}"
+action set_hostname: "=hostname: {name}"
+action set_hostname: "=hostnamectl set-hostname {name}"
+action set_hostname: "=hostnamectl set-hostname"
+action set_hostname: "=new hostname {name}"
+action set_module_switch: "=module {module}={value} ursine config"
+action set_module_switch: {"t":"=ursine disable module {module}","plus":{"value":false}}
+action set_module_switch: {"t":"=ursine: disable a module","plus":{"value":false}}
+action set_network_connection: "=connection {connection} {up}"
+action set_network_connection: {"t":"=use profile {connection}","plus":{"up":true}}
+action set_network_connection: {"t":"=vpn off","plus":{"up":false}}
+action set_niri_section: {"t":"=niri dwt on","args":{"section":"input.touchpad","value":{"dwt":true}}}
+action set_niri_section: {"t":"=niri track_layout {track}","args":{"section":"input.keyboard","value":{"track_layout":"{track}"}}}
+action set_password: "=password reset for a user"
+action set_printer_options: "=lpoptions -p {name} -o {options}"
+action set_printer_options: "=printer options {name}: {options}"
+action set_printer_options: "=printer {name} {options}"
+action set_printer_options: "={name} printer option {options}"
+action set_scanner_device: "=manual scanner {name}, {address}, {protocol}"
+action set_scanner_discovery: {"t":"=discovery = enable in airscan.conf","plus":{"enabled":true}}
+action set_timezone: "=TZ={zone}, set the time zone"
+action set_timezone: "=new time zone"
+action set_timezone: "=setup-timezone -z {zone}"
+action set_timezone: "=swich timezone to {zone}"
+action set_timezone: "=time zone {zone} pls"
+action set_timezone: "=time zone, new one: {zone}"
+action set_timezone: "=timedatectl set-timezone {zone}"
+action set_timezone: "=timedatectl set-timezone"
+action set_timezone: "=timezone = {zone}"
+action set_timezone: "=timezone {zone} plese"
+action set_timezone: "=timezone {zone}"
+action set_timezone: "=timezone: {zone}"
+action set_timezone: "={zone} as timezone"
+action set_update_auto: "=auto update check {manager}, change it"
+action set_update_auto: "=ursine auto update check {manager} {enabled}"
+action set_update_auto: "=ursine: check {manager} updates automatically: {enabled}"
+action set_update_auto: {"t":"=auto-check {manager} updates","plus":{"enabled":true}}
+action set_wifi_enabled: "=trun wifi {enabled}"
+action set_wifi_enabled: {"t":"=rfkill block wifi","plus":{"enabled":false}}
+action set_wifi_enabled: {"t":"=rfkill unblock wifi","plus":{"enabled":true}}
+action stats: "=btrbk sanpshot stats"
+action stats: "=btrbk statistics overview"
+action stats: "=count my snapshots"
+action stats: "=number of snapshots"
+action stats: "=snapshot count[?|]"
+action stats: "=snapshot numbers pls"
+action stats: "=snapshot totals"
+action status: "=backend version[?|]"
+action store_gc_nix: "=free space, clean nix store"
+action store_gc_nix: "=nix garbage collect"
+action store_gc_nix: "=nix garbge collect"
+action store_gc_nix: "=nix store cleanup"
+action theme_detect: "=theme detect"
+action theme_detect: "=theme targets[?|]"
+action theme_detect: "=themeable apps[?|]"
+action theme_detect: "=wayle or dms[?|]"
+action theme_get: "=am i in drak mode"
+action theme_get: "=wich theme is active"
+action unmount_disk: "=safely remove my usb drive"
+action unmount_disk: "=safely remove {device}"
+action unmount_disk: "=sudo umount {device}"
+action unmount_disk: "=udisksctl unmount -b {device}"
+action unmount_disk: "={device} eject pls"
+action update_flatpak: {"t":"=flatpak update --system -y","plus":{"system":true}}
+action update_flatpak: {"t":"=flatpak update --system","plus":{"system":true}}
+action update_flatpak: {"t":"=flatpak update --user","plus":{"system":false}}
+action update_flatpak_app: "=flatpack update {app_id}"
+action update_flatpak_app: "=flatpak udpate {app_id}"
+action update_flatpak_app: "=flatpak update -y {app_id}"
+action update_flatpak_app: "={app_id} update"
+action update_flatpak_app: {"t":"=flatpak update --system {app_id}","plus":{"system":true}}
+action update_flatpak_app: {"t":"=flatpak update --user {app_id}","plus":{"system":false}}
+action upgrade_apk: "=apk -U upgrade"
+action upgrade_apk: "=sudo apk upgrade"
+action upgrade_apk_package: "=apk add --upgrade {package}"
+action upgrade_apk_package: "=apk add -u {package}"
+action upgrade_apk_package: "=apk upgarde {package}"
+action upgrade_nix: {"t":"=nix profile upgrade --all","plus":{"all":true}}
+action upgrade_nix: {"t":"=nix profile upgrade","plus":{"all":true}}
+action upgrade_nix: {"t":"=nix upgarde {package}","plus":{"all":false}}
+action upgrade_nix: {"t":"=nix-env -u {package}","plus":{"all":false}}
+action upgrade_nix: {"t":"={package} update","plus":{"all":false}}
+action validate_niri_config: "=validate niri"
+action validate_niri_config: "=validte niri config"
+action wipe_history_nix: {"t":"=nix profile wipe-history --dry-run","plus":{"dry_run":true}}
+unserved bluetooth: "+block a bluetooth device so it can never connect"
+unserved bluetooth: "+use my phone as a bluetooth keyboard"
+unserved niri: "=niri --version"
+unserved packages_apk: "=apk add --allow-untrusted ./local.apk"
+unserved packages_apk: "=apk audit"
+unserved packages_apk: "=apk dot {package}"
+unserved packages_apk: "=apk fix {package}"
+unserved packages_apk: "=apk info --who-owns /usr/bin/env"
+unserved packages_nix: "+show the source code of the nix package {package}"
+unserved packages_nix: "=nixos-rebuild switch"
+unserved printers: "=lp -d {printer} [notes.txt|photo.png]"
+unserved services: "=systemctl daemon-reload"
+unserved snapshots: "=btrbk resume"
+unserved users: "+remove the password of [guest1|kiosk]"
+```
+
+**Frames that give no example since the thirteenth fix round: the router sends it nowhere (31).** The router declines the request and the action's module is not its best module with a score: with the words outside the frame hidden, or with the values drawn differently, the vote that placed it is gone.
+
+```text
+action add_firewall_service: "=let {service} through[ pls|]"
+action apparmor_cleanprof: "+tidy up one of my profiles"
+action apparmor_decode: "name={hex} in the audit line, what does it say"
+action apparmor_profile_get: "+print the rules of one of my profiles"
+action apparmor_set_mode: {"t":"i need to disable a profile","plus":{"mode":"disable"}}
+action apparmor_unconfined: "=unconfined proceses"
+action delete_user: {"t":"=userdel -r {name}, remove the user","plus":{"remove_files":true}}
+action get_flatpak_info: "={app_id} version"
+action job_output: "=job {job_id} progres"
+action job_output: "=whats {job_id} doing"
+action list_flatpak_remotes: "=list repos"
+action list_flatpak_updates: "=available updates"
+action list_services: "=service --status-all"
+action log_list: "=which logs are there, just the names"
+action printer_jobs: "=is {printer} [busy|printing|done][?|]"
+action reboot: "+cycle the machine"
+action refresh: "=detect capabilities agian"
+action remove_firewall_service: "=close {service}[ pls|]"
+action search_apk: "=find me a {query}"
+action search_apk: "=search for {query}"
+action search_apk: "=search {query}"
+action search_flatpak: "=flatpack search {query}"
+action search_nix: "=find me a {query}"
+action service_action: {"t":"+turn on {name} at every boot","plus":{"op":"enable"}}
+action set_hostname: "=hostname {name} plese"
+action set_hostname: "this laptop is called {name} from now on"
+action set_password: "=passwd {name} {new_password}"
+action set_password: "=reset {name}'s password"
+action set_timezone: "+put this computer on {zone} time"
+action theme_get: "=theme name[?|]"
+action unmount_disk: "can i unplug {device}? eject it first"
+```
+
+**Frames that give no example since the thirteenth fix round: the overlap guards cut every line (35).** Every generated line, redacted, shares six consecutive words with a request of a case file or equals one.
+
+```text
+action add_apk_repository: "=add apk repo @{tag} {url}"
+action add_apk_repository: "=add apk repostory {url}"
+action add_apk_repository: "=add mirror {url}"
+action add_apk_repository: "=echo {url} >> /etc/apk/repositories"
+action add_apk_repository: "=new apk repo {url}"
+action add_flatpak_remote: {"t":"=flatpak remote-add --user {name} {url}","plus":{"system":false}}
+action add_printer_manual: {"t":"=lpadmin -p {name} -v {uri} -P {ppd}","args":{"name":"{name}","uri":"{uri}","driver":"","ppd":"{ppd}"}}
+action apparmor_autodep: "=autodep profile {path}"
+action apparmor_autodep: "the profile {path} is missing its dependencies, add them with autodep"
+action apparmor_check: "=syntax errors in {path}[?|]"
+action apparmor_check: "=sytax check {path}"
+action apparmor_check: "=test {path}[ pls|]"
+action apparmor_cleanprof: "+tidy the rules in {name} in place"
+action apparmor_cleanprof: "={name} cleanup"
+action apparmor_easyprof: "=draft a profile for {binary}"
+action apparmor_load: "+relaod the profile {path}"
+action apparmor_load: "=apparmor_parser -r -W {path}"
+action apparmor_load: "={path} load"
+action apparmor_profile_get: "=content of {path}"
+action apparmor_profile_get: "=more {path}"
+action apparmor_profile_get: "=rules in {path}[?|]"
+action apparmor_remove: "+pull the profile {path} out of the kernel"
+action apparmor_set_mode: "=mode={mode} path={path}"
+action apparmor_set_mode: {"t":"=sudo aa-disable {path}","plus":{"mode":"disable"}}
+action apparmor_set_mode: {"t":"={path} enforce[ pls|]","plus":{"mode":"enforce"}}
+action generations_nix: "=what nix generations do i have[?|]"
+action get_btrbk_config: "=btrbk configuration"
+action get_niri_config: "=show niri config"
+action get_scanner_config: "=scanner configuration"
+action remove_apk_repository: "=apk repo {url} delete"
+action remove_apk_repository: "=remove apk repo {url}"
+action theme_detect: "=detect theme"
+action theme_get: "=show theme"
+unserved apparmor: "+copy the profile {path} to my home folder"
+unserved apparmor: "+run {binary} under the profile {path} with aa-exec"
+```
+
+**Frames that give no example since the thirteenth fix round: the router sends it to another module of the same group (4).** The router sends the redacted line to another module of the action's group: the words that named its own module are outside the frame and hidden.
+
+```text
+action install_apk: "=instal {package}"
+action install_apk: "=install {package}"
+action preview_apk_install: "=preview installing {package}"
+action upgrade_apk: "=full system upgrade"
 ```
 
 ### Round four measured, 2026-11-24
