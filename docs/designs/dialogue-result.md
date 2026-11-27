@@ -4527,7 +4527,8 @@ The lists the redaction reads are those the routing reads (`dialogue::lists_of_r
 routed modules, as before, and since this round also those of the module a listed name places the request in
 (`router::named_by_list`, the easy case: `restart sshd`) and, for a request the router declines, those of its
 best module (the module the embedding vote may place it in: `turn eth0 off`). Without them a listed name the
-routing finds would be hidden from the model for a request it then sends to that module.
+routing finds would be hidden from the model for a request it then sends to that module. (The twelfth fix round took the
+clause of the listed name out again: the request it places is a declined one, whose best module the other clause reads.)
 
 ### The grammar and the grounding read the line of the machine
 
@@ -4711,8 +4712,8 @@ and none of them is a safety clause, as the last column says; one of them was ta
 | the grounding and the grammar read the line of the machine | `order_grammar::the_crontab_is_replaced_only_by_a_replacing_order` | yes |
 | the pair rule reads the line of the machine | `easy_requests::a_port_request_is_told_from_the_service_request` | yes |
 | no login user is settled while a hidden word stands | `round3::my_means_the_login_user_and_another_name_in_the_request_is_asked_about` | no: removed from the code, no case was found where it changed a reply (the failure it was written for came from the secret marker, fixed in `order::object_part`) |
-| the redaction reads the lists of the module a listed name places the request in | `order_grammar::now_ends_only_an_order_that_runs_at_once` | no: no safety clause, it keeps a listed name for the model; the tests and the measurement hold with either of the two list clauses |
-| the redaction reads the lists of the best module of a declined request | `order_grammar::the_verb_and_the_on_or_off_value_agree` | no: no safety clause, as the clause above |
+| the redaction reads the lists of the module a listed name places the request in | `order_grammar::now_ends_only_an_order_that_runs_at_once` | no: no safety clause, it keeps a listed name for the model; taken out of the code in the twelfth fix round (the clause below reads the same lists: with the list reading off, 1,400 probes of the reviewers were byte for byte the same) |
+| the redaction reads the lists of the best module of a declined request | `order_grammar::the_verb_and_the_on_or_off_value_agree` | no: no safety clause; since the twelfth fix round `which_module::a_declined_request_keeps_a_name_of_its_best_modules_list` fails without it (`can you bring eth0` becomes `can you bring [hidden]`) |
 | the number of an option the open screen shows is echoed as typed | `secret_path::a_secret_word_inside_a_listed_name_said_in_full_asks_for_no_secret` | yes |
 | a connecting verb names its module when the router declines | `secret_path::join_and_a_name_reaches_the_question_for_the_network` | yes |
 | a hidden word the answer is not sends the call to the confirmation | `dialogue::a_hidden_word_that_the_answer_is_not_sends_the_change_to_its_confirmation` | yes |
@@ -4868,3 +4869,229 @@ With a comment at each change; no bound on a wrong answer was loosened.
   trained on the redacted lines.
 - `join CafeGuest` is a choice of the network's actions, not the question for the network at once: the router scores
   `join` alone under the floor of out of scope, and a route the router declined is never certain for a change.
+
+## The eleventh critic round: only the frame is kept (2026-11-27, branch `fa-eng-round6`)
+
+The twelfth round of fixes, on `aca8dcd`, after two independent reviewers rejected `d256f2a`. The closed vocabulary
+of the tenth critic round still decided word by word what a line keeps: a password that is itself a word of the
+vocabulary, a trusted name or one sign stayed in the clear where no rule placed it (a network name of the vocabulary
+moved the password's place onto a kept word; a passphrase of vocabulary words joined by signs on the line before the
+secret word was kept word by word; a refusal of the system service quoted the call's arguments). This round keeps,
+on the lines where a secret can stand, only what the closed grammar reads as the frame of the change that takes a
+secret, and hides every other token, word of the vocabulary, compound or sign alike. It does not decide whether a
+word looks like a password. Each new clause was removed in the worktree by a script (`remove.js` in the scratch folder:
+it replaces the clause, runs its named test, puts the clause back and checks at the end that the sources are
+unchanged); the table "Each clause of this round fails a named test when it is removed" says which test failed.
+Items 6 and 5 of "Prompt injection" of `docs/designs/interaction-contract.md` were rewritten where they had become
+wrong.
+
+### The lines kept to the frame
+
+A line is kept to the frame (`secret::redact`, `strict`) when the message holds a secret word, when the line holds a
+verb of a change whose sentence opens its secret with `with` (`connect`, `join`, read as before: folded, misspelled,
+prefixed), or when the line is next to such a line (an empty line between counts for nothing). On such a line:
+
+- **after a connecting verb** only the frame `[to] [determiner] [one object phrase] [named or called]` is kept, in this
+  order, each at most once (`secret::frame_after_verb`). The object phrases are those of the changes of the connecting
+  verbs (`Vocabulary::verb_phrases`, from the data: the object words, the cue words and lead of the object argument, the
+  words of the sentence right before its slot: `wifi`, `wifi network`, `wi fi network`, `ssid`, `bluetooth device`,
+  `speaker`, `printer`, 17 in all). The next word is the name, hidden unless it is a name of a trusted list said in
+  full, the one after it is the password's place, hidden whatever it is, and after it nothing is kept but an opener
+  (`with`, `using`, `=`, `:`), which opens the value as before. So `connect to the wifi network manual office`,
+  `… office office`, `… speaker office` and `connect to speaker device` keep neither password; until this round every
+  word of the verb's changes was kept before the name, so a name that was one of them moved the password's place onto
+  a kept word. A condition or a trusted name after the password's place is hidden too (`join Cafe Guest tomorrow`,
+  `connect to the wifi network [hidden]` for `… CafeGuest only if Home is down`), and a word before the verb
+  (`[hidden] connect to [hidden]` for `tomorrow connect to CafeGuest`).
+- **before a secret word, on its line,** only the frame read backwards from it is kept (`secret::frame_before`): `[a verb
+  of a change that takes a secret, or an opener] [determiner or article] [a trusted name] [one object phrase]` (the
+  object phrases of the changes that take a secret, `Vocabulary::frame_phrases`: `wifi`, `wifi network`, `network`,
+  `ssid`, `new`, `user`, 13 in all; the verbs, `Vocabulary::frame_verbs`: `set`, `change`, `reset`, `connect`, `join` in
+  their forms). Every word before it is hidden: `change my wifi password` stays as typed, `[hidden] is my wifi password`
+  for `office is my wifi password`, `[hidden] the wifi password` for `use could for the wifi password`, `[hidden] set a new
+  password for bob to [hidden]` for `please set a new password for bob to …`.
+- **a line before the start** of the grammar keeps nothing: `[hidden] / my wifi password` for `office-network`,
+  `office_network`, `OFFICE-NETWORK`, `network/office`, `sure-right-ready`, `reboot.system`, `office!` or `data` on the
+  line before; the line of `apk remove pinentry` before `my password is …` too.
+- **a word marked a secret word only by being read joined with a word of another line** (`data` after `my wifi
+  password`, read `passworddata`; `office` before `password` on the next line) is kept nowhere, since it may be the
+  value; a word in the same token as a secret word stays (`wifi` in `wifi_password`).
+- **a token keeps only the signs the frame reads,** `=` and `:` (`is:`, `pwd:`): `wifi_password` reaches the model as
+  `wifi password`, `password!` as `password`, and a token of signs alone is a marker (`my wifi password is [hidden]` for
+  `… is !`, also `?`, `-`, `_`, `/`).
+
+The two-word forms of the secret word `login` that state its value are secret words (`secret::login_marks`: a form of
+`sign` or `log`, then `in` or `on`, then `with` or `using`): `bob signs in with office` keeps no `office`. Without the
+opener the phrase is a question about who signs in and no secret (`who can log in on this computer today`, which would
+otherwise get the hidden prompt).
+
+The one value opener a sign can be is `=` or `:` (decided this round, the fourth should finding): a sign after the last
+opener leaves it open, so `connect to CafeGuest with [` gets the hidden prompt and the sign is hidden as a possible
+value; a sign alone after the name stands in the password's place, so `connect to CafeGuest >` hides it and opens no
+prompt (the password is asked at its own hidden question). The code matched this before the round; the test
+`secret_path::a_sign_is_a_value_opener_only_when_it_is_an_equals_sign_or_a_colon` holds it now.
+
+### A secret never reaches a screen through a result
+
+The system service may quote the arguments of a call in a refusal (`invalid argument in {"password": String("…"),
+…}`) or in a state it reads back. Every result and refusal of a call, and the state read back after it, has every value
+of a secret argument of that call replaced by the marker before it reaches a screen, a log, the audit or the state
+(`dialogue::scrub`): the value as sent and as the service's quoting writes it (a quote or a backslash escaped). An
+empty value replaces nothing.
+
+### The other findings
+
+- The redaction no longer reads the lists of the module a listed name places a declined request in (the first should
+  finding): `lists_of_request` calls `router::easy` without the list reading, which the reviewers measured byte for
+  byte the same over 1,400 probes; the lists of the best module of a declined request are still read, and
+  `which_module::a_declined_request_keeps_a_name_of_its_best_modules_list` proves that clause (the second should finding).
+  Taking the `easy` call out whole is not the same: a declined request it places then reads the two best modules' lists
+  as well, which moved one first screen of `qwen3-ft4` on `live-b`.
+- The interaction contract said the tenth round demoted `authentication`; `git log -S` puts that in `76cf428`, the ninth
+  round. Corrected in both places.
+- A hidden word stands for the value picked only letter for letter (`secret::RawWord::is`, `form::word_unused`): network
+  names are case sensitive, so `connect to wifi cafeguest` and then `CafeGuest` picked says that a word was not used.
+- A name of a trusted list that is a word of the grammar (a quantifier, a time, condition or negation word, a particle:
+  `every`, `everything`, `not`, `never`, `later`, `unless`, `off`, `twice`, `tomorrow`) is never certain
+  (`order::name_safe`): `stop everything` with a service named `everything` asks.
+
+### What changed, finding by finding
+
+| Finding | On `aca8dcd` | Fix | Test (fails on `aca8dcd`) |
+|---|---|---|---|
+| Blocking 1. A password after a network name that is a word of the vocabulary | `connect to the wifi network manual office`, `… office office`, `… speaker office` kept `office` | after a connecting verb only `[to] [determiner] [one object phrase] [named]` is kept; the next word is the name, the one after it the password's place | `secret_path::b1_a_name_that_is_a_word_of_the_vocabulary_leaves_no_password_in_clear` |
+| Blocking 2. A passphrase of vocabulary words joined by signs on the line before the secret word | `office-network`, `office_network`, `OFFICE-NETWORK`, `network/office`, `reboot.system`, `sure-right-ready` before `my wifi password` were kept word by word | every line of a message with a secret word is kept to the frame; a line before the start keeps nothing | `secret_path::b2_a_line_next_to_a_secret_word_keeps_nothing_the_frame_does_not_read` |
+| Blocking 3. A refusal that quotes the call's arguments showed the password | `invalid argument in {"password": String("Tt9typedHj2"), …}` on the screen and in the audit | every result, refusal and state read back has each secret value, and its quoted forms, replaced | `secret_path::b3_a_refusal_that_quotes_the_arguments_shows_no_secret` (a refusal, an escaped quote, a state read back) |
+| Blocking 4. A password that is a word of the vocabulary, a trusted name or one sign where no rule hid it | `join Cafe Guest tomorrow`, `use could for the wifi password`, `data` on the line before or after the secret word, `office!`, `bob signs in with office`, `my wifi password is !` | after the password's place nothing is kept; before a secret word only its frame; a word marked only by a joined reading is kept nowhere; a token keeps only `=` and `:`; a sign alone is a marker; a login phrase with an opener is a secret word | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is`, `secret_path::b2_…` |
+| Should 1. A clause that changed nothing | the list reading of `router::easy` in `lists_of_request` | the list reading is off (`\|_\| false`) and the `lists` parameter is gone | none needed: the measurement is the same to the digit |
+| Should 2. No test proved the clause of the best module of a declined request | removing it failed nothing | a test with the device `eth0` | `which_module::a_declined_request_keeps_a_name_of_its_best_modules_list` (fails with the clause removed) |
+| Should 3. The round that demoted `authentication` was wrong in the contract | "the tenth round" | "the ninth round (`76cf428`)" | none |
+| Should 4. A closing sign and a value opener | `connect to CafeGuest >` opened no prompt, `with [` did | decided: a sign opens a value only when it is `=` or `:`; stated in the contract | `secret_path::a_sign_is_a_value_opener_only_when_it_is_an_equals_sign_or_a_colon` (passes on `aca8dcd`: the code already did this) |
+| Should 5. A hidden word compared with the pick case aside | `connect to wifi cafeguest`, `CafeGuest` picked: no warning | compared letter for letter | `secret_path::a_hidden_word_is_the_picked_value_only_letter_for_letter` |
+| Should 6. A trusted name that is a word of the grammar made a certain change | `stop everything` with a service `everything` was certain | such a name is never certain | `order_grammar::a_trusted_name_that_is_a_word_of_the_grammar_is_never_certain` |
+
+### Data and tools
+
+- `crates/evalrun/src/trainset.rs`: an action whose wordings give no more new examples stops at its floor (30, 60 for a
+  destructive action) instead of failing: since this round every word of a Wi-Fi join after the name is hidden, and
+  `connect_wifi` gives 181 distinct examples, not the 245 of five per frame. Every other action and kind still needs its
+  full count. The training set (`evalrun trainset --seed 1`): 46,185 examples, 24,094 that state the values of an action
+  and 14,902 that ask for one, against 46,219, 23,991 and 15,069 at `aca8dcd`; the same 28 actions keep no example that
+  states their values. The generator draws from one seeded stream, so every action after `connect_wifi` draws
+  differently: 352 frames of round four give no example, 303 before; `docs/designs/training.md` lists the 97 new ones
+  in three new lists and takes out the 48 that give an example again.
+- `crates/evalrun/tests/trainset.rs`: a destructive action's wordings hold a word of its family in 85 of 100 (90
+  before): the line of a connecting verb keeps only its frame, so a family word before `disconnecting` or `joining` is
+  hidden; `forget_network` has 151 of 168 at seed 1, every other action 90 or more.
+- `crates/evalrun/tests/direct_answers_replay.rs`: one more request with no recorded answer on dev and on threshold for
+  both replayed files (194 and 123, 194 and 124), each with the requests that came and left.
+
+### Each clause of this round fails a named test when it is removed
+
+23 clauses were removed; 23 fail their test (a first pass gave three that did not: the line of a connecting verb did not compile as removed and was removed again whole; a sign alone was hidden by the rule of the kept signs as well, so the test now holds its marker in the echo; the quoted forms of a secret were caught by no piece of the test, which now looks for every piece of the secret, whatever escaping the screen adds). Taking the list reading out of `router::easy` is a deletion and needs no test.
+
+| Clause | Test run | Failed when removed |
+|---|---|---|
+| every line of a message with a secret word is kept to the frame | `secret_path::b2_a_line_next_to_a_secret_word_keeps_nothing_the_frame_does_not_read` | yes |
+| the lines next to a line of a connecting verb are kept to the frame | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| the line of a connecting verb is kept to the frame | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| before a secret word only its frame read backwards is kept | `secret_path::b2_a_line_next_to_a_secret_word_keeps_nothing_the_frame_does_not_read` | yes |
+| the frame before a secret word may hold a trusted name | `secret_path::a_trusted_name_in_the_frame_before_the_secret_word_is_kept` | yes |
+| the frame before a secret word may start with a verb or an opener | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| an article is a determiner of the frame before a secret word | `secret_cue_neighbours::no_value_before_the_cue_the_words_after_it_are_hidden` | yes |
+| after a connecting verb only its frame is kept before the name (the old arm back) | `secret_path::b1_a_name_that_is_a_word_of_the_vocabulary_leaves_no_password_in_clear` | yes |
+| the frame after a connecting verb holds one object phrase | `secret_path::b1_a_name_that_is_a_word_of_the_vocabulary_leaves_no_password_in_clear` | yes |
+| nothing is kept after the password's place (grammar words back) | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| a token of signs alone on a line of the frame is hidden | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| a kept token on a line of the frame keeps only the signs = and : | `secret_redaction::every_row_of_the_plans_table_gives_its_stated_text` | yes |
+| a login phrase that states its value is a secret word | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| a login phrase is a secret word only before a value opener | `secret_path::b4_a_word_the_frame_does_not_read_is_hidden_whatever_it_is` | yes |
+| a word marked only by joining with another line is kept nowhere (after the start) | `secret_path::b2_a_line_next_to_a_secret_word_keeps_nothing_the_frame_does_not_read` | yes |
+| a word marked only by joining with another line is kept nowhere (at the start) | `secret_path::b2_a_line_next_to_a_secret_word_keeps_nothing_the_frame_does_not_read` | yes |
+| a result or refusal of a call shows no secret | `secret_path::b3_a_refusal_that_quotes_the_arguments_shows_no_secret` | yes |
+| the state read back shows no secret | `secret_path::b3_a_refusal_that_quotes_the_arguments_shows_no_secret` | yes |
+| the quoted forms of a secret are replaced too | `secret_path::b3_a_refusal_that_quotes_the_arguments_shows_no_secret` | yes |
+| a hidden word is the value only letter for letter | `secret_path::a_hidden_word_is_the_picked_value_only_letter_for_letter` | yes |
+| a name with a word of the grammar is never certain | `order_grammar::a_trusted_name_that_is_a_word_of_the_grammar_is_never_certain` | yes |
+| the redaction reads the lists of the best module of a declined request | `which_module::a_declined_request_keeps_a_name_of_its_best_modules_list` | yes |
+| an action stops at its floor when its wordings run dry | `trainset::every_action_reaches_its_floor` | yes |
+
+### The sweeps
+
+| Sweep | Requests | Certain for two or more | Certain without naming the object | Verbs alone direct | Certain for an attacker's name | Certain for a name another device gives |
+|---|---|---|---|---|---|---|
+| changes, `aca8dcd` | 52,225 | 0 | 0 | | | |
+| changes, this branch | 52,225 | 0 | 0 | | | |
+| reads, `aca8dcd` | 7,230 | 0 | | 0 | | |
+| reads, this branch | 7,230 | 0 | | 0 | | |
+| listed names, `aca8dcd` | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| listed names, this branch | 30,872 | | | | 0 (582 certain with the plain lists) | 0 of 11,442 |
+| secret, `aca8dcd` with this round's inputs | 1,381 messages, 0 wrong | | | | | |
+| secret, this branch | 1,381 messages, 0 wrong | | | | | |
+
+The secret sweep (`secret_path::no_secret_object_of_the_sweep_lets_its_next_line_through`) adds 15 messages to the 1,366
+of the tenth critic round: a canary password after the network names `manual`, `office` and `speaker` and after
+`connect to speaker`, a canary in a token of signs on the line before each of three secret lines (`office-<canary>`,
+`<canary>.network`), and the canary after a secret line, after the password's place of a name of two words, after a
+login phrase, before a secret word and on the line before a connecting verb. The canary is no word of the vocabulary, so
+`aca8dcd` hides it as well; the leaks of this round are of words of the vocabulary, which the named tests above hold.
+
+### Measured before and after
+
+`evalrun dialogue sim --answers results/dialogue/<tag>-answers.jsonl --set <set> --threshold 4.5 --person careful
+--confirm every --json`; before is the release build of `aca8dcd`, after is this branch.
+
+| Answer file, set | Resolved without the form (of acting) | Two turns | Ended in the form | Wrong shown as certain (read/change/destructive) | No recorded answer |
+|---|---|---|---|---|---|
+| hammer-ft4, dev | 135/159 to 135/159 | 96 to 96 | 10 to 10 | 0/0/0 to 0/0/0 | 0 to 3 |
+| hammer-ft4, threshold | 120/143 to 120/143 | 78 to 78 | 15 to 15 | 0/0/0 to 0/0/0 | 0 to 2 |
+| hammer-ft4, easy | 129/131 to 129/131 | 126 to 126 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-ft4, live | 18/21 to 18/21 | 17 to 17 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-ft4, live-b | 7/15 to 7/15 | 6 to 6 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| qwen3-ft4, dev | 136/159 to 136/159 | 94 to 94 | 10 to 10 | 0/0/0 to 0/0/0 | 0 to 3 |
+| qwen3-ft4, threshold | 117/143 to 117/143 | 76 to 76 | 17 to 17 | 0/0/0 to 0/0/0 | 0 to 2 |
+| qwen3-ft4, easy | 128/131 to 128/131 | 125 to 125 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 0 |
+| qwen3-ft4, live | 18/21 to 18/21 | 17 to 17 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| qwen3-ft4, live-b | 7/15 to 7/15 | 6 to 6 | 2 to 2 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-q4-r4, dev | 119/159 to 120/159 | 86 to 86 | 31 to 30 | 0/0/0 to 0/0/0 | 0 to 3 |
+| hammer-q4-r4, threshold | 112/143 to 112/143 | 68 to 68 | 20 to 20 | 0/0/0 to 0/0/0 | 0 to 2 |
+| hammer-q4-r4, easy | 128/131 to 128/131 | 125 to 125 | 0 to 0 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-q4-r4, live | 17/21 to 17/21 | 17 to 17 | 3 to 3 | 0/0/0 to 0/0/0 | 0 to 0 |
+| hammer-q4-r4, live-b | 7/15 to 7/15 | 4 to 4 | 1 to 1 | 0/0/0 to 0/0/0 | 0 to 0 |
+
+Wrong certain answers stay 0/0/0 on every set of the three files. The redaction changes 249 of the 388 texts of the
+development set (248 at `aca8dcd`), 213 of 314 of the threshold set, 7 of 131 of the easy set, 7 of 22 and 6 of 15 of
+the two live files (`evalrun dialogue redaction-census`, with the fixture lists). The cost is small because a message
+with a secret word or a connecting verb is rare in the case files: on the development set three requests have a new
+text and no recorded answer (`connect to my [hidden]`, `disconnect the [hidden]`, `[hidden] the new password
+[hidden]`), on the threshold set two (`Connect [hidden] using the password [hidden]`, `[hidden] new password [hidden]`);
+the owner records them. `hammer-q4-r4` resolves one more development request without the form.
+
+### Tests whose expectation changed, and why
+
+With a comment at each change; no bound on a wrong answer was loosened.
+
+- `secret_path.rs`: a condition after the password's place is hidden (`a_condition_on_a_connecting_line_is_hidden_and_never_certain`,
+  was `…_is_shown`), and so is a word before the verb; the line before a secret word keeps nothing, so the trusted name
+  test keeps a trusted name in the frame (`change the Home wifi password`) and hides `apk remove pinentry` on the line
+  before (`a_trusted_name_in_the_frame_before_the_secret_word_is_kept`).
+- `secret_redaction.rs`: `wifi_password hunter2` is `wifi password [hidden]` (a token keeps only `=` and `:`).
+- `secret_cue_neighbours.rs`: `use the key … for guestnet` is `[hidden] the key [hidden]` (`use` is no word of the frame).
+- `order_grammar.rs`: `# set the password to hunter2` has a marker for `#` on the line of the machine.
+- `evalrun`: the counts of requests with no recorded answer in `direct_answers_replay.rs`, the share of family words in
+  `trainset.rs` and the lists of `training.md`, as above.
+
+### Left open
+
+- **A password stated with no secret word, no connecting verb and no login phrase** (`bob unlocks with office`, `the
+  router takes office`) is read as any request: a word of the vocabulary there is kept. No closed rule can tell such a
+  sentence from a request without hiding every word of every request.
+- **A password that is a word of the frame in its place in the frame** is kept: `change network password`, where
+  `network` would be the password, reads as the frame `[verb] [object phrase]`. The frame holds 13 object phrases before
+  a secret word and 17 after a connecting verb, all words a person says to name the object.
+- **The login phrase is read folded but not misspelled** (`sing in with`) and only before `with` or `using`
+  (`bob signs in as office`).
+- **A secret value of one or two characters** is replaced in every result text wherever it stands, also inside other
+  words of the text (a value `a` turns every `a` of a refusal into the marker): over-hiding, accepted.
+- The embedding readings and model answers of the five requests with a new text are not recorded; the owner records
+  them.

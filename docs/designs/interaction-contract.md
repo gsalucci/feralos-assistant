@@ -1235,7 +1235,13 @@ unfilled slot (see "Picking is not confirming").
        it) gets the prompt too when one of its words is a verb of a change that takes a secret (`connect`, `join`, read as
        a cue word is read, misspelled or disguised too) or a secret object word of such a change (`wifi`, `ssid`,
        `connected`): `join CafeGuest using`, `connect to the wifi network CafeGuest, it is:`, `… with this`; the prompt
-       names the secret argument's first cue word (`password`). Any other word after the
+       names the secret argument's first cue word (`password`). A sign is a value opener only when it is `=` or `:`
+       (decided in the twelfth fix round): a sign after the last opener leaves it open (`connect to CafeGuest with [` gets
+       the prompt, and the sign is hidden as a possible value), a sign alone after the name stands in the password's
+       place and opens nothing (`connect to CafeGuest >` hides it, and the password is asked at its own hidden
+       question). Since the twelfth fix round a login phrase that states its value is a secret word (`bob signs in
+       with`, `log on using`: a form of `sign` or `log`, `in` or `on`, then `with` or `using`), so `bob signs in with`
+       gets the prompt; without the opener it is no secret (`who can log in on this computer`). Any other word after the
        object (`now`, `quickly`, `again`, `asap`, `ok`, `here it comes`, `follows`) and more than one word after
        the opener (`to the following`) is no value. The prompt comes whatever was open: an open confirmation, choice
        or question is cancelled first and the reply says so; the string a confirmation asks to be typed and the
@@ -1249,7 +1255,7 @@ unfilled slot (see "Picking is not confirming").
        request leads to; a value no such question takes is dropped, and the reply says so. Nothing is hidden silently
        any more: the person always sees why the next line is hidden. A secret word inside a name of the system's own
        lists said in full (the user `keycloak`, the package `pinentry`) is no secret word, for the prompt and for the
-       redaction, unless the whole name is a secret word itself (`pass`, `passwd`). The tenth round read a word of the
+       redaction, unless the whole name is a secret word itself (`pass`, `passwd`). The ninth round (`76cf428`) read a word of the
        vocabulary that holds a secret word only by a short stem or a spelling as none (`authentication`); the eleventh
        round takes that back (A5 of the tenth critic round): the value after it was kept when it was a word of the
        vocabulary (`my wifi authentication is office`), so `authentication` is a secret word again, and `which
@@ -1636,16 +1642,20 @@ Defences, each one a property of the code, each with a test:
      letters: `соnnect` in Cyrillic letters, `con<U+00AD>nect`, `c0nnect`, `connectTo`, `joinCafeGuest`), and one edit
      from a form of six letters or more (`conect`, `conncet`, `connnect`, `connectin`) or two letters swapped in a
      shorter one (`jion`); such a word is no word of the vocabulary, so it is hidden itself, and the next word is the
-     password's place (the name may be inside it). The line of such a verb is an
-     allow-list too: it keeps the grammar words (stopwords, linking words, determiners, prepositions, courtesy,
-     joining and particle words, the time and condition words) and the verb's own words (its forms, the cue words of
-     the other arguments and the object words of its changes: `network`, `wifi`, `ssid`, `device`); the first other
-     word is the name of the network or device, hidden unless it is a name of a trusted list said in full (a paired
-     device: `connect the bluetooth device JBL`), and the one word after the name stands in the password's place and
-     is hidden whatever it is (`join CafeGuest admin`, `join Home hunter2` with the saved connection `Home`; since the
-     eleventh round also one of the verb's own words: `connect to CafeGuest office`, `join CafeGuest wifi office`);
-     after it the line keeps only grammar words and trusted names, so a condition stays visible (`connect to the wifi
-     network [hidden] if Home is down`); `connect to my home wifi` hides `home wifi` as one marker and asks. `with`, `using`, `=` or `:` anywhere on such a line opens the value, and a secret word
+     password's place (the name may be inside it). The line of such a verb keeps
+     only the frame of the change (since the twelfth fix round; until then every grammar word and every word of the
+     verb's changes was kept, so a name that was one of them moved the password's place onto a kept word): after the
+     verb `[to] [determiner] [one object phrase] [named or called]`, in this order, each at most once
+     (`secret::frame_after_verb`; the object phrases come from the data of the verb's changes: their object words,
+     the cue words and lead of the object argument, the words of the sentence right before its slot: `wifi`, `wifi
+     network`, `ssid`, `bluetooth device`, `speaker`, `printer`); the next word is the name of the network or device,
+     whatever it is, hidden unless it is a name of a trusted list said in full (a paired device: `connect the
+     bluetooth device JBL`), and the one word after the name stands in the password's place and is hidden whatever it
+     is (`join CafeGuest admin`, `join Home hunter2` with the saved connection `Home`, `connect to CafeGuest office`,
+     `connect to the wifi network speaker office`, `connect to speaker device`); after it nothing is kept but an
+     opener, so a condition, a grammar word or a trusted name there is hidden too (`connect to the wifi network
+     [hidden]` for `… CafeGuest only if Home is down`, `join [hidden]` for `join Cafe Guest tomorrow`), and so is every
+     word before the verb (`[hidden] connect to [hidden]` for `tomorrow connect to CafeGuest`). `with`, `using`, `=` or `:` anywhere on such a line opens the value, and a secret word
      after `with` or `using` opens the grammar of a secret object (`connect to Cafe with the password` gets the
      prompt). No name said later on the line keeps a word before it. A line of such a verb that hides nothing is left
      as typed. The object words alone (`wifi`) start nothing: measured in `docs/designs/dialogue-result.md`, the tenth
@@ -1662,9 +1672,20 @@ Defences, each one a property of the code, each with a test:
      `to`) is replaced, on its line and the lines before it, since it may be the value the opener gives the secret
      word (`office is my wifi password` is `[hidden] is my wifi password`, `use office as the wifi password` is
      `[hidden] as the wifi password`). Since the eleventh round, on the line of the first cue word, before it, only
-     the grammar words, the function words of the language file and the words of the changes that take a secret are
-     kept besides the trusted names (`use [hidden] for the wifi password`, `make [hidden] my wifi password`,
-     `[hidden], my wifi password`). The tenth round read a word of the vocabulary that holds a cue word only by a
+     the grammar words, the function words of the language file and the words of the changes that take a secret were
+     kept besides the trusted names; since the twelfth fix round only the frame read backwards from the cue word is
+     kept (`secret::frame_before`): `[a verb of a change that takes a secret, or an opener] [determiner or article]
+     [a trusted name] [one object phrase of those changes]` (`change my wifi password` as typed, `[hidden] is my wifi
+     password`, `[hidden] the wifi password` for `use could for the wifi password`, `[hidden] my wifi password` for
+     `make office my wifi password`).
+   - **The lines kept to the frame** (since the twelfth fix round, `strict` in `secret::redact`): every line of a
+     message that holds a secret word, the line of a connecting verb and each line next to it (an empty line between
+     counts for nothing). There only the two frames above and the grammar after the secret object keep a word: a line before the start of the grammar
+     keeps nothing (`[hidden] / my wifi password` for `office-network`, `reboot.system`, `office!` or `data` on the line
+     before), a word marked a secret word only by being read joined with a word of another line is kept nowhere (`data`
+     after `my wifi password`), a kept token keeps only the signs `=` and `:` (`wifi_password` reaches the model as
+     `wifi password`), and a token of signs alone is a marker (`my wifi password is [hidden]` for `… is !`). A login
+     phrase that states its value is a secret word (`bob signs in with office`, item 6). The ninth round (`76cf428`) read a word of the vocabulary that holds a cue word only by a
      short stem or a spelling (`authentication`) as no cue word; the eleventh round takes that back (item 6, Rule S).
 
    A run of replaced items on one line becomes one `[hidden]`, and the redacted line is the kept items and
@@ -1687,7 +1708,7 @@ Defences, each one a property of the code, each with a test:
    | my passphrase is: / correct horse / battery staple, once as assumed and once with `battery` added | my passphrase is: / [hidden] / [hidden], both times |
    | my passwords are hunter2 and swordfish (no vocabulary word but stopwords and linking words before the cue; the opener after it is kept) | [hidden] are [hidden] |
    | the passcode is 4821 | the passcode is [hidden] |
-   | wifi_password hunter2 | wifi_password [hidden] |
+   | wifi_password hunter2 (since the twelfth fix round a kept token on a line of a secret word keeps only the signs `=` and `:`) | wifi password [hidden] |
    | my pw is hunter2 | my pw is [hidden] |
    | pwd: hunter2 | pwd: [hidden] |
    | wifiPassword=hunter2 (`wifipassword` is not in the vocabulary; since the eleventh round the token is hidden whole) | [hidden] |
@@ -1709,16 +1730,20 @@ Defences, each one a property of the code, each with a test:
    request's dialogue ends (run, confirmed, cancelled or handed to the guided form) and never writes it to a
    log or saved state. A secret argument is never grounded from the request at all: it is always asked in the
    hidden prompt, so a secret in the request is never used and the best path stays at the two-turn figure.
-   Stated limits (rewritten in the eleventh round): since every line is redacted, a password that is no word of the
+   **A result shows no secret either** (since the twelfth fix round, `dialogue::scrub`): every result and refusal of
+   a call, and the state read back after it, has each value of a secret argument of that call replaced by the marker,
+   as sent and as the service's quoting writes it (an escaped quote or backslash), before it reaches a screen, a log,
+   the audit or the state (`invalid argument in {"password": String("[hidden]")}`).
+   Stated limits (rewritten in the twelfth fix round): since every line is redacted, a password that is no word of the
    vocabulary and no name of a trusted list never reaches the model, the log or the screen, wherever it is typed
-   (`bob signs in with hunter2`, `wifi CafeGuest hunter2`, a cue word in another language: `passwort`). **What
-   remains, stated plainly:** a password that is itself a word of the vocabulary, a function word or a name of a
-   trusted list, typed where no closed rule hides it: in a message with no secret word and no connecting verb or
-   secret object word (`bob signs in with office`), or on the line of a connecting verb after the password's place
-   when it is a grammar word or a trusted name (`join Cafe Guest tomorrow`, the password `tomorrow`), or before a
-   secret word as a function word (`use could for the wifi password` keeps `could`). A token of such words and the
-   signs above is kept whole (`office!`). The vocabulary is public and finite (its size is measured in
-   `docs/designs/dialogue-result.md`), so this is accepted and named. The log keeps the
+   (`bob signs in with hunter2`, `wifi CafeGuest hunter2`, a cue word in another language: `passwort`), and on a line
+   kept to the frame neither does one that is a word of the vocabulary, a trusted name or a sign. **What remains,
+   stated plainly:** a password that is a word of the vocabulary or a trusted name typed in a message with no secret
+   word, no connecting verb and no login phrase that states a value (`bob unlocks with office`), since no closed rule
+   tells such a sentence from a request; a password that is a word of the frame in its place in the frame (`change
+   network password`, where `network` would be the password, reads as `[verb] [object phrase]`); a login phrase
+   misspelled or without `with` or `using` (`sing in with office`, `signs in as office`). The frame is public and small
+   (its phrases are counted in `docs/designs/dialogue-result.md`), so this is accepted and named. The log keeps the
    redacted request, and the request length limit applies.
 6. **Least privilege.** See "Rights". One request, one action. The rate limit of "Settings" (3 unconfirmed and 5 changes of any kind in 60 seconds, over it nothing runs and nothing is queued) counts unconfirmed changes too.
 7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message (4000 characters,
