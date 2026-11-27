@@ -1059,7 +1059,14 @@ impl<'a> Form<'a> {
         let a = cat.action(&fill.action).expect("action");
         let arg = a.arg(&fill.asked[fill.idx]).expect("arg");
         self.read_cut.set(false);
-        let read = self.read(&fill, arg, input);
+        let mut read = self.read(&fill, arg, input);
+        // an address with a user name or password before its `@` is asked again without it: no screen, record or
+        // file may hold that part (the thirteenth critic round); a secret argument is hidden everywhere already
+        if let Ok(Read::Value(v) | Read::Named(_, v)) = &read {
+            if !arg.secret && crate::render::holds_url_user_info(v) {
+                read = Err(reject("reason_url_user"));
+            }
+        }
         if read.is_ok() && self.read_cut.get() {
             self.cut_pick = true;
         }
@@ -1604,7 +1611,7 @@ impl<'a> Form<'a> {
         let text = format!(
             "{}\n{}\n{}",
             self.cat.say("would_run", &[]),
-            self.cat.audit_line(&call, &self.opts),
+            self.cat.render(&call, &self.opts),
             crate::sanitize::inline(&self.cat.masked_json(&call).to_string())
         );
         Screen {

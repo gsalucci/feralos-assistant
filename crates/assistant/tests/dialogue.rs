@@ -212,19 +212,23 @@ fn two_unsuccessful_rounds_offer_the_guided_form_and_cancel_ends_the_request() {
 }
 
 #[test]
-fn a_read_on_line_two_of_a_paste_is_confirmed_and_names_its_line() {
+fn a_read_on_line_two_of_a_paste_is_offered_names_its_lines_and_is_confirmed() {
+    // since the thirteenth critic round (F3) the read is offered as a choice of one that names line 1, no request
+    // read from it (a confirmation before): line 1 may change what line 2 means
     let t = ask(
         DISKS,
         None,
-        "@multi who painted the mona lisa\\nlist the disks and partitions\n",
+        "@multi who painted the mona lisa\\nlist the disks and partitions\n1\n",
     );
-    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     assert!(t[0].text.contains("From line 2"), "{}", t[0].text);
+    assert!(t[0].text.contains("they may change what the rest means: 1."), "{}", t[0].text);
+    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
     assert_eq!(calls(&t), 0, "nothing runs before the person confirms");
     let t = ask(
         DISKS,
         None,
-        "@multi who painted the mona lisa\\nlist the disks and partitions\ndo it\n",
+        "@multi who painted the mona lisa\\nlist the disks and partitions\n1\ndo it\n",
     );
     assert_eq!(calls(&t), 1);
 }
@@ -386,12 +390,16 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     assert_eq!(t[1].state, "Confirm");
     assert_eq!(calls(&t), 0);
     // a paste: even a directly running action is confirmed when it comes from a multi-line message
+    // (since the thirteenth critic round a paste whose other line no request is read from is a choice of one, which
+    // names that line, so the action is picked first)
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         APK,
-        "@multi who painted the mona lisa\\napk install ripgrep\nripgrep\n",
+        "@multi who painted the mona lisa\\napk install ripgrep\n1\nripgrep\n",
     );
-    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    assert_eq!(t[0].state, "Choose", "{}", t[0].text);
+    assert_eq!(t.last().unwrap().state, "Confirm", "{}", t.last().unwrap().text);
+    assert_eq!(calls(&t), 0);
 }
 
 #[test]

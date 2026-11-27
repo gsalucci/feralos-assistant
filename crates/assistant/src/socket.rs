@@ -328,10 +328,14 @@ impl Session {
                     self.password = Some(password);
                     Ok((token, read_only))
                 }
-                ResponseBody::Err { error } if error.code == ErrorCode::Unauthorized => {
-                    Err("wrong password".to_string())
-                }
-                ResponseBody::Err { error } => Err(say(&error)),
+                // a sentence of our own for each code, never the daemon's text: the request held the password
+                // (the thirteenth critic round)
+                ResponseBody::Err { error } => Err(match error.code {
+                    ErrorCode::Unauthorized => "wrong password".to_string(),
+                    ErrorCode::Forbidden => "this user may not use ursine".to_string(),
+                    ErrorCode::RateLimited => "too many failed logins; wait, then try again".to_string(),
+                    code => format!("ursine refused the login ({})", code.as_str()),
+                }),
                 ResponseBody::Ok { .. } => Err("ursine answered the login with a result".into()),
             }
         })();

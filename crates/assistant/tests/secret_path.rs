@@ -84,6 +84,8 @@ enum Quotes {
     Encoded,
     /// It runs every call and answers every call, the read back too, with [`encoded`].
     EncodedRun,
+    /// The login fails: every call is refused with the session's own sentence (C3 of the thirteenth critic round).
+    LoginFails,
 }
 
 /// A service text that holds each string value of the call's arguments the ways no replacement of the value finds:
@@ -118,9 +120,14 @@ impl Ursine for Socket {
             (Quotes::Refusal, _) => Err(format!("invalid argument in {:?}", call.args)),
             (Quotes::Encoded, _) => Err(encoded(call)),
             (Quotes::EncodedRun, _) => Ok(encoded(call)),
+            (Quotes::LoginFails, _) => Err("the login as bob failed: wrong password".into()),
             (Quotes::ReadBack, Some(args)) => Ok(format!("saved: {args}")),
             _ => Ok("ok".into()),
         }
+    }
+
+    fn login_failed(&self) -> bool {
+        self.1 == Quotes::LoginFails
     }
 }
 
@@ -944,6 +951,15 @@ fn no_secret_object_of_the_sweep_lets_its_next_line_through() {
         lines.push((format!("change the password of bob to {stand_in}"), true));
     }
     lines.push(("change the password of bob as follows".to_string(), true));
+    // the thirteenth critic round (F1, C1): a negation negates one closed clause only, so each of these gets the prompt
+    for negated in [
+        "I can't connect to Cafe, my password is", "I can't connect to Cafe. The wifi password is", "don't connect to Cafe, the wifi password is",
+        "I cannot connect to Cafe - password", "wifi doesn't connect to Cafe with the password", "cannot connect to Cafe using",
+        "not the password of bob but the wifi password is", "don't change the password of bob. set the password of alice to",
+        "don't change the password of bob\nset the password of alice to", "never change my wifi password",
+    ] {
+        lines.push((negated.to_string(), true));
+    }
     for (ki, (line, prompt)) in lines.iter().enumerate() {
         runs += 1;
         let mut r = rig(&format!("sweep-tenth{ki}"), ConfirmPolicy::EveryChange);
@@ -1728,10 +1744,116 @@ fn m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_on
         r.say("Kq9nextZz", 2);
         assert!(!r.everything().contains("Kq9nextZz"), "{first:?}: the next line is on a screen or in a record");
     }
-    for (i, first) in ["don't change the password of bob", "do not change the password of bob", "never change my wifi password"].into_iter().enumerate() {
+    // `never change my wifi password` was here until the thirteenth critic round: a secret word that ends the message
+    // with no value after it now always opens the prompt (F1), so its place is taken by a negated change that ends
+    // with an opener
+    for (i, first) in ["don't change the password of bob", "do not change the password of bob", "never set the password of bob to"].into_iter().enumerate() {
         let mut r = rig(&format!("r13-s1-{i}"), ConfirmPolicy::EveryChange);
         let a = r.say(first, 1);
         assert_ne!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
         assert!(!a.secret_next, "{first:?}");
     }
+}
+
+/// F1 and C1 of the thirteenth critic round: a negation negates one closed clause, never the whole message. Its scope
+/// ends at a comma, full stop, semicolon, dash, colon, joining word or line break; a connecting verb is never negated;
+/// a secret word at the end of the message, or a second one, opens the prompt; the line typed next is never read in
+/// the clear.
+#[test]
+fn f1_a_negation_cancels_the_hidden_prompt_only_for_its_own_clause() {
+    for (i, first) in [
+        "I can't connect to Cafe, my password is",
+        "I can't connect to Cafe. The wifi password is",
+        "don't connect to Cafe, the wifi password is",
+        "I cannot connect to Cafe - password",
+        "wifi doesn't connect to Cafe with the password",
+        "cannot connect to Cafe using",
+        "not the password of bob but the wifi password is",
+        "don't change the password of bob. set the password of alice to",
+        "don't change the password of bob\nset the password of alice to",
+        "don't change the password of bob\nto",
+        "don't change the password of bob, to",
+        "don't change the password - of bob to",
+        "do not join CafeGuest with",
+        "don't change the password of bob; set the password of alice to",
+        "don't change the password of bob: set it to",
+        "don't change the password of bob and set the password of alice to",
+        "don't change the password of bob password to",
+        "never change my wifi password",
+        "don't change the password",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig(&format!("r14-f1-{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert_eq!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
+        assert!(a.secret_next, "{first:?}");
+        r.say("Kq9nextZz", 2);
+        assert!(!r.everything().contains("Kq9nextZz"), "{first:?}: the next line is on a screen or in a record");
+    }
+}
+
+/// F4 of the thirteenth critic round: a free text typed at its question (here a crontab line that holds a password)
+/// is shown on the confirmation, for the person must see what they confirm, but the audit list and `audit.jsonl` keep
+/// it as `[hidden]`.
+#[test]
+fn f4_a_free_text_typed_at_its_question_is_on_the_confirmation_and_hidden_in_the_audit() {
+    let line = "0 5 * * * curl -u bob:Vv3sekretXw8 http://x";
+    let mut r = rig("r14-f4", ConfirmPolicy::EveryChange);
+    let mut a = r.say("replace the crontab", 1);
+    let mut confirmed = false;
+    for t in 2..12 {
+        if !r.seen.borrow().calls.is_empty() {
+            break;
+        }
+        let next = match (&a.tag, a.asked.as_deref()) {
+            (Tag::Choose, _) => (a.options.iter().position(|c| c.action == "crontab_set").expect("offered") + 1).to_string(),
+            (Tag::FillIn, Some("content")) => {
+                r.say(line, t);
+                ".".to_string()
+            }
+            (Tag::Confirm, _) => {
+                assert!(a.text.contains("Vv3sekretXw8"), "the person sees what they confirm: {}", a.text);
+                confirmed = true;
+                a.typed.clone().unwrap_or_else(|| "do it".into())
+            }
+            _ => panic!("{:?}: {}", a.tag, a.text),
+        };
+        a = r.say(&next, t);
+    }
+    assert!(confirmed && !r.seen.borrow().calls.is_empty(), "{}", a.text);
+    let audit = format!("{:?}", r.d.audit()) + &std::fs::read_to_string(r.dir.join("audit.jsonl")).unwrap_or_default();
+    assert!(audit.contains("crontab") || audit.contains("[hidden]"), "{audit}");
+    assert!(!audit.contains("Vv3sekretXw8"), "{audit}");
+}
+
+/// C3 of the thirteenth critic round: a failed login on a call that sends a secret says the login's own sentence, not the
+/// sentence of a call whose service text is hidden; the two rules do not stack.
+#[test]
+fn c3_a_failed_login_on_a_secret_call_says_the_login_sentence_alone() {
+    let mut r = rig_full("r14-c3", ConfirmPolicy::EveryChange, false, Quotes::LoginFails);
+    let a = r.drive("connect to the wifi network Cafe with the password", "connect_wifi", "Kq9wifiPw", 1);
+    assert!(!r.seen.borrow().calls.is_empty(), "{}", a.text);
+    assert_eq!(a.tag, Tag::Refused, "{}", a.text);
+    assert!(a.text.contains("You are not logged in to ursine") && a.text.contains("wrong password"), "{}", a.text);
+    assert!(!a.text.contains("Its message is not shown"), "{}", a.text);
+    assert!(!r.everything().contains("Kq9wifiPw"));
+}
+
+/// C2 of the thirteenth critic round: two rules of the frame of a line that only a whole test file failed for when they
+/// were removed, each with a named test now. On a line that asks, a form of `be` is the question's own and opens no
+/// value (`running` is kept); after a value opener, a cue word of an argument with a word after it names the argument
+/// and is kept, and the one word after it is the value.
+#[test]
+fn c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument() {
+    let cat = catalog();
+    let vocab = assistant::secret::Vocabulary::of_catalog(cat);
+    let none = StaticLists::default();
+    let red = |t: &str| assistant::secret::redact_message(cat, &vocab, &none, t).redacted.join(" / ");
+    for asks in ["which services are running", "which services are running?", "what users are there", "which ports are open"] {
+        assert_eq!(red(asks), asks);
+    }
+    assert_eq!(red("set a static address with the gateway 10.1.2.1"), "set a static address with the gateway [hidden]");
+    assert_eq!(red("add the printer hp with the uri ipp://x/y"), "add the printer [hidden] with the uri [hidden]");
 }

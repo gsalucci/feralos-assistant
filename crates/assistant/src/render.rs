@@ -170,6 +170,32 @@ fn parse_value(arg: &ArgInfo, raw: &str) -> Result<Value, String> {
     })
 }
 
+/// Does any text of `v` hold the user information of an address (`crate::shape::url_user_info`)?
+pub fn holds_url_user_info(v: &Value) -> bool {
+    match v {
+        Value::String(t) => !crate::shape::url_user_info(t).is_empty(),
+        Value::Array(vs) => vs.iter().any(holds_url_user_info),
+        Value::Object(m) => m.iter().any(|(k, v)| !crate::shape::url_user_info(k).is_empty() || holds_url_user_info(v)),
+        _ => false,
+    }
+}
+
+/// `v` with the user information of every address in its texts replaced by `[hidden]`.
+fn mask_url_user_info(v: &Value) -> Value {
+    match v {
+        Value::String(t) => {
+            let mut t = t.clone();
+            for r in crate::shape::url_user_info(&t).into_iter().rev() {
+                t.replace_range(r, "[hidden]");
+            }
+            json!(t)
+        }
+        Value::Array(vs) => Value::Array(vs.iter().map(mask_url_user_info).collect()),
+        Value::Object(m) => Value::Object(m.iter().map(|(k, v)| (k.clone(), mask_url_user_info(v))).collect()),
+        v => v.clone(),
+    }
+}
+
 impl Catalog {
     fn info(&self, call: &Call) -> Option<&crate::catalog::ActionInfo> {
         self.action(&call.action)
@@ -178,7 +204,7 @@ impl Catalog {
     /// The sentence of the action with its values fenced, secrets as `[hidden]`, slots without a
     /// value as `[name]`.
     pub fn render(&self, call: &Call, opts: &RenderOptions) -> String {
-        self.render_as(call, opts, false)
+        self.render_as(call, opts, false, None)
     }
 
     /// The sentence as a person reads it on a screen (an option of a choice, a confirmation, a
@@ -187,10 +213,31 @@ impl Catalog {
     /// was not given as what the action then does ("every printer"), both from the language file
     /// and both in the place of the words that lead to the slot. Not read back by `parse`.
     pub fn render_shown(&self, call: &Call, opts: &RenderOptions) -> String {
-        self.render_as(call, opts, true)
+        self.render_as(call, opts, true, None)
     }
 
-    fn render_as(&self, call: &Call, opts: &RenderOptions, shown: bool) -> String {
+    /// Is `v` a closed value of `arg`: a value of a choice, or names a trusted system list holds (the user `bob`
+    /// of `delete_user`), each one. A free text, a number, an address, a name no trusted list holds is not.
+    fn closed_value(&self, arg: &ArgInfo, v: &Value, lists: &dyn SystemLists) -> bool {
+        if matches!(arg.kind, Kind::Choice(_)) {
+            return true;
+        }
+        let Some(key) = &arg.list else { return false };
+        let entries = lists.entries(key).unwrap_or_default();
+        let one = |v: &Value| entries.iter().any(|e| (e.value == *v || v.as_str() == Some(e.name.as_str())) && self.entry_trusted(key, &e.name, lists));
+        match v {
+            Value::Array(vs) => !vs.is_empty() && vs.iter().all(one),
+            v => one(v),
+        }
+    }
+
+    /// The sentence the audit record, the logs and the state keep (the thirteenth critic round): only a closed value
+    /// ([`Catalog::closed_value`]) is written, every other value, free text above all, is `[hidden]`, as a secret is.
+    pub fn audit_line(&self, call: &Call, opts: &RenderOptions, lists: &dyn SystemLists) -> String {
+        self.render_as(call, opts, false, Some(lists))
+    }
+
+    fn render_as(&self, call: &Call, opts: &RenderOptions, shown: bool, closed: Option<&dyn SystemLists>) -> String {
         let Some(a) = self.info(call) else {
             return format!("[unknown action {}]", call.action);
         };
@@ -202,10 +249,15 @@ impl Catalog {
                     let arg = a.arg(name);
                     match (arg, call.args.get(name)) {
                         (Some(arg), Some(_)) if arg.secret => out.push_str("[hidden]"),
+                        (Some(arg), Some(v)) if closed.is_some_and(|l| !self.closed_value(arg, v, l)) => out.push_str("[hidden]"),
                         (Some(arg), Some(v)) => match value_text(arg, v, mode_for(arg, opts)) {
                             Ok(t) => {
+                                // a screen shows the free text typed for this change, never the user information
+                                // of an address in it (`ipp://[hidden]@printer/ipp`)
+                                let t = mask_url_user_info(&json!(t));
+                                let t = t.as_str().unwrap_or_default();
                                 out.push(OPEN);
-                                out.push_str(&t);
+                                out.push_str(t);
                                 out.push(CLOSE);
                             }
                             // shown as it is, so that nothing wrong is hidden behind a blank
@@ -304,12 +356,8 @@ impl Catalog {
         out
     }
 
-    /// One line for the audit log: the sentence, masked. Never holds a secret value.
-    pub fn audit_line(&self, call: &Call, opts: &RenderOptions) -> String {
-        self.render(call, opts)
-    }
-
-    /// The typed action as JSON for display, secret values replaced by `[hidden]`.
+    /// The typed action as JSON for display, secret values replaced by `[hidden]`, and the user information of an
+    /// address in any value too.
     pub fn masked_json(&self, call: &Call) -> Value {
         let mut o = serde_json::Map::new();
         o.insert("action".into(), json!(call.action));
@@ -318,7 +366,7 @@ impl Catalog {
             let secret = a.and_then(|a| a.arg(k)).is_some_and(|x| x.secret);
             o.insert(
                 k.clone(),
-                if secret { json!("[hidden]") } else { v.clone() },
+                if secret { json!("[hidden]") } else { mask_url_user_info(v) },
             );
         }
         Value::Object(o)

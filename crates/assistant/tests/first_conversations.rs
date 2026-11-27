@@ -326,9 +326,11 @@ fn a_failed_login_is_shown_alone_and_not_as_a_refusal_of_the_action() {
     let r = d.message("show the wifi networks", 1);
     assert_eq!(r.tag, Tag::Refused, "{}", r.text);
     assert!(r.executed.is_empty());
+    // since the thirteenth critic round the reason is a sentence of our own (never the daemon's text), so it is no
+    // longer behind the gutter
     assert_eq!(
         r.text,
-        "You are not logged in to ursine, so nothing was run.\n| the login as skea999 failed: wrong password"
+        "You are not logged in to ursine, so nothing was run.\nthe login as skea999 failed: wrong password"
     );
     assert_eq!(d.audit().last().unwrap().outcome, "login failed");
 }

@@ -394,6 +394,8 @@ pub struct Dialogue<'a> {
     /// The redacted lines of the request being decided: what the verb condition of a destructive
     /// action reads, over all lines (a secret is never in them).
     verb_lines: Vec<String>,
+    /// The lines of a paste no request was read from, named on its choice ([`Dialogue::show_choose`]).
+    unplaced: Vec<usize>,
     embedding_identity: String,
     /// A check that could not be made kept a candidate from being certain (said once).
     check_unavailable: bool,
@@ -725,6 +727,7 @@ impl<'a> Dialogue<'a> {
             vocab: crate::secret::Vocabulary::of_catalog(cat),
             cur_request: String::new(),
             verb_lines: Vec::new(),
+            unplaced: Vec::new(),
             embedding_identity: String::new(),
             check_unavailable: false,
             audit_file: None,
@@ -1419,7 +1422,7 @@ impl<'a> Dialogue<'a> {
                     let id = self.audit.len() as u64 + 1;
                     self.log_audit(Audit {
                         id,
-                        sentence: cat.render(c, &self.opts()),
+                        sentence: cat.audit_line(c, &self.opts(), &self.lists),
                         how: "proposed: confirmation shown".into(),
                         outcome: "waiting for the person".into(),
                         readback_ran: false,
@@ -1466,29 +1469,27 @@ impl<'a> Dialogue<'a> {
             return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
         }
         let result = self.ursine.execute(&call);
+        // a login that failed is not a refusal of the action: nothing was sent, only that is said, in a sentence of
+        // our own (`socket::Session::login`, never the daemon's text), so the rule of a call that sends a secret
+        // below does not apply to it (the thirteenth critic round)
+        if let (Err(e), true) = (&result, self.ursine.login_failed()) {
+            let id = self.audit.len() as u64 + 1;
+            self.log_audit(Audit {
+                id,
+                sentence: cat.audit_line(&call, &self.opts(), &self.lists),
+                how: if read { "read" } else { "change" }.into(),
+                outcome: "login failed".into(),
+                readback_ran: false,
+                request: String::new(),
+            });
+            return Reply::new(Tag::Refused, cat.say("login_failed", &[("reason", e)]));
+        }
         // a call that sends a secret keeps only its outcome: the service's text is replaced by a sentence of ours
         let result = if holds_secret(cat, &call) {
             result.map(|_| String::new()).map_err(|_| cat.say("secret_not_shown", &[]))
         } else {
             result
         };
-        // a login that failed is not a refusal of the action: nothing was sent, only that is said
-        if let (Err(e), true) = (&result, self.ursine.login_failed()) {
-            let id = self.audit.len() as u64 + 1;
-            self.log_audit(Audit {
-                id,
-                sentence: cat.render(&call, &self.opts()),
-                how: if read { "read" } else { "change" }.into(),
-                outcome: "login failed".into(),
-                readback_ran: false,
-                request: String::new(),
-            });
-            let reason = crate::sanitize::frame(e);
-            return Reply::new(
-                Tag::Refused,
-                cat.say("login_failed", &[("reason", &reason)]),
-            );
-        }
         let unknown = result.is_err() && self.ursine.outcome_unknown();
         let mut text = if read {
             // an answer the data knows to mean "nothing there" reads as a plain sentence; what
@@ -1563,7 +1564,7 @@ impl<'a> Dialogue<'a> {
         };
         self.log_audit(Audit {
             id: audit_id,
-            sentence: cat.render(&call, &self.opts()),
+            sentence: cat.audit_line(&call, &self.opts(), &self.lists),
             how,
             outcome: match (&result, unknown) {
                 (Ok(_), _) => "ok".into(),
@@ -1681,19 +1682,29 @@ impl<'a> Dialogue<'a> {
 
     /// A paste of several lines, line by line (item 7 of "Prompt injection").
     fn paste(&mut self, lines: &[String], red: &[String], hidden: &[Option<Hidden>], now: u64) -> Reply {
-        let verdicts: Vec<(usize, Verdict)> = lines
+        let all: Vec<(usize, Verdict)> = lines
             .iter()
             .enumerate()
             .map(|(i, l)| (i + 1, self.analyze(l, &red[i], hidden[i].as_ref(), Some(i + 1))))
-            .filter(|(_, v)| !matches!(v, Verdict::OutOfScope(_)))
             .collect();
+        // a line no request is read from (`don't`, `never mind`, `but only on friday`) may change what another line
+        // means: the paste is never confirmed past it, it asks and names it (the thirteenth critic round)
+        self.unplaced = all.iter().filter(|(_, v)| matches!(v, Verdict::OutOfScope(_))).map(|(n, _)| *n).collect();
+        let verdicts: Vec<(usize, Verdict)> = all.into_iter().filter(|(_, v)| !matches!(v, Verdict::OutOfScope(_))).collect();
         match verdicts.len() {
             0 => {
+                self.unplaced.clear();
                 let near = self.nearest(lines.first().map_or("", String::as_str));
                 self.out_of_scope(near)
             }
             1 => {
                 let (n, v) = verdicts.into_iter().next().expect("one");
+                // a paste confirms only when every other line is empty, which no paste of this dialogue holds (its
+                // empty lines are gone): the one action is offered as a choice, with the lines it could not place
+                let v = match v {
+                    Verdict::One(o, _) if !self.unplaced.is_empty() => Verdict::Choose(vec![o]),
+                    v => v,
+                };
                 self.state_of(v, true, &[n], now)
             }
             _ => {
@@ -2342,6 +2353,10 @@ impl<'a> Dialogue<'a> {
         }
         if !left_out.is_empty() {
             lines.push(cat.say("lines_left_out", &[("lines", &join_numbers(left_out))]));
+        }
+        let unplaced = std::mem::take(&mut self.unplaced);
+        if !unplaced.is_empty() {
+            lines.push(cat.say("lines_unplaced", &[("lines", &join_numbers(&unplaced))]));
         }
         lines.push(cat.say("choose_options", &[]));
         self.mode = Mode::Choose { opts, multi };

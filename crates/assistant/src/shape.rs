@@ -71,6 +71,24 @@ fn crontab(s: &str) -> bool {
         })
 }
 
+/// The user-information parts of the addresses in `text` (byte ranges), by the standard grammar of a web address: after `//`, the
+/// authority runs to the first `/`, `?`, `#`, white space or the end, and what it holds before its last `@` is the
+/// user information (`bob:Vv3sekretXw8` of `ipp://bob:Vv3sekretXw8@printer/ipp`). No scheme is required before `//`,
+/// so a malformed one hides as much (the thirteenth critic round).
+pub fn url_user_info(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(at) = text[from..].find("//") {
+        let start = from + at + 2;
+        let end = text[start..].find(|c: char| "/?#".contains(c) || c.is_whitespace()).map_or(text.len(), |e| start + e);
+        if let Some(a) = text[start..end].rfind('@') {
+            out.push(start..start + a);
+        }
+        from = start;
+    }
+    out
+}
+
 /// Does `value` have the shape `name`? An unknown shape name is never satisfied.
 pub fn ok(name: &str, value: &str) -> bool {
     let v = value.trim();

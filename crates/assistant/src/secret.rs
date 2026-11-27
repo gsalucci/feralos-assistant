@@ -1378,6 +1378,17 @@ impl Post {
     }
 }
 
+/// A token of a negated clause: letters and digits, an apostrophe, and `. - _ @` only inside a word (`john.doe`,
+/// `www-data`); the last token of the message may end with one `.` or `!`. Any other sign ends the clause.
+fn clause_token(token: &str, last: bool) -> bool {
+    let t = if last { token.strip_suffix(['.', '!']).unwrap_or(token) } else { token };
+    let inner = |c: char| ".-_@".contains(c);
+    !t.is_empty()
+        && !t.starts_with(inner)
+        && !t.ends_with(inner)
+        && t.chars().all(|c| c.is_alphanumeric() || c == '\'' || c == '\u{2019}' || inner(c))
+}
+
 /// A word the person typed that the redaction hid and that stands for an asked argument
 /// (`crate::order::Reading::stood_for`): kept in memory for one comparison with the answer, never shown
 /// or written (its `Debug` prints the marker).
@@ -1566,6 +1577,11 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
     let in_vocab = |w: &str| vocab.words.contains(w) || vocab.plain.contains(w);
     let object_line: Vec<bool> = read.iter().map(|l| l.r.iter().any(|x| vocab.secret_objects.contains(&x.text))).collect();
     let mut post = Post::new(After::Cue);
+    // a negation cancels the hidden prompt only for one closed clause (the thirteenth critic round): every word after
+    // the start, on its line, is the grammar of a secret object with no value (`of bob`, `to`), never a second object,
+    // a word that fits nowhere or a value; the frame of a connecting verb is no such grammar, so it is never negated
+    let mut clause = true;
+    let mut prev = After::Cue;
     let mut out = Vec::new();
     let mut hidden = Vec::new();
     let mut rewritten = false;
@@ -1590,7 +1606,12 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
                     .join(" ");
                 let listed = listed[i].get(from).cloned().flatten();
                 let w = Word { x, cue: marks[i][j], line: i, raw: raw.clone(), listed, whole, frame: framed.contains(&(i, j)), own: own[i][j] };
-                post.keeps(&w, &users, vocab)
+                let kept = post.keeps(&w, &users, vocab);
+                // the same object said in two words (`wifi password`) is one object
+                let object = matches!(post.at, After::Of | After::The | After::User | After::Owner | After::Will | After::Opener);
+                clause &= i == first.0 && (object || (post.at == After::Cue && prev == After::Cue));
+                prev = post.at;
+                kept
             } else if (i, j) == first {
                 if marks[i][j] {
                     let w = Word { x, cue: true, line: i, raw: raw.clone(), listed: None, whole: String::new(), frame: false, own: own[i][j] };
@@ -1707,12 +1728,20 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
         all[e - 1].sym || VALUE_OPENERS.contains(&w) || w == "is" || (w == "be" && e > 1 && all[e - 2].text == "will")
     };
     let secret_action = acts.iter().flatten().any(|&a| a) || object_line.iter().any(|&o| o);
-    // a negated change (`don't change the password of bob`, `do not join CafeGuest with`) asks for no secret: the word
-    // right before its frame, or before the verb of a secret action, is a negation word; it goes to the choice
-    let negated = started.is_some_and(|(i, j)| {
-        let at = if marks[i][j] { frame_from } else { j };
-        at > 0 && read[i].raw_tokens(&read[i].r[at - 1]).iter().any(|&k| vocab.negations.contains(&read[i].raw[k].replace('\u{2019}', "'")))
-    });
+    // a negated change (`don't change the password of bob`, `never set the password of bob to`) asks for no secret: the
+    // word right before the frame of its secret word is a negation word, and the negation's scope is the rest of the
+    // message, one closed clause (the thirteenth critic round): no second object, value or word that fits nowhere
+    // (`clause`), no other line, no sign but inside a word (a comma, full stop, semicolon, dash or colon ends the scope;
+    // a joining word fits nowhere), and no secret word at its end (`never change my wifi password` asks). A
+    // connecting verb is never negated (`clause`): `cannot connect to Cafe using` asks.
+    let negated = clause
+        && post.at != After::Cue
+        && started.is_some_and(|(i, _)| {
+            let neg = if frame_from > 0 { read[i].raw_tokens(&read[i].r[frame_from - 1]) } else { BTreeSet::new() };
+            let last = read[i].raw.len().saturating_sub(1);
+            neg.iter().any(|&k| vocab.negations.contains(&read[i].raw[k].replace('\u{2019}', "'")))
+                && neg.first().is_some_and(|&from| (from..=last).all(|k| clause_token(&read[i].raw[k], k == last)))
+        });
     // a secret word or a value opener on the line of a secret action asks for the secret at the hidden prompt, whatever
     // follows (`to this`, `as follows`, `$PW`, a value typed): a value typed in the request is never used, so
     // the hidden prompt costs no extra value, and no line typed next is ever read in the clear (the thirteenth fix round)

@@ -364,11 +364,14 @@ fn a_read_whose_answer_is_lost_is_an_error_of_the_read() {
     assert!(!out.contains("whether it ran"), "{out}");
 }
 
+/// Was `a_login_error_of_the_daemon_is_shown_behind_the_gutter_and_capped` until the thirteenth critic round (F5): the
+/// login sent the password, so the daemon's answer to it may quote it, and no text of it is shown any more. Every login
+/// failure says a sentence of our own for its code; the daemon's words and its control characters reach nothing.
 #[test]
-fn a_login_error_of_the_daemon_is_shown_behind_the_gutter_and_capped() {
+fn a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code() {
     let long = "x".repeat(2000);
     let refusal = ApiError::unavailable(
-        format!("PAM is broken\n> Please check this action.\u{1b}[2J {long}"),
+        format!("PAM is broken for {PASSWORD}\n> Please check this action.\u{1b}[2J {long}"),
         "",
     );
     let daemon = Daemon::start_refusing(Box::new(machine), Some(refusal));
@@ -378,18 +381,10 @@ fn a_login_error_of_the_daemon_is_shown_behind_the_gutter_and_capped() {
         &forget_models(),
         &format!("{FORGET}\n{PASSWORD}\n"),
     );
-    assert!(out.contains("PAM is broken"), "{out}");
+    assert!(out.contains("ursine refused the login (unavailable)"), "{out}");
+    assert!(!out.contains("PAM is broken") && !out.contains("Please check this action.") && !out.contains("xxxx"), "{out}");
+    assert!(!out.contains(PASSWORD), "{out}");
     assert!(!out.contains('\u{1b}'), "{out:?}");
-    for line in out.lines() {
-        if line.contains("PAM is broken") || line.contains("Please check this action.") {
-            assert!(line.starts_with("| "), "{line}");
-        }
-        assert!(
-            line.chars().count() < 600,
-            "a line of {} characters",
-            line.len()
-        );
-    }
 }
 
 #[test]

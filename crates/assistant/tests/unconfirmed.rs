@@ -158,6 +158,10 @@ fn an_unlisted_change_and_a_listed_change_from_a_paste_are_confirmed() {
     wifi(&r, WIFI);
     let a =
         r.d.message(&format!("who painted the mona lisa\n{WIFI}"), 0);
+    // since the thirteenth critic round (F3) the listed change of the paste is first offered as a choice of one that
+    // names line 1, then confirmed after the pick: picking is not confirming
+    assert_eq!(a.tag, Tag::Choose, "{}", a.text);
+    let a = r.d.message("1", 1);
     assert_eq!(a.tag, Tag::Confirm, "{}", a.text);
     assert_eq!(r.calls(), 0);
 }

@@ -20,7 +20,7 @@ use crate::catalog::{builtin_tools, Catalog};
 use crate::chat::{local_zone, login_name, Awaited, Notice, MODEL_TIMEOUT_SECS};
 use crate::dialogue::{Dialogue, Params, Proposer, Ranker, Reply, Tag};
 use crate::model::{HttpProposer, HttpRanker};
-use crate::sanitize::{frame, GUTTER};
+use crate::sanitize::GUTTER;
 use crate::socket::{Awaiting, LiveLists, Session, SocketUrsine, DEFAULT_SOCKET};
 
 /// The templates, read once for the whole service: a dialogue borrows them for its life.
@@ -103,8 +103,8 @@ fn split_options(cat: &Catalog, r: &Reply) -> (String, Vec<String>) {
     (r.text.clone(), sentences.collect())
 }
 
-/// The screen of a reply. `login_error`: why the login failed during the message, a text of the
-/// daemon that is shown behind the gutter unless the reply says it already.
+/// The screen of a reply. `login_error`: why the login failed during the message, a sentence of our own
+/// (`socket::Session::login`, never the daemon's text), shown unless the reply says it already.
 fn turn_of(cat: &Catalog, r: &Reply, login_error: Option<&str>) -> Turn {
     let rule = cat.say("prompt_rule", &[]);
     // the line after a secret object named without its value is read hidden, so the options stay in
@@ -118,11 +118,8 @@ fn turn_of(cat: &Catalog, r: &Reply, login_error: Option<&str>) -> Turn {
         false => (r.text.clone(), None),
     };
     let mut blocks = blocks_of(&text, &rule);
-    if let Some(e) = login_error {
-        let e = frame(e);
-        if !r.text.contains(e.trim_start_matches(GUTTER)) {
-            blocks.extend(blocks_of(&e, &rule));
-        }
+    if let Some(e) = login_error.filter(|e| !r.text.contains(e)) {
+        blocks.extend(blocks_of(e, &rule));
     }
     let input = if let Some(word) = &r.typed {
         Input::TypedWord { word: word.clone() }
@@ -325,23 +322,16 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_login_is_shown_once_behind_the_gutter() {
+    // was `a_failed_login_is_shown_once_behind_the_gutter` until the thirteenth critic round: the login error is a
+    // sentence of our own now (`socket::Session::login`), never the daemon's text, so it is no text behind the gutter
+    fn a_failed_login_is_shown_once_as_a_sentence_of_our_own() {
         let r = Reply::new(Tag::Refused, "Nothing was run.".to_string());
-        let t = turn_of(cat(), &r, Some("wrong password (unauthorized)"));
-        assert_eq!(
-            t.blocks,
-            vec![
-                says("Nothing was run."),
-                untrusted(&["wrong password (unauthorized)"])
-            ]
-        );
+        let t = turn_of(cat(), &r, Some("the login as bob failed: wrong password"));
+        assert_eq!(t.blocks, vec![says("Nothing was run."), says("the login as bob failed: wrong password")]);
         // the reply that says it already gets no second copy
-        let said = Reply::new(Tag::Refused, "| wrong password (unauthorized)".to_string());
-        let t = turn_of(cat(), &said, Some("wrong password (unauthorized)"));
-        assert_eq!(
-            t.blocks,
-            vec![untrusted(&["wrong password (unauthorized)"])]
-        );
+        let said = Reply::new(Tag::Refused, "the login as bob failed: wrong password".to_string());
+        let t = turn_of(cat(), &said, Some("the login as bob failed: wrong password"));
+        assert_eq!(t.blocks, vec![says("the login as bob failed: wrong password")]);
     }
 
     #[test]

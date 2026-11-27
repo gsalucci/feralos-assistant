@@ -288,12 +288,8 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         let r = d.message(&line, now);
         println!("{}", r.text);
         if let Some(e) = session.borrow().login_error() {
-            // text of the daemon: behind the gutter and capped, as every result
-            let e = crate::sanitize::frame(e);
-            if !r
-                .text
-                .contains(e.trim_start_matches(crate::sanitize::GUTTER))
-            {
+            // a sentence of our own (`socket::Session::login`), never the daemon's text
+            if !r.text.contains(e) {
                 println!("{e}");
             }
         }

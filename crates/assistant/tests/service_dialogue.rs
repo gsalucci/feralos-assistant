@@ -397,9 +397,10 @@ fn cancel_at_a_hidden_prompt_gives_no_value_and_no_login_is_sent() {
     .unwrap();
     let after = settled(&mut c, &mut seen);
     assert_eq!(after.input, Input::Line);
-    // the reason is the daemon's side of the login: behind the gutter, an untrusted block
+    // the reason is a sentence of our own since the thirteenth critic round (never the daemon's text): the
+    // assistant's own block, no longer an untrusted one behind the gutter
     let why = after.blocks.iter().any(|b| {
-        matches!(b, Block::Untrusted { lines } if lines.join(" ").contains("no password was given"))
+        matches!(b, Block::Assistant { text } if text.contains("no password was given"))
     });
     assert!(why, "{after:?}");
     assert_eq!(r.daemon.requests.lock().unwrap().len(), 0);

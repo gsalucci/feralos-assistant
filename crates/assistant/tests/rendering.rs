@@ -182,7 +182,7 @@ fn a_secret_slot_renders_as_hidden_and_the_value_is_nowhere() {
         sentence,
         c.showing_line(&call, &latin()),
         c.confirmation_body(&call, &inputs),
-        c.audit_line(&call, &latin()),
+        c.audit_line(&call, &latin(), &lists),
         c.masked_json(&call).to_string(),
     ];
     for text in all {
@@ -198,7 +198,7 @@ fn a_secret_slot_renders_as_hidden_and_the_value_is_nowhere() {
     for text in [
         c.render(&call, &latin()),
         c.confirmation_body(&call, &inputs),
-        c.audit_line(&call, &latin()),
+        c.audit_line(&call, &latin(), &lists),
     ] {
         assert!(
             !text.contains("S3cr3t") && !text.contains("horse"),
@@ -229,7 +229,7 @@ fn no_rendered_text_of_any_action_holds_a_secret_value() {
             c.render(&call, &latin()),
             c.showing_line(&call, &latin()),
             c.confirmation_body(&call, &inputs),
-            c.audit_line(&call, &latin()),
+            c.audit_line(&call, &latin(), &lists),
             c.masked_json(&call).to_string(),
         ];
         for t in texts {

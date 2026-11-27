@@ -490,3 +490,32 @@ fn a_helper_verb_before_the_verb_asks() {
         &["restart nginx"],
     );
 }
+
+/// F3 of the thirteenth critic round: a paste whose other line no request is read from (`don't`, `never mind`, `but
+/// only on friday`) was confirmed as if that line were not there. It asks now, naming the lines it could not place, and
+/// nothing runs.
+#[test]
+fn a_paste_with_a_line_no_request_is_read_from_asks_and_names_it() {
+    let lists = lists(false);
+    let stop = ("services", json!({"action": "service_action", "name": "nginx", "op": "stop"}), "service_action", "stop nginx");
+    let reboot = ("system", json!({"action": "reboot"}), "reboot", "reboot");
+    let snapshot = ("snapshots", json!({"action": "delete_snapshot", "snapshot": "root.20261101"}), "delete_snapshot", "delete the snapshot root.20261101");
+    let mut wrong = Vec::new();
+    for ((module, answer, ranking, request), message, unplaced) in [
+        (&stop, "stop nginx\\ndon't", "2"),
+        (&reboot, "reboot\\nnever mind", "2"),
+        (&stop, "stop nginx\\nbut only on friday", "2"),
+        (&stop, "stop nginx\\nexcept sshd", "2"),
+        (&stop, "not now\\nstop nginx", "1"),
+        (&snapshot, "delete the snapshot root.20261101\\nno", "2"),
+    ] {
+        let p = json!({"module": module, "request": request, "answer": answer});
+        let r = json!({"request": request, "ranking": [ranking]});
+        let t = ask_ranked(BIN, &format!("{p}\n"), Some(&format!("{r}\n")), &lists, &format!("@multi {message}\n"));
+        let named = format!("No request was read from these lines, and they may change what the rest means: {unplaced}.");
+        if t[0].state != "Choose" || !t[0].text.contains(&named) || !t[0].calls.is_empty() {
+            wrong.push(format!("{message}: {} {}", t[0].state, t[0].text));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
