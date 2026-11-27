@@ -80,7 +80,33 @@ enum Quotes {
     No,
     Refusal,
     ReadBack,
+    /// It refuses every call with [`encoded`] (B1 of the twelfth critic round).
+    Encoded,
+    /// It runs every call and answers every call, the read back too, with [`encoded`].
+    EncodedRun,
 }
+
+/// A service text that holds each string value of the call's arguments the ways no replacement of the value finds:
+/// split over two lines, upper case, reversed, its first six characters, hex, percent and HTML escapes, `\u` escapes,
+/// each letter spaced; with [`SERVICE`], a word of the service's own, which must reach nothing either.
+fn encoded(call: &Call) -> String {
+    let mut out = format!("{SERVICE}: refused");
+    for v in call.args.values().filter_map(Value::as_str) {
+        let (a, b) = v.split_at(v.len() / 2);
+        let hex: String = v.bytes().map(|c| format!("{c:02x}")).collect();
+        let pct: String = v.bytes().map(|c| format!("%{c:02X}")).collect();
+        let html: String = v.chars().map(|c| format!("&#{};", c as u32)).collect();
+        let uni: String = v.chars().map(|c| format!("\\u{:04x}", c as u32)).collect();
+        let spaced: Vec<String> = v.chars().map(String::from).collect();
+        let rev: String = v.chars().rev().collect();
+        let six: String = v.chars().take(6).collect();
+        out.push_str(&format!("\n{a}\n{b}\n{} {rev} {six}… {hex} {pct} {html} {uni} {}", v.to_uppercase(), spaced.join(" ")));
+    }
+    out
+}
+
+/// A word only the system service writes ([`encoded`]).
+const SERVICE: &str = "Mm5serviceQq";
 
 struct Socket(Rc<RefCell<Seen>>, Quotes);
 
@@ -90,6 +116,8 @@ impl Ursine for Socket {
         self.0.borrow_mut().calls.push(call.clone());
         match (self.1, first) {
             (Quotes::Refusal, _) => Err(format!("invalid argument in {:?}", call.args)),
+            (Quotes::Encoded, _) => Err(encoded(call)),
+            (Quotes::EncodedRun, _) => Ok(encoded(call)),
             (Quotes::ReadBack, Some(args)) => Ok(format!("saved: {args}")),
             _ => Ok("ok".into()),
         }
@@ -1535,13 +1563,59 @@ fn b3_a_refusal_that_quotes_the_arguments_shows_no_secret() {
         }
         assert!(!r.seen.borrow().calls.is_empty(), "nothing ran: {}", a.text);
         if quotes == Quotes::ReadBack {
-            assert!(r.seen.borrow().calls.len() > 1 && a.text.contains("saved:"), "no state read back: {}", a.text);
+            // the thirteenth fix round: the state after a change that sent a secret is not read back at all
+            assert!(r.seen.borrow().calls.len() == 1 && a.text.contains(&catalog().say("secret_not_verified", &[])), "{}", a.text);
         }
         // no piece of it either, whatever escaping the screen adds to a quoted form (`Ww8\u{5C}"q…`)
         let all = r.everything();
         for piece in secret.split(|c: char| !c.is_alphanumeric()).filter(|p| p.len() >= 3) {
             assert!(!all.contains(piece), "{piece} of {secret:?} is shown or stored:\n{}", a.text);
         }
+    }
+}
+
+// ---- the thirteenth fix round (the twelfth critic round)
+
+/// B1: a call that sends a secret shows and stores no text of the system service, a refusal or a result: a service
+/// may give the value back split, folded, reversed, masked or encoded, and no replacement of the value finds every
+/// form. The screen says the fixed sentence of ours, the audit keeps the outcome only.
+#[test]
+fn b1_no_text_of_the_service_reaches_anything_for_a_call_that_sent_a_secret() {
+    let pieces = |v: &str| -> Vec<String> {
+        let rev: String = v.chars().rev().collect();
+        let hex: String = v.bytes().map(|c| format!("{c:02x}")).collect();
+        vec![v.to_string(), v.to_uppercase(), rev, v.chars().take(6).collect(), hex, format!("&#{};", v.chars().next().unwrap() as u32)]
+    };
+    for (i, (quotes, request, action, arg, outcome)) in [
+        (Quotes::Encoded, "connect to the wifi network Cafe with password x", "connect_wifi", "password", "refused"),
+        (Quotes::EncodedRun, "connect to the wifi network Cafe with password x", "connect_wifi", "password", "ok"),
+        (Quotes::Encoded, "set a new password for bob", "set_password", "new_password", "refused"),
+        (Quotes::EncodedRun, "set a new password for bob", "set_password", "new_password", "ok"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = rig_full(&format!("r13-b1-{i}"), ConfirmPolicy::EveryChange, true, quotes);
+        r.until_prompt(request, action, arg, 1);
+        let mut a = r.say(TYPED, 20);
+        if a.tag == Tag::Confirm {
+            let typed = a.typed.clone().unwrap_or_else(|| "do it".into());
+            a = r.say(&typed, 21);
+        }
+        assert!(!r.seen.borrow().calls.is_empty(), "{request:?}: nothing ran: {}", a.text);
+        let all = r.everything();
+        assert!(!all.contains(SERVICE), "{request:?}: the service's text is shown or stored:\n{}", a.text);
+        for p in pieces(TYPED) {
+            assert!(!all.contains(&p), "{request:?}: {p} is shown or stored:\n{}", a.text);
+        }
+        // a refusal says our sentence; a Wi-Fi join that ran says its state is not read back (a new password has no read)
+        let said = match (outcome, action) {
+            ("ok", "connect_wifi") => Some("secret_not_verified"),
+            ("ok", _) => None,
+            _ => Some("secret_not_shown"),
+        };
+        assert!(said.is_none_or(|k| a.text.contains(&catalog().say(k, &[]))), "{request:?}: {}", a.text);
+        assert_eq!(r.d.audit().last().map(|e| e.outcome.as_str()), Some(outcome), "{request:?}");
     }
 }
 

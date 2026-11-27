@@ -1510,6 +1510,8 @@ pub const UI_KEYS: &[&str] = &[
     "reported_unknown",
     "not_verified",
     "check_failed",
+    "secret_not_shown",
+    "secret_not_verified",
     "limit_unconfirmed",
     "limit_changes",
     "wrong_run_hint",

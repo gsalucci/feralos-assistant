@@ -355,6 +355,8 @@
     "reported_unknown": "No answer came back, so it is not known whether the change ran. Check before trying again.\n{reason}",
     "not_verified": "ursine reported success; no read of ursine shows this effect, so it is not verified.",
     "check_failed": "ursine reported success; the check afterwards failed, so it is not verified.",
+    "secret_not_shown": "Its message is not shown, because the change held a password.",
+    "secret_not_verified": "ursine reported success; the state is not read back, because the change held a password.",
   "limit_unconfirmed": "Unconfirmed changes are limited to 3 a minute.",
   "limit_changes": "Too many changes in a minute, wait.",
   "wrong_run_hint": "Not what you meant? Say: wrong run {n}",

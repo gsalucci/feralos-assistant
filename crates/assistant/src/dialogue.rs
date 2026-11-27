@@ -468,20 +468,11 @@ pub const SCREEN_COLUMNS: usize = 100;
 /// Unsuccessful rounds in a row after which the guided form is offered.
 const ROUNDS: u32 = 2;
 
-/// A text the system service answered for `call` (a result or a refusal) with every value of a secret argument
-/// replaced by the marker: as sent and as the quoting forms of the service write it (`"Tt9…"`, an escaped quote), so
-/// no secret reaches a screen, a log, the audit or the state (the twelfth fix round). An empty value replaces nothing.
-fn scrub(cat: &Catalog, call: &Call, text: &str) -> String {
-    let Some(info) = cat.action(&call.action) else { return text.to_string() };
-    let mut forms: Vec<String> = Vec::new();
-    for s in info.args.iter().filter(|x| x.secret).filter_map(|x| call.args.get(&x.name)?.as_str()).filter(|s| !s.is_empty()) {
-        let quoted = [format!("{s:?}"), serde_json::to_string(s).unwrap_or_default()];
-        forms.push(s.to_string());
-        forms.extend(quoted.iter().map(|q| q[1..q.len() - 1].to_string()));
-    }
-    // the longest first, so a shorter form inside a longer one leaves nothing of it
-    forms.sort_by_key(|f| std::cmp::Reverse(f.len()));
-    forms.into_iter().fold(text.to_string(), |t, f| t.replace(&f, crate::secret::HIDDEN))
+/// The call sends a secret argument: no text the system service answers for it (a result, a refusal, the state read
+/// back) reaches a screen, a log, the audit or the state, only whether it ran (the thirteenth fix round). A service may
+/// quote the value split, folded, masked or encoded in any way, so no replacement of the value can be complete.
+fn holds_secret(cat: &Catalog, call: &Call) -> bool {
+    cat.action(&call.action).is_some_and(|a| a.args.iter().any(|x| x.secret && call.args.contains_key(&x.name)))
 }
 
 fn is_word(cat: &Catalog, input: &str, key: &str) -> bool {
@@ -1474,8 +1465,13 @@ impl<'a> Dialogue<'a> {
             // over the rate limit: nothing runs and nothing is queued
             return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
         }
-        // an answer or a refusal that quotes the call's arguments shows no secret (`invalid argument in {"password": …}`)
-        let result = self.ursine.execute(&call).map(|t| scrub(cat, &call, &t)).map_err(|e| scrub(cat, &call, &e));
+        let result = self.ursine.execute(&call);
+        // a call that sends a secret keeps only its outcome: the service's text is replaced by a sentence of ours
+        let result = if holds_secret(cat, &call) {
+            result.map(|_| String::new()).map_err(|_| cat.say("secret_not_shown", &[]))
+        } else {
+            result
+        };
         // a login that failed is not a refusal of the action: nothing was sent, only that is said
         if let (Err(e), true) = (&result, self.ursine.login_failed()) {
             let id = self.audit.len() as u64 + 1;
@@ -1549,7 +1545,7 @@ impl<'a> Dialogue<'a> {
             _ => Tag::Executed,
         };
         let readback_ran =
-            !read && result.is_ok() && matches!(info.readback, Some(ReadbackSpec::Read(_)));
+            !read && result.is_ok() && matches!(info.readback, Some(ReadbackSpec::Read(_))) && !holds_secret(cat, &call);
         let audit_id = self.audit.len() as u64 + 1;
         let policy = if self.params.confirm == ConfirmPolicy::DestructiveOnly {
             "destructive_only"
@@ -1610,6 +1606,10 @@ impl<'a> Dialogue<'a> {
         else {
             return cat.say("not_verified", &[]);
         };
+        // the state read back after a change that sent a secret is not read: it is the service's text too
+        if holds_secret(cat, call) {
+            return cat.say("secret_not_verified", &[]);
+        }
         let mut args = Args::new();
         for (read_arg, from) in &rb.args {
             match call.args.get(from) {
@@ -1625,8 +1625,6 @@ impl<'a> Dialogue<'a> {
         };
         match self.ursine.execute(&read) {
             Ok(t) => {
-                // the state read back shows no secret of the change either
-                let t = scrub(cat, call, &t);
                 let title = cat.showing_line(&read, &self.opts());
                 // the state read back answers no question: no state word of the request sorts it
                 let request = std::mem::take(&mut self.cur_request);
