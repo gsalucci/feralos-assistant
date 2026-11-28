@@ -13,7 +13,7 @@
 # a tag archive of GitHub leaves submodules out: ursine's archive at the pinned commit is a second
 # source, moved into vendor/ursine in prepare().
 #
-# NOT in this package: the model files (about 975 MB). The package ships their names, sizes and
+# NOT in this package: the model files (about 1.14 GB). The package ships their names, sizes and
 # SHA-256 (/usr/share/feralos-assistant/models.toml) and the empty folder they go into;
 # `assistant models fetch` downloads and checks them (see the assistant's
 # docs/designs/launcher-and-windows.md, "Model files"). Until that command exists, copy the two
