@@ -1,6 +1,6 @@
 # Proposal: a smarter assistant that can say what it does and act beyond ursine
 
-Date 2026-11-28. Status: proposal, waiting for the owner's decisions in section 7. Written from a study of the 2026-11-28 session: four maps (architecture, model, FeralOS desktop, prior art) and three competing designs (recipes, generated commands, planner), kept outside the repository in `~/Backups/claude-jobs/feralos-assistant/harness-next/`. Paths without a leading folder are in `/home/moze/Sources/feralos-assistant`. "Unverified" marks what I did not check myself.
+Date 2026-11-28. Status: accepted by the owner on 2026-11-28 (answers at the end of section 7). Written from a study of the 2026-11-28 session: four maps (architecture, model, FeralOS desktop, prior art) and three competing designs (recipes, generated commands, planner), kept outside the repository in `~/Backups/claude-jobs/feralos-assistant/harness-next/`. Paths without a leading folder are in `/home/moze/Sources/feralos-assistant`. "Unverified" marks what I did not check myself.
 
 ## 1. What the session showed
 
@@ -117,6 +117,8 @@ Each is built, reviewed until no major finding remains, merged, and passes the r
    - (a) You, per batch: slower.
    - (b) The review loop, each batch listed in the checkpoint report for your veto.
    *Recommendation: (b).*
+
+**Owner answers, 2026-11-28.** 1: (a) yes, the assistant may run reviewed recipes as the person, never as root; the interaction contract is amended in the recipe core workstream. 2: (a) the model never writes free commands; revisit only with data from the debug record. 3: (a) no planner model. 4: (b) the wallpaper may come from the home folder or `/usr/share/wallpapers/`. 5 and 6 were not asked; the recommendations hold until the owner says otherwise: (a) new modules such as `desktop` may be added, measured, retraining only if figures drop; (b) the review loop approves recipes, each batch listed in the checkpoint report for the owner to veto.
 
 ## 8. Not verified
 
