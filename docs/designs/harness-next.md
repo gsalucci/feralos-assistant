@@ -1,0 +1,131 @@
+# Proposal: a smarter assistant that can say what it does and act beyond ursine
+
+Date 2026-11-28. Status: proposal, waiting for the owner's decisions in section 7. Written from a study of the 2026-11-28 session: four maps (architecture, model, FeralOS desktop, prior art) and three competing designs (recipes, generated commands, planner), kept outside the repository in `~/Backups/claude-jobs/feralos-assistant/harness-next/`. Paths without a leading folder are in `/home/moze/Sources/feralos-assistant`. "Unverified" marks what I did not check myself.
+
+## 1. What the session showed
+
+1. Nothing failed because of the model: every failure was the router, the dialogue code or a missing action (`TRANSCRIPT.md:22-30` in the session folder; model map section 3).
+2. "What can you do?", "open vscode" and "is vscode installed" were declined, so the model was never asked (`TRANSCRIPT.md:28`, decline at `crates/assistant/src/dialogue.rs:1853-1854`).
+3. The wallpaper request got an unrelated theme reading, then "not settled in two rounds" (`TRANSCRIPT.md:27`): no action anywhere sets a picture, and `theme_apply` takes only `show_minimize` (`data/tools.json:3189-3207`).
+4. Failed installs were reported as success, choice lists were not printed, and a file named one step earlier was forgotten (`TRANSCRIPT.md:22-30`); fixes for three of these sit on the branch `fa-dialogue-fixes` (commits `14fc82b`, `9333dc2`, `28c528e`).
+5. The assistant is bound by the owner decision of 2026-11-23, "a natural-language interface for ursine and nothing else" (`docs/designs/interaction-contract.md:3-4`), so the wallpaper request cannot be met without a written change to that decision.
+
+## 2. Recommended direction
+
+**Build the recipes design, with grafts from the other two. No free-command lane and no planner model now.**
+
+A recipe is a reviewed, shipped description of one program the assistant runs as you, never as root: a fixed argument list with typed slots, a read-back and an undo. The small model only picks a recipe and fills slots, as it picks an ursine action today.
+
+Grafted in:
+- From the planner design: one capability index of ursine actions plus recipes, ranked by the embedding model already running (`dialogue.rs:111-118`); read-only probes that fill only your pick lists; a recipe whose program is missing says so and offers the install.
+- From the generated-commands design: its ten-injection suite, and refusing to run when anything needed is missing.
+
+Rejected: the free-command lane. It breaks defences 2 and 3 (`interaction-contract.md:1531-1534`), small models score 0.12 to 0.26 at writing shell commands, and with an allowlist plus grounding it is a recipe with extra steps. Also rejected: the planner model, since a 4 billion parameter model needs about 3 GB against a 3 GiB budget (estimate). Both reopen only if the debug record shows many declines no recipe could serve.
+
+Scores (10 is best; smaller work scores higher):
+
+| Criterion | Recipes | Generated commands | Planner |
+|---|---|---|---|
+| Safety on your own machine | 9 | 4 | 7 |
+| Share of the 30 everyday requests | 8 | 6 | 8 |
+| Quality with the small model | 7 | 2 | 6 |
+| Memory and latency | 10 | 6 | 3 |
+| Size of the work | 7 | 4 | 3 |
+| Fit with existing rules | 8 | 2 | 5 |
+| **Total of 60** | **49** | **24** | **32** |
+
+All three designs missed one seam: the form refuses any call ursine's own type rejects (`crates/assistant/src/form.rs:1418`), so a recipe call would be refused before running. The seams are six: the executor trait (`dialogue.rs:121`), `Call::to_action` (`catalog.rs:1344`), the form check (`form.rs:1418`), the list table `SOURCES` (`socket.rs:556`), the compiled-in catalogue (`catalog.rs:391`) and the evaluation grader (`crates/evalrun/src/grade.rs:216`, `gated.rs:409`, `testset.rs:7`).
+
+## 3. How it answers "what can you do?"
+
+A help answer that lists ursine's modules is reported to be in the current fix round. I did not find it on `fa-dialogue-fixes` (its commits and its working tree), so its state is unverified. This proposal goes beyond it in six ways, all done by code with no model call:
+
+1. **One list for everything.** It is built from the merged index (ursine actions plus recipes), grouped in everyday words ("your desktop", "apps and packages", "network", "disks and backups"), not by ursine's 21 module names (`data/tools.json`: 147 entries in 21 modules; the "142" in `dialogue.rs:111` and `model.rs:428` is an outdated comment).
+2. **Examples.** Each group shows two example sentences taken from `data/templates/en.json` sentences, so you see how to ask.
+3. **Honest availability.** A recipe whose program is missing reads "not on this machine; I can install it".
+4. **"Can you X?"** The router words of the index answer yes (and offer to do it), or "not yet, the nearest is ...". No more silent decline.
+5. **Follow-ups.** "What can you do with wifi?" filters the list to one group.
+6. **No drift.** A gate test fails when any action or recipe has no line in the answer, and the answer is identical when asked twice.
+
+It needs a fourth answer type next to the three in `dialogue.rs:365-370`, checked before the decline at `dialogue.rs:1853`. It must be named `assistant_help`, because ursine already has a module called `capabilities` (`data/prompts/step1.txt`).
+
+## 4. "Set this image as wallpaper", end to end
+
+1. You type "set ~/Pictures/sea.jpg as wallpaper", or only "change the wallpaper".
+2. Secret redaction runs as today (`dialogue.rs:958`). The router words "wallpaper, background picture" route to the new `desktop` module, and the model proposes `wallpaper_set` with `image` under the module schema (`model.rs:355-365`).
+3. Grounding: the path must be in your words or picked from a numbered list that code builds from `~/Pictures` and from the shipped FeralOS pictures in `/usr/share/wallpapers/` (`feralos/src/chrootPhase/desktops/niri_wayle.go:54`). The path check: real file after following links, inside one of those two folders, picture extension, size limit. The two designs that said "under home" would have refused the pictures FeralOS ships.
+4. The confirmation is written by code: "Set the background picture to sea.jpg. The bar colours will follow. The old picture is kept so you can undo." This is a reversible change, so "do it" is enough.
+5. The runner reads the old value, then runs the Wayle command as you. Reading values with `wayle config get <key>` is proven on a live FeralOS (`feralos/CHANGELOG.md:1195`). Setting a value with `wayle config set` is unverified and is settled first in the virtual machine. Wayle has a runtime layer, `~/.config/wayle/runtime.toml`, that wins over `config.toml` (`feralos/CHANGELOG.md:1199`), so the read-back uses `wayle config get` and not the file: a file edit that the runtime layer hides would be caught as "not applied". Editing `config.toml` directly is the fallback only if no set command exists.
+6. The read-back compares the value, then the assistant says "Done, verified" or "Not applied: <reason>". It says "undo" restores the old value through the same runner.
+7. One audit line records the call. The palette then follows from matugen, so a later `theme_apply` works (`niri_wayle.go:332-335`).
+
+## 5. Safety argument
+
+The model's power does not grow. It still emits one typed action of one module (defence 2, `interaction-contract.md:1531-1532`). A recipe is that action, so no text the model writes ever reaches a program name, a shell or a second command.
+
+| Attack | What stops it |
+|---|---|
+| Injected text asks for a command | The schema allows only recipe names and typed slots; there is no shell. |
+| A value carries `; rm -rf ~`, `$(...)`, `--output=...` or a newline | Each slot fills exactly one argument; the shape check refuses a leading `-` and control characters; grounding means you typed or picked it and see it on the confirmation (defence 3). |
+| A path trick: `../`, or a link to `~/.ssh/id_ed25519` | The path is resolved after following links and must sit in an allowed folder; secret folders are refused. |
+| A tampered recipe | Recipes are compiled into the program like `tools.json` (`catalog.rs:391`), never read from a folder you can write. |
+| Root | There is no root option in the recipe format. Anything needing root stays in ursine. |
+| A destructive recipe steered by injection | The typed string and the certainty rule apply unchanged (defence 4). |
+| Program output steers the model | Output goes to you through the sanitizer, never to the model (defence 1, `interaction-contract.md:1527`). Probes fill only your pick lists. |
+| A wrong but allowed run | The confirmation, the read-back and undo limit the harm. |
+
+What it does not stop: a wrong recipe that you confirm; a bug in a recipe; a flaw in an allowed program (`xdg-open` on a hostile file opens a viewer); a file changed between the check and its use. The review of every recipe batch is the answer to the second, and the others are accepted limits on your own machine.
+
+## 6. Workstreams, one at a time
+
+Each is built, reviewed until no major finding remains, merged, and passes the replays and a virtual machine run before the next starts.
+
+0. **Virtual machine spike (half a day, no code).** Run `wayle config set --help` and `wayle wallpaper --help`, check a change shows without restart, and which of `brightnessctl`, `playerctl`, `udisksctl`, `wl-copy` exist. *Passes when* each answer is recorded with its output.
+1. **Acceptance scenarios, written and reviewed first.** Replays of the transcript (`fa-capture/tmux-0_0_0.txt`) lines 5, 7, 24, 33, 107, 146 and 237, plus the ten-injection suite. They fail today. *Passes when* a reviewer finds no missing case.
+2. **Dialogue repairs:** land `fa-dialogue-fixes` and the printed choice lists, plus typo repair and an embedding-ranked offer instead of a dead end. *Tests:* transcript defects 1 to 4, 8 and 9 replay correctly; the development set stays at 146 of 159 with 0 wrong changes (`training.md:1456-1492`).
+3. **Capability answer** (section 3). *Tests:* replay line 5; the gate test that no action or recipe is missing; the same answer twice; zero model calls.
+4. **Recipe core:** the format, the loader, the runner, the composite executor and the six seams. *Tests:* a contract test per seam with real code; the loader refuses root, an unlisted program, a missing read-back or a missing sentence; the injection suite reaches the runner zero times.
+5. **First recipes:** `wallpaper_set`, `app_open`, `volume_set`, `screenshot` and `is_installed`. *Tests:* replays of lines 7, 24, 33, 107 and 146; each recipe's own model cases; development and held-out figures hold; a real run of each.
+6. **Undo record and more batches** from the 30 everyday requests, each batch reviewed and measured. *Tests:* undo restores the read-back value; the declined-request count in the debug record falls.
+
+## 7. Decisions for you
+
+1. **Your decision of 2026-11-23 says the assistant is an interface for ursine and nothing else. May it also run reviewed recipes as you, never as root?**
+   - (a) Yes, reviewed recipes only: covers the wallpaper and most everyday requests; the contract is amended and re-reviewed.
+   - (b) No, ursine gains new actions instead: one executor, but ursine is a root daemon whose specification says it never writes Wayle's settings.
+   - (c) No change: the assistant only says honestly what it cannot do.
+   *Recommendation: (a).*
+2. **May the model write free commands?**
+   - (a) Never.
+   - (b) Later, off by default, sandboxed, confirmed every time, only if the debug record shows the need.
+   - (c) Now: breaks two defences, with a model weak at shell commands.
+   *Recommendation: (a) now, revisit as (b) with data.*
+3. **Do you want a larger planner model?**
+   - (a) Skip it.
+   - (b) Local 4 billion parameter model loaded on demand: does not fit beside today's servers.
+   - (c) Remote model: a new provider and wider redaction rules.
+   *Recommendation: (a).*
+4. **Which pictures may the wallpaper use?**
+   - (a) Home only: refuses the shipped FeralOS pictures.
+   - (b) Home plus `/usr/share/wallpapers/`.
+   *Recommendation: (b).*
+5. **May new modules such as `desktop` be added to the prompt?**
+   - (a) Yes, measured, retraining only if figures drop.
+   - (b) No, recipes squeeze into existing modules: blurs the router.
+   *Recommendation: (a).*
+6. **Who approves recipes?**
+   - (a) You, per batch: slower.
+   - (b) The review loop, each batch listed in the checkpoint report for your veto.
+   *Recommendation: (b).*
+
+## 8. Not verified
+
+- Whether `wayle config set` or `wayle wallpaper set` exists, and whether Wayle applies a change without a restart. The spike settles this.
+- The Wayle wallpaper key names, which come from the website fetch in the desktop map.
+- The state of the help answer of the current fix round.
+- Which programs are installed on a real FeralOS.
+- Whether the assistant service keeps saved prompt states.
+- Memory figures for 4 and 8 billion parameter models, and the resident memory of the recipe runner. All are estimates.
+- Whether a fourth answer type fits the handling of several lines at `dialogue.rs:1706-1732` without rework.
+- Whether `step1.txt` is still used on the routed path.
+- The prior-art benchmark numbers, which were taken from the prior-art map and not fetched again.
