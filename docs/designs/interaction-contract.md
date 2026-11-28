@@ -1472,6 +1472,13 @@ messages, names from scans and lists.
   narrows, also one the templates know; under a result that did not say so, only a word no template knows, as before. A word no
   entry holds is a request as before. The narrowed screen ends with "Say a new request to move on.". After a new request the result
   before it is no longer narrowed.
+- **A bare reference after one entry was narrowed reads that entry** (added 2026-11-28, first session in FeralOS, where "show me the content"
+  after `ursine/audit.jsonl` offered a crontab and a theme). When the typed word was held by exactly one entry, and the data says what
+  reads such an entry (`follow` of the action in `data/templates/results.json`: for `log_list`, `log_read` with the id of the entry as
+  `file` and the end of the file), a line that is, after the courtesy words, one of `show`, `open`, `read`, `view`, `content`,
+  `show content`, `what is in` and the like runs that read at once, through the usual path (the list of names, the audit entry). Code
+  decides it, the model and the router never see the line; it only reads. Nothing is named when two entries hold the word, after any
+  other request, or after a new result. A line that ran nothing (declined as out of scope) does not end the naming or the paging.
 - **A refusal that only means "nothing there" is said plainly** (added 2026-11-24, fourth round of real conversations, where a
   computer without a printer answered "ursine refused: command failed: lpstat: No destinations added. (internal)"). The data file
   `data/templates/results.json` holds a table of known messages of the daemon (`known_messages`: a part of the message, and the plain

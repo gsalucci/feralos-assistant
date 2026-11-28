@@ -5682,3 +5682,20 @@ Decisions (the owner's, taken 2026-11-28):
 Tests: `tests/job_outcome.rs` (through `assistant chat` and the stand-in daemon), `tests/readback_after_job.rs`, `a_refused_change_is_not_a_repeat` in
 `tests/unconfirmed.rs`. All fail without the change. The program identity hash covers the dialogue sources and changed: lists measured against the
 earlier hash need measuring again.
+
+## The last result survives a declined line, and a bare reference reads the narrowed entry (2026-11-28, branch `fa-dialogue-fixes`)
+
+Two faults of the first session in FeralOS had one cause: the dialogue forgot the result shown last. A new request cleared it first thing, so a
+word that no entry holds ended as "ursine has no action for that" and the next "more" said there was nothing more to show; and
+"show me the content" after `ursine/audit.jsonl` was routed alone and offered unrelated actions.
+
+- A line declined as out of scope ran nothing and offered nothing, so `request_message` puts the last result, the whole result and the
+  narrowing back; a request that runs or offers an action still ends the paging.
+- The layout of a result records the id of each entry of a list (`Doc::ids`, the field `id` of the hints). When a typed word is held by one
+  entry only, and `follow` of the action in `results.json` names a read (`log_list` gives `log_read`, argument `file`, the end of the file),
+  the dialogue remembers that read. A line that is only a reference (`FOLLOW_WORDS`, after the courtesy words) runs it through the usual path
+  (`proceed`: the list of names, the audit entry); the arguments the data gives (the end of the file) are not asked for. It is forgotten by
+  any other request, any new result and any word that is not held by exactly one entry.
+
+Tests: `tests/result_paging.rs`; the two that ask for the change fail without it. The program identity hash covers the dialogue sources and changed:
+lists measured against the earlier hash need measuring again.

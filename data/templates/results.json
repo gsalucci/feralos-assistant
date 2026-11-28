@@ -69,7 +69,8 @@
     "log_list": {
       "id": "path",
       "sizes": ["size"],
-      "times": ["modified"]
+      "times": ["modified"],
+      "follow": {"action": "log_read", "arg": "file", "with": {"cursor": {"mode": "end"}}}
     },
     "log_read": {
       "sizes": ["size"],

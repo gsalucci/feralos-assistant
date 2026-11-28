@@ -456,6 +456,10 @@ pub struct Dialogue<'a> {
     /// screen said that a part of a name can be typed.
     last_doc: Option<crate::result::Doc>,
     narrow: bool,
+    /// The action that made `last_doc`, and the read that shows the one entry a typed word narrowed
+    /// it to (`results.json`, `follow`): what "show me the content" runs.
+    last_action: String,
+    named: Option<(String, Args, Args)>,
     /// The local time, in seconds east of Greenwich (`set_zone`): how a time of a result reads.
     zone: i64,
     /// Lines of a result or of a list on one screen, and the characters of a line (`set_screen`).
@@ -535,6 +539,14 @@ fn holds_secret(cat: &Catalog, call: &Call) -> bool {
 fn is_word(cat: &Catalog, input: &str, key: &str) -> bool {
     input.trim().to_lowercase() == cat.say(key, &[])
 }
+
+/// What is left of a line after the courtesy words (`it`, `me`, `the`, `please`) when it asks to read
+/// the one entry a list was narrowed to.
+// shortcut: English and in the code, move to the language pack when it gets lists of words
+const FOLLOW_WORDS: [&str; 12] = [
+    "show", "open", "read", "view", "content", "contents", "show content", "show contents",
+    "open file", "read file", "show file", "what is in",
+];
 
 /// "None of these" in the language pack, or one of the forms of [`NONE_WORDS`] (any case, a closing `.` or `!` allowed).
 fn is_none(cat: &Catalog, input: &str) -> bool {
@@ -799,6 +811,8 @@ impl<'a> Dialogue<'a> {
             last_result: None,
             fill_arg: None,
             last_doc: None,
+            last_action: String::new(),
+            named: None,
             narrow: false,
             zone: 0,
             page: crate::form::PAGE_LINES,
@@ -1236,6 +1250,9 @@ impl<'a> Dialogue<'a> {
                 if is_word(self.cat, raw, "word_more") {
                     return Reply::new(Tag::Info, self.page_text(None, 0));
                 }
+                if let Some(r) = self.follow_named(raw, now) {
+                    return r;
+                }
                 if let Some(lines) = self.result_lines(raw) {
                     return Reply::new(Tag::Info, lines);
                 }
@@ -1333,6 +1350,8 @@ impl<'a> Dialogue<'a> {
         self.last_doc = Some(doc.clone());
         self.last_result = Some(crate::result::Pager::new(doc));
         self.narrow = false;
+        self.last_action = action.to_string();
+        self.named = None;
         self.page_text(Some(title), above)
     }
 
@@ -1364,6 +1383,7 @@ impl<'a> Dialogue<'a> {
             self.narrow = false;
             self.last_result = None;
         }
+        self.named = None;
         self.last_doc = Some(doc);
         out
     }
@@ -1399,17 +1419,25 @@ impl<'a> Dialogue<'a> {
     /// an entry holds it: the way to find an entry of a long list without paging through it.
     /// While the screen of the result says that a part of a name can be typed, any word narrows;
     /// else only a word the templates do not know (so it is no request of its own).
-    fn result_lines(&self, raw: &str) -> Option<String> {
+    fn result_lines(&mut self, raw: &str) -> Option<String> {
         let word = raw.trim().to_lowercase();
         let known = self.vocab.words.contains(&word) || self.vocab.plain.contains(&word);
         let request = known && !self.narrow;
         if word.chars().count() < 3 || word.contains(char::is_whitespace) || request {
             return None;
         }
-        let held = self.last_doc.as_ref()?.holding(&word);
+        let doc = self.last_doc.as_ref()?;
+        let held = doc.holding(&word);
         if held.is_empty() {
             return None;
         }
+        // one entry held it: a bare reference after this reads that entry
+        let follow = crate::result::hints().actions.get(&self.last_action).and_then(|h| h.follow.as_ref());
+        let named = doc.sole_id(&word).zip(follow).map(|(id, f)| {
+            let id = Args::from([(f.arg.clone(), Value::String(id.to_string()))]);
+            (f.action.clone(), id, f.with.clone())
+        });
+        self.named = named;
         let (page, _) = crate::sanitize::frame_from(&held.join("\n"), 0, self.page);
         let shown = fence(raw.trim(), NonAscii::Always);
         Some(format!(
@@ -1417,6 +1445,41 @@ impl<'a> Dialogue<'a> {
             self.cat.say("result_lines", &[("word", &shown)]),
             self.cat.say("result_lines_leave", &[])
         ))
+    }
+
+    /// "show me the content", "open it", "read it" after a list was narrowed to one entry: the read
+    /// the data names for that list, on that entry. Code decides it, never the model; it only reads.
+    fn follow_named(&mut self, raw: &str, now: u64) -> Option<Reply> {
+        self.named.as_ref()?;
+        let said = raw.to_lowercase();
+        let words: Vec<&str> = said
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty() && !self.cat.courtesy_words.contains(*w))
+            .collect();
+        if !FOLLOW_WORDS.contains(&words.join(" ").as_str()) {
+            return None;
+        }
+        let (action, id, with) = self.named.take()?;
+        let proposed: Args = id.iter().chain(&with).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let cat = self.cat;
+        let a = cat.action(&action)?;
+        self.now = now;
+        self.refresh_list();
+        self.rounds = 0;
+        self.cur_request = raw.trim().to_string();
+        // the person named the entry one line before: the grounding reads it as said now
+        let named = id.values().filter_map(Value::as_str).collect::<Vec<_>>().join(" ");
+        let local = format!("{} {named}", self.cur_request);
+        let o = Opt { action, proposed, line: self.cur_request.clone(), local, line_no: None };
+        let mut ev = evaluate(cat, a, &o.proposed, &o.local, &self.lists);
+        // what the data gives the read besides the entry (the end of a log) is not asked for
+        for (k, v) in &with {
+            if ev.fill.contains(k) {
+                ev.fill.retain(|n| n != k);
+                ev.sent.insert(k.clone(), v.clone());
+            }
+        }
+        Some(self.proceed(&o, ev, false, None, now))
     }
 
     fn open_guided(&mut self) -> Reply {
@@ -1618,6 +1681,7 @@ impl<'a> Dialogue<'a> {
                 let raw = crate::result::Doc::plain(&format!("ursine refused: {e}"));
                 self.last_result = Some(crate::result::Pager::new(raw));
                 (self.last_doc, self.narrow) = (None, false);
+                self.named = None;
                 Some(format!("{say}\n{}", cat.say("more_raw", &[])))
             });
             // a read ursine refused shows nothing: its title says so
@@ -1830,12 +1894,12 @@ impl<'a> Dialogue<'a> {
         self.refresh_list();
         self.check_unavailable = false;
         // a request that runs or offers an action ends the paging of the result before it
-        let prior = (self.last_result.take(), self.last_doc.take(), std::mem::replace(&mut self.narrow, false));
+        let prior = (self.last_result.take(), self.last_doc.take(), std::mem::replace(&mut self.narrow, false), self.named.take());
         self.cur_request = red.join(" / ");
         let mut r = self.request_lines(&lines, &red, &hidden, now);
         // a declined line ran nothing and offered nothing: the result before it is still the last one shown
         if r.tag == Tag::OutOfScope {
-            (self.last_result, self.last_doc, self.narrow) = prior;
+            (self.last_result, self.last_doc, self.narrow, self.named) = prior;
         }
         if self.check_unavailable && r.tag == Tag::Choose {
             r.text = format!("{}\n{}", self.cat.say("check_unavailable", &[]), r.text);

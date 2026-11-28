@@ -57,6 +57,20 @@ pub struct ActionHints {
     /// Entries a person seldom asks for (a loop device of size 0, a boot target): they go last.
     /// Each rule is fields with the value they must have (`"*x"`: a text that ends with `x`).
     pub noise: Vec<BTreeMap<String, Value>>,
+    /// The read that shows one entry of this list in full: a bare "show me the content" after the
+    /// list was narrowed to one entry runs it.
+    pub follow: Option<Follow>,
+}
+
+/// The read that follows a list: its action, the argument that takes the id of the entry, and
+/// the other arguments it needs.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Follow {
+    pub action: String,
+    pub arg: String,
+    #[serde(default)]
+    pub with: BTreeMap<String, Value>,
 }
 
 pub fn hints() -> &'static Hints {
@@ -133,6 +147,8 @@ pub struct Line {
 pub struct Doc {
     pub lines: Vec<Line>,
     pub lists: usize,
+    /// The id (the field `id` of the hints) of the entries of the lists, as the daemon wrote it.
+    pub ids: Vec<((usize, usize), String)>,
 }
 
 impl Doc {
@@ -147,6 +163,16 @@ impl Doc {
     pub fn text(&self) -> String {
         let lines: Vec<&str> = self.lines.iter().map(|l| l.text.as_str()).collect();
         lines.join("\n")
+    }
+
+    /// The id of the one entry that holds `word` (lowercase); `None` when no entry or several do.
+    pub fn sole_id(&self, word: &str) -> Option<&str> {
+        let mut hit = self.lines.iter().filter(|l| l.text.to_lowercase().contains(word)).filter_map(|l| l.entry);
+        let first = hit.next()?;
+        if hit.any(|e| e != first) {
+            return None;
+        }
+        self.ids.iter().find(|(e, _)| *e == first).map(|(_, id)| id.as_str())
     }
 
     /// The lines of the entries that hold `word` (lowercase), each list under the names of its
@@ -532,6 +558,10 @@ impl<'v> Out<'v> {
         for (i, e) in entries.iter().enumerate() {
             if let Some(n) = number {
                 (self.entry, self.first) = (Some((n, i)), i < shown);
+                let id = self.view.hints.and_then(|h| h.id.as_ref()).and_then(|k| e.get(k)).and_then(Value::as_str);
+                if let Some(id) = id {
+                    self.doc.ids.push(((n, i), id.to_string()));
+                }
             }
             if columns.is_empty() {
                 self.push(format!("{pad}-"));

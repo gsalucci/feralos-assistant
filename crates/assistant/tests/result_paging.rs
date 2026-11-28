@@ -100,3 +100,91 @@ fn a_request_that_runs_an_action_still_ends_the_paging() {
     }
     panic!("the paging never ended");
 }
+
+// ---- a bare reference after a list was narrowed to one entry (the same session)
+
+struct LogSocket(Rc<RefCell<Vec<Call>>>);
+impl Ursine for LogSocket {
+    fn execute(&mut self, call: &Call) -> Result<String, String> {
+        self.0.borrow_mut().push(call.clone());
+        Ok(match call.action.as_str() {
+            "log_list" => json!({"files": [
+                {"path": "ursine/audit.jsonl", "size": 2048, "modified": 1_700_000_000},
+                {"path": "ursine/jobs.log", "size": 100, "modified": 1_700_000_000},
+                {"path": "syslog", "size": 5000, "modified": 1_700_000_000},
+            ]})
+            .to_string(),
+            _ => json!({"lines": ["one line of the file"]}).to_string(),
+        })
+    }
+}
+
+/// Shows the log files, as a person asked for them; the calls sent to ursine are kept.
+fn logs() -> (Rig, Rc<RefCell<Vec<Call>>>) {
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
+    let mut files = std::collections::BTreeMap::new();
+    let entry = |n: &str| assistant::lists::ListEntry { name: n.into(), value: json!(n) };
+    files.insert(
+        "log_list.files".to_string(),
+        ["ursine/audit.jsonl", "ursine/jobs.log", "syslog"].map(entry).to_vec(),
+    );
+    let mut d = Dialogue::new(
+        cat,
+        builtin_tools(),
+        assistant::router::STEP1,
+        Box::new(Model(json!({"action": "log_list"}))),
+        Box::new(LogSocket(calls.clone())),
+        Box::new(StaticLists(files)),
+        Params::default(),
+    )
+    .unwrap();
+    d.set_ranker(Box::new(First("log_list".into())));
+    d.set_login_user("skea999");
+    d.set_screen(20, 80);
+    (Rig { d, t: 0 }, calls)
+}
+
+fn reads(calls: &Rc<RefCell<Vec<Call>>>) -> Vec<Call> {
+    calls.borrow().iter().filter(|c| c.action == "log_read").cloned().collect()
+}
+
+#[test]
+fn a_reference_after_a_narrowed_entry_reads_that_entry() {
+    for line in ["show me the content", "open it", "read it", "Show me the content, please."] {
+        let (mut r, calls) = logs();
+        let a = r.say("list the log files");
+        assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
+        let b = r.say("ursine/audit.jsonl");
+        assert_eq!(b.tag, Tag::Info, "{}", b.text);
+        let c = r.say(line);
+        assert_ne!(c.tag, Tag::Choose, "{line}: {}", c.text);
+        let read = reads(&calls);
+        assert_eq!(read.len(), 1, "{line}: {}", c.text);
+        assert_eq!(read[0].args["file"], json!("ursine/audit.jsonl"), "{line}");
+        assert_eq!(c.executed.last().map(|x| x.action.as_str()), Some("log_read"), "{line}");
+    }
+}
+
+#[test]
+fn a_reference_does_not_read_when_two_entries_matched_or_another_request_came_between() {
+    // two entries hold the word: nothing is named
+    let (mut r, calls) = logs();
+    r.say("list the log files");
+    let b = r.say("ursine/");
+    assert_eq!(b.tag, Tag::Info, "{}", b.text);
+    r.say("show me the content");
+    assert!(reads(&calls).is_empty(), "two entries matched");
+    // a request in between ends the naming
+    let (mut r, calls) = logs();
+    r.say("list the log files");
+    r.say("ursine/audit.jsonl");
+    r.say("list the log files");
+    r.say("show me the content");
+    assert!(reads(&calls).is_empty(), "a request came between");
+    // nothing was narrowed: the line is an ordinary request
+    let (mut r, calls) = logs();
+    r.say("list the log files");
+    r.say("open it");
+    assert!(reads(&calls).is_empty(), "nothing named");
+}
