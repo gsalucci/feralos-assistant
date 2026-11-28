@@ -302,13 +302,9 @@ fn a_daemon_of_another_protocol_version_is_refused_plainly() {
         requests: Arc::default(),
     };
     let out = chat(&daemon, &read_models(), &format!("{READ}\n{PASSWORD}\n"));
-    assert!(
-        out.contains(&format!(
-            "ursine speaks protocol version {}",
-            ursine_api::PROTOCOL_VERSION + 1
-        )),
-        "{out}"
-    );
+    // a fixed sentence of ours: the daemon's own version value is never shown
+    assert!(out.contains("ursine speaks another protocol version than this assistant"), "{out}");
+    assert!(!out.contains(&format!("version {}", ursine_api::PROTOCOL_VERSION + 1)), "{out}");
 }
 
 // ---------------------------------------------------------------------------------------------

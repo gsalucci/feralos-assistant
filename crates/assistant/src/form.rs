@@ -1063,9 +1063,14 @@ impl<'a> Form<'a> {
         // an address with a user name or password before its `@` is asked again without it: no screen, record or
         // file may hold that part (the thirteenth critic round); a secret argument is hidden everywhere already
         if let Ok(Read::Value(v) | Read::Named(_, v)) = &read {
-            if !arg.secret && crate::render::holds_url_user_info(v) {
+            let bad_address = crate::render::is_address_arg(arg) && !crate::render::address_of_shape(arg, v);
+            if !arg.secret && (bad_address || crate::render::holds_url_user_info(v)) {
                 read = Err(reject("reason_url_user"));
             }
+        }
+        // an address answer outside the closed grammar gets the same fixed sentence, never an echo of it
+        if matches!(&read, Err(Reject("reason_shape", _))) && crate::render::is_address_arg(arg) {
+            read = Err(reject("reason_url_user"));
         }
         if read.is_ok() && self.read_cut.get() {
             self.cut_pick = true;

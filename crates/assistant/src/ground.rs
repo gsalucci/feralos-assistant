@@ -181,7 +181,7 @@ fn ground_choice(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G
 /// value or the value itself said whole and in a row (`and their files`, `without a preview`)
 /// grounds that value and no other; with none said, the cue words decide as for any choice (the
 /// person who picked the action from a list and says `firewall off`). The order grammar alone says whether a request is certain: there only the phrase counts.
-fn ground_phrased(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> G {
+fn ground_phrased(choices: &[crate::catalog::Choice], v: &Value, line: &str, widens: Option<&Value>) -> G {
     let toks: Vec<String> = line
         .split_whitespace()
         .map(|t| t.trim_end_matches(['.', '!', '?', ',']).to_ascii_lowercase())
@@ -199,6 +199,11 @@ fn ground_phrased(choices: &[crate::catalog::Choice], v: &Value, line: &str) -> 
     let other = choices.iter().any(|c| c.value != *v && says(c));
     if says(me) || other {
         return if other { G::No } else { G::Yes(v.clone(), Vec::new()) };
+    }
+    // the value that widens a destructive action (`ArgInfo::widens`) is the person's own phrase or nothing: no cue word
+    // (`delete` of `delete the user bob`) says it, and neither does the model's proposal
+    if widens == Some(v) {
+        return G::No;
     }
     ground_choice(choices, v, line)
 }
@@ -311,7 +316,7 @@ fn ground_kind(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) ->
             G::Yes(Value::Array(out), all)
         }
         Kind::Number { min, max } => ground_number(arg, v, *min, *max, line, lists),
-        Kind::Choice(cs) if arg.phrased => ground_phrased(cs, v, line),
+        Kind::Choice(cs) if arg.phrased => ground_phrased(cs, v, line, arg.widens.as_ref()),
         Kind::Choice(cs) => ground_choice(cs, v, line),
         Kind::Settings { keys } => ground_settings(keys, v, line),
         Kind::Json => {

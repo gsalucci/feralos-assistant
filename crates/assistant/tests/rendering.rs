@@ -339,6 +339,8 @@ fn a_value_that_holds_other_sentences_and_delimiters_cannot_change_the_parsed_ac
             x.kind == assistant::catalog::Kind::Text
                 && x.derived_from.is_none()
                 && !x.secret
+                // an address answer has a closed grammar (the fourteenth critic round): a value outside it is refused at its question and shown as [hidden]
+                && !assistant::render::is_address_arg(x)
                 && shown.contains(&x.name)
         }) else {
             continue;

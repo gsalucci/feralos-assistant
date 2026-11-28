@@ -163,6 +163,10 @@ pub struct ArgInfo {
     /// value itself where no text argument could hold it, never in a loose cue word (`order`,
     /// `ground`). Computed once, when the catalog is read.
     pub phrased: bool,
+    /// The value of this argument that widens a destructive action (deletes more, forces, reaches the whole system):
+    /// only the person's own phrase for it grounds it, never a loose cue word and never the model's proposal
+    /// (`widens` of `structure.json`; `ground_phrased`).
+    pub widens: Option<Value>,
 }
 
 /// Could a text argument among `args` hold the word `w` as its value: a free text, or a shape that
@@ -437,6 +441,7 @@ struct StructArg {
     known: Option<String>,
     #[serde(default)]
     ask_unsaid: bool,
+    widens: Option<Value>,
     #[serde(default)]
     secret: bool,
     #[serde(default)]
@@ -996,6 +1001,7 @@ impl Catalog {
                     default_list: sa.default_list.clone(),
                     known: sa.known.clone(),
                     ask_unsaid: sa.ask_unsaid,
+                    widens: sa.widens.clone(),
                     derived_from: sa.derived_from.clone(),
                     required_when: sa.required_when.clone(),
                     allow_empty: sa.allow_empty,

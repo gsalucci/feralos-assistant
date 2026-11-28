@@ -406,7 +406,7 @@
   "message_too_long": "That message is longer than {n} characters, so none of it was read and nothing was done. Send it shorter, or in parts.",
   "reason_control": "that holds a control character or a line break",
     "reason_shape": "that does not have the form the question asks for",
-    "reason_url_user": "that holds a user name or password before the @ of an address; type it again without them",
+    "reason_url_user": "that is not a plain address: write scheme://host/path with letters, digits and . - _ ~ / % + = & ? # : , ; only, and no user name or password before the @; type it again",
     "waiting_model": "Thinking…",
     "waiting_ursine": "Asking ursine…",
     "word_more": "more",

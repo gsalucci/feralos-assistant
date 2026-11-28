@@ -99,3 +99,75 @@ fn address_forms_the_question_accepts_and_a_screen_shows() {
     }
     assert!(shown.is_empty(), "screen shows the password for: {shown:#?}");
 }
+
+/// The closed grammar of an address answer: what is accepted, and the forms of a password in an address that are not.
+#[test]
+fn the_address_grammar_accepts_plain_addresses_only() {
+    use assistant::shape::address_ok;
+    for ok in [
+        "ipp://printer.local:631/ipp/print",
+        "ipp://192.168.1.5/ipp",
+        "ipp://[fe80::1]:631/ipp",
+        "dnssd://HP%20Printer._ipp._tcp.local/?uuid=abc-1",
+        "https://mirror.example/alpine/v3.20/main",
+        "https://flathub.example/repo/flathub.flatpakrepo",
+        "usb://HP/LaserJet%20Pro?serial=X1",
+    ] {
+        assert!(address_ok(ok), "{ok}");
+    }
+    for bad in [
+        format!("ipp://bob:{S}@printer/ipp"),
+        format!("ipp:/bob:{S}@printer/ipp"),
+        format!("ipp:\\\\bob:{S}@printer/ipp"),
+        format!("ipp%3A%2F%2Fbob:{S}@printer/ipp"),
+        format!("ipp://bob:{S}%40printer/ipp"),
+        format!("bob:{S}@printer/ipp"),
+        format!("ipp:\u{FF0F}\u{FF0F}bob:{S}@x"),
+        format!("ipp://bob:{S}\u{FF20}printer/ipp"),
+        "ipp://printer/ip p".to_string(),
+        "ipp://".to_string(),
+        "ipp://host:port/x".to_string(),
+        "ipp://pr\u{0430}nter/x".to_string(),
+    ] {
+        assert!(!address_ok(&bad), "{bad}");
+    }
+}
+
+/// A reply and a record never hold what the confirmation screen hides: the masked call of an address argument and of a
+/// free text.
+#[test]
+fn the_masked_call_hides_an_address_outside_the_grammar_and_the_user_information_of_free_text() {
+    let c = cat();
+    let mut call = example_call(c.action("add_printer").unwrap(), true);
+    call.args.insert("uri".into(), serde_json::json!(format!("ipp:/bob:{S}@printer/ipp")));
+    call.args.insert("description".into(), serde_json::json!(format!("see ipp://bob:{S}@printer/ipp today")));
+    let m = c.masked_call(&call);
+    assert!(!format!("{:?}", m.args).contains(S), "{:?}", m.args);
+    assert!(!c.masked_json(&call).to_string().contains(S));
+    assert!(!c.render_shown(&call, &assistant::render::RenderOptions::default()).contains(S));
+}
+
+/// Every branch of a login that fails is a fixed sentence of ours: a version value and an unreadable body of the daemon
+/// are never quoted.
+#[test]
+fn login_failure_from_a_wrong_version_shows_no_daemon_value() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixListener;
+    let path = std::env::temp_dir().join(format!("probe14v-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let l = UnixListener::bind(&path).unwrap();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let mut s = s.unwrap();
+            let mut line = String::new();
+            BufReader::new(&s).read_line(&mut line).unwrap();
+            writeln!(s, "{{\"v\":\"{S}\",\"x\":1}}").unwrap();
+        }
+    });
+    let mut session = assistant::socket::Session::new(&path, "bob", Box::new(|_| Some("pw".into())));
+    let (_, a, args, ..) = assistant::socket::SOURCES[0];
+    let action = assistant::socket::list_action(a, args).unwrap();
+    let r = session.call(&action);
+    let e = format!("{r:?} {:?}", session.login_error());
+    assert!(!e.contains(S), "{e}");
+}

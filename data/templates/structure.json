@@ -240,7 +240,8 @@
           "valid": "shape:url"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "widens": true
         }
       },
       "readback": {
@@ -332,7 +333,8 @@
           "valid": "list"
         },
         "all": {
-          "valid": "typed"
+          "valid": "typed",
+          "widens": true
         }
       },
       "readback": {
@@ -589,7 +591,8 @@
           "valid": "shape:url"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "widens": true
         }
       },
       "readback": {
@@ -634,7 +637,8 @@
           "valid": "shape:reverse_domain"
         },
         "system": {
-          "valid": "typed"
+          "valid": "typed",
+          "widens": true
         },
         "remote": {
           "list": "list_flatpak_remotes.names",
@@ -1463,7 +1467,8 @@
           "valid": "list"
         },
         "remove_files": {
-          "valid": "typed"
+          "valid": "typed",
+          "widens": true
         },
         "name": {
           "valid": "shape:username"

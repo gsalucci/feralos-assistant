@@ -71,20 +71,104 @@ fn crontab(s: &str) -> bool {
         })
 }
 
-/// The user-information parts of the addresses in `text` (byte ranges), by the standard grammar of a web address: after `//`, the
-/// authority runs to the first `/`, `?`, `#`, white space or the end, and what it holds before its last `@` is the
-/// user information (`bob:Vv3sekretXw8` of `ipp://bob:Vv3sekretXw8@printer/ipp`). No scheme is required before `//`,
-/// so a malformed one hides as much (the thirteenth critic round).
+fn path_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "._~/%+=&?#:,;-".contains(c)
+}
+
+/// The closed grammar of an address answer (a printer, repository or flatpak address): a scheme (letters, digits, `+ . -`,
+/// starting with a letter), `://`, a host of letters, digits, `. - _` (or a bracketed numeric IPv6 host), an optional
+/// `:` port of digits, and an optional rest of letters, digits and `. _ ~ / % + = & ? # : , ; -`. ASCII only. No `@`, no
+/// backslash, no white space: an address with a user name or a password is no address of this grammar, and neither is
+/// any form of one (`ipp:/bob:PW@x`, `ipp%3A%2F%2F...`, full-width signs), whatever it hides.
+pub fn address_ok(s: &str) -> bool {
+    let Some((scheme, rest)) = s.split_once("://") else { return false };
+    let mut sc = scheme.chars();
+    if !sc.next().is_some_and(|c| c.is_ascii_alphabetic()) || !sc.all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c)) {
+        return false;
+    }
+    let (auth, tail) = match rest.find(|c| "/?#".contains(c)) {
+        Some(i) => rest.split_at(i),
+        None => (rest, ""),
+    };
+    let (host, port) = if let Some(r) = auth.strip_prefix('[') {
+        match r.split_once(']') {
+            Some((h, p)) => (h, p),
+            None => return false,
+        }
+    } else {
+        match auth.find(':') {
+            Some(i) => auth.split_at(i),
+            None => (auth, ""),
+        }
+    };
+    let host_ok = if auth.starts_with('[') {
+        ipv6(host)
+    } else {
+        // `%20` is the one escape a host may hold (the name of a DNS-SD printer: `HP%20Printer._ipp._tcp.local`)
+        let plain = host.replace("%20", "");
+        !plain.is_empty() && plain.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    };
+    let port_ok = port.is_empty() || port.strip_prefix(':').is_some_and(|p| !p.is_empty() && p.len() <= 5 && p.chars().all(|c| c.is_ascii_digit()));
+    host_ok && port_ok && tail.chars().all(path_char)
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Sign {
+    Slash,
+    Colon,
+    At,
+    Other,
+}
+
+/// The user-information parts of the addresses in `text` (byte ranges). This is the mask for free text, which has no
+/// grammar: each white-space separated token whose last at sign (`@`, `%40`, full-width `＠`) has a colon or a slash
+/// (any form: `/`, `\`, `%2F`, `%5C`, full-width) before it hides everything from after the scheme separator, or from the
+/// start of the token when no scheme separator is clear, up to that at sign. An address answer is not masked but checked
+/// by `address_ok`. A bare `name@host` (no colon or slash before the at sign) is left alone.
 pub fn url_user_info(text: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(at) = text[from..].find("//") {
-        let start = from + at + 2;
-        let end = text[start..].find(|c: char| "/?#".contains(c) || c.is_whitespace()).map_or(text.len(), |e| start + e);
-        if let Some(a) = text[start..end].rfind('@') {
-            out.push(start..start + a);
+    let mut pos = 0;
+    for tok in text.split_inclusive(char::is_whitespace) {
+        let base = pos;
+        pos += tok.len();
+        let body = tok.trim_end_matches(char::is_whitespace);
+        // (byte offset, sign, plain ASCII letter or digit or + . -)
+        let mut items: Vec<(usize, Sign, bool)> = Vec::new();
+        let b = body.as_bytes();
+        let mut i = 0;
+        while i < body.len() {
+            let c = body[i..].chars().next().unwrap();
+            let hex = |k: usize| b.get(i + k).and_then(|x| (*x as char).to_digit(16));
+            let (len, byte) = if c == '%' {
+                match (hex(1), hex(2)) {
+                    (Some(h), Some(l)) => (3, Some((h * 16 + l) as u8)),
+                    _ => (1, None),
+                }
+            } else {
+                (c.len_utf8(), None)
+            };
+            let sign = match (byte.map(|x| x as char), c) {
+                (Some('/' | '\\'), _) | (None, '/' | '\\' | '\u{FF0F}' | '\u{FF3C}' | '\u{2215}' | '\u{2044}' | '\u{29F8}') => Sign::Slash,
+                (Some(':'), _) | (None, ':' | '\u{FF1A}') => Sign::Colon,
+                (Some('@'), _) | (None, '@' | '\u{FF20}' | '\u{FE6B}') => Sign::At,
+                _ => Sign::Other,
+            };
+            let plain = len == 1 && (c.is_ascii_alphanumeric() || "+.-".contains(c));
+            items.push((base + i, sign, plain));
+            i += len;
         }
-        from = start;
+        let Some(at) = items.iter().rposition(|x| x.1 == Sign::At) else { continue };
+        if !items[..at].iter().any(|x| matches!(x.1, Sign::Slash | Sign::Colon)) {
+            continue;
+        }
+        let mut start = 0;
+        if let Some(s) = items[..at].iter().position(|x| x.1 == Sign::Slash) {
+            let scheme_like = s == 0 || (items[s - 1].1 == Sign::Colon && items[..s - 1].iter().all(|x| x.2));
+            if scheme_like {
+                start = items[s..at].iter().position(|x| x.1 != Sign::Slash).map_or(at, |k| s + k);
+            }
+        }
+        out.push(items[start].0..items[at].0);
     }
     out
 }
@@ -124,12 +208,15 @@ pub fn ok(name: &str, value: &str) -> bool {
                 && n.parse::<u8>()
                     .is_ok_and(|n| n <= if ipv4(a) { 32 } else { 128 })
         }),
-        "uri" => v.split_once("://").is_some_and(|(s, r)| {
-            word_chars(s, "+.-") && !r.is_empty() && !r.contains(char::is_whitespace)
-        }),
-        "url" => v.split_once(':').is_some_and(|(s, r)| {
-            word_chars(s, "+.-") && !r.is_empty() && !v.contains(char::is_whitespace)
-        }),
+        "uri" => address_ok(v),
+        // an address, or a reference of the form `scheme:path` (`github:NixOS/nixpkgs`), with the characters of the path
+        // of an address only: no `@`, no backslash, no white space, no `//` right after the colon
+        "url" => {
+            address_ok(v)
+                || v.split_once(':').is_some_and(|(s, r)| {
+                    word_chars(s, "+.-") && !r.is_empty() && !r.starts_with("//") && r.chars().all(path_char)
+                })
+        }
         "reverse_domain" => {
             let p: Vec<&str> = v.split('.').collect();
             p.len() >= 3 && p.iter().all(|x| word_chars(x, "_-"))

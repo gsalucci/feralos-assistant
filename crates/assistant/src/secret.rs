@@ -1745,7 +1745,11 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
     // a secret word or a value opener on the line of a secret action asks for the secret at the hidden prompt, whatever
     // follows (`to this`, `as follows`, `$PW`, a value typed): a value typed in the request is never used, so
     // the hidden prompt costs no extra value, and no line typed next is ever read in the clear (the thirteenth fix round)
-    let prompt = if negated {
+    // a message that ends right after a value opener (`is`, `as`, `to`, `=`, `:`, ...) opens the prompt even under a negation (the
+    // fourteenth critic round): a negated clause that ends there may still be followed by the value on the next line, and a
+    // secret on a screen is worse than an extra question
+    let ends_at_opener = ends_open || all.get(e.wrapping_sub(1)).is_some_and(|t| t.text == "to" || t.text == "as" || SECRET_OPENERS.contains(&t.text.as_str()));
+    let prompt = if negated && !(ends_at_opener && started.is_some()) {
         None
     } else if post.secret {
         Some(Prompt { object: post.object.clone(), owner: post.owner.clone() })

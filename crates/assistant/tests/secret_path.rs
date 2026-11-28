@@ -1747,7 +1747,9 @@ fn m2_a_secret_change_with_a_stand_in_gets_the_hidden_prompt_and_s1_a_negated_on
     // `never change my wifi password` was here until the thirteenth critic round: a secret word that ends the message
     // with no value after it now always opens the prompt (F1), so its place is taken by a negated change that ends
     // with an opener
-    for (i, first) in ["don't change the password of bob", "do not change the password of bob", "never set the password of bob to"].into_iter().enumerate() {
+    // `never set the password of bob to` left this list in the fourteenth critic round: a message that ends right after a
+    // value opener (`to`, `is`, `as`) opens the prompt even under a negation, since the value may follow on the next line
+    for (i, first) in ["don't change the password of bob", "do not change the password of bob"].into_iter().enumerate() {
         let mut r = rig(&format!("r13-s1-{i}"), ConfirmPolicy::EveryChange);
         let a = r.say(first, 1);
         assert_ne!(a.tag, Tag::Secret, "{first:?}: {}", a.text);
@@ -1856,4 +1858,16 @@ fn c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argu
     }
     assert_eq!(red("set a static address with the gateway 10.1.2.1"), "set a static address with the gateway [hidden]");
     assert_eq!(red("add the printer hp with the uri ipp://x/y"), "add the printer [hidden] with the uri [hidden]");
+}
+
+/// A negated clause that ends right after a value opener opens the hidden prompt: the next line is then never read in the clear.
+#[test]
+fn r14_a_negated_clause_that_ends_in_a_value_opener_opens_the_prompt() {
+    for (i, first) in ["don't set the password of bob is", "don't set the password of bob as", "never set the password of bob to", "do not set the password of bob =", "don't set the password of bob:"].into_iter().enumerate() {
+        let mut r = rig(&format!("r14-s8-{i}"), ConfirmPolicy::EveryChange);
+        let a = r.say(first, 1);
+        assert!(a.secret_next, "{first:?}: {}", a.text);
+        r.say("Kq9nextZz", 2);
+        assert!(!r.everything().contains("Kq9nextZz"), "{first:?}: the next line is on a screen or in a record");
+    }
 }

@@ -5477,7 +5477,7 @@ and they stay. Each row of this round's table names one test.
 | F4. A free text in the audit | a printer address with a password, a crontab line with `curl -u`, four more: in the clear in the audit list and `audit.jsonl` | the audit keeps closed values and trusted names only; an address with user information is asked again; no screen shows that part | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names`, `free_text_audit::an_address_with_a_user_name_or_password_is_asked_again_without_it`, `secret_path::f4_a_free_text_typed_at_its_question_is_on_the_confirmation_and_hidden_in_the_audit` |
 | F5. The daemon's text of a failed login | shown behind the gutter | a sentence of our own for each code | `chat::a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code` |
 | C3. Two sentences stacked on a failed login | `login failed: Its message is not shown, because the change held a password` | the login check comes before the rule of a call that sends a secret | `secret_path::c3_a_failed_login_on_a_secret_call_says_the_login_sentence_alone` |
-| F6. Two redaction paths | the evaluation tool redacted with every list | `dialogue::redact` everywhere | `one_redaction_path::the_evaluation_tool_redacts_only_through_the_dialogue` |
+| F6. Two redaction paths | the evaluation tool redacted with every list | `dialogue::redact` everywhere | `one_redaction_path::the_evaluation_tool_never_calls_the_redaction_with_every_list` |
 | C2. Two rows with no named test | `order_grammar` (the whole file) | a named test for each | `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` |
 | C4. What the counts say | not said | said below, under "The cost" | none needed |
 
@@ -5503,7 +5503,7 @@ and they stay. Each row of this round's table names one test.
 | a screen never shows the user information of an address (F4) | `free_text_audit::the_audit_line_keeps_only_closed_values_and_trusted_names` | yes |
 | a failed login says a sentence of our own for its code (F5) | `chat::a_login_error_of_the_daemon_is_a_sentence_of_our_own_for_its_code` | yes |
 | the login sentence does not stack with the hidden service text (C3) | `secret_path::c3_a_failed_login_on_a_secret_call_says_the_login_sentence_alone` | yes |
-| the evaluation tool redacts through the dialogue (F6) | `one_redaction_path::the_evaluation_tool_redacts_only_through_the_dialogue` | yes |
+| the evaluation tool redacts through the dialogue (F6) | `one_redaction_path::the_evaluation_tool_never_calls_the_redaction_with_every_list` | yes |
 | a copula on a line that asks opens no value (C2) | `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` | yes |
 | a cue word after a value opener names the argument (C2) | `secret_path::c2_a_copula_that_asks_opens_no_value_and_a_cue_after_an_opener_names_the_argument` | yes |
 | the audit keeps only closed values (dialogue) (F4) | `secret_path::f4_a_free_text_typed_at_its_question_is_on_the_confirmation_and_hidden_in_the_audit` | yes |
@@ -5617,3 +5617,43 @@ With a comment at each change.
   recorded (148 on the development set for `hammer-ft4`); the owner records them, in `fa-eng-round6`.
 - From the earlier rounds, unchanged: a password that is a word the frame reads in its place in the frame; the
   training set's family-word bound exceptions (C4 above); the model is not retrained on the redacted lines.
+
+## The fourteenth critic round
+
+Fresh reviewers of `97ae9de` found two blocking findings, two that should be fixed, and a fifth from the attacker of certain changes. Every
+fix below has a test that failed before it (`crates/assistant/tests/probe_sinks14.rs`, `widening_values.rs`).
+
+| Finding | What it was | Fix |
+|---|---|---|
+| 1. An address with a password (blocking) | the rule found user information only after a literal `//`: `ipp:/bob:PW@printer/ipp`, `ipp:\\bob:PW@x`, `ipp%3A%2F%2Fbob:PW@x`, `ipp://bob:PW%40x`, `bob:PW@x`, full-width slashes and at sign were accepted at the question and shown on the confirmation | an address answer (shape `uri` or `url`: printer, repository, flatpak remote) must be of a closed grammar, `shape::address_ok`; anything else is refused at its question with the fixed sentence `reason_url_user`, asked again, never echoed; screens, the masked call and the reply mask by the same grammar (`render::mask_arg`: outside the grammar, `[hidden]`) |
+| 2. The login error quoted the daemon (blocking) | an unreadable login answer or a protocol version value was put into the login error with the parser's text | `socket.rs`: two fixed sentences of ours (`ursine sent an unreadable answer`, `ursine speaks another protocol version than this assistant (version N)`, N ours); the other login branches were already fixed per code |
+| 3. The evaluation test claimed more than it checked | `one_redaction_path` only searches for the text `redact_message` | renamed `the_evaluation_tool_never_calls_the_redaction_with_every_list` and its header says what it does not check. Not changed: `run.rs` and `dialoguecmd.rs` still send and write the case requests of the data sets as they are (synthetic requests); routing them through `dialogue::redact` would change what the recorded answers mean, so it waits for a new recording, which the owner makes |
+| 4. The masked call (should) | `masked_call` hid neither an address nor the user information of free text; `Reply.call` and the injection suite kept it | `masked_call` uses `render::mask_arg`, as `masked_json` and the screens do |
+| 5. A wide value from a loose word (certain-changes attacker) | for `delete user bob` a model proposal `remove_files: true` was grounded by the cue word `delete`, and option 1 read `and delete their files` | `widens` in `structure.json` marks the value that widens a change (`delete_user.remove_files`, `upgrade_nix.all`, and the system-wide scope of `add_nix_repository`, `install_flatpak`, `add_flatpak_remote`); `ground_phrased` grounds it only by the person's own phrase, never by a cue word; unsaid, it is asked, with the safe answer first. The other optional values that change data (`system` of the removal actions, `dry_run`) are already asked (`ask_unsaid`) or default to what the screen states |
+
+### The grammar of an address answer
+
+scheme (a letter, then letters, digits, `+ . -`), `://`, a host (letters, digits, `. - _`, or a bracketed numeric IPv6 address), an optional
+`:` and port (digits), and an optional rest of letters, digits and `. _ ~ / % + = & ? # : , ; -`. ASCII only. No `@`, no backslash, no
+white space, no second `:` in the host part. A person who needs a user name or a password in the address sets it up outside the
+assistant; the assistant never holds it. Free text that is not an address (a description, a crontab line) has no grammar: its screens mask
+the user-information part of any token that has a colon or a slash before an at sign, in all of `/ \ %2F %5C` and full-width forms,
+`%40` and the full-width at sign (`shape::url_user_info`); a bare `name@host` is left alone.
+
+### What it costs a person
+
+An address with a character outside the grammar (a user name, a password, a space, an accent) is refused and asked again; an
+address of a printer with a name that has a space must be typed with `%20`. Delete a user with their files, and upgrade everything, must be
+said in a phrase (`and their files`, `all packages`), or the person is asked one more question.
+
+### Left open
+
+- Free text outside an address argument has no closed grammar; a password in a form the mask does not know is shown on the screen the
+  person typed it for (never in the audit, which keeps closed values only).
+- The case requests of the evaluation data sets reach the model and the record files unredacted (finding 3).
+
+### Also in this round
+
+- A message that names a secret word, is negated (`don't set the password of bob is`) and ends right after a value opener (`is`, `as`, `to`, `=`, `:`) opens the hidden prompt: the value may follow on the next line, and a secret on a screen is worse than an extra question (`secret.rs`; `secret_path::r14_a_negated_clause_that_ends_in_a_value_opener_opens_the_prompt`).
+- The terminal is put back on the interrupt, terminate, hangup and stop signals while the echo is held (`tty.rs`, dependency `signal-hook`), and a line end ends the line whatever the state of an escape sequence (`probe_sinks14.rs`).
+- A shown address argument outside the closed grammar is `[hidden]`, so the adversarial-value test of `rendering.rs` skips address arguments (their values are refused at the question).

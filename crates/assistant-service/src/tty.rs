@@ -66,16 +66,23 @@ fn quiet_terminal() -> Result<Quiet, String> {
 }
 
 /// The terminal kept from showing what is typed between two lines read, for a whole conversation
-/// ([`hold`]); its settings are put back when this is dropped.
-pub struct Hold(#[allow(dead_code)] Quiet);
+/// ([`hold`]); its settings are put back when this is dropped, and on the signals that would end or stop the program first.
+pub struct Hold(#[allow(dead_code)] Quiet, signal_hook::iterator::Handle);
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.1.close();
+    }
+}
 
 /// Keeps the terminal from showing anything typed while the program is not reading a line (it waits
 /// for the model or the service): a line typed or pasted ahead may be the answer to a hidden prompt
 /// that has not opened yet, and the terminal itself would have shown it as it came in. Only the
 /// line being read is shown, by [`read_line`] itself. `None` when the input is no terminal.
-/// shortcut: a kill by the interrupt key while the program waits leaves the echo off unless the
-/// shell puts the terminal back (bash does); upgrade with a signal handler if a shell that does not matters.
+/// The interrupt key, a terminate or hangup signal and the stop key (Ctrl-Z) put the terminal back before they end or
+/// stop the program (a shell such as ash does not), and the settings are held again when the program goes on.
 pub fn hold() -> Option<Hold> {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM, SIGTSTP};
     if !std::io::stdin().is_terminal() {
         return None;
     }
@@ -83,8 +90,22 @@ pub fn hold() -> Option<Hold> {
     let mut held = saved;
     held.c_lflag &= !(termios::ECHO | termios::ECHONL);
     let restore = Quiet(saved);
+    // the handlers first: no moment in which the echo is off and a signal finds none
+    let mut signals = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP, SIGTSTP]).ok()?;
+    let handle = signals.handle();
     termios::tcsetattr(0, termios::TCSANOW, &held).ok()?;
-    Some(Hold(restore))
+    std::thread::spawn(move || {
+        for signal in signals.forever() {
+            let _ = termios::tcsetattr(0, termios::TCSANOW, &saved);
+            if signal == SIGTSTP {
+                let _ = signal_hook::low_level::emulate_default_handler(signal);
+                let _ = termios::tcsetattr(0, termios::TCSANOW, &held);
+            } else {
+                std::process::exit(128 + signal);
+            }
+        }
+    });
+    Some(Hold(restore, handle))
 }
 
 /// The terminal set to hand over every byte as it is typed and show none: [`edit_line`] shows the
@@ -127,14 +148,18 @@ fn edit_line(input: &mut impl BufRead, out: &mut impl std::io::Write) -> Option<
         };
         input.consume(1);
         match (escape, byte) {
-            (1, b'[' | b'O') => escape = 2,
-            (1, _) => escape = 0,
-            (2, b) => escape = if (0x40..=0x7e).contains(&b) { 0 } else { 2 },
+            // a line end ends the line whatever the escape state: nothing a paste holds before it may pull the next line in
             (_, b'\n' | b'\r') => {
                 let _ = out.write_all(b"\n");
                 let _ = out.flush();
                 return Some(String::from_utf8_lossy(&line).into_owned());
             }
+            // the sequences accepted (and dropped): `ESC [` or `ESC O`, parameter and intermediate bytes (0x20 to 0x3f), one final byte
+            // (0x40 to 0x7e); a byte outside that ends the sequence and is dropped with it, a lone escape and its next byte too
+            (1, b'[' | b'O') => escape = 2,
+            (1, _) => escape = 0,
+            (2, 0x20..=0x3f) => {}
+            (2, _) => escape = 0,
             (_, INTERRUPT) => return None,
             (_, 0x04) if line.is_empty() => return None,
             (_, 0x1b) => escape = 1,

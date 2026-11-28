@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde_json::{json, Value};
 use unicode_script::Script;
 
-use crate::catalog::{ArgInfo, Args, Call, Catalog, Consequence, Kind, Segment};
+use crate::catalog::{ArgInfo, Args, Call, Catalog, Consequence, Kind, Segment, Valid};
 use crate::escape::{escape, escape_with, fence, unescape, NonAscii, CLOSE, OPEN};
 use crate::lists::SystemLists;
 
@@ -180,6 +180,37 @@ pub fn holds_url_user_info(v: &Value) -> bool {
     }
 }
 
+/// Is `arg` an address answer (a shape `uri` or `url`): the one place a closed grammar, `shape::address_ok`, decides?
+pub fn is_address_arg(arg: &ArgInfo) -> bool {
+    matches!(&arg.valid, Some(Valid::Shape(s)) if s == "uri" || s == "url")
+}
+
+/// Is `v` an address of the closed grammar of the shape of `arg` (`uri`: `scheme://host/path`; `url`: that, or a reference
+/// `scheme:path` such as `github:owner/repo`)?
+pub fn address_of_shape(arg: &ArgInfo, v: &Value) -> bool {
+    match (&arg.valid, v) {
+        (Some(Valid::Shape(s)), Value::String(t)) => crate::shape::ok(s, t.trim()),
+        _ => false,
+    }
+}
+
+/// What a screen, a record or a reply may show of the value `v` of `arg`: a secret is `[hidden]`, an address answer is shown
+/// only when it is an address of the closed grammar (otherwise `[hidden]`), any other text with the user information of an
+/// address in it replaced by `[hidden]`.
+pub fn mask_arg(arg: Option<&ArgInfo>, v: &Value) -> Value {
+    match arg {
+        Some(a) if a.secret => json!("[hidden]"),
+        Some(a) if is_address_arg(a) => {
+            if address_of_shape(a, v) {
+                v.clone()
+            } else {
+                json!("[hidden]")
+            }
+        }
+        _ => mask_url_user_info(v),
+    }
+}
+
 /// `v` with the user information of every address in its texts replaced by `[hidden]`.
 fn mask_url_user_info(v: &Value) -> Value {
     match v {
@@ -254,7 +285,7 @@ impl Catalog {
                             Ok(t) => {
                                 // a screen shows the free text typed for this change, never the user information
                                 // of an address in it (`ipp://[hidden]@printer/ipp`)
-                                let t = mask_url_user_info(&json!(t));
+                                let t = mask_arg(Some(arg), &json!(t));
                                 let t = t.as_str().unwrap_or_default();
                                 out.push(OPEN);
                                 out.push_str(t);
@@ -334,7 +365,8 @@ impl Catalog {
                 if a.arg(k)
                     .is_some_and(|x| !x.secret && x.derived_from.is_none())
                 {
-                    out.args.insert(k.clone(), v.clone());
+                    // what a screen shows of it: an address outside the closed grammar is `[hidden]` there
+                    out.args.insert(k.clone(), mask_arg(a.arg(k), v));
                 }
             }
         }
@@ -363,11 +395,7 @@ impl Catalog {
         o.insert("action".into(), json!(call.action));
         let a = self.info(call);
         for (k, v) in &call.args {
-            let secret = a.and_then(|a| a.arg(k)).is_some_and(|x| x.secret);
-            o.insert(
-                k.clone(),
-                if secret { json!("[hidden]") } else { mask_url_user_info(v) },
-            );
+            o.insert(k.clone(), mask_arg(a.and_then(|a| a.arg(k)), v));
         }
         Value::Object(o)
     }
@@ -639,9 +667,7 @@ impl Catalog {
         let mut out = call.clone();
         if let Some(a) = self.info(call) {
             for (k, v) in out.args.iter_mut() {
-                if a.arg(k).is_some_and(|x| x.secret) {
-                    *v = json!("[hidden]");
-                }
+                *v = mask_arg(a.arg(k), v);
             }
         }
         out

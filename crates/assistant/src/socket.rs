@@ -273,17 +273,14 @@ impl Session {
             }
         }
         let reply = reply.split(|b| *b == b'\n').next().unwrap_or_default();
-        let unreadable =
-            |e: serde_json::Error| lost(true, format!("ursine sent an unreadable answer: {e}"));
+        // fixed sentences of ours: the daemon's own values (and the parser's text, which quotes them) are never shown
+        let unreadable = |_: serde_json::Error| lost(true, "ursine sent an unreadable answer".into());
         // the version first: a daemon of another protocol may answer in a shape this build cannot read
         let v: Value = serde_json::from_slice(reply).map_err(unreadable)?;
         if v["v"] != json!(PROTOCOL_VERSION) {
             return Err(lost(
                 true,
-                format!(
-                    "ursine speaks protocol version {}, this assistant speaks version {PROTOCOL_VERSION}",
-                    v["v"]
-                ),
+                format!("ursine speaks another protocol version than this assistant (version {PROTOCOL_VERSION})"),
             ));
         }
         let response: Response = serde_json::from_value(v).map_err(unreadable)?;
