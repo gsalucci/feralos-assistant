@@ -27,7 +27,7 @@ use standin::{machine, Answer, Daemon, Models, PASSWORD};
 use ursine_api::Action;
 
 const FORGET: &str = "please drop the saved network connection cafe-wifi";
-const INSTALL: &str = "install the Nix package vscode";
+const INSTALL: &str = "install hello with nix";
 const JOB: &str = "9e1d44c07fa2b3a8";
 const JOB_LINE: &str = "show the progress log of the background job 9e1d44c07fa2b3a8";
 const CONNECT: &str = "connect to the wifi network Cafe";
@@ -188,7 +188,13 @@ impl Person {
                     ((n + 1).to_string(), false)
                 }
                 Input::TypedWord { word } => (word.clone(), false),
+                Input::Line if said.contains("Which package do you want to install?") => {
+                    ("hello".to_string(), false)
+                }
+                Input::Line if said.contains("Which background job?") => (JOB.to_string(), false),
                 Input::Line if said.contains("do it") => ("do it".to_string(), false),
+                // a question for a value, with the system's own entries listed: the person gives the first
+                Input::Line if said.contains("\n1. ‹") => (first_entry(&said), false),
                 _ => return screen,
             };
             screen = self.say(screen.seq, &answer, hidden);
@@ -204,6 +210,12 @@ impl Person {
             })
             .collect()
     }
+}
+
+/// The name of the first entry of a numbered list of the screen (`1. ‹name› ...`).
+fn first_entry(said: &str) -> String {
+    let rest = said.split("\n1. ‹").nth(1).unwrap();
+    rest.split('›').next().unwrap().to_string()
 }
 
 fn texts(s: &Screen) -> String {
@@ -236,7 +248,7 @@ fn one_conversation_can_be_rebuilt_from_the_record_alone() {
         &[
             (
                 "packages_nix",
-                json!({"action": "install_nix", "package": "vscode"}),
+                json!({"action": "install_nix", "package": "hello"}),
             ),
             ("system", json!({"action": "job_output", "job_id": JOB})),
         ],
@@ -267,12 +279,28 @@ fn one_conversation_can_be_rebuilt_from_the_record_alone() {
             )
         })
         .collect();
-    let sent: Vec<(bool, Option<String>)> = person
-        .sent
+    // the text is the line as the conversation showed it back: what was typed, where the dialogue's
+    // own redaction did not replace a value of it by `[hidden]`
+    let shown_back: Vec<String> = person
+        .screens()
         .iter()
-        .map(|(hidden, text)| (*hidden, (!hidden).then(|| text.clone())))
+        .flat_map(|s| s["blocks"].as_array().unwrap().clone())
+        .filter(|b| b["kind"] == "person")
+        .map(|b| b["text"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(says, sent);
+    // a line is recorded once the dialogue has its shown text, which needs the lists of the machine
+    // and so the login: the password's own record can come before the line that caused the question,
+    // so the lines are compared apart from the hidden ones
+    let typed: Vec<&String> = person.sent.iter().filter(|s| !s.0).map(|s| &s.1).collect();
+    let shown: Vec<&String> = says.iter().filter_map(|s| s.1.as_ref()).collect();
+    assert_eq!(says.iter().filter(|s| s.0).count(), person.sent.iter().filter(|s| s.0).count());
+    assert!(says.iter().all(|s| s.0 != s.1.is_some()), "{says:?}");
+    assert_eq!(shown.len(), typed.len(), "{says:?}");
+    for (t, typed) in shown.iter().zip(&typed) {
+        assert!(*t == *typed || t.contains("[hidden]"), "{t:?} for {typed:?}");
+        assert!(shown_back.contains(*t), "{t:?} was not shown back");
+    }
+    let sent = &person.sent;
     assert!(
         sent.iter().any(|s| s.0),
         "the login password was never asked"
@@ -302,7 +330,7 @@ fn one_conversation_can_be_rebuilt_from_the_record_alone() {
     let routes = of_kind(&events, "route");
     let route = routes
         .iter()
-        .find(|e| e["line"].as_str().is_some_and(|l| l.contains("vscode")))
+        .find(|e| e["line"].as_str().is_some_and(|l| l.contains("with nix")))
         .expect("a route event for the install line");
     let ranked = route["ranked"].as_array().unwrap();
     assert!(
@@ -341,7 +369,9 @@ fn one_conversation_can_be_rebuilt_from_the_record_alone() {
         .into_iter()
         .find(|e| e["body"]["response_format"]["json_schema"]["name"] == "packages_nix")
         .expect("the request of the packages_nix module");
-    assert!(install["body"]["messages"].to_string().contains("vscode"));
+    // the package name is a value of the line: the model is sent the line with it replaced
+    let sent_to_model = install["body"]["messages"].to_string();
+    assert!(sent_to_model.contains("install [hidden] with nix"), "{sent_to_model}");
     let answer = of_kind(&events, "model_answer")
         .into_iter()
         .find(|a| a["call"] == install["call"])
@@ -390,7 +420,7 @@ fn one_conversation_can_be_rebuilt_from_the_record_alone() {
             .unwrap_or_else(|| panic!("no {name} in {actions:?}"))
     };
     let install_call = by_action("install_nix");
-    assert_eq!(install_call["arguments"]["package"], "vscode");
+    assert_eq!(install_call["arguments"]["package"], "hello");
     let install_answer = of_kind(&events, "ursine_answer")
         .into_iter()
         .find(|a| a["call"] == install_call["call"])

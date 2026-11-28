@@ -391,7 +391,7 @@ impl Session {
             Some(m) => (if action.is_mutating() { "change" } else { "read" }, m),
             // a change that came without its masked form is recorded without its arguments
             None if action.is_mutating() => ("change", json!({})),
-            None => ("list", wire.clone()),
+            None => ("list", masked_wire(&wire)),
         };
         if let Some(o) = arguments.as_object_mut() {
             o.remove("action");
@@ -895,6 +895,19 @@ pub fn entries_of(result: &Value, path: &str, name: &str, value: &str) -> Vec<Li
         .collect()
 }
 
+/// The arguments of a read that came without a masked form, masked as `Catalog::masked_json` masks them
+/// (a secret, an address answer, user information of an address): the dry-run previews of
+/// `SocketUrsine::preview` and any read a later action adds go through here.
+fn masked_wire(wire: &Value) -> Value {
+    thread_local!(static CAT: Option<Catalog> = Catalog::builtin().ok());
+    let mut call = Call::new(wire["action"].as_str().unwrap_or_default());
+    for (k, v) in wire.as_object().into_iter().flatten().filter(|(k, _)| *k != "action") {
+        call.args.insert(k.clone(), v.clone());
+    }
+    // a catalogue that cannot be read records no arguments rather than the raw ones
+    CAT.with(|c| c.as_ref().map_or(json!({}), |c| c.masked_json(&call)))
+}
+
 /// The lists of the machine, each read from the daemon when the dialogue asks for it, at most
 /// once per message, and kept for the next messages as `Session::new_turn` says. A list that cannot be read is `None`: "a check that cannot be made makes no
 /// candidate certain".
@@ -1295,6 +1308,26 @@ mod tests {
             ]
         );
         assert_eq!(asked.get(), 1);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_dry_run_preview_leaves_no_secret_shaped_value_in_the_debug_record() {
+        let (path, _) = scoped_daemon("preview-mask", Action::is_mutating, false);
+        let (mut session, _) = asked_session(&path);
+        let dir = std::env::temp_dir().join(format!("assistant-preview-mask-{}", std::process::id()));
+        let recorder = Recorder::open(&dir).unwrap();
+        let file = recorder.path().unwrap().to_path_buf();
+        session.set_recorder(recorder);
+        let dry = list_action_any(
+            r#"{"action":"restore_snapshot","snapshot":"s1","target":"https://bob:hunter2@host/x","dry_run":true}"#,
+        );
+        assert!(dry.is_read_only());
+        session.call(&dry).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("restore_snapshot"), "{text}");
+        assert!(!text.contains("hunter2") && !text.contains("bob:"), "{text}");
+        let _ = std::fs::remove_dir_all(dir);
         let _ = std::fs::remove_file(path);
     }
 
