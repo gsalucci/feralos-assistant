@@ -499,6 +499,18 @@ const STOP_WORDS: [&str; 6] = [
     "abort",
 ];
 
+/// The natural ways to say that no option of a list is the one meant, besides the word of the language pack.
+/// "no" and "nope" are left out: "no" answers a confirmation, and here it is not a refusal of the list.
+// shortcut: English and in the code, move to the language pack when it gets lists of words
+const NONE_WORDS: [&str; 6] = [
+    "none",
+    "none of these",
+    "none of them",
+    "none of the above",
+    "neither",
+    "not these",
+];
+
 /// Lines of a question around its list that the page of a result does not have (`set_screen`),
 /// with two rows for the line that names the action (a longer one takes its rows from the list:
 /// `form::Form::set_page`).
@@ -522,6 +534,12 @@ fn holds_secret(cat: &Catalog, call: &Call) -> bool {
 
 fn is_word(cat: &Catalog, input: &str, key: &str) -> bool {
     input.trim().to_lowercase() == cat.say(key, &[])
+}
+
+/// "None of these" in the language pack, or one of the forms of [`NONE_WORDS`] (any case, a closing `.` or `!` allowed).
+fn is_none(cat: &Catalog, input: &str) -> bool {
+    is_word(cat, input, "word_none_of_these")
+        || NONE_WORDS.contains(&input.trim().to_lowercase().trim_end_matches(['.', '!']).trim_end())
 }
 
 fn pick_number(t: &str, n: usize) -> Option<usize> {
@@ -2579,12 +2597,19 @@ impl<'a> Dialogue<'a> {
             }
             return self.proceed(&o, ev, multi, o.line_no, now);
         }
-        // "none of these", "rephrase", or an answer that is not an option: an unsuccessful round
+        let control = is_none(cat, raw) || is_word(cat, raw, "word_rephrase");
+        // a line of two words or more that is no control word is a new request, as at a confirmation: it spends no
+        // round (the mode is already idle)
+        if !control && t.split_whitespace().nth(1).is_some() {
+            self.rounds = 0;
+            return self.request(raw, now);
+        }
+        // "none of these" and its forms, "rephrase", or a one-word answer that is not an option: an unsuccessful round
         self.rounds += 1;
         if self.rounds >= ROUNDS {
             return self.offer_guided();
         }
-        if is_word(cat, raw, "word_none_of_these") || is_word(cat, raw, "word_rephrase") {
+        if control {
             self.mode = Mode::AwaitRephrase;
             return Reply::new(Tag::Info, cat.say("rephrase_ask", &[]));
         }

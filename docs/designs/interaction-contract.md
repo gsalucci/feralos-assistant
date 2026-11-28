@@ -572,10 +572,10 @@ Every request ends in exactly one of five states. All of them are decided in cod
   reached through the guided form gives zero calls at ursine's socket until its typed string is given, under
   both policy values, and an unlisted non-destructive action reached through it gives zero calls until "do it".
 - **The dialogue always ends.** A round is one screen of "Choose", "Fill in" or a request to rephrase that the
-  person's next message does not settle (a pick that is not an option, a typed answer that the argument asked does not accept
-  (see below), "none of these", a rephrase that again ends in "Choose" or "Fill in"
+  person's next message does not settle (a one-word pick that is not an option, a typed answer that the argument asked does not accept
+  (see below), "none of these" or another form of it (`none`, `none of them`, `none of the above`, `neither`, `not these`, in any case, with a closing `.` or `!`; `no` is not one), a rephrase that again ends in "Choose" or "Fill in"
   for the same missing thing); the count is of consecutive rounds of one request and starts again with a
-  new request. After two unsuccessful rounds the assistant offers the guided form instead of asking again.
+  new request. A line of two words or more typed at a "Choose" screen that is not a control word is a new request at once (as at a confirmation), spends no round and resets the count; a one-word line that is not an option stays a round. After two unsuccessful rounds the assistant offers the guided form instead of asking again.
   Every "Fill in" screen also carries "cancel" and "guided form" as two options that are never numbered
   and are chosen only by their words: the message `cancel` (alone, any case) ends the request with nothing
   run and is never taken as a value, even for a free-text argument, and the message `guided form` (alone, any
@@ -1475,7 +1475,7 @@ messages, names from scans and lists.
 - **A refusal that only means "nothing there" is said plainly** (added 2026-11-24, fourth round of real conversations, where a
   computer without a printer answered "ursine refused: command failed: lpstat: No destinations added. (internal)"). The data file
   `data/templates/results.json` holds a table of known messages of the daemon (`known_messages`: a part of the message, and the plain
-  sentence shown in its place, "No printer is set up." or "The theme is not ready yet: set a wallpaper once."). A read whose refusal
+  sentence shown in its place, "No printer is set up." or "The theme is not ready yet: no wallpaper has been set. ursine cannot set a wallpaper yet; the desktop's own settings can."). A read whose refusal
   holds such a part shows its title, that sentence and "Say more to see what ursine answered."; `more` then shows what the daemon
   wrote, sanitized and behind the gutter like every result. Any other refusal is shown as before. The table is data, not code.
 - **"back" goes back one question; a word that stops is a text only in quotes** (added 2026-11-24, fourth round). While a question

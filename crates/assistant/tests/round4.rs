@@ -209,7 +209,7 @@ fn a_known_answer_of_the_daemon_reads_as_a_plain_sentence_and_more_shows_what_it
     let a = r.ask("show the desktop theme", "theme_get");
     assert!(
         a.text
-            .ends_with("\nThe theme is not ready yet: set a wallpaper once.\nSay more to see what ursine answered."),
+            .ends_with("\nThe theme is not ready yet: no wallpaper has been set. ursine cannot set a wallpaper yet; the desktop's own settings can.\nSay more to see what ursine answered."),
         "{}",
         a.text
     );
