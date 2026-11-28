@@ -1262,7 +1262,8 @@ unfilled slot (see "Picking is not confirming").
        the window). Since the thirteenth critic round the terminal of `assistant chat` and of the bare `assistant` shows
        nothing typed while the program does not read a line (`tty::hold`: it waits for the model or the service), and an
        ordinary line is read byte by byte and shown by the program itself up to its end (`tty::edit_line`: erase, erase
-       the line, erase a word; an arrow key is dropped), so a request pasted with its password on the next line, or a
+       the line, erase a word; an arrow key, in normal or application mode, is dropped, and the interrupt key and the end key end
+       the input even straight after an escape byte), so a request pasted with its password on the next line, or a
        password typed ahead, is never shown by the terminal (`tty_paste.rs`, on a pseudo-terminal). At the prompt an empty line (the terminal) or the cancel button (the window, sent as a signal,
        `Dialogue::cancel_hidden`, never as text) stops it and nothing is kept; any other line is the value: no model,
        embedding model, log or screen receives it. The request is then read again as it was (the model and the

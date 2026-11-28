@@ -154,14 +154,15 @@ fn edit_line(input: &mut impl BufRead, out: &mut impl std::io::Write) -> Option<
                 let _ = out.flush();
                 return Some(String::from_utf8_lossy(&line).into_owned());
             }
+            // the interrupt and end keys end the input even right after an escape byte: no escape state swallows them
+            (_, INTERRUPT) => return None,
+            (_, 0x04) if line.is_empty() => return None,
             // the sequences accepted (and dropped): `ESC [` or `ESC O`, parameter and intermediate bytes (0x20 to 0x3f), one final byte
             // (0x40 to 0x7e); a byte outside that ends the sequence and is dropped with it, a lone escape and its next byte too
             (1, b'[' | b'O') => escape = 2,
             (1, _) => escape = 0,
             (2, 0x20..=0x3f) => {}
             (2, _) => escape = 0,
-            (_, INTERRUPT) => return None,
-            (_, 0x04) if line.is_empty() => return None,
             (_, 0x1b) => escape = 1,
             (_, 0x7f | 0x08) => erase(&mut line, &mut *out),
             (_, 0x15) => {
@@ -321,6 +322,19 @@ mod tests {
         assert_eq!(edit_line(&mut Typed(vec![b"abc\x03"]), &mut Vec::new()), None);
         assert_eq!(edit_line(&mut Typed(vec![b"\x04"]), &mut Vec::new()), None);
         assert_eq!(edit_line(&mut Typed(vec![b"abc", b""]), &mut Vec::new()), Some("abc".into()));
+    }
+
+    #[test]
+    fn arrow_keys_of_both_modes_are_dropped_and_the_interrupt_key_after_an_escape_byte_still_ends_the_input() {
+        // normal and application mode keys from the session
+        let mut shown = Vec::new();
+        let mut typed = Typed(vec![b"\x1b[A\x1b[A\x1bOA\x1b[B\x1bOB1\n"]);
+        assert_eq!(edit_line(&mut typed, &mut shown), Some("1".into()));
+        assert_eq!(shown, b"1\n");
+        // an escape byte or an open sequence does not swallow the interrupt key or the end key
+        assert_eq!(edit_line(&mut Typed(vec![b"ab\x1b\x03"]), &mut Vec::new()), None);
+        assert_eq!(edit_line(&mut Typed(vec![b"ab\x1b[\x03"]), &mut Vec::new()), None);
+        assert_eq!(edit_line(&mut Typed(vec![b"\x1b\x04"]), &mut Vec::new()), None);
     }
 
     #[test]

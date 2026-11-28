@@ -236,6 +236,16 @@ fn drive_scripted(
     lines: &[&str],
     columns: Option<usize>,
 ) -> (Result<i32, String>, String) {
+    drive_scripted_with(s, lines, columns, false)
+}
+
+/// As [`drive_scripted`]; `erase` is a terminal that can erase its waiting line.
+fn drive_scripted_with(
+    s: &Scripted,
+    lines: &[&str],
+    columns: Option<usize>,
+    erase: bool,
+) -> (Result<i32, String>, String) {
     let client = Client::connect(&s.socket, ClientKind::Terminal).unwrap();
     let mut typed = lines.iter().map(|l| l.to_string());
     let mut read = |_hidden: bool| typed.next();
@@ -245,7 +255,7 @@ fn drive_scripted(
         read: &mut read,
         size: &mut size,
         out: &mut out,
-        erase: false,
+        erase,
     };
     let done = drive(client, term);
     (done, String::from_utf8(out).unwrap())
@@ -349,4 +359,42 @@ fn a_long_line_of_the_daemon_is_cut_to_the_width_with_the_gutter_on_every_piece(
     drop((s, t));
     service.join().unwrap();
     service2.join().unwrap();
+}
+
+#[test]
+fn a_choice_screen_that_follows_a_waiting_notice_prints_its_numbered_options() {
+    // the waiting notice comes before the choice, or the notice is taken away after it
+    for (name, notice_after) in [("choice-before", false), ("choice-after", true)] {
+        let s = scripted(name);
+        let service = serve_one(s.listener.try_clone().unwrap(), move |out, input| {
+            let notice = |text: Option<&str>| Event::Notice {
+                conversation: MAIN.into(),
+                text: text.map(String::from),
+            };
+            assert!(matches!(request(input), Request::Open { .. }));
+            write_line(out, &screen(1, vec![assistant("Hello.")], Input::Line)).unwrap();
+            assert!(matches!(request(input), Request::Size { .. }));
+            assert!(matches!(request(input), Request::Say { .. }));
+            let echo = Block::Person { text: "install vscode".into() };
+            write_line(out, &screen(2, vec![echo], Input::Busy)).unwrap();
+            write_line(out, &notice(Some("Thinking…"))).unwrap();
+            let ask = assistant("Which one?");
+            let choice = Input::Choice { options: vec!["a".into(), "b".into()] };
+            if notice_after {
+                write_line(out, &screen(3, vec![ask], choice)).unwrap();
+                write_line(out, &notice(None)).unwrap();
+            } else {
+                write_line(out, &notice(None)).unwrap();
+                write_line(out, &screen(3, vec![ask], choice)).unwrap();
+            }
+            let _ = read_line::<Request>(input);
+        });
+        let (done, shown) = drive_scripted_with(&s, &["install vscode"], Some(80), true);
+        assert_eq!(done, Ok(0), "{shown}");
+        let question = shown.find("Which one?").expect(&shown);
+        let options = shown.find("1. a\n2. b\n").expect(&shown);
+        assert!(question < options, "{shown}");
+        drop(s);
+        service.join().unwrap();
+    }
 }

@@ -518,3 +518,38 @@ fn the_opening_screen_says_what_can_be_asked_and_how_to_cancel() {
     r.handle.stop();
     r.ended.join().unwrap();
 }
+
+#[test]
+fn an_ambiguous_request_with_a_value_always_offers_its_options_as_input_choice() {
+    // the language model names a different package action in each module: the request is ambiguous
+    let r = rig(
+        "ambiguous",
+        &[
+            ("packages_apk", json!({"action": "install_apk", "package": "vscode"})),
+            ("packages_nix", json!({"action": "install_nix", "package": "vscode"})),
+        ],
+    );
+    let mut c = connect(&r, ClientKind::Terminal);
+    let mut seen = Vec::new();
+    open(&mut c);
+    let first = settled(&mut c, &mut seen);
+    say(&mut c, first.seq, "install vscode");
+    // the login comes first
+    let login = settled(&mut c, &mut seen);
+    assert_eq!(login.input, Input::Hidden, "{login:?}");
+    say(&mut c, login.seq, PASSWORD);
+    let asked = settled(&mut c, &mut seen);
+    let Input::Choice { options } = &asked.input else {
+        panic!("a choice was expected: {asked:?}");
+    };
+    assert!(options.len() >= 2 && options.iter().all(|o| !o.trim().is_empty()), "{options:?}");
+    // the options travel in the input, not as numbered lines of the text
+    for text in texts(&asked) {
+        for line in text.lines() {
+            let numbered = line.split_once(". ").is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+            assert!(!numbered, "a numbered line in the text: {line}");
+        }
+    }
+    r.handle.stop();
+    r.ended.join().unwrap();
+}
