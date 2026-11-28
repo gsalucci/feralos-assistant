@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use assistant_service::debug::Recorder;
 use serde_json::{json, Value};
 use toolgen::ToolList;
 
@@ -102,12 +103,18 @@ impl Proposal {
 /// The model's side: one answer per module and request line, forced to the module's schema.
 pub trait Proposer {
     fn propose(&mut self, module: &str, request: &str) -> Proposal;
+
+    /// The debug record of the conversation this proposer serves; the default records nothing.
+    fn set_recorder(&mut self, _recorder: Recorder) {}
 }
 
 /// The second, independent reading of a request: the 142 actions ranked by a small embedding model
 /// against their sentences, best first. `None` when the ranking is not available.
 pub trait Ranker {
     fn rank(&mut self, request: &str) -> Option<Vec<String>>;
+
+    /// The debug record of the conversation this ranker serves; the default records nothing.
+    fn set_recorder(&mut self, _recorder: Recorder) {}
 }
 
 /// ursine's side: runs one typed action as the logged-in person and returns what it said.
@@ -373,6 +380,7 @@ pub struct Dialogue<'a> {
     lists: SharedLists,
     ranker: Option<Box<dyn Ranker + 'a>>,
     form: Form<'a>,
+    recorder: Recorder,
     mode: Mode,
     rounds: u32,
     // what may run unconfirmed, and what ran
@@ -708,6 +716,7 @@ impl<'a> Dialogue<'a> {
             proposer,
             ursine,
             ranker: None,
+            recorder: Recorder::off(),
             form: Form::new(cat, Box::new(shared.clone()), RenderOptions::default()),
             lists: shared,
             mode: Mode::Idle,
@@ -928,6 +937,11 @@ impl<'a> Dialogue<'a> {
 
     pub fn set_ranker(&mut self, r: Box<dyn Ranker + 'a>) {
         self.ranker = Some(r);
+    }
+
+    /// The debug record of this conversation: the routing of every line is written to it.
+    pub fn set_recorder(&mut self, recorder: Recorder) {
+        self.recorder = recorder;
     }
 
     pub fn set_lists(&mut self, lists: Box<dyn SystemLists>) {
@@ -1758,6 +1772,34 @@ impl<'a> Dialogue<'a> {
             .collect()
     }
 
+    /// The routing of one line for the debug record: the line is the redacted one, never the typed
+    /// line, and the scores are numbers.
+    fn record_route(
+        &self,
+        shown: &str,
+        ranked: &[(String, f64)],
+        route: &Route,
+        (easy, by_name, by_list, declined_by_router): (bool, bool, bool, bool),
+        embedding: Option<&[usize]>,
+    ) {
+        let route = match route {
+            Route::Module(module, score) => json!({"kind": "module", "module": module, "score": score}),
+            Route::Decline(score) => json!({"kind": "decline", "score": score}),
+            Route::AskModule(modules) => json!({"kind": "ask", "modules": modules}),
+        };
+        let actions = embedding.map(|e| {
+            e.iter()
+                .map(|&i| self.cat.actions()[i].name.clone())
+                .collect::<Vec<_>>()
+        });
+        self.recorder.record(
+            "route",
+            json!({"line": shown, "ranked": ranked, "route": route, "easy": easy,
+                   "by_name": by_name, "by_list": by_list,
+                   "declined_by_router": declined_by_router, "embedding": actions}),
+        );
+    }
+
     /// The router's modules for a line, the model's answers, and the verdict of the rules.
     /// `line` is what the person typed (the router and the code score read it); `shown` is the
     /// redacted line, the only text the model, the embedding model, the grounding and the screens
@@ -1782,6 +1824,7 @@ impl<'a> Dialogue<'a> {
             shown,
             self.ranker.as_deref_mut(),
         );
+        self.record_route(shown, &ranked, &route, (easy, by_name, by_list, declined_by_router), early.as_deref());
         let score_of = |m: &str| ranked.iter().find(|r| r.0 == m).map_or(0.0, |r| r.1);
         // what the grounding reads: the person's tokens, every one the redaction hid a marker, so a value
         // the model proposes is grounded in the words as typed (`/dev/sdd1`, `@daily`) and never in a

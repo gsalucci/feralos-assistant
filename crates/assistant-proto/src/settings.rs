@@ -46,6 +46,9 @@ pub struct Settings {
     pub embedding_model: Option<PathBuf>,
     /// 0 switches the cache off.
     pub prompt_cache_mib: u64,
+    /// The debug record of every conversation (`docs/designs/debug-record.md`); `--debug` and
+    /// `--no-debug` win over this.
+    pub debug: bool,
 }
 
 impl Default for Settings {
@@ -57,6 +60,7 @@ impl Default for Settings {
             chat_model: None,
             embedding_model: None,
             prompt_cache_mib: PROMPT_CACHE_MIB,
+            debug: true,
         }
     }
 }
@@ -103,6 +107,13 @@ impl Settings {
                 "prompt_cache_mib" => self.prompt_cache_mib = number_of()?,
                 "chat_model" => self.chat_model = path(),
                 "embedding_model" => self.embedding_model = path(),
+                "debug" => {
+                    self.debug = match value {
+                        "on" => true,
+                        "off" => false,
+                        _ => return Err(wrong("debug is `on` or `off`")),
+                    }
+                }
                 "overlay" => {
                     self.overlay = match value {
                         "on" => true,
@@ -138,6 +149,27 @@ impl Settings {
             }
         }
         Ok(settings)
+    }
+
+    /// Whether a settings file of this user or machine names `key` (a key that is only commented
+    /// out does not count): the record of the service says where its switch came from.
+    pub fn names(key: &str) -> bool {
+        let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+        files(
+            var("XDG_CONFIG_DIRS").as_deref(),
+            var("XDG_CONFIG_HOME").as_deref(),
+            var("HOME").as_deref(),
+        )
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .any(|text| {
+            text.lines().any(|l| {
+                l.split('#')
+                    .next()
+                    .and_then(|l| l.split_once('='))
+                    .is_some_and(|(k, _)| k.trim() == key)
+            })
+        })
     }
 
     /// The settings of this user on this machine.
@@ -267,11 +299,12 @@ mod tests {
                     .is_some_and(|(k, _)| !k.trim().contains(' '))
             })
             .collect();
-        assert_eq!(lines.len(), 6, "{lines:?}");
+        assert_eq!(lines.len(), 7, "{lines:?}");
         let mut s = Settings {
             overlay: false,
             idle_seconds: 1,
             prompt_cache_mib: 1,
+            debug: false,
             overlay_corner: Corner::TopLeft,
             ..Settings::default()
         };

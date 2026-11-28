@@ -13,6 +13,7 @@ use crate::catalog::Catalog;
 use crate::dialogue::{Dialogue, Params, Proposal, Proposer, Ranker};
 use crate::model::{HttpProposer, HttpRanker};
 use crate::socket::{LiveLists, Session, SocketUrsine, DEFAULT_SOCKET};
+use assistant_service::debug::Recorder;
 use assistant_service::serve::Notifier;
 use assistant_service::tty::{hold, read_line, terminal_screen};
 
@@ -103,6 +104,10 @@ impl Notice {
 pub(crate) struct Awaited<T>(pub(crate) T, pub(crate) Rc<Notice>, pub(crate) String);
 
 impl<P: Proposer> Proposer for Awaited<P> {
+    fn set_recorder(&mut self, recorder: Recorder) {
+        self.0.set_recorder(recorder);
+    }
+
     fn propose(&mut self, module: &str, request: &str) -> Proposal {
         let Awaited(inner, notice, text) = self;
         notice.during(text, || inner.propose(module, request))
@@ -110,6 +115,10 @@ impl<P: Proposer> Proposer for Awaited<P> {
 }
 
 impl<R: Ranker> Ranker for Awaited<R> {
+    fn set_recorder(&mut self, recorder: Recorder) {
+        self.0.set_recorder(recorder);
+    }
+
     fn rank(&mut self, request: &str) -> Option<Vec<String>> {
         let Awaited(inner, notice, text) = self;
         notice.during(text, || inner.rank(request))

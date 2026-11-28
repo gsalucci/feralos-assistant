@@ -23,7 +23,7 @@ pub fn is_record_name(name: &str) -> bool {
     let b = name.as_bytes();
     let digits =
         |r: std::ops::Range<usize>| b.get(r).is_some_and(|s| s.iter().all(u8::is_ascii_digit));
-    name.len() == 28
+    name.len() == 26
         && digits(0..8)
         && b[8] == b'T'
         && digits(9..15)

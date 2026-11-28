@@ -25,6 +25,9 @@ use assistant_proto::{
     Server, ServerState, Status, HIDDEN_SHOWN, PROTOCOL,
 };
 
+use serde_json::json;
+
+use crate::debug::Recorder;
 use crate::supervise::{supervise, Change, Probe, Spec, Supervised};
 
 /// Blocks of a conversation kept for a front end that attaches later.
@@ -56,8 +59,15 @@ pub trait Engine {
     fn set_screen(&mut self, _lines: u32, _columns: u32) {}
 }
 
+/// The front end a line came from: its number, its kind, and the screen the line answers.
+type Origin = (u64, Option<ClientKind>, u64);
+
 enum ToEngine {
-    Say { text: String, hidden: bool },
+    Say {
+        text: String,
+        hidden: bool,
+        origin: Origin,
+    },
     Cancel,
     Size(u32, u32),
 }
@@ -78,9 +88,15 @@ pub struct Host {
     conversation: String,
     service: Sender<Msg>,
     answers: Rc<Receiver<ToEngine>>,
+    recorder: Recorder,
 }
 
 impl Host {
+    /// The debug record, bound to this conversation: what the dialogue records goes through it.
+    pub fn recorder(&self) -> Recorder {
+        self.recorder.clone()
+    }
+
     fn tell(&self, what: FromEngine) {
         let _ = self
             .service
@@ -165,9 +181,20 @@ fn run_engine(factory: Factory, host: Host) {
     while let Ok(message) = answers.recv() {
         let now = began.elapsed().as_secs();
         match message {
-            ToEngine::Say { text, hidden } => {
+            ToEngine::Say {
+                text,
+                hidden,
+                origin: (client, kind, seq),
+            } => {
                 if !hidden {
-                    service.tell(FromEngine::Echo(engine.shown(&text)));
+                    // what the conversation shows back, redacted: the record is written here, before
+                    // the engine reads the line, so its steps follow the line in the file
+                    let shown = engine.shown(&text);
+                    service.recorder.record(
+                        "say",
+                        json!({"client": client, "kind": kind, "seq": seq, "hidden": false, "text": shown}),
+                    );
+                    service.tell(FromEngine::Echo(shown));
                 }
                 service.tell(FromEngine::Turn(engine.message(&text, now)));
             }
@@ -328,6 +355,8 @@ pub struct Config {
     /// The model servers to run, each with the check of its health address.
     pub servers: Vec<(Spec, Probe)>,
     pub factory: Factory,
+    /// The debug record of this run (`Recorder::off()` for none).
+    pub debug: Recorder,
 }
 
 struct Client {
@@ -366,6 +395,7 @@ struct Service {
     /// The socket file and the lock of `bind`, both let go when the service ends.
     socket: Option<PathBuf>,
     lock: Option<std::fs::File>,
+    debug: Recorder,
 }
 
 /// The folder and the socket of the service belong to the user alone; a second service on the
@@ -460,6 +490,11 @@ impl Service {
 
     fn refuse(&mut self, client: u64, code: ErrorCode, message: &str, reply_to: Option<u64>) {
         let message = message.to_string();
+        let code_name = serde_json::to_value(code).unwrap_or_default();
+        self.debug.record(
+            "error",
+            json!({"where": "front_end", "client": client, "code": code_name, "message": message}),
+        );
         self.send(
             client,
             &Event::Error {
@@ -472,6 +507,7 @@ impl Service {
 
     fn gone(&mut self, client: u64) {
         if let Some(c) = self.clients.remove(&client) {
+            self.debug.record("front_end_left", json!({"client": client, "kind": c.kind}));
             let _ = c.out.shutdown(std::net::Shutdown::Both);
         }
         for conversation in self.conversations.values_mut() {
@@ -494,26 +530,34 @@ impl Service {
         c.transcript.extend(blocks.iter().cloned());
         let extra = c.transcript.len().saturating_sub(TRANSCRIPT_BLOCKS);
         c.transcript.drain(..extra);
-        let event = Event::Screen(Screen {
+        let shown = Screen {
             conversation: name.to_string(),
             seq: c.seq,
             blocks,
             input,
-        });
+        };
+        self.debug
+            .record("screen", serde_json::to_value(&shown).unwrap_or_default());
+        let event = Event::Screen(shown);
         let attached: Vec<u64> = c.attached.iter().copied().collect();
         self.send_all(attached, &event);
     }
 
     fn open(&mut self, client: u64, name: String) {
+        self.debug
+            .record("open", json!({"client": client, "conversation": name}));
         if !self.conversations.contains_key(&name) {
             let (to_engine, answers) = std::sync::mpsc::channel();
             let (factory, service, conversation) =
                 (self.factory.clone(), self.inbox.clone(), name.clone());
+            let recorder = self.debug.clone();
             std::thread::spawn(move || {
+                let recorder = recorder.for_conversation(&conversation);
                 let host = Host {
                     conversation,
                     service,
                     answers: Rc::new(answers),
+                    recorder,
                 };
                 engine_thread(factory, host);
             });
@@ -573,6 +617,15 @@ impl Service {
             )),
         };
         if let Some((code, message)) = refusal {
+            let code_name = match code {
+                ErrorCode::Stale => "stale",
+                ErrorCode::Busy => "busy",
+                _ => "not_open",
+            };
+            self.debug.record(
+                "refused",
+                json!({"client": client, "conversation": name, "seq": reply_to, "code": code_name}),
+            );
             self.refuse(client, code, message, Some(reply_to));
             return None;
         }
@@ -602,6 +655,7 @@ impl Service {
             clients: self.clients.len() as u32,
             conversations: self.conversations.len() as u32,
             idle_stop_seconds: self.config_idle.map_or(0, |d| d.as_secs()),
+            debug: self.debug.describe(),
         }
     }
 
@@ -615,6 +669,8 @@ impl Service {
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.kind = Some(kind);
                 }
+                self.debug
+                    .record("front_end_connected", json!({"client": client, "kind": kind}));
                 let ready = self.ready();
                 self.send(client, &Event::Welcome { protocol, ready });
                 if !ready {
@@ -641,12 +697,23 @@ impl Service {
                 reply_to,
                 text,
             } => {
+                let kind = self.clients.get(&client).and_then(|c| c.kind);
+                let debug = self.debug.clone();
                 let c = self.answering(client, &conversation, reply_to)?;
                 let hidden = c.input == Input::Hidden;
                 c.working = true;
+                if hidden {
+                    // no text field at all: the value is not recorded, whatever it is
+                    debug.record(
+                        "say",
+                        json!({"client": client, "kind": kind, "conversation": conversation,
+                               "seq": reply_to, "hidden": true}),
+                    );
+                }
                 let _ = c.to_engine.send(ToEngine::Say {
                     text: text.0,
                     hidden,
+                    origin: (client, kind, reply_to),
                 });
                 if hidden {
                     // the value went to the engine and to nothing else; this is all that shows
@@ -660,7 +727,12 @@ impl Service {
                 conversation,
                 reply_to,
             } => {
+                let debug = self.debug.clone();
                 if let Some(c) = self.answering(client, &conversation, reply_to) {
+                    debug.record(
+                        "cancel",
+                        json!({"client": client, "conversation": conversation, "seq": reply_to}),
+                    );
                     c.working = true;
                     let _ = c.to_engine.send(ToEngine::Cancel);
                 }
@@ -671,6 +743,10 @@ impl Service {
                 columns,
             } => {
                 if let Some(c) = self.conversations.get(&conversation) {
+                    self.debug.record(
+                        "size",
+                        json!({"client": client, "conversation": conversation, "lines": lines, "columns": columns}),
+                    );
                     let _ = c.to_engine.send(ToEngine::Size(lines, columns));
                 }
             }
@@ -697,15 +773,25 @@ impl Service {
                     return;
                 };
                 c.notice = text.clone();
+                self.debug
+                    .record("notice", json!({"conversation": name, "text": text}));
                 let attached: Vec<u64> = c.attached.iter().copied().collect();
                 let conversation = name;
                 self.send_all(attached, &Event::Notice { conversation, text });
             }
             FromEngine::Broken(why) => {
+                self.debug.record(
+                    "error",
+                    json!({"where": "engine_start", "conversation": name, "message": why}),
+                );
                 eprintln!("service: a conversation could not be started: {why}");
                 self.end_conversation(&name, &why);
             }
             FromEngine::Crashed => {
+                self.debug.record(
+                    "error",
+                    json!({"where": "engine_crashed", "conversation": name, "message": "the engine ended on an internal failure"}),
+                );
                 // the kind of failure only: the hook of `panic_line` wrote where
                 eprintln!("service: a conversation ended on an internal failure");
                 let why = "The conversation ended on an internal failure. Open it again.";
@@ -757,6 +843,17 @@ impl Service {
         };
         let what = what_of(&server.spec.name).to_string();
         eprintln!("service: {}: {change:?}", server.spec.name);
+        let (state, why) = match &change {
+            Change::Starting => ("starting", None),
+            Change::Ready => ("ready", None),
+            Change::Restarting(why) => ("restarting", Some(why)),
+            Change::Failed(why) => ("failed", Some(why)),
+            Change::Stopped => ("stopped", None),
+        };
+        self.debug.record(
+            "server",
+            json!({"name": server.spec.name, "state": state, "why": why}),
+        );
         // only front ends that were greeted: the answer to a greeting is always the first event
         let everyone: Vec<u64> = self
             .clients
@@ -804,6 +901,13 @@ impl Service {
     }
 
     fn end(mut self, reason: ByeReason) -> ByeReason {
+        let reason_name = match reason {
+            ByeReason::Idle => "idle",
+            _ => "stopped",
+        };
+        self.debug.record("service_end", json!({"reason": reason_name}));
+        // nothing after it, from the front ends the service closes or from an engine still working
+        self.debug.close();
         let everyone: Vec<u64> = self.clients.keys().copied().collect();
         self.send_all(everyone.clone(), &Event::Bye { reason });
         // Everything is let go before the front ends are, so the end of a connection means the
@@ -851,6 +955,7 @@ pub fn run(
         servers: Vec::new(),
         socket,
         lock: Some(lock),
+        debug: config.debug,
     };
     // the lock is ours, so a server still running on one of these sockets belongs to a service that
     // was killed: end it before the new one starts

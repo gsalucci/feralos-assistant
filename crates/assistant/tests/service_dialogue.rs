@@ -85,6 +85,7 @@ fn rig(name: &str, answers: &[(&str, Value)]) -> Rig {
             idle: Some(Duration::from_secs(600)),
             servers: Vec::new(),
             factory,
+            debug: assistant_service::debug::Recorder::off(),
         };
         run(bound, config, |handle| started.send(handle).unwrap())
     });

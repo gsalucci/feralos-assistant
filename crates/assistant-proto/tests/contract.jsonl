@@ -39,6 +39,6 @@
 {"front":{"type":"say","conversation":"other","reply_to":1,"text":"never opened"},"by_hand":true}
 {"service":{"type":"error","code":"not_open","message":"This conversation is not open on this connection.","reply_to":1}}
 {"front":{"type":"status"}}
-{"service":{"type":"status","servers":[],"clients":1,"conversations":1,"idle_stop_seconds":600}}
+{"service":{"type":"status","servers":[],"clients":1,"conversations":1,"idle_stop_seconds":600,"debug":"off"}}
 {"front":{"type":"stop"}}
 {"service":{"type":"bye","reason":"stopped"}}

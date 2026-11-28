@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use assistant_service::debug::Recorder;
 use assistant_service::unix;
 use serde_json::{json, Value};
 use toolgen::{Param, Tool, ToolList};
@@ -259,6 +260,7 @@ fn server_failure(e: &str) -> String {
 pub struct Link {
     agent: ureq::Agent,
     timeout: Duration,
+    recorder: Recorder,
 }
 
 fn agent(timeout_secs: u64) -> Link {
@@ -269,11 +271,46 @@ fn agent(timeout_secs: u64) -> Link {
             .build()
             .into(),
         timeout,
+        recorder: Recorder::off(),
     }
 }
 
 impl Link {
+    /// The debug record of the conversation this client serves.
+    fn set_recorder(&mut self, recorder: Recorder) {
+        self.recorder = recorder;
+    }
+
+    /// The one function every request to a model server goes through: the request is recorded
+    /// before it is sent, the answer or the failure after (what is sent was redacted by the
+    /// dialogue before it came here; the embedding vectors are not recorded).
+    /// shortcut: the vectors of an embedding answer are left out, only how many came back; add
+    /// them if a ranking has to be recomputed from a record.
     fn post_json(&self, endpoint: &str, path: &str, body: &Value) -> Result<Value, String> {
+        let embedding = path == "/v1/embeddings";
+        let call = self.recorder.call();
+        if embedding {
+            let inputs = &body["input"];
+            self.recorder
+                .record("embedding_request", json!({"call": call, "inputs": inputs}));
+        } else {
+            self.recorder.record(
+                "model_request",
+                json!({"call": call, "endpoint": "chat", "body": body}),
+            );
+        }
+        let answer = self.send_json(endpoint, path, body);
+        let fields = match (&answer, embedding) {
+            (Ok(v), true) => json!({"call": call, "ok": true, "rows": v["data"].as_array().map(Vec::len)}),
+            (Ok(v), false) => json!({"call": call, "ok": true, "answer": v}),
+            (Err(e), _) => json!({"call": call, "ok": false, "error": e}),
+        };
+        let kind = if embedding { "embedding_answer" } else { "model_answer" };
+        self.recorder.record(kind, fields);
+        answer
+    }
+
+    fn send_json(&self, endpoint: &str, path: &str, body: &Value) -> Result<Value, String> {
         if unix::socket_of(endpoint).is_some() {
             return unix::post_json(endpoint, path, body, self.timeout);
         }
@@ -329,6 +366,10 @@ impl<'a> HttpProposer<'a> {
 }
 
 impl Proposer for HttpProposer<'_> {
+    fn set_recorder(&mut self, recorder: Recorder) {
+        self.agent.set_recorder(recorder);
+    }
+
     fn propose(&mut self, module: &str, request: &str) -> Proposal {
         match self.ask(module, request) {
             Ok(reply) => extract_object(answer_text(&reply)).map_or(Proposal::Nothing, |v| {
@@ -392,6 +433,7 @@ pub struct HttpRanker {
     names: Vec<String>,
     docs: Vec<String>,
     vectors: Option<Vec<Vec<f64>>>,
+    recorder: Recorder,
 }
 
 impl HttpRanker {
@@ -402,11 +444,17 @@ impl HttpRanker {
             names: cat.actions().iter().map(|a| a.name.clone()).collect(),
             docs: action_docs(cat),
             vectors: None,
+            recorder: Recorder::off(),
         }
     }
 }
 
 impl Ranker for HttpRanker {
+    fn set_recorder(&mut self, recorder: Recorder) {
+        self.recorder = recorder.clone();
+        self.agent.set_recorder(recorder);
+    }
+
     fn rank(&mut self, request: &str) -> Option<Vec<String>> {
         if self.vectors.is_none() {
             self.vectors = embed_texts(&self.agent, &self.endpoint, &self.docs).ok();
@@ -418,7 +466,12 @@ impl Ranker for HttpRanker {
         let cos = |i: usize| docs[i].iter().zip(&v).map(|(a, b)| a * b).sum::<f64>();
         let mut order: Vec<usize> = (0..docs.len()).collect();
         order.sort_by(|&a, &b| cos(b).total_cmp(&cos(a)).then(a.cmp(&b)));
-        Some(order.into_iter().map(|i| self.names[i].clone()).collect())
+        let ranking: Vec<&String> = order.into_iter().map(|i| &self.names[i]).collect();
+        self.recorder.record(
+            "ranking",
+            json!({"request": request, "ranking": ranking.iter().take(10).collect::<Vec<_>>()}),
+        );
+        Some(ranking.into_iter().cloned().collect())
     }
 }
 

@@ -276,6 +276,7 @@ fn service_helper() {
         idle: None,
         servers,
         factory: FakeEngine::factory(),
+        debug: assistant_service::debug::Recorder::off(),
     };
     run(bound, config, |_| {});
 }
@@ -625,6 +626,7 @@ fn a_stopped_service_leaves_no_socket_file_key_or_process_record_of_its_servers(
         idle: None,
         servers: vec![(spec, probe)],
         factory: FakeEngine::factory(),
+        debug: assistant_service::debug::Recorder::off(),
     };
     let (got, handle) = std::sync::mpsc::channel();
     let service = std::thread::spawn(move || run(bound, config, |h| got.send(h).unwrap()));

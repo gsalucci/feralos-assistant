@@ -3,6 +3,7 @@
 //! `stop`, `status` (`launch`). The conversation is behind the trait `serve::Engine`; the program
 //! `assistant` hands its engine in, so nothing here depends on the dialogue.
 
+pub mod debug;
 pub mod launch;
 pub mod models;
 pub mod serve;

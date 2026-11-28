@@ -192,11 +192,15 @@ impl DialogueEngine {
         host: Host,
         socket: &Path,
         user: &str,
-        proposer: Box<dyn Proposer>,
-        ranker: Box<dyn Ranker>,
+        mut proposer: Box<dyn Proposer>,
+        mut ranker: Box<dyn Ranker>,
         awaiting: Option<Awaiting>,
     ) -> Result<Self, String> {
         let cat = catalog()?;
+        // the one recorder of this conversation, handed down to every part that has a step to record
+        let recorder = host.recorder();
+        proposer.set_recorder(recorder.clone());
+        ranker.set_recorder(recorder.clone());
         let name = user.to_string();
         let mut session = Session::new(
             socket,
@@ -204,6 +208,7 @@ impl DialogueEngine {
             // the password is asked of the front ends, hidden, in the middle of the message
             Box::new(move |user| host.hidden(&format!("Password of {user} for ursine:"))),
         );
+        session.set_recorder(recorder.clone());
         if let Some(awaiting) = awaiting {
             session.set_awaiting(awaiting);
         }
@@ -221,6 +226,7 @@ impl DialogueEngine {
             Params::default(),
         )?;
         d.set_ranker(ranker);
+        d.set_recorder(recorder);
         d.set_login_user(&name);
         if let Some(zone) = local_zone() {
             d.set_zone(zone);

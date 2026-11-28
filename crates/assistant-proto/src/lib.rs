@@ -170,6 +170,9 @@ pub struct Status {
     pub conversations: u32,
     /// The service stops after this many seconds without a message; 0 is never.
     pub idle_stop_seconds: u64,
+    /// The debug record: the file of this run, `off`, or `not written (why)`.
+    #[serde(default)]
+    pub debug: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

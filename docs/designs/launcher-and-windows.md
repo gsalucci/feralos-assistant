@@ -227,7 +227,7 @@ The key is not part of this protocol. A running button or window listens on a to
 | `progress` | `text`, `ready` | A model server changed state; `ready` true once all are ready |
 | `screen` | `conversation`, `seq`, `blocks`, `input` | Blocks to add below what was shown, and what the conversation waits for now. `seq` grows by one with every screen |
 | `notice` | `conversation`, `text` or null | The one waiting line ("Thinking…"); null removes it |
-| `status` | `servers` (each: `name`, `state`, `model`, `pid`, `memory_kib`), `clients`, `conversations`, `idle_stop_seconds` | `state`: `starting`, `ready`, `restarting`, `failed`, `stopped` |
+| `status` | `servers` (each: `name`, `state`, `model`, `pid`, `memory_kib`), `clients`, `conversations`, `idle_stop_seconds`, `debug` | `state`: `starting`, `ready`, `restarting`, `failed`, `stopped`; `debug`: the file of the debug record, `off`, or `not written (why)` |
 | `error` | `code`, `message`, `reply_to` or null | See below |
 | `bye` | `reason`: `stopped`, `idle` | The service ends |
 

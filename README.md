@@ -180,7 +180,7 @@ assistant-window --button   # the floating button with the FeralOS logo; a click
 assistant-window --toggle   # what Mod+A runs: the balloon, or with overlay = off the ordinary window
 ```
 
-Settings: `~/.config/feralos-assistant/settings.conf` over `/etc/xdg/feralos-assistant/settings.conf`, key by key (`packaging/settings.conf` lists every key with its default: the idle time, the overlay and its corner, the model files, the prompt cache cap).
+Settings: `~/.config/feralos-assistant/settings.conf` over `/etc/xdg/feralos-assistant/settings.conf`, key by key (`packaging/settings.conf` lists every key with its default: the idle time, the overlay and its corner, the model files, the prompt cache cap, the debug record).
 
 The model files are `chat.gguf` and `embedding.gguf` in `--models DIR`, else `~/.local/share/feralos-assistant/models`, else `/usr/share/feralos-assistant/models` (`packaging/models.toml` says which files they are); `llama-server` must be on the path or named with `--llama-server`. The model flags are `data/model-servers/*.args`, the same files the measurement scripts read.
 
@@ -188,6 +188,18 @@ The model files are `chat.gguf` and `embedding.gguf` in `--models DIR`, else `~/
 - `crates/assistant-service`: the service (`serve.rs`), the model server supervisor (`supervise.rs`), the commands (`launch.rs`). Its own crate because every source file of `crates/assistant` is part of the program hash.
 - `crates/assistant-window`: the window, with libcosmic at the revision ursine pins. `tests/headless-smoke.sh` shows both forms to a headless sway, off the desktop.
 - `packaging/`: the recipes of the packages `llama.cpp` and `feralos-assistant` for the FeralOS packaging repository (built and installed on Alpine 3.24, the plan's section 11), the launcher entry, the niri include file, the default settings, the model file list. The licence of the current language model restricts it to non-commercial use: the plan's section 10.
+
+### The debug record
+
+On by default: every conversation is written, as lines of JSON, to `~/.local/state/feralos-assistant/debug/` (`$XDG_STATE_HOME/feralos-assistant/debug/`), one file for each run of the service, named by its start time in UTC (folder 0700, files 0600). It holds every line the person sent, every screen with its options, every request to the language and embedding models with its answer, every routing decision, every call to ursine with its answer, and how each job ended, each with its time. A value typed at a hidden question (the ursine password, a key) is never in it.
+
+```sh
+assistant --no-debug            # no record for this run (also `assistant start` and `assistant serve`); --debug forces it on
+assistant status                # says `debug record: <file>`, `off` or `not written (why)`
+jq -c 'select(.event=="say" or .event=="screen")' ~/.local/state/feralos-assistant/debug/*.jsonl
+```
+
+The flag wins over `debug = on|off` in the settings. A record that cannot be written never stops a conversation: it is noted once in `service.log`. What is recorded and how to read it: `docs/designs/debug-record.md`.
 
 ## Training the small model
 

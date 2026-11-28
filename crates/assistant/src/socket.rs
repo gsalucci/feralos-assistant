@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use assistant_service::debug::Recorder;
 use serde_json::{json, Value};
 use ursine_api::{
     Action, ApiError, ErrorCode, Request, RequestBody, Response, ResponseBody, SessionToken,
@@ -112,6 +113,7 @@ pub struct Session {
     /// The last call was a change whose answer was lost after the request went out.
     unknown: bool,
     awaiting: Option<Awaiting>,
+    recorder: Recorder,
 }
 
 fn say(e: &ApiError) -> String {
@@ -142,6 +144,7 @@ impl Session {
             changed: false,
             unknown: false,
             awaiting: None,
+            recorder: Recorder::off(),
         }
     }
 
@@ -149,6 +152,12 @@ impl Session {
     /// outside it, before the login is sent).
     pub fn set_awaiting(&mut self, f: Awaiting) {
         self.awaiting = Some(f);
+    }
+
+    /// The debug record of this conversation: the login, every call to the daemon with its answer,
+    /// and the jobs the answers tell of.
+    pub fn set_recorder(&mut self, recorder: Recorder) {
+        self.recorder = recorder;
     }
 
     fn roundtrip(
@@ -336,6 +345,12 @@ impl Session {
                 ResponseBody::Ok { .. } => Err("ursine answered the login with a result".into()),
             }
         })();
+        // the user and the result; never the password, and not the daemon's answer (it holds a token)
+        self.recorder.record(
+            "ursine_login",
+            json!({"user": self.user, "read_only": !full, "ok": result.is_ok(),
+                   "error": result.as_ref().err()}),
+        );
         match result {
             Ok((token, read_only)) => {
                 if !read_only {
@@ -355,8 +370,69 @@ impl Session {
         }
     }
 
-    /// One action as the logged-in person; `Err` is what the person is told.
+    /// One action as the logged-in person; `Err` is what the person is told. For the lists the
+    /// dialogue reads (fixed read actions, no secret argument); the dialogue's own calls go
+    /// through `call_masked`.
     pub fn call(&mut self, action: &Action) -> Result<Value, String> {
+        self.call_masked(action, None)
+    }
+
+    /// As `call`. `masked` is the call as `Catalog::masked_json` shows it (the one masking of
+    /// secret values): the debug record holds it in place of the arguments.
+    pub fn call_masked(
+        &mut self,
+        action: &Action,
+        masked: Option<Value>,
+    ) -> Result<Value, String> {
+        let call = self.recorder.call();
+        let wire = serde_json::to_value(action).unwrap_or_default();
+        let name = wire["action"].as_str().unwrap_or_default().to_string();
+        let (purpose, mut arguments) = match masked {
+            Some(m) => (if action.is_mutating() { "change" } else { "read" }, m),
+            // a change that came without its masked form is recorded without its arguments
+            None if action.is_mutating() => ("change", json!({})),
+            None => ("list", wire.clone()),
+        };
+        if let Some(o) = arguments.as_object_mut() {
+            o.remove("action");
+        }
+        self.recorder.record(
+            "ursine_call",
+            json!({"call": call, "purpose": purpose, "action": name, "arguments": arguments}),
+        );
+        let result = self.call_now(action);
+        match &result {
+            Ok(answer) => {
+                let fields = json!({"call": call, "ok": true, "answer": answer});
+                self.recorder.record("ursine_answer", fields);
+                self.record_job(call, purpose, &name, &wire, answer);
+            }
+            Err(why) => self.recorder.record(
+                "ursine_answer",
+                json!({"call": call, "ok": false, "error": why, "unknown_outcome": self.unknown}),
+            ),
+        }
+        result
+    }
+
+    /// What an answer says of a job: a change accepted as one, a read of one. A job that ursine
+    /// accepted can end with an error later, and only the read shows it.
+    fn record_job(&self, call: u64, purpose: &str, name: &str, wire: &Value, answer: &Value) {
+        if let (true, Some(job)) = (purpose == "change", answer["job_id"].as_str()) {
+            let fields = json!({"call": call, "job_id": job, "phase": "started"});
+            self.recorder.record("job", fields);
+        }
+        if name == "job_output" {
+            self.recorder.record(
+                "job",
+                json!({"call": call, "job_id": wire["job_id"], "phase": "read",
+                       "status": answer["status"], "exit_code": answer["exit_code"],
+                       "offset": answer["offset"], "truncated": answer["truncated"]}),
+            );
+        }
+    }
+
+    fn call_now(&mut self, action: &Action) -> Result<Value, String> {
         self.unknown = false;
         let changes = action.is_mutating();
         // the lists read before a change say nothing about the system after it
@@ -450,7 +526,11 @@ pub struct SocketUrsine<'a> {
 impl Ursine for SocketUrsine<'_> {
     fn execute(&mut self, call: &Call) -> Result<String, String> {
         let action = self.cat.to_action(call)?;
-        let result = self.session.borrow_mut().call(&action)?;
+        let masked = self.cat.masked_json(call);
+        let result = self
+            .session
+            .borrow_mut()
+            .call_masked(&action, Some(masked))?;
         Ok(serde_json::to_string_pretty(&result).unwrap_or_else(|_| result.to_string()))
     }
 

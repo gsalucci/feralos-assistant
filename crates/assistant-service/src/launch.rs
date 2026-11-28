@@ -13,6 +13,9 @@ use std::time::Duration;
 
 use assistant_proto::{Client, ClientKind, Event, Request, ServerState};
 
+use serde_json::json;
+
+use crate::debug::Recorder;
 use crate::models::{self, SYSTEM_MANIFEST};
 use crate::serve::{bind, default_socket, panic_line, run, Config, Factory, FakeEngine};
 use crate::supervise::{
@@ -21,7 +24,7 @@ use crate::supervise::{
 use crate::unix;
 use assistant_proto::settings::Settings;
 
-pub const USAGE: &str = "assistant [OPTIONS]         the conversation in this terminal; starts the service when none runs\n       assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n       assistant models check|fetch   the model files: are they right, download them (assistant models for the options)\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --manifest FILE        the model files' manifest (default: /usr/share/feralos-assistant/models.toml)\n  --no-model-servers     start no model server (for tests of the service)";
+pub const USAGE: &str = "assistant [OPTIONS]         the conversation in this terminal; starts the service when none runs\n       assistant start [OPTIONS]   start the assistant's service and its model servers\n       assistant stop              stop them\n       assistant status            what runs, which models, the memory they hold\n       assistant models check|fetch   the model files: are they right, download them (assistant models for the options)\n\nSettings: feralos-assistant/settings.conf in ~/.config, over the one in /etc/xdg.\nOPTIONS of start (and of serve, the service itself):\n  --socket PATH          the service's socket (default: $XDG_RUNTIME_DIR/feralos-assistant/service.sock)\n  --idle-seconds N       stop after N seconds without a message; 0: never (default: the settings, 600)\n  --models DIR           the folder with chat.gguf and embedding.gguf (default: the user's, then the system's)\n  --llama-server PATH    the model server program (default: llama-server)\n  --manifest FILE        the model files' manifest (default: /usr/share/feralos-assistant/models.toml)\n  --no-model-servers     start no model server (for tests of the service)\n  --debug, --no-debug    write the debug record of every conversation, or not (default: the settings, on); the flag wins";
 
 /// The system's models, and the name each has there.
 pub const SYSTEM_MODELS: &str = "/usr/share/feralos-assistant/models";
@@ -47,6 +50,8 @@ struct Options {
     model_servers: bool,
     /// The manifest of the model files; one that is not named and not there is no check.
     manifest: Option<PathBuf>,
+    /// `--debug` (true) or `--no-debug` (false); else the settings say.
+    debug: Option<bool>,
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
@@ -58,6 +63,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         llama_server: PathBuf::from("llama-server"),
         model_servers: true,
         manifest: None,
+        debug: None,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -79,6 +85,13 @@ fn options(args: &[String]) -> Result<Options, String> {
                 )
             }
             "--no-model-servers" => o.model_servers = false,
+            "--debug" | "--no-debug" => {
+                let on = a == "--debug";
+                if o.debug.is_some_and(|before| before != on) {
+                    return Err("--debug and --no-debug cannot be given together".into());
+                }
+                o.debug = Some(on);
+            }
             other => return Err(format!("unknown option {other}\nusage: {USAGE}")),
         }
     }
@@ -217,10 +230,12 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
             return Err(why);
         }
     }
+    let debug = debug_record(&o, &settings, idle_seconds);
     let config = Config {
         idle: (idle_seconds > 0).then(|| Duration::from_secs(idle_seconds)),
         servers,
         factory,
+        debug,
     };
     eprintln!("service: starts on {}", o.socket.display());
     // the service removes its socket file itself, before it lets the front ends go
@@ -230,6 +245,45 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
         let _ = writeln!(out, "{LISTENING}").and_then(|()| out.flush());
     });
     Ok(0)
+}
+
+/// The debug record of this run: on by `--debug`, else by the settings; `service_start` is its first
+/// line. A record that cannot be made is noted once in the log and the service starts all the same
+/// (`assistant status` says so).
+fn debug_record(o: &Options, settings: &Settings, idle_seconds: u64) -> Recorder {
+    let on = o.debug.unwrap_or(settings.debug);
+    if !on {
+        return Recorder::off();
+    }
+    let made = log_dir().and_then(|d| Recorder::open(&d.join("debug")));
+    let recorder = made.unwrap_or_else(|why| {
+        eprintln!("service: debug record: cannot be made: {why}");
+        Recorder::unavailable(&why)
+    });
+    let from = match o.debug {
+        Some(_) => "flag",
+        None if Settings::names("debug") => "settings",
+        None => "default",
+    };
+    recorder.record(
+        "service_start",
+        json!({
+            "socket": o.socket,
+            "idle_seconds": idle_seconds,
+            "model_servers": o.model_servers,
+            "debug": {"on": true, "from": from},
+            "settings": {
+                "idle_seconds": idle_seconds,
+                "overlay": settings.overlay,
+                "overlay_corner": format!("{:?}", settings.overlay_corner),
+                "chat_model": settings.chat_model,
+                "embedding_model": settings.embedding_model,
+                "prompt_cache_mib": settings.prompt_cache_mib,
+                "debug": on,
+            },
+        }),
+    );
+    recorder
 }
 
 /// A new key for the model servers of this start, readable by this user only. The servers read it
@@ -441,6 +495,7 @@ fn status(args: &[String]) -> Result<i32, String> {
         status.clients.saturating_sub(1),
         status.conversations
     );
+    println!("  debug record: {}", status.debug);
     match status.idle_stop_seconds {
         0 => println!("  it runs until `assistant stop`"),
         n => println!("  it stops by itself after {n} seconds without a message"),

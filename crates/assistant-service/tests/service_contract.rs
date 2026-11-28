@@ -55,6 +55,7 @@ fn service_with(name: &str, servers: Vec<(Spec, Probe)>, factory: Factory) -> Se
             idle: Some(Duration::from_secs(600)),
             servers,
             factory,
+            debug: assistant_service::debug::Recorder::off(),
         };
         run(bound, config, |handle| started.send(handle).unwrap())
     });

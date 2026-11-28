@@ -36,6 +36,7 @@ fn service(name: &str) -> Service {
             idle: Some(Duration::from_secs(600)),
             servers: Vec::new(),
             factory: FakeEngine::factory(),
+            debug: assistant_service::debug::Recorder::off(),
         };
         run(bound, config, |handle| started.send(handle).unwrap())
     });
