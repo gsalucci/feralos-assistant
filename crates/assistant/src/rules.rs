@@ -745,6 +745,16 @@ fn readbacks(cat: &Catalog) -> Vec<String> {
                         Some(_) => {}
                     }
                 }
+                match rb.filter.as_deref().map(|f| a.arg(f)) {
+                    Some(None) => out.push(format!(
+                        "{}: the readback filters by an argument the action lacks",
+                        a.name
+                    )),
+                    Some(Some(x)) if x.secret => {
+                        out.push(format!("{}: the readback filters by the secret {}", a.name, x.name))
+                    }
+                    _ => {}
+                }
                 for x in r.args.iter().filter(|x| x.required) {
                     if !rb.args.contains_key(&x.name) {
                         out.push(format!(

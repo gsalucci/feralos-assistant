@@ -605,9 +605,16 @@ Every request ends in exactly one of five states. All of them are decided in cod
 - **A change is read back.** Each action that changes the system has a `readback` field in the templates data
   file: a read action of the same module whose arguments are all taken from the confirmed action's values, or
   `none`. A test fails when a changing action has neither, when the named action is not a read of the same
-  module, or when it takes a `secret` argument. After ursine answers a change, code runs that read at once, as
+  module, or when it takes a `secret` argument. After ursine answers a change, code runs that read as
   the logged-in person, and shows its result framed (see "Output hygiene") under its rendered "Showing:"
-  sentence. It is a step of the confirmed action, fixed by the templates: not a second action of the request,
+  sentence. A change that ursine only accepted as a background job (a package install: the answer is
+  `{"job_id": ...}`) is followed first: code reads `job_output` until the job is done, for at most
+  `JOB_WAIT_SECS` (60) seconds under the notice of a long wait, and the read runs only when the job ended with
+  exit code 0. A `readback` may name a `filter`, an argument of the change (not a secret one): the read then
+  shows the entries that hold that value (the part after the last `#`), or says it is not in the list, and
+  "more" pages the whole list. A job that failed is shown as a refusal with its reason in plain words
+  (`known_job_failures` in the results data file, else the last five lines of its log through the sanitizer),
+  and a job still running when the wait is spent is said to be running, with its number. It is a step of the confirmed action, fixed by the templates: not a second action of the request,
   no candidate, no model, no new confirmation. The daemon's "ok" is shown as "ursine reported success" and
   never as proof. When `readback` is `none`, or the read fails, the screen says in plain words that the effect
   could not be shown by a read ("ursine reported success; no read of ursine shows this effect, so it is not

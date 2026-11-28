@@ -286,7 +286,8 @@
       },
       "readback": {
         "action": "list_installed_nix",
-        "args": {}
+        "args": {},
+        "filter": "package"
       }
     },
     "remove_nix": {
@@ -299,7 +300,8 @@
       "confirm_target": "package",
       "readback": {
         "action": "list_installed_nix",
-        "args": {}
+        "args": {},
+        "filter": "package"
       }
     },
     "remove_all_nix": {
@@ -478,7 +480,8 @@
       },
       "readback": {
         "action": "list_apk",
-        "args": {}
+        "args": {},
+        "filter": "package"
       }
     },
     "preview_apk_install": {
@@ -498,7 +501,8 @@
       "confirm_target": "package",
       "readback": {
         "action": "list_apk",
-        "args": {}
+        "args": {},
+        "filter": "package"
       }
     },
     "upgrade_apk": {

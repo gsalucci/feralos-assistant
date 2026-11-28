@@ -274,3 +274,25 @@ impl Models {
         self.received.lock().unwrap().join("\n")
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// A daemon that runs package changes as background jobs, as ursine does
+
+pub const JOB_ID: &str = "aab31d9e86c4e7cc";
+
+/// The log of a Nix job that ended on an unfree package (the recorded one, shortened to its decisive line).
+pub const UNFREE_LOG: &str = "unpacking 'github:NixOS/nixpkgs/5b31ff94' into the Git cache...\nerror: Refusing to evaluate package 'vscode-1.119.0' because it has an unfree license (\u{2018}unfree\u{2019})\n a) To temporarily allow unfree packages, you can use an environment variable\n";
+
+/// A daemon that accepts the install of a package (Nix or Alpine) as the job `JOB_ID`, and answers every read of
+/// that job with `log` and its end: `exit_code` (`None`: the job still runs). Every list answers `listing`.
+pub fn job_daemon(log: &'static str, exit_code: Option<i32>, listing: Value) -> Daemon {
+    Daemon::start(Box::new(move |a| match a {
+        Action::Install { .. } | Action::InstallApk { .. } => Ok(json!({"job_id": JOB_ID})),
+        Action::JobOutput { job_id, .. } if job_id == JOB_ID => Ok(match exit_code {
+            Some(code) => json!({"lines": log, "offset": log.len(), "status": "done", "exit_code": code}),
+            None => json!({"lines": "", "offset": 0, "status": "running"}),
+        }),
+        Action::ListInstalled | Action::ListApk => Ok(listing.clone()),
+        _ => machine(a),
+    }))
+}

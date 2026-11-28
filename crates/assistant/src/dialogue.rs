@@ -132,6 +132,39 @@ pub trait Ursine {
     fn login_failed(&self) -> bool {
         false
     }
+
+    /// Wait `d` between two reads of a job. Stand-ins of the tests do not sleep.
+    fn pause(&mut self, d: std::time::Duration) {
+        std::thread::sleep(d);
+    }
+}
+
+/// How long a change that ursine only accepted as a background job (a package install) is followed
+/// for its real end, in seconds; after it the job is said to be still running, with its number.
+pub const JOB_WAIT_SECS: u64 = 60;
+/// Seconds between two reads of the output of a job.
+const JOB_POLL_SECS: u64 = 2;
+/// The most of a job's log that is kept: its reason is in its last lines.
+const JOB_LOG_KEEP: usize = 100_000;
+
+/// How a job that ursine accepted ended, as far as the assistant could read it.
+enum JobEnd {
+    /// Ended with exit code 0.
+    Done,
+    /// Ended with another exit code (or none): the reason in plain words.
+    Failed(String),
+    /// Still running when the wait ran out, or its output could not be read: the sentence to say.
+    Pending(&'static str),
+}
+
+/// The job id of the answer to a change that started a background job: an object whose only key is
+/// `job_id`, 16 hexadecimal digits.
+fn job_id_of(text: &str) -> Option<String> {
+    let Value::Object(o) = serde_json::from_str::<Value>(text).ok()? else {
+        return None;
+    };
+    let id = o.get("job_id")?.as_str()?;
+    (o.len() == 1 && id.len() == 16 && id.chars().all(|c| c.is_ascii_hexdigit())).then(|| id.to_string())
 }
 
 /// Everything the certainty rule is judged with; the numbers are the contract's starting values.
@@ -395,6 +428,8 @@ pub struct Dialogue<'a> {
     audit: Vec<Audit>,
     changes: Vec<(u64, bool)>,
     last_change: Option<Call>,
+    /// How many reads of a job's output one change waits for (`JOB_WAIT_SECS` over the pause).
+    job_polls: u64,
     removed_now: BTreeSet<String>,
     vocab: crate::secret::Vocabulary,
     /// The redacted request this dialogue began with, for the audit log.
@@ -732,6 +767,7 @@ impl<'a> Dialogue<'a> {
             audit: Vec::new(),
             changes: Vec::new(),
             last_change: None,
+            job_polls: JOB_WAIT_SECS / JOB_POLL_SECS,
             removed_now: BTreeSet::new(),
             vocab: crate::secret::Vocabulary::of_catalog(cat),
             cur_request: String::new(),
@@ -879,6 +915,11 @@ impl<'a> Dialogue<'a> {
             l.remove(a);
         }
         *self.in_force.borrow_mut() = l;
+    }
+
+    /// Tests: follow a job for `n` reads of its output instead of `JOB_WAIT_SECS`.
+    pub fn set_job_polls(&mut self, n: u64) {
+        self.job_polls = n;
     }
 
     /// Measurement and tests: replace the installed list by this one (`None`: the installed list).
@@ -1277,6 +1318,38 @@ impl<'a> Dialogue<'a> {
         self.page_text(Some(title), above)
     }
 
+    /// The result of a read as it stands after a change of the entry `name` (the part after the last `#`): the
+    /// lines that hold it under `title`, or the sentence that it is not in the list. The whole result stays
+    /// for "more".
+    fn named_block(&mut self, action: &str, text: &str, title: &str, name: &str) -> String {
+        let cat = self.cat;
+        let word = name.rsplit('#').next().unwrap_or(name).to_lowercase();
+        let view = crate::result::View {
+            width: self.width,
+            hints: crate::result::hints().actions.get(action),
+            request: &self.cur_request,
+            zone: self.zone,
+        };
+        let doc = crate::result::document(text, &view);
+        let held = doc.holding(&word);
+        let shown = fence(&word, NonAscii::Always);
+        let mut out = if held.is_empty() {
+            format!("{title}\n{}", cat.say("readback_absent", &[("name", &shown)]))
+        } else {
+            format!("{title}\n{}", crate::sanitize::frame_from(&held.join("\n"), 0, self.page).0)
+        };
+        if held.len() < doc.lines.len() {
+            out.push_str(&format!("\n{}", cat.say("more_lists", &[])));
+            self.narrow = true;
+            self.last_result = Some(crate::result::Pager::new(doc.clone()));
+        } else {
+            self.narrow = false;
+            self.last_result = None;
+        }
+        self.last_doc = Some(doc);
+        out
+    }
+
     /// The next page of the last result, with its title above the first one. The page fits the
     /// screen: the rows of the title, of the result, of the line that says how to go on, the
     /// empty line and the prompt are the height of the terminal, and a line longer than the
@@ -1498,13 +1571,27 @@ impl<'a> Dialogue<'a> {
             });
             return Reply::new(Tag::Refused, cat.say("login_failed", &[("reason", e)]));
         }
+        // ursine answers a package change with the acceptance of a background job: the real outcome is read
+        // from the job before anything is said (the job id is read before a secret call's text is dropped)
+        let mut pending: Option<(&'static str, String)> = None;
+        let result = match changes.then(|| result.as_ref().ok().and_then(|t| job_id_of(t))).flatten() {
+            None => result,
+            Some(id) => match self.follow_job(&id) {
+                JobEnd::Done => result,
+                JobEnd::Failed(reason) => Err(reason),
+                JobEnd::Pending(key) => {
+                    pending = Some((key, id));
+                    Err(String::new())
+                }
+            },
+        };
         // a call that sends a secret keeps only its outcome: the service's text is replaced by a sentence of ours
         let result = if holds_secret(cat, &call) {
             result.map(|_| String::new()).map_err(|_| cat.say("secret_not_shown", &[]))
         } else {
             result
         };
-        let unknown = result.is_err() && self.ursine.outcome_unknown();
+        let unknown = result.is_err() && (pending.is_some() || self.ursine.outcome_unknown());
         let mut text = if read {
             // an answer the data knows to mean "nothing there" reads as a plain sentence; what
             // ursine wrote is kept for "more"
@@ -1538,6 +1625,10 @@ impl<'a> Dialogue<'a> {
             let body = cat.ran_body(&call, &inputs);
             let said = match &result {
                 Ok(_) => cat.say("reported_success", &[]),
+                Err(_) if pending.is_some() => {
+                    let (key, id) = pending.as_ref().expect("checked");
+                    cat.say(key, &[("job_id", id)])
+                }
                 Err(e) => cat.say(
                     if unknown {
                         "reported_unknown"
@@ -1590,9 +1681,17 @@ impl<'a> Dialogue<'a> {
         });
         if changes {
             self.changes.push((self.now, !confirmed));
-            self.last_change = Some(cat.masked_call(&cat.complete(&call)));
-            self.form.note_executed(&call);
-            if !confirmed {
+            // only a change that ran (or may have run) is "the last change": a refused one is no repeat, and
+            // there is nothing of it to undo
+            let ran = result.is_ok() || unknown;
+            if ran {
+                self.last_change = Some(cat.masked_call(&cat.complete(&call)));
+                self.form.note_executed(&call);
+            } else {
+                self.last_change = None;
+                self.form.forget_executed(&call);
+            }
+            if !confirmed && ran {
                 let n = self.runs.len() + 1;
                 self.runs.push(Run {
                     n,
@@ -1610,6 +1709,44 @@ impl<'a> Dialogue<'a> {
         r.call = Some(cat.masked_call(&call));
         r.executed.push(call);
         r
+    }
+
+    /// Read the output of the job `id` until it is done or the wait is spent.
+    fn follow_job(&mut self, id: &str) -> JobEnd {
+        let (mut offset, mut log) = (0u64, String::new());
+        for poll in 0..self.job_polls.max(1) {
+            if poll > 0 {
+                self.ursine.pause(std::time::Duration::from_secs(JOB_POLL_SECS));
+            }
+            let read = Call {
+                action: "job_output".into(),
+                args: Args::from([("job_id".into(), json!(id)), ("offset".into(), json!(offset))]),
+            };
+            let Some(Value::Object(o)) = self
+                .ursine
+                .execute(&read)
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            else {
+                return JobEnd::Pending("reported_job_lost");
+            };
+            log.push_str(o.get("lines").and_then(Value::as_str).unwrap_or(""));
+            if log.len() > JOB_LOG_KEEP * 2 {
+                let cut = (log.len() - JOB_LOG_KEEP..).find(|i| log.is_char_boundary(*i)).unwrap_or(0);
+                log.drain(..cut);
+            }
+            offset = o.get("offset").and_then(Value::as_u64).unwrap_or(offset);
+            if o.get("status").and_then(Value::as_str) == Some("done") {
+                return match o.get("exit_code").and_then(Value::as_i64) {
+                    Some(0) => JobEnd::Done,
+                    code => JobEnd::Failed(crate::result::job_failure(&log).unwrap_or_else(|| {
+                        let code = code.map_or_else(|| "none".to_string(), |c| c.to_string());
+                        self.cat.say("job_failed_bare", &[("code", &code)])
+                    })),
+                };
+            }
+        }
+        JobEnd::Pending("reported_job_running")
     }
 
     /// The read of the action's `readback` field, run at once as the same person, framed under its
@@ -1643,7 +1780,12 @@ impl<'a> Dialogue<'a> {
                 let title = cat.showing_line(&read, &self.opts());
                 // the state read back answers no question: no state word of the request sorts it
                 let request = std::mem::take(&mut self.cur_request);
-                let block = self.result_block(&read.action, &t, &title, above);
+                let block = match rb.filter.as_ref().and_then(|f| call.args.get(f)).and_then(Value::as_str) {
+                    Some(name) if !name.rsplit('#').next().unwrap_or("").is_empty() => {
+                        self.named_block(&read.action, &t, &title, name)
+                    }
+                    _ => self.result_block(&read.action, &t, &title, above),
+                };
                 self.cur_request = request;
                 block
             }

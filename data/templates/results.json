@@ -8,6 +8,24 @@
     {
       "holds": "matugen palette not generated yet",
       "say": "The theme is not ready yet: set a wallpaper once."
+    },
+    {
+      "holds": "search query",
+      "say": "ursine searches for one word at a time: try one word of the package name."
+    }
+  ],
+  "known_job_failures": [
+    {
+      "holds": "allowUnfree",
+      "say": "That package is not free software, and this system does not allow those packages."
+    },
+    {
+      "holds": "has an unfree license",
+      "say": "That package is not free software, and this system does not allow those packages."
+    },
+    {
+      "holds": "(no such package)",
+      "say": "No package of that name exists in the Alpine repositories."
     }
   ],
   "actions": {

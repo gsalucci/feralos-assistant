@@ -5657,3 +5657,28 @@ said in a phrase (`and their files`, `all packages`), or the person is asked one
 - A message that names a secret word, is negated (`don't set the password of bob is`) and ends right after a value opener (`is`, `as`, `to`, `=`, `:`) opens the hidden prompt: the value may follow on the next line, and a secret on a screen is worse than an extra question (`secret.rs`; `secret_path::r14_a_negated_clause_that_ends_in_a_value_opener_opens_the_prompt`).
 - The terminal is put back on the interrupt, terminate, hangup and stop signals while the echo is held (`tty.rs`, dependency `signal-hook`), and a line end ends the line whatever the state of an escape sequence (`probe_sinks14.rs`).
 - A shown address argument outside the closed grammar is `[hidden]`, so the adversarial-value test of `rendering.rs` skips address arguments (their values are refused at the question).
+
+## Accepted is not done: what the assistant says after a package change (2026-11-28, branch `fa-dialogue-fixes`)
+
+The first session in FeralOS showed three faults with one cause. ursine answers an install with the acceptance of a background job, and the
+assistant took the acceptance for the result: it said "ursine reported success" five times for vscode, whose jobs then ended with exit code 1
+(an unfree package for Nix, no such package for Alpine); it listed the profile before the job ended, so a good install of chromium showed
+`none`; and it remembered the failed change as "the last change", so the same request met "You ran this same change just before".
+
+Decisions (the owner's, taken 2026-11-28):
+
+- **The assistant follows the job.** After a change whose answer is an object with the one key `job_id` (16 hexadecimal digits), code reads
+  `job_output` every two seconds for at most `JOB_WAIT_SECS` (60) seconds. Exit code 0 is a success and is read back; another exit code is a
+  refusal with the reason in plain words (`known_job_failures` in `data/templates/results.json`, else the last five lines of the log through the
+  sanitizer, never the raw log; a call that held a password says only that its message is not shown); a job still running when the wait is spent
+  is said to be running, with its number, and the person may ask how it went. No read back runs in the last two cases. The audit outcome is
+  `refused` or `unknown`.
+- **A change that did not run is not the last change.** A refusal (also a failed job) clears `last_change` and the form's `last_executed`, and
+  shows no "wrong run" line (nothing ran to undo); a change that is unknown (sent, outcome not known) stays remembered. The attempt still counts for the rate limit.
+- **The read back names the entry.** The `readback` of the install and remove actions of Nix and Alpine carries `"filter": "package"`: the list shows
+  the lines that hold the package named, or "‹name› is not in the list." Code still does not compare the read with the intent.
+- A search text that ursine refuses for its form ("invalid apk search query") is said as: ursine searches for one word at a time.
+
+Tests: `tests/job_outcome.rs` (through `assistant chat` and the stand-in daemon), `tests/readback_after_job.rs`, `a_refused_change_is_not_a_repeat` in
+`tests/unconfirmed.rs`. All fail without the change. The program identity hash covers the dialogue sources and changed: lists measured against the
+earlier hash need measuring again.

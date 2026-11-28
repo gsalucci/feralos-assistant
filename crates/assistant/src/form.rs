@@ -1737,6 +1737,16 @@ impl Form<'_> {
 }
 
 impl Form<'_> {
+    /// A change that was refused did not run: it is no "same change just before", and the early note of
+    /// a confirmed run (`Verdict::Run`) is undone.
+    pub fn forget_executed(&mut self, call: &Call) {
+        if self.last_executed.as_ref() == Some(&self.cat.masked_call(call)) {
+            self.last_executed = None;
+        }
+    }
+}
+
+impl Form<'_> {
     /// Is the field now asked a secret one: the answer is typed hidden and must never be echoed.
     /// How many numbered options the open question shows (the entries of its list on the screen last
     /// drawn, or its fixed options): a number among them is a pick, no value of the person's.

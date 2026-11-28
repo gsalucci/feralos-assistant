@@ -41,14 +41,31 @@ impl Ranker for Script {
     }
 }
 
+/// What the recorder answers to a change: it runs, ursine refuses it, or ursine accepts it as a background job
+/// that then fails.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Answer {
+    #[default]
+    Runs,
+    Refuses,
+    JobFails,
+}
+
 #[derive(Clone, Default)]
-struct Socket(Rc<RefCell<Vec<Call>>>);
+struct Socket(Rc<RefCell<Vec<Call>>>, Rc<std::cell::Cell<Answer>>);
 
 impl Ursine for Socket {
     fn execute(&mut self, call: &Call) -> Result<String, String> {
         self.0.borrow_mut().push(call.clone());
-        Ok("ok".into())
+        match (self.1.get(), call.action.as_str()) {
+            (_, "job_output") => Ok(json!({"lines": "error: unfree\n", "offset": 13, "status": "done", "exit_code": 1}).to_string()),
+            (Answer::Refuses, WIFI_ACTION) => Err("no radio".into()),
+            (Answer::JobFails, WIFI_ACTION) => Ok(json!({"job_id": "aab31d9e86c4e7cc"}).to_string()),
+            _ => Ok("ok".into()),
+        }
     }
+
+    fn pause(&mut self, _: std::time::Duration) {}
 }
 
 struct Rig {
@@ -434,4 +451,34 @@ fn a_decline_of_the_model_gives_the_choice_of_no_proposal_and_never_a_call() {
         ),
         Proposal::Nothing
     );
+}
+
+/// Defect `rerun-after-failure` of the first session in FeralOS: a change that ursine refused, or whose job failed,
+/// was remembered as "the last change", and the same request was then met with "You ran this same change just
+/// before". Only a change that ran is a repeat.
+#[test]
+fn a_refused_change_is_not_a_repeat() {
+    for answer in [Answer::Refuses, Answer::JobFails] {
+        let mut r = rig(Params::default(), &[WIFI_ACTION]);
+        r.socket.1.set(answer);
+        wifi(&r, WIFI);
+        let first = r.d.message(WIFI, 0);
+        assert_eq!(first.tag, Tag::RunChange, "{}", first.text);
+        assert!(first.text.contains("ursine refused:"), "{}", first.text);
+        assert!(!first.text.contains("wrong run"), "nothing ran to undo: {}", first.text);
+        let again = r.d.message(WIFI, 1);
+        assert_ne!(again.tag, Tag::Confirm, "{}", again.text);
+        assert!(!again.text.contains("You ran this same change just before"), "{}", again.text);
+        assert_eq!(r.calls(), 2, "{}", again.text);
+    }
+}
+
+/// The control of the test above: a change that ran stays a repeat.
+#[test]
+fn a_change_that_ran_is_still_a_repeat() {
+    let mut r = rig(Params::default(), &[WIFI_ACTION]);
+    wifi(&r, WIFI);
+    r.d.message(WIFI, 0);
+    let again = r.d.message(WIFI, 1);
+    assert_eq!(again.tag, Tag::Confirm, "{}", again.text);
 }

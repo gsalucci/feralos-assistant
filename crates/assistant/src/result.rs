@@ -24,6 +24,8 @@ pub struct Hints {
     /// Answers of the daemon that only mean "nothing there", each with the plain sentence shown
     /// in its place.
     pub known_messages: Vec<Known>,
+    /// Texts of the log of a background job that failed, each with the plain sentence for it.
+    pub known_job_failures: Vec<Known>,
     /// By action name.
     pub actions: BTreeMap<String, ActionHints>,
 }
@@ -70,6 +72,20 @@ pub fn known_message(message: &str) -> Option<&'static str> {
         .map(|k| k.say.as_str())
         .next()
 }
+
+/// Why a background job failed, in plain words: the sentence the data gives for its log, else the
+/// last lines of the log (the caller frames them through the sanitizer); `None` for an empty log.
+pub fn job_failure(log: &str) -> Option<String> {
+    if let Some(k) = hints().known_job_failures.iter().find(|k| log.contains(&k.holds)) {
+        return Some(k.say.clone());
+    }
+    let lines: Vec<&str> = log.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let tail = &lines[lines.len().saturating_sub(JOB_LOG_LINES)..];
+    (!tail.is_empty()).then(|| tail.join("\n"))
+}
+
+/// Lines of a job's log that are said when the data has no sentence for it.
+const JOB_LOG_LINES: usize = 5;
 
 /// Entries of a list that the first screen of a result shows.
 pub const LIST_FIRST: usize = 10;
@@ -962,7 +978,7 @@ mod tests {
                 );
             }
         }
-        for k in &hints().known_messages {
+        for k in hints().known_messages.iter().chain(&hints().known_job_failures) {
             assert!(!k.holds.is_empty() && !k.say.is_empty());
         }
     }

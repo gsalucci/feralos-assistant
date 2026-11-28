@@ -227,6 +227,9 @@ pub struct Readback {
     pub action: String,
     /// Argument of the read action to argument of the confirmed action.
     pub args: BTreeMap<String, String>,
+    /// Argument of the confirmed action whose value (after the last `#`) picks the entries of the read that
+    /// are shown: what a change named is shown, not the whole list it sits in.
+    pub filter: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -768,7 +771,11 @@ fn readback(spec: &Value) -> Result<ReadbackSpec, String> {
                     );
                 }
             }
-            Ok(ReadbackSpec::Read(Readback { action, args }))
+            let filter = match o.get("filter") {
+                None => None,
+                Some(f) => Some(f.as_str().ok_or("readback: `filter` names an argument")?.to_string()),
+            };
+            Ok(ReadbackSpec::Read(Readback { action, args, filter }))
         }
         _ => Err("readback is neither `none` nor an object".into()),
     }
@@ -1525,6 +1532,10 @@ pub const UI_KEYS: &[&str] = &[
     "ran_change",
     "reported_success",
     "reported_refusal",
+    "reported_job_running",
+    "reported_job_lost",
+    "job_failed_bare",
+    "readback_absent",
     "sent_change",
     "reported_unknown",
     "not_verified",

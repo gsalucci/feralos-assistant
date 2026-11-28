@@ -160,6 +160,14 @@ impl Session {
         self.recorder = recorder;
     }
 
+    /// Wait `d` between two reads of a job, under the notice of a long wait when there is one.
+    pub fn pause(&self, d: Duration) {
+        match &self.awaiting {
+            Some(awaiting) => awaiting(&mut || std::thread::sleep(d)),
+            None => std::thread::sleep(d),
+        }
+    }
+
     fn roundtrip(
         &self,
         token: Option<SessionToken>,
@@ -540,6 +548,10 @@ impl Ursine for SocketUrsine<'_> {
 
     fn login_failed(&self) -> bool {
         self.session.borrow().login_error().is_some()
+    }
+
+    fn pause(&mut self, d: Duration) {
+        self.session.borrow().pause(d);
     }
 }
 

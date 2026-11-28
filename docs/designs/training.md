@@ -799,7 +799,7 @@ action apparmor_check: "=apparmor_parser -Q -K {path}"
 action apparmor_profile_get: "=less {path}"
 ```
 
-**Frames that give no example since the twelfth fix round: every line equals an earlier one (49).** Since the twelfth fix round a message with a secret word, the line of a connecting verb and each line next to it keep only the frame of the change that takes a secret (`docs/designs/dialogue-result.md`, the eleventh critic round): after `connect` or `join` the name and every word after it are hidden, before a secret word everything but its verb, determiner, trusted name and object phrase. Wordings that differ only there become one line. The generator draws from one seeded stream, and a Wi-Fi join now gives fewer distinct lines than five per frame, so it stops at its floor once its wordings run dry: the draws of every action after it moved, and 48 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those left).
+**Frames that give no example since the twelfth fix round: every line equals an earlier one (48).** Since the twelfth fix round a message with a secret word, the line of a connecting verb and each line next to it keep only the frame of the change that takes a secret (`docs/designs/dialogue-result.md`, the eleventh critic round): after `connect` or `join` the name and every word after it are hidden, before a secret word everything but its verb, determiner, trusted name and object phrase. Wordings that differ only there become one line. The generator draws from one seeded stream, and a Wi-Fi join now gives fewer distinct lines than five per frame, so it stops at its floor once its wordings run dry: the draws of every action after it moved, and 48 frames listed above give an example again and were taken out of their lists (the counts in parentheses are those left).
 
 ```text
 action add_printer: "=lpadmin -p {name} -v {uri}"
@@ -845,7 +845,6 @@ action theme_get: "=curent theme"
 action validate_niri_config: "=test niri config"
 unserved logs: "=rm /var/log/{file}"
 unserved network: "+make {connection} connect automatically at boot"
-unserved network: "+show the qr code for the wifi {ssid}"
 unserved printers: "+print my boarding pass"
 unserved users: "+make passwords expire after 90 days"
 unserved users: "+set the minimum password length to 12"
@@ -870,7 +869,7 @@ action apparmor_load: "=sudo apparmor_parser -r {path}"
 unserved apparmor: "+email me the profile {path}"
 ```
 
-**Frames that give no example since the thirteenth fix round: every line equals an earlier one (412).** Since the thirteenth fix round every line of a message with neither a secret word nor a connecting verb keeps only the frame of its verb's actions (`docs/designs/dialogue-result.md`, the twelfth critic round): a word of the vocabulary outside that frame, a value after a value opener that is no closed value and every word a line with no verb or look opening says are hidden, so the wording redacts to a line another frame of its action gives.
+**Frames that give no example since the thirteenth fix round: every line equals an earlier one (411).** Since the thirteenth fix round every line of a message with neither a secret word nor a connecting verb keeps only the frame of its verb's actions (`docs/designs/dialogue-result.md`, the twelfth critic round): a word of the vocabulary outside that frame, a value after a value opener that is no closed value and every word a line with no verb or look opening says are hidden, so the wording redacts to a line another frame of its action gives.
 
 ```text
 action add_firewall_port: "=open port [8080|3000|25565]"
@@ -1279,7 +1278,6 @@ unserved packages_apk: "=apk audit"
 unserved packages_apk: "=apk dot {package}"
 unserved packages_apk: "=apk fix {package}"
 unserved packages_apk: "=apk info --who-owns /usr/bin/env"
-unserved packages_nix: "+show the source code of the nix package {package}"
 unserved packages_nix: "=nixos-rebuild switch"
 unserved printers: "=lp -d {printer} [notes.txt|photo.png]"
 unserved services: "=systemctl daemon-reload"
@@ -1361,7 +1359,7 @@ action preview_apk_install: "=preview installing {package}"
 action upgrade_apk: "=full system upgrade"
 ```
 
-**Frames that give no example since the fourteenth fix round: every line equals an earlier one (32).** At seed 1 the command above gives 813 frames of round four without an example since the fourteenth fix round (803 at `3e9044c`): 36 listed frames give an example again and were taken out, 46 are new (this list and the two after it), and the count of each list is the lines it holds. The whole set holds 46,136 examples from 7,939 frames (46,156 from 7,945 before). Since the fourteenth fix round the training set is redacted by the dialogue's own function (`dialogue::redact`, F6 of the thirteenth critic round), which keeps the names of the lists of the modules the router names for the request only, not of every list: a listed name another module's list holds is hidden now, and every line the frame generates redacts to a line of another frame of its action.
+**Frames that give no example since the fourteenth fix round: every line equals an earlier one (33).** At seed 1 the command above gives 813 frames of round four without an example since the fourteenth fix round (803 at `3e9044c`): 36 listed frames give an example again and were taken out, 46 are new (this list and the two after it), and the count of each list is the lines it holds. On 2026-11-28 the templates gained sentences about the end of a package job (branch `fa-dialogue-fixes`), which moves the words the redaction knows: at seed 1 the command gives 812 frames, one is new (`unserved users`, in this list) and two give an example again (`+show the qr code for the wifi {ssid}`, `+show the source code of the nix package {package}`, taken out of their lists). The whole set holds 46,136 examples from 7,939 frames (46,156 from 7,945 before). Since the fourteenth fix round the training set is redacted by the dialogue's own function (`dialogue::redact`, F6 of the thirteenth critic round), which keeps the names of the lists of the modules the router names for the request only, not of every list: a listed name another module's list holds is hidden now, and every line the frame generates redacts to a line of another frame of its action.
 
 ```text
 action set_wifi_enabled: "=wireless {enabled}"
@@ -1396,6 +1394,7 @@ action apparmor_check: "=verify {path} pls"
 action apparmor_notifications_enable: "=apparmor notifcations on"
 action apparmor_easyprof: "=aa-easyprof --policy-groups={policy_groups}"
 action apparmor_easyprof: "=sudo aa-easyprof {binary}"
+unserved users: "+hide [kiosk|devops] from the login screen"
 ```
 
 **Frames that give no example since the fourteenth fix round: the router sends it nowhere (7).** The router declines the request and the action's module is not its best module with a score: with the names of the other modules' lists hidden since the fourteenth fix round (`dialogue::redact`), the redacted line keeps too few words of the module.
