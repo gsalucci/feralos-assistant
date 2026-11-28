@@ -1829,10 +1829,14 @@ impl<'a> Dialogue<'a> {
         self.now = now;
         self.refresh_list();
         self.check_unavailable = false;
-        // a new request: the result before it is no longer the last thing shown
-        (self.last_result, self.last_doc, self.narrow) = (None, None, false);
+        // a request that runs or offers an action ends the paging of the result before it
+        let prior = (self.last_result.take(), self.last_doc.take(), std::mem::replace(&mut self.narrow, false));
         self.cur_request = red.join(" / ");
         let mut r = self.request_lines(&lines, &red, &hidden, now);
+        // a declined line ran nothing and offered nothing: the result before it is still the last one shown
+        if r.tag == Tag::OutOfScope {
+            (self.last_result, self.last_doc, self.narrow) = prior;
+        }
         if self.check_unavailable && r.tag == Tag::Choose {
             r.text = format!("{}\n{}", self.cat.say("check_unavailable", &[]), r.text);
         }
