@@ -6,7 +6,6 @@
 //! the protocol's `progress` events), never on a clock.
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -148,11 +147,14 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
                 (None, _) => Vec::new(),
             };
             // the records of the checks live where a logout does not clear them
-            let state = log_dir()?;
-            let _ = std::fs::DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(&state);
+            // (a folder that is not this user's alone is not used, and no record is trusted then)
+            let state = log_dir().ok().filter(|d| match unix::private_folder(d) {
+                Ok(()) => true,
+                Err(why) => {
+                    eprintln!("service: no record of the model checks: {why}");
+                    false
+                }
+            });
             let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
             let chat = with_cache_cap(shared_args(CHAT_ARGS), settings.prompt_cache_mib);
             for (name, file, named, shared) in [
@@ -177,7 +179,7 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
                         let found = find_model(&folders, file)?;
                         // a file that is not the one the manifest names is never used
                         if let Some(entry) = manifest.iter().find(|e| e.name == file) {
-                            models::verify_cached(entry, &found, &state, &|line| {
+                            models::verify_cached(entry, &found, state.as_deref(), &|line| {
                                 eprintln!("{line}")
                             })?;
                         }
@@ -210,7 +212,10 @@ fn serve(args: &[String], engines: Engines<'_>) -> Result<i32, String> {
         _ => FakeEngine::factory(),
     };
     if o.model_servers {
-        write_key(&key_file)?;
+        if let Err(why) = write_key(&key_file) {
+            let _ = std::fs::remove_file(&o.socket);
+            return Err(why);
+        }
     }
     let config = Config {
         idle: (idle_seconds > 0).then(|| Duration::from_secs(idle_seconds)),

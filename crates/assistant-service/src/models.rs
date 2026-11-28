@@ -10,7 +10,7 @@
 use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -18,8 +18,26 @@ use sha2::{Digest, Sha256};
 /// Where the package installs the manifest.
 pub const SYSTEM_MANIFEST: &str = "/usr/share/feralos-assistant/models.toml";
 const FIX: &str = "run `assistant models fetch`";
-/// A download that brings no byte for this long is stopped (it resumes at the next fetch).
-const IDLE: Duration = Duration::from_secs(60);
+/// When a download is stopped (it resumes at the next fetch): after `idle` with no byte at all,
+/// and when over a window of `window` it brings fewer than `min_bytes_per_second` on average (a
+/// server that sends a byte now and then is never idle, and never finishes either).
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    pub idle: Duration,
+    pub window: Duration,
+    pub min_bytes_per_second: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            idle: Duration::from_secs(60),
+            window: Duration::from_secs(60),
+            // 16 KiB a second: a 1.1 GB file in 19 hours, the slowest line worth waiting on
+            min_bytes_per_second: 16 << 10,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Entry {
@@ -101,18 +119,30 @@ fn mismatch(entry: &Entry, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The text of a check record, when it is a plain file of this user that no other user can write:
+/// a record anyone else could have made proves nothing.
+fn trusted_record(record: &Path) -> Option<String> {
+    use std::os::unix::fs::PermissionsExt;
+    let meta = std::fs::symlink_metadata(record).ok()?;
+    let ours = meta.uid() == rustix::process::getuid().as_raw();
+    if !meta.is_file() || !ours || meta.permissions().mode() & 0o022 != 0 {
+        return None;
+    }
+    std::fs::read_to_string(record).ok()
+}
+
 /// `verify`, but a file whose size, modification time and inode are those of the last check that
 /// found it right is not read again: the hash of a model file takes seconds. The record is a
-/// file in `state` (the service's own folder); `say` is told when a hash has to be made.
+/// file in `state` (a folder of this user only, see `unix::private_folder`; none means no record); `say` is told when a hash has to be made.
 // shortcut: a file changed in place with the same size, time and inode passes; the folders are
 // owned by the administrator or this user, so only its owner could, upgrade if that changes.
 pub fn verify_cached(
     entry: &Entry,
     path: &Path,
-    state: &Path,
+    state: Option<&Path>,
     say: &dyn Fn(&str),
 ) -> Result<(), String> {
-    let record = state.join(format!("{}.checked", entry.name));
+    let record = state.map(|s| s.join(format!("{}.checked", entry.name)));
     let stamp = std::fs::metadata(path).ok().map(|m| {
         format!(
             "{} {} {}.{} {} {}",
@@ -124,7 +154,7 @@ pub fn verify_cached(
             entry.sha256.to_ascii_lowercase()
         )
     });
-    if stamp.is_some() && std::fs::read_to_string(&record).ok() == stamp {
+    if stamp.is_some() && record.as_deref().and_then(trusted_record) == stamp {
         return Ok(());
     }
     // the size is looked at first and every time, so a wrong size never costs a hash
@@ -135,7 +165,7 @@ pub fn verify_cached(
         ));
     }
     verify(entry, path)?;
-    if let Some(stamp) = stamp {
+    if let (Some(stamp), Some(record)) = (stamp, record) {
         let _ = crate::unix::write_private(&record, &stamp);
     }
     Ok(())
@@ -186,15 +216,15 @@ fn interrupted(name: &str, kept: u64, why: &str) -> String {
 /// Puts the file `entry` names into `folder`. `plain_ok` allows an address that is not https;
 /// the command line never sets it, only the tests that run a web server of their own.
 pub fn fetch_entry(entry: &Entry, folder: &Path, plain_ok: bool) -> Result<Fetched, String> {
-    fetch_entry_idle(entry, folder, plain_ok, IDLE)
+    fetch_entry_limited(entry, folder, plain_ok, Limits::default())
 }
 
-/// `fetch_entry` with the time a download may bring no byte before it is stopped.
-pub fn fetch_entry_idle(
+/// `fetch_entry` with the limits of a download named.
+pub fn fetch_entry_limited(
     entry: &Entry,
     folder: &Path,
     plain_ok: bool,
-    idle: Duration,
+    limits: Limits,
 ) -> Result<Fetched, String> {
     let name = &entry.name;
     let target = folder.join(name);
@@ -235,7 +265,7 @@ pub fn fetch_entry_idle(
             let _ = std::fs::remove_file(&part);
             continue;
         }
-        if download(entry, url, &part, have, plain_ok, idle)? {
+        if download(entry, url, &part, have, plain_ok, limits)? {
             return finish(entry, &part, &target);
         }
     }
@@ -276,10 +306,10 @@ fn download(
     part: &Path,
     have: u64,
     plain_ok: bool,
-    idle: Duration,
+    limits: Limits,
 ) -> Result<bool, String> {
     let name = &entry.name;
-    let mut request = agent(plain_ok, idle).get(url);
+    let mut request = agent(plain_ok, limits.idle).get(url);
     if have > 0 {
         request = request.header("Range", format!("bytes={have}-"));
     }
@@ -325,10 +355,12 @@ fn download(
         .into_reader()
         .take(entry.size_bytes - kept + 1);
     let mut chunk = vec![0u8; 1 << 20];
+    let (mut window_start, mut window_bytes) = (Instant::now(), 0u64);
     loop {
         match body.read(&mut chunk) {
             Ok(0) => break,
             Ok(n) => {
+                window_bytes += n as u64;
                 file.write_all(&chunk[..n])
                     .map_err(|e| format!("{}: {e}", part.display()))?;
                 kept += n as u64;
@@ -338,6 +370,18 @@ fn download(
                         "{name}: the server sent more than the {} bytes of the file; the download was thrown away",
                         entry.size_bytes
                     ));
+                }
+                let elapsed = window_start.elapsed();
+                if elapsed >= limits.window {
+                    if (window_bytes as f64)
+                        < limits.min_bytes_per_second as f64 * elapsed.as_secs_f64()
+                    {
+                        return Err(interrupted(name, kept, &format!(
+                            "too slow: {window_bytes} bytes in {elapsed:.0?}, at least {} a second wanted",
+                            limits.min_bytes_per_second
+                        )));
+                    }
+                    (window_start, window_bytes) = (Instant::now(), 0);
                 }
             }
             Err(e) => return Err(interrupted(name, kept, &e.to_string())),

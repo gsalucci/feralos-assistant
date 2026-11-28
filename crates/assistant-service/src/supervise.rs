@@ -320,10 +320,22 @@ const REAP_WAIT_SECONDS: i64 = 30;
 /// that was reused cannot be hit) holds `--host <socket>`; any other process is left alone.
 /// Returns one line for each server ended or left alone.
 pub fn reap_leftovers(sockets: &[PathBuf]) -> Vec<String> {
+    reap_with(sockets, REAP_WAIT_SECONDS, &|pid| {
+        std::fs::read(format!("/proc/{pid}/cmdline")).ok()
+    })
+}
+
+/// `reap_leftovers` with the way a process's command line is read, and the seconds a killed
+/// process is waited for, named: the tests change what the second read of a command line sees.
+pub fn reap_with(
+    sockets: &[PathBuf],
+    wait_seconds: i64,
+    cmdline: &dyn Fn(u32) -> Option<Vec<u8>>,
+) -> Vec<String> {
     use rustix::event::{poll, PollFd, PollFlags};
     use rustix::process::{pidfd_open, pidfd_send_signal, Pid, PidfdFlags, Signal};
     let names_socket = |pid: u32, socket: &Path| {
-        std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|raw| {
+        cmdline(pid).is_some_and(|raw| {
             let args: Vec<&[u8]> = raw.split(|b| *b == 0).collect();
             args.windows(2)
                 .any(|w| w[0] == b"--host" && w[1] == socket.as_os_str().as_encoded_bytes())
@@ -362,7 +374,7 @@ pub fn reap_leftovers(sockets: &[PathBuf]) -> Vec<String> {
         let ended = poll(
             &mut [PollFd::new(&handle, PollFlags::IN)],
             Some(&rustix::event::Timespec {
-                tv_sec: REAP_WAIT_SECONDS,
+                tv_sec: wait_seconds,
                 tv_nsec: 0,
             }),
         )
@@ -370,7 +382,7 @@ pub fn reap_leftovers(sockets: &[PathBuf]) -> Vec<String> {
         said.push(if ended {
             format!("{name}: ended server {number} that a service killed earlier left running")
         } else {
-            format!("{name}: server {number} that a service killed earlier is still alive after {REAP_WAIT_SECONDS} seconds")
+            format!("{name}: server {number} that a service killed earlier is still alive after {wait_seconds} seconds")
         });
     }
     said

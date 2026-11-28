@@ -136,14 +136,56 @@ fn a_request_goes_over_the_socket_file_with_the_key_and_a_wrong_or_missing_key_i
     assert!(unix::request(&socket, "GET", "/health", None, None, limit).is_err());
 }
 
+/// What a stand-in process runs: until its parent is gone, so that no stand-in outlives the test
+/// that started it, whether the test ends, panics or is killed.
+const UNTIL_PARENT_GONE: &str = "p=$PPID; while kill -0 $p 2>/dev/null; do sleep 1; done";
+
+/// A child process that is ended and collected when it goes out of scope (a test that panics too).
+struct Guarded(Child);
+
+impl std::ops::Deref for Guarded {
+    type Target = Child;
+    fn deref(&self) -> &Child {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Guarded {
+    fn deref_mut(&mut self) -> &mut Child {
+        &mut self.0
+    }
+}
+
+impl Drop for Guarded {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// A process that stands for a model server: its command line holds `--host <socket>`.
-fn standin(socket: &Path) -> Child {
-    Command::new("/bin/sh")
-        .args(["-c", "while :; do sleep 1; done", "sh", "--host"])
-        .arg(socket)
-        .stdin(Stdio::null())
-        .spawn()
-        .unwrap()
+fn standin(socket: &Path) -> Guarded {
+    let child = Guarded(
+        Command::new("/bin/sh")
+            .args(["-c", UNTIL_PARENT_GONE, "sh", "--host"])
+            .arg(socket)
+            .stdin(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    // until the program is started its command line is the test's own: wait for the real one
+    let want = socket.as_os_str().as_encoded_bytes();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    while !std::fs::read(format!("/proc/{}/cmdline", child.id()))
+        .is_ok_and(|c| c.split(|b| *b == 0).any(|a| a == want))
+    {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the stand-in never started"
+        );
+        std::thread::yield_now();
+    }
+    child
 }
 
 #[test]
@@ -155,11 +197,13 @@ fn a_leftover_server_is_ended_only_when_its_command_line_is_the_one_recorded() {
     let mut left = standin(&chat);
     std::fs::write(chat.with_extension("pid"), left.id().to_string()).unwrap();
     // a process that is not a model server of this service: its number was reused, say
-    let mut innocent = Command::new("/bin/sh")
-        .args(["-c", "while :; do sleep 1; done"])
-        .stdin(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut innocent = Guarded(
+        Command::new("/bin/sh")
+            .args(["-c", UNTIL_PARENT_GONE])
+            .stdin(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
     std::fs::write(other.with_extension("pid"), innocent.id().to_string()).unwrap();
 
     let said = reap_leftovers(&[chat.clone(), other.clone()]);
@@ -203,15 +247,16 @@ fn service_helper() {
         .into_iter()
         .map(|name| {
             let socket = d.join(format!("{name}.sock"));
-            let script =
-                "echo 'srv  server_on_li: listening on unix://stand-in'; while :; do sleep 1; done";
+            let script = format!(
+                "echo 'srv  server_on_li: listening on unix://stand-in'; {UNTIL_PARENT_GONE}"
+            );
             let spec = Spec {
                 name: name.into(),
                 model: format!("{name}.gguf"),
                 program: "/bin/sh".into(),
                 args: vec![
                     "-c".into(),
-                    script.into(),
+                    script,
                     "sh".into(),
                     "--host".into(),
                     socket.display().to_string(),
@@ -236,16 +281,27 @@ fn service_helper() {
 }
 
 /// The processes that run `--host <socket>`, by the command line the kernel holds (a process
-/// that has ended and waits to be collected has none, so it is not counted).
+/// that has ended and waits to be collected has none, so it is not counted). A child that a
+/// stand-in has forked and not yet replaced (the shell's `sleep`) still holds its parent's
+/// command line: it is not another server, so a process whose parent is also in the list is left out.
 fn running_on(socket: &Path) -> Vec<u32> {
     let want = socket.display().to_string();
-    std::fs::read_dir("/proc")
+    let all: Vec<u32> = std::fs::read_dir("/proc")
         .unwrap()
         .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<u32>().ok())
         .filter(|pid| {
             std::fs::read(format!("/proc/{pid}/cmdline"))
                 .is_ok_and(|c| c.split(|b| *b == 0).any(|a| a == want.as_bytes()))
         })
+        .collect();
+    let parent = |pid: u32| -> Option<u32> {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        // the name in parentheses may hold spaces: the fields start after its last parenthesis
+        stat.rsplit_once(") ")?.1.split(' ').nth(1)?.parse().ok()
+    };
+    all.iter()
+        .copied()
+        .filter(|pid| !parent(*pid).is_some_and(|p| all.contains(&p)))
         .collect()
 }
 
@@ -263,15 +319,24 @@ fn start_service(d: &Path) -> (Child, Vec<u32>) {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
+    // read on a thread, so that a service that never says it is up fails the test, not hangs it
+    let (lines, heard) = std::sync::mpsc::channel();
+    let output = service.stdout.take().unwrap();
+    std::thread::spawn(move || {
+        for line in BufReader::new(output).lines().map_while(Result::ok) {
+            if lines.send(line).is_err() {
+                return;
+            }
+        }
+    });
     let mut up = Vec::new();
-    for line in BufReader::new(service.stdout.take().unwrap()).lines() {
-        let line = line.unwrap();
+    while up.len() < 2 {
+        let Ok(line) = heard.recv_timeout(Duration::from_secs(60)) else {
+            break;
+        };
         // libtest has written "test service_helper ... " on the same line
         if line.ends_with("up chat") || line.ends_with("up embedding") {
             up.push(line);
-        }
-        if up.len() == 2 {
-            break;
         }
     }
     assert_eq!(up.len(), 2, "both servers came up: {up:?}");
@@ -535,14 +600,16 @@ fn a_stopped_service_leaves_no_socket_file_key_or_process_record_of_its_servers(
     let up = std::sync::Mutex::new(up);
     let socket = d.join("chat.sock");
     // the stand-in makes its socket file as llama-server does, and nothing removes it but the service
-    let script = ": > \"$2\"; echo 'srv  server_on_li: listening on unix://stand-in'; while :; do sleep 1; done";
+    let script = format!(
+        ": > \"$2\"; echo 'srv  server_on_li: listening on unix://stand-in'; {UNTIL_PARENT_GONE}"
+    );
     let spec = Spec {
         name: "chat".into(),
         model: "chat.gguf".into(),
         program: "/bin/sh".into(),
         args: vec![
             "-c".into(),
-            script.into(),
+            script,
             "sh".into(),
             "--host".into(),
             socket.display().to_string(),
@@ -577,4 +644,138 @@ fn a_stopped_service_leaves_no_socket_file_key_or_process_record_of_its_servers(
         left.iter().all(|n| n == "service.lock"),
         "left in the folder: {left:?}"
     );
+}
+
+/// A listener that never accepts and whose queue holds `backlog` connections.
+fn listener_that_never_accepts(path: &Path, backlog: i32) -> rustix::fd::OwnedFd {
+    use rustix::net::{bind, listen, socket, AddressFamily, SocketAddrUnix, SocketType};
+    let fd = socket(AddressFamily::UNIX, SocketType::STREAM, None).unwrap();
+    bind(&fd, &SocketAddrUnix::new(path).unwrap()).unwrap();
+    listen(&fd, backlog).unwrap();
+    fd
+}
+
+#[test]
+fn a_connect_to_a_listener_whose_queue_is_full_ends_at_the_deadline() {
+    use rustix::net::{
+        connect, socket_with, AddressFamily, SocketAddrUnix, SocketFlags, SocketType,
+    };
+    let d = folder("queue");
+    let path = d.join("s.sock");
+    let _listener = listener_that_never_accepts(&path, 5);
+    // fill the queue: connects that do not wait, until one is told to try again
+    let address = SocketAddrUnix::new(&path).unwrap();
+    let mut held = Vec::new();
+    loop {
+        let fd = socket_with(
+            AddressFamily::UNIX,
+            SocketType::STREAM,
+            SocketFlags::NONBLOCK,
+            None,
+        )
+        .unwrap();
+        if connect(&fd, &address).is_err() {
+            break;
+        }
+        held.push(fd);
+        assert!(held.len() < 100, "the queue never filled");
+    }
+    // the request runs on a thread: a request that does not end fails the test, not hangs it
+    let (done, ended) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(unix::request(
+            &path,
+            "GET",
+            "/health",
+            None,
+            None,
+            Duration::from_millis(300),
+        ));
+    });
+    let answer = ended
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the request did not end");
+    let failed = answer.unwrap_err();
+    assert!(failed.contains("did not take the connection"), "{failed}");
+}
+
+#[test]
+fn a_header_that_could_hide_a_cut_answer_is_refused() {
+    let d = folder("heads");
+    let cases: [(&str, &[u8]); 6] = [
+        ("repeated", b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 5\r\n\r\nhello"),
+        ("signed", b"HTTP/1.1 200 OK\r\nContent-Length: +5\r\n\r\nhello"),
+        ("overflow", b"HTTP/1.1 200 OK\r\nContent-Length: 99999999999999999999999\r\n\r\nhello"),
+        ("empty", b"HTTP/1.1 200 OK\r\nContent-Length:\r\n\r\nhello"),
+        ("both", b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
+        ("no colon", b"HTTP/1.1 200 OK\r\nbroken line\r\n\r\nhello"),
+    ];
+    for (name, answer) in cases {
+        let socket = d.join(format!("{}.sock", name.replace(' ', "")));
+        talker(&socket, move |s| {
+            let _ = s.write_all(answer);
+        });
+        assert!(
+            ask(&socket).is_err(),
+            "{name}: a header like this was taken"
+        );
+    }
+    // chunked is read as a header value, whole: a word that holds it is not the header
+    let fine = d.join("fine.sock");
+    talker(&fine, |s| {
+        let _ = s.write_all(b"HTTP/1.1 200 OK\r\nX-Note: Transfer-Encoding: chunked\r\n\r\nhello");
+    });
+    assert_eq!(ask(&fine).unwrap().1, b"hello");
+    let listed = d.join("listed.sock");
+    talker(&listed, |s| {
+        let _ = s.write_all(
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, Chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+        );
+    });
+    assert_eq!(ask(&listed).unwrap().1, b"hello");
+}
+
+#[test]
+fn a_folder_of_the_state_is_tightened_to_this_user_and_a_folder_of_another_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = folder("state");
+    let open = d.join("state");
+    std::fs::create_dir(&open).unwrap();
+    std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o777)).unwrap();
+    unix::private_folder(&open).unwrap();
+    assert_eq!(
+        std::fs::metadata(&open).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    // one that is not there is made, with its parents
+    let fresh = d.join("a/b");
+    unix::private_folder(&fresh).unwrap();
+    assert_eq!(
+        std::fs::metadata(&fresh).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    // /usr belongs to the administrator (the check is skipped for the administrator)
+    if !rustix::process::geteuid().is_root() {
+        let refused = unix::private_folder(Path::new("/usr")).unwrap_err();
+        assert!(refused.contains("another user"), "{refused}");
+    }
+}
+
+#[test]
+fn a_process_whose_command_line_changes_after_the_handle_is_held_is_not_signalled() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let d = folder("race");
+    let chat = d.join("chat.sock");
+    let left = standin(&chat);
+    std::fs::write(chat.with_extension("pid"), left.id().to_string()).unwrap();
+    // the first read names the socket; the second, made once the process is held, shows another
+    // program: its number was reused in between
+    let reads = AtomicUsize::new(0);
+    let said = assistant_service::supervise::reap_with(std::slice::from_ref(&chat), 30, &|pid| {
+        let raw = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+        (reads.fetch_add(1, Ordering::SeqCst) == 0).then_some(raw)
+    });
+    assert!(said.is_empty(), "{said:?}");
+    let mut left = left;
+    assert!(left.try_wait().unwrap().is_none(), "it was signalled");
 }

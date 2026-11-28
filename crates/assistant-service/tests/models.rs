@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use assistant_service::models::{
-    check_folders, fetch_entry, fetch_entry_idle, parse, verify, verify_cached, Entry, Fetched,
+    check_folders, fetch_entry, fetch_entry_limited, parse, verify, verify_cached, Entry, Fetched,
+    Limits,
 };
 use sha2::{Digest, Sha256};
 use std::time::Duration;
@@ -350,7 +351,7 @@ fn a_download_that_goes_quiet_is_stopped_after_the_idle_time_and_keeps_its_bytes
         let _ = held.lock().unwrap().recv();
     });
     let e = entry(Some(server.url.clone()));
-    let stopped = fetch_entry_idle(&e, &d, true, Duration::from_millis(300)).unwrap_err();
+    let stopped = fetch_entry_limited(&e, &d, true, quick()).unwrap_err();
     assert!(stopped.contains("5 bytes kept"), "{stopped}");
     assert_eq!(
         std::fs::read(d.join("chat.gguf.part")).unwrap(),
@@ -417,14 +418,14 @@ fn a_file_that_was_found_right_is_not_hashed_again_until_it_changes() {
     let said = Mutex::new(Vec::<String>::new());
     let say = |l: &str| said.lock().unwrap().push(l.to_string());
 
-    verify_cached(&e, &path, &d, &say).unwrap();
+    verify_cached(&e, &path, Some(&d), &say).unwrap();
     assert_eq!(
         said.lock().unwrap().len(),
         1,
         "the first start hashes and says so"
     );
     assert!(said.lock().unwrap()[0].contains("checking model files"));
-    verify_cached(&e, &path, &d, &say).unwrap();
+    verify_cached(&e, &path, Some(&d), &say).unwrap();
     assert_eq!(said.lock().unwrap().len(), 1, "the second start does not");
 
     // a changed file (other bytes, same size) is hashed again and refused
@@ -432,13 +433,13 @@ fn a_file_that_was_found_right_is_not_hashed_again_until_it_changes() {
     other[3] ^= 1;
     std::fs::remove_file(&path).unwrap();
     std::fs::write(&path, &other).unwrap();
-    let wrong = verify_cached(&e, &path, &d, &say).unwrap_err();
+    let wrong = verify_cached(&e, &path, Some(&d), &say).unwrap_err();
     assert!(wrong.contains("SHA-256"), "{wrong}");
     assert_eq!(said.lock().unwrap().len(), 2);
 
     // a wrong size is said without a hash and without the progress line
     std::fs::write(&path, &PAYLOAD[..10]).unwrap();
-    assert!(verify_cached(&e, &path, &d, &say)
+    assert!(verify_cached(&e, &path, Some(&d), &say)
         .unwrap_err()
         .contains("10 bytes"));
     assert_eq!(said.lock().unwrap().len(), 2);
@@ -463,7 +464,7 @@ fn a_server_that_accepts_and_says_nothing_is_stopped_after_the_idle_time() {
         let _ = held.lock().unwrap().recv();
     });
     let e = entry(Some(server.url.clone()));
-    let stopped = fetch_entry_idle(&e, &d, true, Duration::from_millis(300)).unwrap_err();
+    let stopped = fetch_entry_limited(&e, &d, true, quick()).unwrap_err();
     assert!(stopped.contains("did not answer"), "{stopped}");
     assert!(!d.join("chat.gguf").exists());
     drop(release);
@@ -542,4 +543,90 @@ fn a_part_path_that_is_a_folder_is_refused() {
     let refused = fetch_entry(&e, &d, true).unwrap_err();
     assert!(refused.contains("not a plain file"), "{refused}");
     assert!(server.requests.lock().unwrap().is_empty());
+}
+
+/// Short limits for a test: quiet for 300 ms stops a download; the pace is not looked at.
+fn quick() -> Limits {
+    Limits {
+        idle: Duration::from_millis(300),
+        window: Duration::from_secs(3600),
+        min_bytes_per_second: 0,
+    }
+}
+
+#[test]
+fn a_server_that_sends_a_byte_now_and_then_is_stopped_for_being_too_slow() {
+    let d = folder("slow");
+    let server = raw(|_, mut out, _| {
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            PAYLOAD.len()
+        );
+        let _ = out.write_all(head.as_bytes());
+        // one byte every 20 ms: never quiet for the idle time, until the client has gone
+        for byte in PAYLOAD.iter().take(PAYLOAD.len() - 1) {
+            if out.write_all(&[*byte]).is_err() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = std::io::Read::read(&mut out, &mut [0u8; 1]);
+    });
+    let e = entry(Some(server.url.clone()));
+    let limits = Limits {
+        idle: Duration::from_secs(30),
+        window: Duration::from_millis(200),
+        min_bytes_per_second: 1000,
+    };
+    let stopped = fetch_entry_limited(&e, &d, true, limits).unwrap_err();
+    assert!(
+        stopped.contains("too slow") && stopped.contains("bytes kept"),
+        "{stopped}"
+    );
+    assert!(
+        d.join("chat.gguf.part").exists(),
+        "the bytes kept stay for the next fetch"
+    );
+}
+
+#[test]
+fn a_check_record_that_others_could_have_written_is_not_believed() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = folder("forged");
+    let e = entry(None);
+    let path = d.join("chat.gguf");
+    let mut other = PAYLOAD.to_vec();
+    other[3] ^= 1;
+    std::fs::write(&path, &other).unwrap();
+    let said = |_: &str| {};
+    // a record that names the wrong file as checked, as an attacker's would
+    let stamp = {
+        use std::os::unix::fs::MetadataExt;
+        let m = std::fs::metadata(&path).unwrap();
+        format!(
+            "{} {} {}.{} {} {}",
+            path.display(),
+            m.len(),
+            m.mtime(),
+            m.mtime_nsec(),
+            m.ino(),
+            e.sha256
+        )
+    };
+    let record = d.join("chat.gguf.checked");
+    std::fs::write(&record, &stamp).unwrap();
+    // written by this user and closed to others, this record would be believed: the control
+    std::fs::set_permissions(&record, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(verify_cached(&e, &path, Some(&d), &said), Ok(()));
+    // open to others, the same record is not
+    std::fs::set_permissions(&record, std::fs::Permissions::from_mode(0o666)).unwrap();
+    let wrong = verify_cached(&e, &path, Some(&d), &said).unwrap_err();
+    assert!(wrong.contains("SHA-256"), "{wrong}");
+    // a link in its place is not followed
+    std::fs::remove_file(&record).unwrap();
+    std::fs::write(d.join("elsewhere"), &stamp).unwrap();
+    std::os::unix::fs::symlink(d.join("elsewhere"), &record).unwrap();
+    assert!(verify_cached(&e, &path, Some(&d), &said).is_err());
+    // no state folder: nothing is believed
+    assert!(verify_cached(&e, &path, None, &said).is_err());
 }

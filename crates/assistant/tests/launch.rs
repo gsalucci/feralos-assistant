@@ -291,7 +291,8 @@ fn the_bare_command_says_why_the_service_could_not_start() {
 }
 
 #[test]
-fn the_bare_command_says_at_once_that_a_model_server_stays_down_even_when_it_failed_before_it_came() {
+fn the_bare_command_says_at_once_that_a_model_server_stays_down_even_when_it_failed_before_it_came()
+{
     let home = home_of("bare-down");
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(home.join("run")).unwrap();
@@ -303,7 +304,14 @@ fn the_bare_command_says_at_once_that_a_model_server_stays_down_even_when_it_fai
     let run = |extra: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_assistant"))
             .args(extra)
-            .args(["--socket", SOCKET, "--models", "models", "--llama-server", "/bin/false"])
+            .args([
+                "--socket",
+                SOCKET,
+                "--models",
+                "models",
+                "--llama-server",
+                "/bin/false",
+            ])
             .current_dir(&home)
             .env("XDG_STATE_HOME", home.join("state"))
             .env("XDG_CONFIG_HOME", home.join("config"))
@@ -426,7 +434,13 @@ fn the_model_servers_are_started_on_socket_files_with_a_key_that_only_the_user_c
     let guard = Stopped(home.clone());
     let (code, text) = assistant(
         &home,
-        &["start", "--models", "models", "--llama-server", program.to_str().unwrap()],
+        &[
+            "start",
+            "--models",
+            "models",
+            "--llama-server",
+            program.to_str().unwrap(),
+        ],
     );
     assert_eq!(code, 2, "{text}");
     let args = std::fs::read_to_string(home.join("args.txt")).unwrap();
@@ -435,11 +449,146 @@ fn the_model_servers_are_started_on_socket_files_with_a_key_that_only_the_user_c
         let host = format!("--host {}/{name}.sock", run.display());
         assert!(args.contains(&host), "{args}");
     }
-    assert!(args.contains(&format!("--api-key-file {}/model.key", run.display())), "{args}");
-    assert!(!args.contains("--port") && !args.contains("127.0.0.1"), "no port on the loopback: {args}");
+    assert!(
+        args.contains(&format!("--api-key-file {}/model.key", run.display())),
+        "{args}"
+    );
+    assert!(
+        !args.contains("--port") && !args.contains("127.0.0.1"),
+        "no port on the loopback: {args}"
+    );
     let key = run.join("model.key");
-    assert_eq!(std::fs::metadata(&key).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(
+        std::fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     assert_eq!(std::fs::read_to_string(&key).unwrap().trim().len(), 64);
+    drop(guard);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// A service process that is ended when it goes out of scope.
+struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn a_second_start_during_the_check_of_the_model_files_hears_that_a_service_runs_and_hashes_nothing()
+{
+    use sha2::{Digest, Sha256};
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+    let home = home_of("bind");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("models")).unwrap();
+    // a chat file of zeros that takes a while to hash: 256 MiB, a hole in the folder, no disk used
+    let size: u64 = 256 << 20;
+    std::fs::File::create(home.join("models/chat.gguf"))
+        .unwrap()
+        .set_len(size)
+        .unwrap();
+    let mut hash = Sha256::new();
+    let zeros = vec![0u8; 1 << 20];
+    (0..size >> 20).for_each(|_| hash.update(&zeros));
+    std::fs::write(home.join("models/embedding.gguf"), b"the embedding file").unwrap();
+    let entry = |name: &str, size: u64, sha: String| {
+        format!("[[model]]\nname = \"{name}\"\nfile = \"{name}\"\nsize_bytes = {size}\nsha256 = \"{sha}\"\n")
+    };
+    let manifest = home.join("models.toml");
+    std::fs::write(
+        &manifest,
+        entry("chat.gguf", size, format!("{:x}", hash.finalize()))
+            + &entry(
+                "embedding.gguf",
+                18,
+                format!("{:x}", Sha256::digest(b"the embedding file")),
+            ),
+    )
+    .unwrap();
+    let serve = |stderr: Stdio| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_assistant"));
+        c.args([
+            "serve",
+            "--idle-seconds",
+            "0",
+            "--llama-server",
+            "/bin/true",
+        ])
+        .args(["--socket", home.join("run/s.sock").to_str().unwrap()])
+        .args(["--models", home.join("models").to_str().unwrap()])
+        .args(["--manifest", manifest.to_str().unwrap()])
+        .env("XDG_STATE_HOME", home.join("state"))
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CONFIG_DIRS", home.join("xdg"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(stderr);
+        c
+    };
+    let mut first = Running(serve(Stdio::piped()).spawn().unwrap());
+    let mut lines = BufReader::new(first.0.stderr.take().unwrap()).lines();
+    // the first service says it checks the files: it holds the lock by now, and is still hashing
+    let said = lines
+        .by_ref()
+        .map_while(Result::ok)
+        .find(|l| l.contains("checking model files"));
+    assert!(
+        said.is_some(),
+        "the first service never said it checks the files"
+    );
+
+    // the second start says one of the two things, whichever it reaches first; it is ended after
+    // (a start that checked the files and bound the socket would otherwise run for ever)
+    let mut second = Running(serve(Stdio::piped()).spawn().unwrap());
+    let stderr = second.0.stderr.take().unwrap();
+    let (heard, lines) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            if heard.send(line).is_err() {
+                return;
+            }
+        }
+    });
+    let first_word =
+        std::iter::from_fn(|| lines.recv_timeout(std::time::Duration::from_secs(60)).ok())
+            .find(|l| l.contains("already runs") || l.contains("checking model files"));
+    let first_word = first_word.expect("the second start said nothing");
+    assert!(
+        first_word.contains("already runs"),
+        "the second start hashed first: {first_word}"
+    );
+    std::io::stderr().flush().unwrap();
+    drop(second);
+    drop(first);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_service_that_cannot_write_the_key_does_not_start_and_leaves_no_socket_file() {
+    let home = home_of("nokey");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join("models")).unwrap();
+    for model in ["chat.gguf", "embedding.gguf"] {
+        std::fs::write(home.join("models").join(model), "").unwrap();
+    }
+    // a folder that is not empty where the key file goes: the file cannot be put in its place
+    std::fs::create_dir_all(home.join("run/model.key/in-the-way")).unwrap();
+    let guard = Stopped(home.clone());
+    let (code, text) = assistant(
+        &home,
+        &["start", "--models", "models", "--llama-server", "/bin/true"],
+    );
+    assert_eq!(code, 2, "{text}");
+    assert!(text.contains("model.key"), "{text}");
+    assert!(
+        !home.join(SOCKET).exists(),
+        "the socket file was left behind"
+    );
     drop(guard);
     let _ = std::fs::remove_dir_all(&home);
 }

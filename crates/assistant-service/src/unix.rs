@@ -47,6 +47,20 @@ pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
     made
 }
 
+/// Makes `folder` a place only this user can use: made if it is not there, then set to mode 0700
+/// (a folder that was there with another mode keeps nothing of it), and refused when another user
+/// owns it.
+pub fn private_folder(folder: &Path) -> Result<(), String> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let said = |e: std::io::Error| format!("{}: {e}", folder.display());
+    std::fs::create_dir_all(folder).map_err(said)?;
+    let owner = std::fs::metadata(folder).map_err(said)?.uid();
+    if owner != rustix::process::getuid().as_raw() {
+        return Err(format!("{} belongs to another user", folder.display()));
+    }
+    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700)).map_err(said)
+}
+
 pub fn endpoint(socket: &Path) -> String {
     format!("unix://{}", socket.display())
 }
@@ -73,6 +87,100 @@ fn decode_chunked(mut rest: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
+/// Connects without ever blocking past `deadline`: a listener whose queue is full (llama.cpp's
+/// server listens with a queue of 5) answers a connect that must not wait with "try again", and
+/// a blocking connect would wait for ever.
+fn connect(socket: &Path, deadline: Instant, limit: Duration) -> Result<UnixStream, String> {
+    use rustix::net::{
+        connect, socket_with, AddressFamily, SocketAddrUnix, SocketFlags, SocketType,
+    };
+    let said = |what: &str, e: std::io::Error| format!("{}: {what}: {e}", socket.display());
+    let address = SocketAddrUnix::new(socket).map_err(|e| said("connect", e.into()))?;
+    let fd = socket_with(
+        AddressFamily::UNIX,
+        SocketType::STREAM,
+        SocketFlags::NONBLOCK | SocketFlags::CLOEXEC,
+        None,
+    )
+    .map_err(|e| said("connect", e.into()))?;
+    loop {
+        match connect(&fd, &address) {
+            Ok(()) => break,
+            Err(rustix::io::Errno::AGAIN) if Instant::now() < deadline => {
+                // shortcut: a fixed short pause, there is nothing to poll on for a full queue of a
+                // socket file; upgrade if a connect that waits long ever matters
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(rustix::io::Errno::AGAIN) => {
+                return Err(format!(
+                    "{}: the server did not take the connection in {limit:?}",
+                    socket.display()
+                ))
+            }
+            Err(e) => return Err(said("connect", e.into())),
+        }
+    }
+    let stream = UnixStream::from(fd);
+    stream
+        .set_nonblocking(false)
+        .map_err(|e| said("connect", e))?;
+    Ok(stream)
+}
+
+/// What the header of an answer says that the client acts on.
+struct Head {
+    status: u16,
+    length: Option<usize>,
+    chunked: bool,
+}
+
+/// The header read line by line. A `Content-Length` that is repeated, signed, empty or too large,
+/// a line that is no `name: value`, and both a length and chunks are refused: each is a way to
+/// make a cut answer look whole.
+fn parse_head(raw: &[u8]) -> Result<Head, String> {
+    let text = String::from_utf8_lossy(raw);
+    let mut lines = text.split("\r\n");
+    let status = lines
+        .next()
+        .and_then(|l| l.split(' ').nth(1))
+        .and_then(|s| s.parse().ok())
+        .ok_or("the answer has no status")?;
+    let (mut length, mut chunked) = (None, false);
+    for line in lines {
+        let (name, value) = line.split_once(':').ok_or_else(|| {
+            format!("the answer has a header line that is no name and value: {line:?}")
+        })?;
+        let value = value.trim();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "content-length" => {
+                let digits = !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
+                let n = value.parse::<usize>().ok().filter(|_| digits);
+                if length.is_some() || n.is_none() {
+                    return Err(format!(
+                        "the answer's Content-Length is repeated or not a number: {value:?}"
+                    ));
+                }
+                length = n;
+            }
+            "transfer-encoding" => {
+                chunked = value
+                    .rsplit(',')
+                    .next()
+                    .is_some_and(|last| last.trim().eq_ignore_ascii_case("chunked"));
+            }
+            _ => {}
+        }
+    }
+    if chunked && length.is_some() {
+        return Err("the answer has both a Content-Length and chunks".into());
+    }
+    Ok(Head {
+        status,
+        length,
+        chunked,
+    })
+}
+
 /// One request: the status and the body of the answer. `limit` is the longest the whole request
 /// may take: a server that sends a little at a time does not keep it alive.
 pub fn request(
@@ -84,8 +192,8 @@ pub fn request(
     limit: Duration,
 ) -> Result<(u16, Vec<u8>), String> {
     let said = |what: &str, e: std::io::Error| format!("{}: {what}: {e}", socket.display());
-    let mut stream = UnixStream::connect(socket).map_err(|e| said("connect", e))?;
     let deadline = Instant::now() + limit;
+    let mut stream = connect(socket, deadline, limit)?;
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: model\r\nConnection: close\r\n");
     if let Some(key) = key {
         head += &format!("Authorization: Bearer {key}\r\n");
@@ -171,33 +279,22 @@ pub fn request(
         ));
     }
     let split = split.ok_or("the answer has no end of header")?;
-    let header = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
-    let status = header
-        .lines()
-        .next()
-        .and_then(|l| l.split(' ').nth(1))
-        .and_then(|s| s.parse().ok())
-        .ok_or("the answer has no status")?;
+    let head = parse_head(&raw[..split])?;
     let rest = &raw[split + 4..];
-    let body = if header.contains("transfer-encoding: chunked") {
+    let body = if head.chunked {
         decode_chunked(rest)?
     } else {
         rest.to_vec()
     };
     // an answer that ends before its length is a cut answer, not a short one
-    let length = header
-        .lines()
-        .find_map(|l| l.strip_prefix("content-length:"))
-        .and_then(|v| v.trim().parse::<usize>().ok());
-    if length.is_some_and(|n| n != body.len()) && !header.contains("transfer-encoding: chunked") {
+    if let Some(n) = head.length.filter(|n| *n != body.len()) {
         return Err(format!(
-            "{}: the answer has {} bytes of body, its header says {}",
+            "{}: the answer has {} bytes of body, its header says {n}",
             socket.display(),
-            body.len(),
-            length.unwrap_or_default()
+            body.len()
         ));
     }
-    Ok((status, body))
+    Ok((head.status, body))
 }
 
 /// `post` of a JSON body to the server at `endpoint` (an address of `endpoint()`), with the key
