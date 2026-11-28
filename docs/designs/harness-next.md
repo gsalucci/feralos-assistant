@@ -81,6 +81,17 @@ What it does not stop: a wrong recipe that you confirm; a bug in a recipe; a fla
 Each is built, reviewed until no major finding remains, merged, and passes the replays and a virtual machine run before the next starts.
 
 0. **Virtual machine spike (half a day, no code).** Run `wayle config set --help` and `wayle wallpaper --help`, check a change shows without restart, and which of `brightnessctl`, `playerctl`, `udisksctl`, `wl-copy` exist. *Passes when* each answer is recorded with its output.
+**Results of workstream 0, run 2026-11-28 on the test machine** (FeralOS develop, Wayle 0.7.0, commands run as the desktop user in the live session):
+
+- `wayle wallpaper set <path> [--fit fill|fit|center|tile|stretch] [--monitor <name>]` exists, but on a stock FeralOS it fails: "neither awww nor swww found in PATH". FeralOS installs no wallpaper engine (FeralOS issue 17, `docs/feralos-issues/17-niri-wayle-has-no-wallpaper-engine.md`). With `swww` installed (Alpine has `swww-0.11.2-r0`) the next error is "wallpaper daemon is not running - start awww-daemon or swww-daemon"; with `swww-daemon` started in the session the call answers "Wallpaper set to ..." and the picture shows at once, with no restart.
+- The read-back is not reliable: after a successful set, `wayle wallpaper info` still prints "Current: (none)", and `~/.cache/wayle/matugen-colors.json` was not rewritten. The wallpaper recipe cannot read back through `wayle wallpaper info`; its read-back is the success line of the set call until Wayle reports the current picture.
+- `wayle config get`, `set` and `reset` exist (`wayle config get wallpaper` prints the section), so a Wayle setting can be changed and read back by path.
+- Volume: `wayle audio output-volume [LEVEL]` takes 0 to 100 or a relative step (+5, -10); `wayle audio status` reads it back. `wpctl` and `pactl` are also present.
+- Screenshot: `niri msg action screenshot-screen` (saves to the `screenshot-path` setting and the clipboard); `grim` and `slurp` are missing.
+- Open an application: `gtk-launch <desktop file name>` is present.
+- Missing: `brightnessctl`, `playerctl`, `udisksctl`, `amixer`, `swaybg`. Present: `wl-copy`, `wl-paste`, `xdg-open`, `notify-send`, `nmcli`, `bluetoothctl`.
+- The first wallpaper recipe depends on FeralOS shipping and starting `swww-daemon`. Until then the recipe checks that the engine is there and says plainly that FeralOS lacks it, instead of passing on Wayle's message.
+
 1. **Acceptance scenarios, written and reviewed first.** Replays of the transcript (`fa-capture/tmux-0_0_0.txt`) lines 5, 7, 24, 33, 107, 146 and 237, plus the ten-injection suite. They fail today. *Passes when* a reviewer finds no missing case.
 2. **Dialogue repairs:** land `fa-dialogue-fixes` and the printed choice lists, plus typo repair and an embedding-ranked offer instead of a dead end. *Tests:* transcript defects 1 to 4, 8 and 9 replay correctly; the development set stays at 146 of 159 with 0 wrong changes (`training.md:1456-1492`).
 3. **Capability answer** (section 3). *Tests:* replay line 5; the gate test that no action or recipe is missing; the same answer twice; zero model calls.
