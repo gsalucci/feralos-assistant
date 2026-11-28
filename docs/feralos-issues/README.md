@@ -4,7 +4,9 @@ Checked on 2026-11-24 against `develop` at commit `c73d76d` (full: `c73d76db5e4d
 
 ## Still to open
 
-Nothing. Every brief is filed (checked 2026-11-24 00:52; upstream `develop` has moved on to `36225ac`, two commits after the re-check below, both about the dconf database, not re-read).
+- [16](16-boot-permissions-break-the-lock-screen.md): the boot permission script strips the set-group-id bit of `unix_chkpwd`, so the lock screen refuses every password after a reboot (seen 2026-11-28, `feralos-aports` at `07e38f3`).
+
+Briefs 1 to 15: every brief is filed (checked 2026-11-24 00:52; upstream `develop` has moved on to `36225ac`, two commits after the re-check below, both about the dconf database, not re-read).
 
 ## Filed
 
