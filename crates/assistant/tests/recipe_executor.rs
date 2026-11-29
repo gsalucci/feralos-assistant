@@ -126,3 +126,29 @@ fn a_program_output_never_reaches_a_model_input() {
     let all = seen.borrow().join("\n");
     assert!(!all.contains(CANARY), "program output reached a model:\n{all}");
 }
+
+/// An ursine side whose every call fails its login.
+struct LoginFails;
+
+impl Ursine for LoginFails {
+    fn execute(&mut self, _: &Call) -> Result<String, String> {
+        Err("the login as skea999 failed: wrong password".into())
+    }
+
+    fn login_failed(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_failed_ursine_login_is_not_the_answer_for_the_recipe_that_ran_after_it() {
+    let w = World::new(&[]);
+    fake(&w.bin, &w.log, "wayle", "true");
+    let mut c = Composite::new(leaked_catalog(), Box::new(LoginFails), env(&w));
+
+    assert!(c.execute(&Call::new("list_users")).is_err());
+    assert!(c.login_failed(), "the ursine call failed its login");
+    assert!(c.execute(&Call::new("volume_get")).is_ok());
+    assert!(!c.login_failed(), "a recipe run is never a failed login, whatever ursine said before it");
+    assert_eq!(w.runs().len(), 1);
+}

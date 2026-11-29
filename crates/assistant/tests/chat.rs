@@ -30,7 +30,18 @@ fn chat(daemon: &Daemon, models: &Models, script: &str) -> String {
 }
 
 fn chat_with(daemon: &Daemon, models: &str, more: &[&str], script: &str) -> std::process::Output {
+    chat_env(daemon, models, more, script, &[])
+}
+
+fn chat_env(
+    daemon: &Daemon,
+    models: &str,
+    more: &[&str],
+    script: &str,
+    envs: &[(&str, &std::path::Path)],
+) -> std::process::Output {
     let mut child = Command::new(BIN)
+        .envs(envs.iter().copied())
         .args(["chat", "--socket", daemon.path.to_str().unwrap()])
         .args(["--model-endpoint", models])
         .args(["--embedding-endpoint", models])
@@ -402,4 +413,29 @@ fn an_endpoint_with_a_user_name_or_a_password_is_refused() {
     );
     assert!(all.contains("must not carry a user name"), "{all}");
     assert!(!all.contains("Tr0ub4dor-in-the-address"), "{all}");
+}
+
+#[test]
+fn the_program_writes_its_audit_file_under_the_state_folder() {
+    let (daemon, models) = (Daemon::start(Box::new(machine)), forget_models());
+    let state = std::env::temp_dir().join(format!("fa-audit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&state);
+    std::fs::create_dir_all(&state).unwrap();
+    // the input ends at the confirmation of the change: the dialogue wrote the line of the question it showed
+    let out = chat_env(
+        &daemon,
+        &models.url,
+        &["--password-from-stdin"],
+        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\n"),
+        &[("XDG_STATE_HOME", &state)],
+    );
+    let file = state.join("feralos-assistant/audit.jsonl");
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&state);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 1, "{text:?}");
+    let line: Value = serde_json::from_str(lines[0]).unwrap();
+    assert_eq!(line["how"], "proposed: confirmation shown", "{text}");
+    assert!(!text.contains(PASSWORD), "{text}");
 }
