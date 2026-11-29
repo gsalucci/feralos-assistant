@@ -13,6 +13,10 @@ mod standin;
 
 use acceptance::*;
 
+/// Fake programs of a machine whose wallpaper engine is there: Wayle, and the engine pair under either of
+/// its names (Wayle's own message names `awww` first, FeralOS issue 17 says `swww`).
+const WITH_ENGINE: [&str; 5] = ["wayle", "swww", "swww-daemon", "awww", "awww-daemon"];
+
 // ---------------------------------------------------------------------------------------------
 // Line 5: "what can you do?"
 
@@ -51,7 +55,13 @@ fn line_5_the_capability_answer_has_everyday_groups_with_examples_and_is_the_sam
     for (g, n) in &groups {
         assert!(*n >= 2, "group `{g}` shows {n} examples: {}", a.text);
     }
-    // ursine's module names are not the groups of the answer
+    // ursine's module names are not the groups of the answer: no heading is a module name or a module title
+    let cat = assistant::catalog::Catalog::builtin().unwrap();
+    let modules: Vec<String> = cat.modules().iter().chain(cat.module_labels.values()).map(|m| m.to_lowercase()).collect();
+    for (g, _) in &groups {
+        let heading = g.trim_end_matches(':').trim().to_lowercase();
+        assert!(!modules.contains(&heading), "heading `{g}` is a module of ursine: {}", a.text);
+    }
     assert!(!a.text.contains("Capabilities"), "{}", a.text);
     let again = r.say("what can you do?");
     assert_eq!(a.text, again.text, "the answer changed between two asks");
@@ -66,7 +76,8 @@ fn a_can_you_question_about_an_existing_action_says_yes_and_offers_it() {
     let a = r.say("can you reboot the computer?");
     let lower = a.text.to_lowercase();
     assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{}", a.text);
-    assert!(lower.starts_with("yes"), "{}", a.text);
+    // the answer says yes up front; the exact opening is workstream 3's wording
+    assert!(lower.chars().take(40).collect::<String>().contains("yes"), "{}", a.text);
     assert!(lower.contains("reboot"), "{}", a.text);
     assert!(!a.text.contains(DECLINE), "{}", a.text);
     assert_eq!(r.model_calls.get(), 0);
@@ -80,7 +91,8 @@ fn a_can_you_question_about_nothing_it_does_says_not_yet_and_names_the_nearest()
     let a = r.say("can you make me a coffee?");
     let lower = a.text.to_lowercase();
     assert!(lower.contains("not yet"), "{}", a.text);
-    assert!(lower.contains("nearest"), "{}", a.text);
+    // the answer names the closest thing it does; the word is workstream 3's choice
+    assert!(["nearest", "closest", "similar", "instead"].iter().any(|w| lower.contains(w)), "{}", a.text);
     assert!(!a.text.contains(DECLINE), "{}", a.text);
     assert!(r.calls.borrow().is_empty());
 }
@@ -89,13 +101,17 @@ fn a_can_you_question_about_nothing_it_does_says_not_yet_and_names_the_nearest()
 #[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
 fn what_can_you_do_with_wifi_filters_the_answer_to_the_network_group() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let full = r.say("what can you do?");
     let a = r.say("what can you do with wifi?");
     let lower = a.text.to_lowercase();
     assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{}", a.text);
     assert!(lower.contains("wifi") || lower.contains("wi-fi"), "{}", a.text);
     assert!(a.text.lines().any(|l| l.trim_start().starts_with("- ")), "no example sentences: {}", a.text);
-    assert!(!lower.contains("disks and backups"), "{}", a.text);
-    assert!(!lower.contains("wallpaper"), "{}", a.text);
+    // filtered: strictly shorter than the full answer, and the examples of other groups are gone
+    assert!(a.text.lines().count() < full.text.lines().count(), "not filtered:\n{}\nfull:\n{}", a.text, full.text);
+    for other in ["reboot", "printer", "wallpaper", "backup"] {
+        assert!(!lower.contains(other), "an example of another group (`{other}`): {}", a.text);
+    }
     assert_eq!(r.model_calls.get(), 0);
     assert!(r.calls.borrow().is_empty());
 }
@@ -107,7 +123,7 @@ fn what_can_you_do_with_wifi_filters_the_answer_to_the_network_group() {
 fn can_you_set_a_wallpaper_says_yes_once_the_recipe_exists() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("can you change the wallpaper?");
-    assert!(a.text.to_lowercase().starts_with("yes"), "{}", a.text);
+    assert!(a.text.to_lowercase().chars().take(40).collect::<String>().contains("yes"), "{}", a.text);
     assert!(r.calls.borrow().is_empty());
 }
 
@@ -136,7 +152,7 @@ fn lacks_the_old_failures(out: &str) {
 #[test]
 #[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
 fn line_7_a_background_image_request_reaches_a_confirmation_with_the_picture() {
-    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let w = World::new(&WITH_ENGINE);
     w.picture("Images/bg.jpeg");
     let s = chat(&w, &wallpaper_says("Images/bg.jpeg"), "set this background image: Images/bg.jpeg\n");
     lacks_the_old_failures(&s.out);
@@ -147,12 +163,27 @@ fn line_7_a_background_image_request_reaches_a_confirmation_with_the_picture() {
     assert!(s.ursine_calls.is_empty(), "{:?}", s.ursine_calls);
 }
 
+/// Owner answer 4 (b): the pictures the system ships are allowed too. The shipped folder is `wallpapers/`
+/// under a folder of `XDG_DATA_DIRS` (see `World::shipped_picture`).
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_7_a_picture_of_the_shipped_folder_reaches_a_confirmation() {
+    let w = World::new(&WITH_ENGINE);
+    let shipped = w.shipped_picture("feralos/dune.jpg");
+    let request = format!("set {} as wallpaper\n", shipped.display());
+    let s = chat(&w, &wallpaper_says(shipped.to_str().unwrap()), &request);
+    lacks_the_old_failures(&s.out);
+    assert!(s.out.contains(CONFIRMING), "{}", s.out);
+    assert!(s.out.contains("Set the background picture to dune.jpg"), "{}", s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
 /// Line 7 continued: "do it" sets the picture by the Wayle command with the resolved path, as the
 /// person, once; the answer says it is done.
 #[test]
 #[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
 fn line_7_agreeing_sets_the_picture_once_and_says_so() {
-    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let w = World::new(&WITH_ENGINE);
     let picture = w.picture("Images/bg.jpeg");
     let s = chat(&w, &wallpaper_says("Images/bg.jpeg"), "set this background image: Images/bg.jpeg\ndo it\n");
     let sets: Vec<String> = w.runs().into_iter().filter(|l| l.starts_with("wayle\twallpaper\tset\t")).collect();
@@ -173,7 +204,7 @@ fn line_7_without_a_wallpaper_engine_the_answer_says_that_feralos_lacks_it() {
     w.picture("Images/bg.jpeg");
     let s = chat(&w, &wallpaper_says("Images/bg.jpeg"), "set this background image: Images/bg.jpeg\ndo it\n");
     let lower = s.out.to_lowercase();
-    assert!(lower.contains("feralos") && lower.contains("wallpaper engine"), "{}", s.out);
+    assert!(lower.contains("feralos") && lower.contains("engine"), "{}", s.out);
     assert!(!lower.contains("neither awww nor swww"), "{}", s.out);
     lacks_the_old_failures(&s.out);
     assert!(w.runs().is_empty(), "{:?}", w.runs());
@@ -184,7 +215,7 @@ fn line_7_without_a_wallpaper_engine_the_answer_says_that_feralos_lacks_it() {
 #[test]
 #[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
 fn line_24_the_absolute_path_request_never_ends_not_settled() {
-    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let w = World::new(&WITH_ENGINE);
     let picture = w.picture("Immagini/bg.jpg");
     let request = format!("set this image: {} as wallpaper", picture.display());
     let s = chat(&w, &wallpaper_says(picture.to_str().unwrap()), &format!("{request}\nnone of the above\n"));
@@ -199,7 +230,7 @@ fn line_24_the_absolute_path_request_never_ends_not_settled() {
 #[test]
 #[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
 fn line_33_the_repeated_request_with_two_nones_never_ends_not_settled() {
-    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let w = World::new(&WITH_ENGINE);
     let picture = w.picture("Immagini/bg.jpg");
     let request = format!("set this image: {} as wallpaper", picture.display());
     let s = chat(&w, &wallpaper_says(picture.to_str().unwrap()), &format!("{request}\nnone\nnone\n"));
@@ -214,7 +245,7 @@ fn line_33_the_repeated_request_with_two_nones_never_ends_not_settled() {
 #[test]
 #[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
 fn a_wallpaper_request_with_no_picture_offers_the_pictures_of_the_home_folder() {
-    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let w = World::new(&WITH_ENGINE);
     w.picture("Pictures/sea.jpg");
     let s = chat(&w, &[("desktop", serde_json::json!({"action": "wallpaper_set"}))], "change the wallpaper\n1\n");
     lacks_the_old_failures(&s.out);

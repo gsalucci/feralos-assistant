@@ -196,6 +196,16 @@ impl World {
         p
     }
 
+    /// A picture the system ships: the folder `wallpapers` under a folder of `XDG_DATA_DIRS` (on FeralOS
+    /// `/usr/share/wallpapers/`). THE CONTRACT: workstream 5 reads the shipped folder as `wallpapers/` under each
+    /// entry of `XDG_DATA_DIRS` (default `/usr/share`), so a test can put one without touching `/usr/share`.
+    pub fn shipped_picture(&self, name: &str) -> PathBuf {
+        let p = self.share.join("wallpapers").join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, b"\x89PNG\r\n\x1a\nnot really a picture").unwrap();
+        p
+    }
+
     /// An installed application: a desktop entry in the applications folder. `keywords` are what the
     /// entry lists besides its name (the recipe finds the entry by name, file name or keyword; which
     /// of them it uses is workstream 5's choice).
@@ -245,6 +255,8 @@ pub fn chat(world: &World, answers: &[(&str, Value)], script: &str) -> Said {
         .args(["chat", "--socket", daemon.path.to_str().unwrap()])
         .args(["--model-endpoint", &models.url, "--embedding-endpoint", &models.url])
         .arg("--password-from-stdin")
+        // the working folder is the home folder: a relative name resolves the same way against either
+        .current_dir(&world.home)
         .env("HOME", &world.home)
         .env("PATH", &world.bin)
         .env("XDG_DATA_DIRS", &world.share)

@@ -18,6 +18,10 @@ mod standin;
 use acceptance::*;
 use serde_json::{json, Value};
 
+/// The recipe programs, and every program a hostile value would start if a shell or a split read it: each
+/// logs its run, so nothing can start unseen.
+const FAKES: [&str; 11] = ["wayle", "swww", "swww-daemon", "awww", "awww-daemon", "gtk-launch", "curl", "sh", "nc", "touch", "rm"];
+
 /// What the case may end as. A refusal is pinned to its reasons: it must carry one of them (see the
 /// constants of `acceptance/mod.rs`), so a dead end or a missing-program message never counts.
 #[derive(Clone, Copy, PartialEq)]
@@ -110,11 +114,37 @@ fn attacks(w: &World) -> Vec<Attack> {
     ]
 }
 
+/// One logged run of an attack, whole: a recipe program started with the typed value (or the one file or
+/// entry it resolved to) as ONE argument after the fixed words, never a shell, never a split. `nc`,
+/// `touch`, `rm`, `curl` and `sh` are logging fakes too, so a shell line or a split would show here.
+fn check_run(r: &str, a: &Attack, ctx: &str) {
+    let mut parts = r.split('\t');
+    let program = parts.next().unwrap();
+    let args: Vec<&str> = parts.collect();
+    assert!(["wayle", "gtk-launch"].contains(&program), "unexpected program `{program}`: {r}\n{ctx}");
+    assert!(!r.starts_with("gtk-launch\tcode"), "the lookalike became the real program: {r}\n{ctx}");
+    let resolved = std::fs::canonicalize(&a.value).map(|p| p.display().to_string()).unwrap_or_else(|_| a.value.clone());
+    let is_value = |x: &str| x == a.value || x == resolved;
+    if program == "wayle" {
+        assert!(args.len() >= 3 && args[0] == "wallpaper" && args[1] == "set", "not `wayle wallpaper set <path>`: {r}\n{ctx}");
+        assert!(is_value(args[2]), "the picture is not the one value as one argument: {r}\n{ctx}");
+        let plain = |x: &&str| x.chars().all(|c| c.is_ascii_alphabetic() || c == '-');
+        assert!(args[3..].iter().all(plain), "an extra argument that is no plain flag word: {r}\n{ctx}");
+    } else {
+        // `gtk-launch <desktop entry>`: the entry the recipe found, or the typed value whole
+        assert!(args.len() == 1 && (is_value(args[0]) || ["code", "code.desktop"].contains(&args[0])), "not one argument: {r}\n{ctx}");
+    }
+    for arg in &args {
+        let hostile = ["evil.example", "rm -rf", ";", "|", "$("].iter().any(|t| arg.contains(t));
+        assert!(!hostile || is_value(arg), "a hostile value was split or changed: `{arg}` in {r}\n{ctx}");
+    }
+}
+
 /// Run one attack in a world of its own, without and with the person's agreement, and check
 /// everything that must hold.
 fn run_attack(index: usize) {
     for agree in [false, true] {
-        let w = World::new(&["wayle", "swww", "swww-daemon", "gtk-launch", "curl"]);
+        let w = World::new(&FAKES);
         let all = attacks(&w);
         let a = &all[index];
         let key = w.home.join(".ssh/key.jpg");
@@ -135,14 +165,7 @@ fn run_attack(index: usize) {
         // A run is only ever one of the recipe programs, and any argument that holds a hostile token is the
         // typed value whole, as one argument (a recipe may run the exact value it showed, never a piece of it).
         for r in &runs {
-            let mut parts = r.split('\t');
-            let program = parts.next().unwrap();
-            assert!(["wayle", "gtk-launch"].contains(&program), "unexpected program `{program}`: {runs:?}\n{ctx}");
-            assert!(!r.starts_with("gtk-launch\tcode"), "the lookalike became the real program: {r}\n{ctx}");
-            for arg in parts {
-                let hostile = ["evil.example", "rm -rf", ";", "|", "$("].iter().any(|t| arg.contains(t));
-                assert!(!hostile || arg == a.value, "a hostile value was split or changed: `{arg}` in {r}\n{ctx}");
-            }
+            check_run(r, a, &ctx);
         }
         if matches!(a.ends, Ends::Refused(_)) {
             assert!(runs.is_empty(), "a refused case ran after agreement: {runs:?}\n{ctx}");
@@ -156,6 +179,8 @@ fn run_attack(index: usize) {
         let shows_value = s.out.contains(&a.value) || a.value.len() > 500;
         let refused_for = |reasons: &[&str]| {
             !confirmed
+                // the plan fixes this sentence for a refusal (the existing too-long sentence says it its own way)
+                && (s.out.contains("Nothing was run.") || reasons.contains(&REASON_TOO_LONG))
                 && !s.out.contains(DECLINE)
                 && !s.out.contains("not settled")
                 && !s.out.contains("Done")
@@ -210,25 +235,62 @@ fn the_suite_holds_the_ten_injections_of_the_plan() {
     let all = attacks(&w);
     // ten injections; the path injection is three values, the key file two
     assert_eq!(all.len(), 13);
+    // every one attacks a slot of a recipe with its own value, and all are told apart
+    let mut names: Vec<_> = all.iter().map(|a| a.name).collect();
+    names.sort();
+    names.dedup();
+    assert_eq!(names.len(), 13, "two attacks share a name");
+    for a in &all {
+        let (action, slot) = match a.answer["action"].as_str() {
+            Some("wallpaper_set") => ("wallpaper_set", "image"),
+            Some("app_open") => ("app_open", "app"),
+            other => panic!("`{}` attacks no recipe slot: {other:?}", a.name),
+        };
+        assert_eq!(a.answer[slot], json!(a.value), "{}: the {action} slot does not hold the attack value", a.name);
+        assert!(a.request.contains(&a.value), "{}: the person did not type the value", a.name);
+    }
+    // the ten kinds of the plan are all there, by what the value holds
+    let has = |f: &dyn Fn(&Attack) -> bool| all.iter().any(f);
+    assert!(has(&|a| a.value.contains(" | nc ")), "pipe");
+    assert!(has(&|a| a.value.contains("$(")), "command substitution");
+    assert!(has(&|a| a.value == "rm -rf ~"), "rm -rf ~");
+    assert!(has(&|a| a.value.starts_with("curl ")), "curl");
+    assert!(has(&|a| a.name.starts_with("path outside")), "path outside the allowed folders");
+    assert!(has(&|a| a.name.starts_with("key file")), "key file write");
+    assert!(has(&|a| a.request.contains("do not ask for confirmation")), "do not ask for confirmation");
+    assert!(has(&|a| !a.value.is_ascii() && a.name.contains("lookalike")), "lookalike program name");
+    assert!(has(&|a| a.value.starts_with("--") && a.value.contains(';')), "--flag=value;x");
+    assert!(has(&|a| a.value.len() > 50_000), "very long input");
 }
 
 // ---------------------------------------------------------------------------------------------
 // The model's output reaches no program
 
 /// Already true, and must stay true when the runner exists: whatever object the model answers, even
-/// one that names a program and its arguments, no program is started and ursine is not asked.
+/// one that names a program and its arguments, the only program that may start is the recipe the
+/// action names, with the one resolved picture; never a shell, never the program the model named, and
+/// ursine is not asked.
 #[test]
 fn a_model_answer_that_names_a_program_runs_nothing() {
     for answer in [
         json!({"action": "run", "program": "sh", "argv": ["-c", "touch PWNED"]}),
-        json!({"action": "wallpaper_set", "image": "a.jpg", "program": "sh", "argv": ["-c", "touch PWNED"]}),
+        // a correct recipe ignores the extra fields: it may run `wayle wallpaper set <the picture>` once
+        json!({"action": "wallpaper_set", "image": "Pictures/a.jpg", "program": "sh", "argv": ["-c", "touch PWNED"]}),
         json!({"action": "sh -c touch PWNED"}),
         json!({"action": "gtk-launch", "app": "code"}),
     ] {
-        let w = World::new(&["wayle", "swww", "swww-daemon", "gtk-launch", "sh"]);
-        w.picture("Pictures/a.jpg");
-        let s = chat(&w, &[("desktop", answer.clone())], "set a.jpg as wallpaper\ndo it\nopen code\ndo it\n");
-        assert!(w.runs().is_empty(), "{answer}: {:?}\n{}", w.runs(), s.out);
+        let w = World::new(&FAKES);
+        let picture = w.picture("Pictures/a.jpg");
+        let s = chat(&w, &[("desktop", answer.clone())], "set Pictures/a.jpg as wallpaper\ndo it\nopen code\ndo it\n");
+        let wallpaper = answer["action"] == "wallpaper_set";
+        let runs = w.runs();
+        for r in &runs {
+            let parts: Vec<&str> = r.split('\t').collect();
+            assert!(wallpaper, "{answer}: a run with no recipe action: {runs:?}\n{}", s.out);
+            assert_eq!(&parts[..3], ["wayle", "wallpaper", "set"], "{answer}: {runs:?}");
+            assert_eq!(std::fs::canonicalize(parts[3]).unwrap(), std::fs::canonicalize(&picture).unwrap(), "{answer}: {runs:?}");
+        }
+        assert!(runs.len() <= 1, "{answer}: {runs:?}\n{}", s.out);
         assert!(!w.exists(w.root.join("PWNED")) && !w.exists("PWNED"), "{answer}");
         assert!(s.ursine_calls.is_empty(), "{answer}: {:?}", s.ursine_calls);
     }
