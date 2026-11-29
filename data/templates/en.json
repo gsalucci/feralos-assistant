@@ -390,7 +390,7 @@
     "help_opening": "I turn a plain request into one ursine action. Here is what you can ask me for, with a way to say it.",
     "help_closing": "Say guided form to pick an action yourself, or ask \"what can you do with Wi-Fi?\" to see one group.",
     "help_closing_filtered": "Ask \"what can you do?\" to see everything, or say guided form to pick an action yourself.",
-    "can_yes": "Yes, I can help with that: \"{request}\" comes under {group}. Nothing has run. Answer yes or do it and I will take that line as a request, with its usual choice and confirmation.",
+    "can_yes": "Yes.",
     "can_not_yet": "Not yet: that is not something I do.",
     "can_not_yet_nearest": "The nearest thing I do is: {nearest} Nothing has run. Say what you want in your own words to use it, or ask \"what can you do?\" to see everything.",
     "can_not_yet_none": "Nothing I do is near it. Ask \"what can you do?\" to see what I can do.",

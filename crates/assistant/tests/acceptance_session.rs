@@ -68,17 +68,27 @@ fn line_5_the_capability_answer_has_everyday_groups_with_examples_and_is_the_sam
     assert!(r.calls.borrow().is_empty());
 }
 
+/// Changed on purpose (owner requirement of 2026-11-24: easy everyday requests such as "list users" must work at
+/// once, with a direct answer and no extra screen): a "can you X" line is no longer answered by an offer. Its reply
+/// is the ordinary reply of X, here the confirmation that "reboot the computer" gets (the line without a question mark; with one the existing rule makes it a choice, as for the plain line), with "Yes." in front; the
+/// confirmation is the offer, so nothing runs before it.
 #[test]
 fn a_can_you_question_about_an_existing_action_says_yes_and_offers_it() {
-    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
-    let a = r.say("can you reboot the computer?");
+    let reboot = serde_json::json!({"action": "reboot"});
+    let mut plain = rig_proposing(packages(&names(&["chromium"]), &[], &[]), reboot.clone());
+    // without a question mark: with one the plain line is a choice already (`one_rule`, "can you please restart nginx?")
+    let want = plain.say("reboot the computer");
+    assert_eq!(want.tag, assistant::dialogue::Tag::Confirm, "{}", want.text);
+    let mut r = rig_proposing(packages(&names(&["chromium"]), &[], &[]), reboot);
+    let a = r.say("can you reboot the computer");
     let lower = a.text.to_lowercase();
-    assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{}", a.text);
-    // the answer says yes up front; the exact opening is workstream 3's wording
+    assert_eq!(a.tag, want.tag, "{}", a.text);
+    assert_eq!(a.options, want.options);
+    assert_eq!(a.call, want.call);
     assert!(lower.chars().take(40).collect::<String>().contains("yes"), "{}", a.text);
     assert!(lower.contains("reboot"), "{}", a.text);
     assert!(!a.text.contains(DECLINE), "{}", a.text);
-    assert_eq!(r.model_calls.get(), 0);
+    assert_eq!(r.model_calls.get(), plain.model_calls.get());
     assert!(r.calls.borrow().is_empty(), "asking can you reboot must not reboot");
 }
 

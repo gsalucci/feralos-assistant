@@ -339,9 +339,8 @@ fn a_modal_question_is_no_change() {
     check(
         &system("reboot", &["status"]),
         &["could the computer reboot?", "would the computer reboot", "can the computer reboot"],
-        // (`can you please reboot the computer` was in this list until the capability answer: a line that opens with
-        // `can you` is now a question answered by code, `capability_answer::a_can_you_that_routes_says_yes_by_code_alone`)
-        &["please reboot the computer"],
+        // a question mark ends no order, after the courtesy opening too (certain under the accounting rule)
+        &["can you please reboot the computer", "please reboot the computer"],
     );
     check(&system("reboot", &["status"]), &["could you reboot the computer?"], &[]);
     check(

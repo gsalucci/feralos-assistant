@@ -600,8 +600,7 @@ fn a_plain_order_is_certain() {
     );
     must_act(
         &stop_nginx(),
-        // (`can you stop nginx` was here until the capability answer: it is a question answered by code now)
-        &["could you please stop nginx"],
+        &["can you stop nginx", "could you please stop nginx"],
     );
     let htop = case(
         "packages_apk",
@@ -916,8 +915,7 @@ fn a_path_with_a_parent_a_sign_or_a_glob_and_a_partial_name_ask() {
 #[test]
 fn will_you_opens_no_order() {
     must_ask(&reboot(), &["will you reboot", "will you please reboot"]);
-    // (`can you please reboot` was here until the capability answer: a line that opens with `can you` is a question)
-    must_act(&reboot(), &["would you reboot"]);
+    must_act(&reboot(), &["would you reboot", "can you please reboot"]);
 }
 
 /// The data rules hold the words of the verbs and the cues: a family verb of an on or off change

@@ -43,12 +43,12 @@ use std::os::unix::fs::PermissionsExt;
 // ---------------------------------------------------------------------------------------------
 // The dialogue rig
 
-/// A model that counts its calls and answers nothing useful.
-struct CountingModel(Rc<Cell<usize>>);
+/// A model that counts its calls and gives the same proposal every time (nothing useful, `{}`, unless a scenario says).
+struct CountingModel(Rc<Cell<usize>>, Value);
 impl Proposer for CountingModel {
     fn propose(&mut self, module: &str, _request: &str) -> Proposal {
         self.0.set(self.0.get() + 1);
-        Proposal::from_value(&Catalog::builtin().unwrap(), module, &json!({}))
+        Proposal::from_value(&Catalog::builtin().unwrap(), module, &self.1)
     }
 }
 
@@ -108,6 +108,11 @@ pub struct Rig {
 }
 
 pub fn rig(lists: StaticLists) -> Rig {
+    rig_proposing(lists, json!({}))
+}
+
+/// A rig whose model proposes this one action every time.
+pub fn rig_proposing(lists: StaticLists, proposal: Value) -> Rig {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let calls = Rc::new(RefCell::new(Vec::new()));
     let model_calls = Rc::new(Cell::new(0));
@@ -115,7 +120,7 @@ pub fn rig(lists: StaticLists) -> Rig {
         cat,
         builtin_tools(),
         assistant::router::STEP1,
-        Box::new(CountingModel(model_calls.clone())),
+        Box::new(CountingModel(model_calls.clone(), proposal)),
         Box::new(Socket(calls.clone())),
         Box::new(lists),
         Params::default(),

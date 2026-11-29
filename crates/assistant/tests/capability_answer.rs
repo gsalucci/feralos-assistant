@@ -151,20 +151,43 @@ fn a_request_that_opens_with_help_is_not_taken_for_a_question() {
     }
 }
 
+/// Owner requirement of 2026-11-24: easy everyday requests work at once. A "can you X" line whose rest X the
+/// deterministic router places gets the ordinary reply of X, with one first line, "Yes.". Nothing is only offered,
+/// and nothing that changes the machine runs before its usual confirmation.
 #[test]
-fn a_can_you_that_routes_says_yes_by_code_alone() {
-    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
-    for line in ["can you reboot the computer?", "Can you reboot the computer", "can you list the disks?", "can you tell me if the wireless is on", "can you please restart nginx"] {
-        let a = r.say(line);
-        assert_eq!(a.tag, Tag::Info, "{line}: {}", a.text);
-        assert!(a.text.starts_with("Yes"), "{line}: {}", a.text);
-        assert!(a.text.contains("Nothing has run"), "{}", a.text);
-        assert!(!a.text.contains("not yet") && !a.text.contains("Not yet"), "{}", a.text);
+fn a_can_you_that_routes_gets_the_reply_of_the_plain_request_with_a_yes_line() {
+    let reboot = json!({"action": "reboot"});
+    let restart = json!({"action": "service_action", "name": "nginx", "op": "restart"});
+    let users = json!({"action": "list_users"});
+    for (can, plain, proposal) in [
+        ("can you reboot the computer?", "reboot the computer?", &reboot),
+        ("can you reboot the computer", "reboot the computer", &reboot),
+        ("Can you reboot the computer", "reboot the computer", &reboot),
+        ("can you restart nginx", "restart nginx", &restart),
+        ("can you please restart nginx", "please restart nginx", &restart),
+        ("can you list the users", "list the users", &users),
+        ("can you list the users?", "list the users?", &users),
+    ] {
+        let (pm, pc) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
+        let want = proposing(proposal, pm.clone(), pc.clone()).message(plain, 1);
+        let (cm, cc) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
+        let got = proposing(proposal, cm.clone(), cc.clone()).message(can, 1);
+        assert_eq!(got.text, format!("Yes.\n{}", want.text), "{can}");
+        assert_eq!((got.tag, &got.options, &got.call, &got.asked, &got.typed), (want.tag, &want.options, &want.call, &want.asked, &want.typed), "{can}");
+        assert_eq!(*cc.borrow(), *pc.borrow(), "{can}: the same calls reach ursine as for the plain line");
+        assert_eq!(cm.get(), pm.get(), "{can}: the same model calls as the plain line");
     }
-    assert_eq!(r.model_calls.get(), 0);
-    assert!(r.calls.borrow().is_empty());
-    // the group is named by its everyday heading, never by a module
-    assert!(r.say("can you list the disks?").text.contains("Disks and backups"));
+    // a change waits for its usual confirmation (with a question mark the plain line is a choice already, the
+    // existing rule `one_rule::the_plain_and_courteous_restarts_stay_certain`, so the options come first), a read runs at once
+    let (m, c) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
+    let a = proposing(&reboot, m, c.clone()).message("can you reboot the computer", 1);
+    assert_eq!(a.tag, Tag::Confirm, "{}", a.text);
+    assert!(c.borrow().is_empty());
+    let (m, c) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
+    let a = proposing(&users, m, c.clone()).message("can you list the users", 1);
+    assert!(a.text.starts_with("Yes.\n") && !c.borrow().is_empty(), "the read did not run: {}", a.text);
+    // the group of the module is no longer named, and nothing is offered
+    assert!(!a.text.contains("Nothing has run") && !a.text.contains("Answer yes"), "{}", a.text);
 }
 
 #[test]
@@ -173,8 +196,12 @@ fn a_can_you_that_routes_nowhere_says_not_yet_and_the_nearest_or_the_way_on() {
     let a = r.say("can you make me a coffee?");
     assert!(a.text.starts_with("Not yet"), "{}", a.text);
     assert!(a.text.contains("nearest"), "{}", a.text);
-    // the nearest comes from the embedding ranking (the rig's ranker answers one fixed action)
-    assert!(a.text.contains("list_installed_nix"), "{}", a.text);
+    // the nearest comes from the embedding ranking (the rig's ranker answers one fixed action), in plain words:
+    // the sentence of the language file, never the identifier of the action
+    let cat = Catalog::builtin().unwrap();
+    let nearest = cat.actions().iter().find(|x| x.name == "list_installed_nix").unwrap();
+    assert!(a.text.contains(&nearest.description), "{}", a.text);
+    assert!(!a.text.contains("list_installed_nix") && !a.text.contains('('), "{}", a.text);
     assert!(r.calls.borrow().is_empty());
     // nothing ranks (no ranking model): say not yet and point to the whole answer
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
@@ -196,9 +223,9 @@ fn a_can_you_that_routes_nowhere_says_not_yet_and_the_nearest_or_the_way_on() {
 }
 
 #[test]
-fn a_can_you_with_a_secret_or_no_request_goes_the_normal_way() {
+fn a_can_you_with_a_secret_or_another_word_goes_the_normal_way() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
-    for line in ["can you", "can you?", "cancel", "can your"] {
+    for line in ["cancel", "can your"] {
         let a = r.say(line);
         assert!(!a.text.starts_with("Yes") && !a.text.starts_with("Not yet"), "{line}: {}", a.text);
     }
@@ -206,6 +233,19 @@ fn a_can_you_with_a_secret_or_no_request_goes_the_normal_way() {
     let a = r.say("can you set the password of alice to hunter2");
     assert!(!a.text.contains("hunter2"), "{}", a.text);
     assert!(!a.text.starts_with("Yes"), "{}", a.text);
+}
+
+/// "can you" with nothing to route is a question about what the assistant can do: the capability answer.
+#[test]
+fn a_can_you_with_nothing_after_it_gets_the_capability_answer() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let all = full(&mut r);
+    for line in ["can you", "can you?", "Can you ?", "what can you do for me", "what can you do for me?"] {
+        let a = r.say(line);
+        assert_eq!((a.tag, a.text.as_str()), (Tag::Info, all.as_str()), "{line}");
+    }
+    assert_eq!(r.model_calls.get(), 0);
+    assert!(r.calls.borrow().is_empty());
 }
 
 struct Says(serde_json::Value, Rc<Cell<usize>>);
@@ -229,13 +269,14 @@ impl Ranker for Ranks {
     }
 }
 
-fn reboot_dialogue(model: Rc<Cell<usize>>, calls: Rc<RefCell<Vec<Call>>>) -> Dialogue<'static> {
+/// A dialogue whose model always proposes this action, with the counts of its model and ursine calls.
+fn proposing(proposal: &serde_json::Value, model: Rc<Cell<usize>>, calls: Rc<RefCell<Vec<Call>>>) -> Dialogue<'static> {
     let cat: &'static Catalog = Box::leak(Box::new(Catalog::builtin().unwrap()));
     let mut d = Dialogue::new(
         cat,
         builtin_tools(),
         assistant::router::STEP1,
-        Box::new(Says(json!({"action": "reboot"}), model)),
+        Box::new(Says(proposal.clone(), model)),
         Box::new(Daemon(calls)),
         Box::new(StaticLists::default()),
         Params::default(),
@@ -245,40 +286,34 @@ fn reboot_dialogue(model: Rc<Cell<usize>>, calls: Rc<RefCell<Vec<Call>>>) -> Dia
     d
 }
 
-/// The offer: the line after "can you" is a request only when the very next message is yes or do it; it then goes
-/// the normal way (its own choice, its own confirmation), and nothing ran before.
+/// No offer is kept: a yes after the answer is no request to reboot.
 #[test]
-fn yes_after_can_you_reaches_the_normal_confirmation_and_another_line_drops_the_offer() {
-    for yes in ["yes", "Yes.", "do it", "yes please"] {
-        let (model, calls) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
-        let mut d = reboot_dialogue(model.clone(), calls.clone());
-        let a = d.message("can you reboot the computer?", 1);
-        assert_eq!(a.tag, Tag::Info, "{}", a.text);
-        assert_eq!((model.get(), calls.borrow().len()), (0, 0), "the can-you line asked a model or ran something");
-        let b = d.message(yes, 2);
-        assert_eq!(b.tag, Tag::Confirm, "{yes}: {}", b.text);
-        assert!(b.text.to_lowercase().contains("reboot"), "{}", b.text);
-        assert!(calls.borrow().is_empty(), "the yes confirmed nothing yet, so nothing may run");
-        assert_eq!(model.get(), 1, "the request after yes is read the normal way");
-    }
-    // a different next line drops the offer: a later yes is no offer
-    for between in ["what can you do?", "list the disks", "no"] {
-        let (model, calls) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
-        let mut d = reboot_dialogue(model.clone(), calls.clone());
-        d.message("can you reboot the computer?", 1);
-        d.message(between, 2);
-        let before = model.get();
-        let c = d.message("yes", 3);
-        assert_ne!(c.tag, Tag::Confirm, "{between}: {}", c.text);
-        assert!(!c.text.to_lowercase().contains("reboot"), "{between}: {}", c.text);
-        assert!(calls.borrow().is_empty());
-        let _ = before;
-    }
-    // a yes with no offer open is no request to reboot
+fn a_yes_after_a_can_you_is_no_request() {
     let (model, calls) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
-    let mut d = reboot_dialogue(model, calls.clone());
-    assert_ne!(d.message("yes", 1).tag, Tag::Confirm);
+    let mut d = proposing(&json!({"action": "reboot"}), model, calls.clone());
+    d.message("can you reboot the computer?", 1);
+    d.message("no", 2);
+    let c = d.message("yes", 3);
+    assert_ne!(c.tag, Tag::Confirm, "{}", c.text);
     assert!(calls.borrow().is_empty());
+}
+
+/// Printed for the owner, one fresh dialogue per line (`-- --nocapture`).
+#[test]
+fn the_everyday_can_you_lines_as_a_person_reads_them() {
+    for (line, proposal) in [
+        ("can you reboot the computer?", json!({"action": "reboot"})),
+        ("can you restart nginx", json!({"action": "service_action", "name": "nginx", "op": "restart"})),
+        ("can you install tmux", json!({})),
+        ("can you list the users", json!({"action": "list_users"})),
+        ("can you make me a coffee?", json!({})),
+        ("can you", json!({})),
+        ("can you delete user bob", json!({"action": "delete_user", "name": "bob"})),
+    ] {
+        let a = proposing(&proposal, Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new()))).message(line, 1);
+        println!("=== {line} [{:?}]
+{}", a.tag, a.text);
+    }
 }
 
 /// The answers as a person reads them (`cargo test -p assistant --test capability_answer -- --nocapture`), pinned at
@@ -288,13 +323,14 @@ fn the_answers_as_a_person_reads_them() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let all = r.say("what can you do?").text;
     let wifi = r.say("what can you do with wifi?").text;
-    let reboot = r.say("can you reboot the computer?").text;
-    let coffee = r.say("can you make me a coffee?").text;
+    // a fresh rig for each: the reply of the reboot line opens a choice that would read the next line
+    let reboot = rig(packages(&names(&["chromium"]), &[], &[])).say("can you reboot the computer?").text;
+    let coffee = rig(packages(&names(&["chromium"]), &[], &[])).say("can you make me a coffee?").text;
     for (name, text) in [("full", &all), ("wifi", &wifi), ("reboot", &reboot), ("coffee", &coffee)] {
         println!("--- {name}\n{text}");
     }
     assert!(all.starts_with("I turn a plain request into one ursine action."), "{all}");
     assert!(wifi.contains("Internet and Wi-Fi\n- show the Wi-Fi settings\n- show the firewall zones\n"), "{wifi}");
-    assert!(reboot.starts_with("Yes, I can help with that: \"reboot the computer\""), "{reboot}");
+    assert!(reboot.starts_with("Yes.\n"), "{reboot}");
     assert!(coffee.starts_with("Not yet: that is not something I do. The nearest thing I do is:"), "{coffee}");
 }
