@@ -70,6 +70,10 @@ pub struct Tool {
     /// (`refresh` of `list_apk_updates`), asked of `ursine_api::Action::is_read_only`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub writes_when: Vec<String>,
+    /// True for an entry derived from a recipe (`data/recipes.json`), never for an ursine action;
+    /// absent from `data/tools.json`, which keeps its bytes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recipe: bool,
 }
 
 /// `data/action-aliases.json`: older wire name to current name, written by [`write_outputs`] from
@@ -305,6 +309,7 @@ pub fn generate(ursine_root: &Path) -> Result<ToolList, String> {
             exactly_one: Vec::new(),
             aliases: read::aliases(&v.attrs),
             writes_when: Vec::new(),
+            recipe: false,
         };
         by_module.push((rank(&modules, module)?, tool));
     }

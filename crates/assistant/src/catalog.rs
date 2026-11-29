@@ -1652,9 +1652,14 @@ pub const UI_KEYS: &[&str] = &[
     "preview_unread",
 ];
 
+/// The tool list of `data/tools.json`, compiled in: ursine's actions only.
+pub fn ursine_tools() -> toolgen::ToolList {
+    read_data(TOOLS).expect("data/tools.json is a tool list")
+}
+
 /// The tool list of `data/tools.json`, compiled in.
 pub fn builtin_tools() -> toolgen::ToolList {
-    read_data(TOOLS).expect("data/tools.json is a tool list")
+    ursine_tools()
 }
 
 const ADDITIONS: &str = include_str!("../../../data/destructive-additions.json");

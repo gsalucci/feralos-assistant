@@ -20,6 +20,7 @@ pub mod model;
 pub mod render;
 pub mod result;
 pub mod router;
+pub mod recipe;
 pub mod rules;
 pub mod sanitize;
 pub mod secret;
