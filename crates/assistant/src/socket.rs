@@ -976,7 +976,9 @@ mod tests {
         // besides the lists of the arguments: the trusted list and the detail lists of each broadcast
         // list (`list_sources` of `structure.json`)
         let companions = cat.list_sources.values().flat_map(|s| s.trusted.iter().chain(&s.details).cloned());
-        assert_eq!(keys, cat.list_keys().into_iter().chain(companions).collect());
+        // the lists of the recipe core are read by the recipe lists (`composite::CompositeLists`), not by a row here
+        let argument_lists = cat.list_keys().into_iter().filter(|k| !crate::recipe::RECIPE_LISTS.contains(&k.as_str()));
+        assert_eq!(keys, argument_lists.chain(companions).collect());
         for (key, action, args, ..) in SOURCES {
             list_action(action, args).unwrap_or_else(|e| panic!("{key}: {e}"));
             assert_eq!(key.split('.').next(), Some(*action), "{key}");

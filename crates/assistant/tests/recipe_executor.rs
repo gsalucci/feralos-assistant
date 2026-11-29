@@ -88,7 +88,7 @@ fn the_ursine_side_is_never_asked_for_a_recipe_and_no_login_happens() {
     fake(&w.bin, &w.log, "swww", "true");
     w.picture("Pictures/bg.png");
     let daemon = standin::Daemon::start(Box::new(|a| standin::machine(a)));
-    let session = Rc::new(RefCell::new(Session::new(&daemon.path, "skea999", Box::new(|_| Some("PASSWORD".into())))));
+    let session = Rc::new(RefCell::new(Session::new(&daemon.path, "skea999", Box::new(|_| Some(standin::PASSWORD.into())))));
     let cat = leaked_catalog();
     let ursine = SocketUrsine { cat, session: session.clone() };
     let lists = CompositeLists::new(Box::new(assistant::socket::LiveLists(session.clone())), env(&w));

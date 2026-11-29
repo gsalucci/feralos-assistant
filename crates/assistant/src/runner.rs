@@ -15,7 +15,8 @@ use std::time::{Duration, Instant};
 pub use crate::slots::RunEnv;
 
 use crate::catalog::{Call, Catalog};
-use crate::recipe::Recipe;
+use crate::lists::ListEntry;
+use crate::recipe::{Recipe, Shown, Slot, SlotKind};
 use crate::slots::{self, Refusal};
 
 /// Bytes kept of each of the two streams.
@@ -219,4 +220,71 @@ impl<'a> Runner<'a> {
         };
         result
     }
+}
+
+/// Most pictures the list offers, most folders it reads, and how deep it goes below a folder.
+const MAX_PICTURES: usize = 200;
+const MAX_PICTURE_FILES_SEEN: usize = 5000;
+const PICTURE_DEPTH: usize = 2;
+
+/// The folder the person keeps pictures in: `XDG_PICTURES_DIR` of `~/.config/user-dirs.dirs` (a localized name) when it
+/// is a folder inside the home folder, else `Pictures`.
+fn pictures_folder(home: &std::path::Path) -> PathBuf {
+    let text = std::fs::File::open(home.join(".config/user-dirs.dirs"))
+        .ok()
+        .and_then(|f| {
+            let mut s = String::new();
+            f.take(65536).read_to_string(&mut s).ok().map(|_| s)
+        })
+        .unwrap_or_default();
+    text.lines()
+        .find_map(|l| l.trim().strip_prefix("XDG_PICTURES_DIR="))
+        .map(|v| v.trim().trim_matches('"'))
+        .and_then(|v| v.strip_prefix("$HOME/").map(|rest| home.join(rest)))
+        .filter(|p| std::fs::canonicalize(p).is_ok_and(|c| c.is_dir() && c.starts_with(home)))
+        .unwrap_or_else(|| home.join("Pictures"))
+}
+
+/// The files below `dir`, `PICTURE_DEPTH` folders deep at most, names sorted, links to folders not followed.
+fn picture_files(dir: &std::path::Path, depth: usize, seen: &mut usize, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut items: Vec<_> = rd.filter_map(Result::ok).collect();
+    items.sort_by_key(|e| e.file_name());
+    for e in items {
+        *seen += 1;
+        if *seen > MAX_PICTURE_FILES_SEEN {
+            return;
+        }
+        match e.file_type() {
+            Ok(t) if t.is_dir() && depth < PICTURE_DEPTH => picture_files(&e.path(), depth + 1, seen, out),
+            Ok(t) if !t.is_dir() => out.push(e.path()),
+            _ => {}
+        }
+    }
+}
+
+/// The list `recipe:pictures`: the pictures of the person's pictures folder and of each `wallpapers` folder of the data
+/// folders, read from the file system and nothing else, each one only when it passes the very check a typed picture
+/// passes (so the list never offers what the check would refuse). The name is the path below its folder, the value the
+/// canonical path. At most 200 entries, sorted by name; no home folder, or no picture, is an empty list.
+pub fn pictures(env: &RunEnv) -> Vec<ListEntry> {
+    let Some(home) = &env.home else { return Vec::new() };
+    let slot = Slot { name: "image".into(), kind: SlotKind::Picture, required: true, doc: String::new(), words: Vec::new(), shown: Shown::Value };
+    let roots = std::iter::once(pictures_folder(home)).chain(env.data_dirs.iter().map(|d| d.join("wallpapers")));
+    let mut seen = 0;
+    let mut entries: Vec<ListEntry> = Vec::new();
+    for root in roots {
+        let mut files = Vec::new();
+        picture_files(&root, 0, &mut seen, &mut files);
+        for f in files {
+            let name = f.strip_prefix(&root).unwrap_or(&f).to_string_lossy().into_owned();
+            if let Ok(c) = slots::check(&slot, &serde_json::Value::String(f.to_string_lossy().into_owned()), env) {
+                entries.push(ListEntry { name, value: serde_json::Value::String(c.argument) });
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.value.to_string().cmp(&b.value.to_string())));
+    entries.dedup();
+    entries.truncate(MAX_PICTURES);
+    entries
 }

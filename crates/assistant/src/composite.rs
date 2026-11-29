@@ -110,8 +110,7 @@ impl SystemLists for CompositeLists {
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>> {
         if key.starts_with(LIST_PREFIX) {
             // a list of the recipe core is always had, even empty; a key it does not provide cannot be had
-            // shortcut: the picture list offers nothing until its provider (the next commit)
-            return RECIPE_LISTS.contains(&key).then(Vec::new);
+            return RECIPE_LISTS.contains(&key).then(|| crate::runner::pictures(&self.env));
         }
         self.inner.entries(key)
     }
