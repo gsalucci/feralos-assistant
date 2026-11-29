@@ -5722,6 +5722,10 @@ Tests: `tests/ordinary_questions.rs`; three of its tests fail without the change
 in `tests/round4.rs` carries the new sentence on purpose. The program identity hash covers the dialogue sources and changed: lists measured
 against the earlier hash need measuring again.
 
+## The capability answer replaces the one-sentence help (2026-11-29, branch `fa-capability-answer`)
+
+The help answer of 2026-11-28 (the titles of `module_labels` joined by code, one example) is replaced by `assistant_help` (`help.rs`): groups in everyday words with two example requests, narrowed by "what can you do with wifi?", and "can you X?" answered by code. The full description and the rows of the state table are in `interaction-contract.md` (rows "Capability answer" and "Can you"); the plan and what was left out are in `harness-next.md`, workstream 3. The template `help` is gone from the language file (the keys `help_opening`, `help_closing`, `help_closing_filtered`, `can_yes`, `can_not_yet`, `can_not_yet_nearest`, `can_not_yet_none` replace it). The first-session line "what can you do?" now answers with seven groups; the old test that pinned the module titles in the answer was changed on purpose. The program identity hash covers the dialogue sources and changed: lists measured against the earlier hash need measuring again.
+
 ## A hidden object word fills a plain value, the manager can close the order, the password comes later, a search takes one word (2026-11-29, branch `fa-dialogue-fixes`)
 
 The first session in FeralOS asked "Which package do you want to install?" after `apk install ripgrep`, after a pick for `install vscode`, and
