@@ -25,6 +25,7 @@ pub mod rules;
 pub mod sanitize;
 pub mod secret;
 pub mod shape;
+pub mod slots;
 pub mod similar;
 pub mod socket;
 pub mod text;
