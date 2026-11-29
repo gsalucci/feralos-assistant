@@ -83,7 +83,7 @@ fn a_clean_picture_reaches_a_confirmation_that_shows_the_file_name_and_the_whole
     assert_eq!(reply.tag, Tag::Confirm, "{}", reply.text);
     assert!(reply.text.contains("Set the background picture to"), "{}", reply.text);
     let sentence = reply.text.lines().find(|l| l.contains("Set the background picture to")).unwrap();
-    assert!(sentence.contains("bg.jpeg") && !sentence.contains(&real), "the sentence names the file only: {sentence}");
+    assert_eq!(sentence, "Set the background picture to bg.jpeg.", "the sentence names the file only, as the acceptance scenarios read it");
     assert!(reply.text.contains(&format!("The file is \u{2039}{real}\u{203A}.")), "the whole path on its own line: {}", reply.text);
     assert!(!reply.text.to_lowercase().contains("password"), "{}", reply.text);
     assert!(r.w.runs().is_empty(), "nothing runs before the answer");

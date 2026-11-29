@@ -25,6 +25,8 @@
 
 #![allow(dead_code)]
 
+pub mod attacks;
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::io::Write;
