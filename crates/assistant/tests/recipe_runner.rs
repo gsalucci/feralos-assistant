@@ -273,3 +273,18 @@ fn inherit_reads_the_three_variables() {
     child("defaults", &[("HOME", home), ("XDG_DATA_DIRS", "")], &["PATH", "XDG_DATA_HOME"]);
     child("relative_home", &[("HOME", "relative")], &[]);
 }
+
+#[test]
+fn a_slot_the_recipe_does_not_have_is_refused_even_when_every_given_value_is_good() {
+    let r = rig();
+    r.fake("wayle", "true");
+    r.fake("awww", "true");
+    let p = r.w.picture("Pictures/bg.png");
+    let call = wallpaper(&p).with("program", json!("sh"));
+    // the picture alone runs; the same call with an extra slot starts nothing
+    assert!(matches!(r.run(&wallpaper(&p)).ended, Ended::Done { .. }));
+    let before = r.logged().len();
+    let result = r.run(&call);
+    assert!(matches!(result.ended, Ended::Refused(_)) && !result.started(), "{result:?}");
+    assert_eq!(r.logged().len(), before);
+}

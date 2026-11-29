@@ -258,3 +258,18 @@ fn a_word_is_one_of_the_listed_words_bytewise() {
         refused(&m, SlotKind::Word, json!(v), REASON_UNSAFE);
     }
 }
+
+/// A desktop entry whose file name starts with a dash would reach the launcher as an option (`--version`), and one
+/// with a control character would put it in the person's audit line. Neither is ever offered as an application.
+#[test]
+fn a_desktop_entry_whose_file_name_is_an_option_or_has_a_control_character_is_never_chosen() {
+    let m = machine();
+    m.w.application("--version.desktop", "Evil Dash", "");
+    m.w.application("-x.desktop", "Evil Short", "");
+    m.w.application("bad\nname.desktop", "Evil Newline", "");
+    m.w.application("good.desktop", "Good", "");
+    for v in ["evil dash", "evil short", "evil newline"] {
+        refused(&m, SlotKind::Application, json!(v), REASON_NOT_INSTALLED);
+    }
+    assert_eq!(run(&m, SlotKind::Application, json!("good")).unwrap().argument, "good");
+}

@@ -189,3 +189,29 @@ fn the_recipe_texts_add_no_word_to_the_redaction_vocabulary() {
     let added: Vec<&String> = new.words.difference(&old.words).collect();
     assert!(added.is_empty(), "{added:?}");
 }
+
+#[test]
+fn a_list_of_the_recipe_prefix_that_the_runner_does_not_provide_is_a_data_rule_finding() {
+    let mut v: serde_json::Value = serde_json::from_str(&structure()).unwrap();
+    v["actions"]["remove_nix_repository"]["args"]["name"]["list"] = json!("recipe:nothing");
+    let cat = Catalog::from_parts(TOOLS, &recipes(), &v.to_string(), &language_with(|_| {})).unwrap();
+    let found = assistant::rules::check_all(&cat);
+    assert!(found.iter().any(|f| f.contains("recipe:nothing is no list the recipe runner provides")), "{found:#?}");
+}
+
+#[test]
+fn the_shipped_program_reads_no_recipe_folder() {
+    // the loader takes text, never a path, and no source file reads a file or folder for recipes
+    for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        for (n, line) in text.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or("");
+            let reads = ["read_to_string", "read_dir", "File::open", "fs::read("].iter().any(|f| code.contains(f));
+            assert!(!(reads && code.to_lowercase().contains("recipe")), "{}:{}: {line}", path.display(), n + 1);
+        }
+    }
+    let load: fn(&str) -> Result<Vec<Recipe>, Vec<String>> = assistant::recipe::load;
+    assert!(load("[]").unwrap().is_empty());
+    assert!(assistant::recipe::shipped().is_empty());
+}

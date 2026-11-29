@@ -225,6 +225,10 @@ fn application(text: &str, env: &RunEnv) -> Result<Checked, Refusal> {
             if seen > MAX_DESKTOP_ENTRIES {
                 break;
             }
+            // the file name becomes the launcher's only argument: never an option, never a control character
+            if stem.starts_with('-') || stem.chars().any(char::is_control) {
+                continue;
+            }
             // the first folder to hold a file name wins, as it does for the desktop
             if !stems.insert(stem.to_string()) {
                 continue;
