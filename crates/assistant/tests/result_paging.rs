@@ -79,8 +79,11 @@ fn an_unmatched_word_keeps_the_last_result_for_more() {
     let a = r.say("is apparmor running");
     assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
     // no entry holds this word and no action reads from it: the line runs nothing
+    // (changed on purpose by the second dialogue repairs: with an embedding ranking the line offers the nearest
+    // actions as a choice, which ran nothing either; the result stays the last one shown)
     let b = r.say("banana");
-    assert_eq!(b.tag, Tag::OutOfScope, "{}", b.text);
+    assert_eq!(b.tag, Tag::Choose, "{}", b.text);
+    assert_eq!(r.say("cancel").tag, Tag::Cancelled);
     // the help answer is no request either
     assert_eq!(r.say("help").tag, Tag::Info);
     let more = r.say("more");

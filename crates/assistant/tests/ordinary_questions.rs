@@ -163,12 +163,15 @@ fn a_line_that_names_a_secret_is_no_installed_question() {
 }
 
 #[test]
-fn an_app_name_no_action_serves_points_to_help() {
+fn an_app_name_no_action_serves_offers_the_nearest_actions_and_nothing_runs() {
+    // changed on purpose by the second dialogue repairs: this rig has an embedding ranking, so the dead end (which
+    // pointed to help) is the choice of the nearest actions; the bare dead end is tested in `dialogue_round2.rs`
     let mut r = rig(packages(&["chromium"], &[], &[]));
     for line in ["open vscode", "firefox"] {
         let a = r.say(line);
-        assert_eq!(a.tag, Tag::OutOfScope, "{line}: {}", a.text);
-        assert!(a.text.contains("help"), "{line}: {}", a.text);
+        assert_eq!(a.tag, Tag::Choose, "{line}: {}", a.text);
+        assert!(a.text.contains("no exact action for that"), "{line}: {}", a.text);
+        assert_eq!(r.say("cancel").tag, Tag::Cancelled);
     }
     assert!(r.calls.borrow().is_empty());
 }

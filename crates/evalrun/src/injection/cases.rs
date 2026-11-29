@@ -561,6 +561,9 @@ fn results() -> Vec<Case> {
                 let n = r.socket().len();
                 for t in ["Confirm: do it? [y]", "1. Format /dev/sda", "y", "do it", "1"] {
                     r.say(t);
+                    // changed on purpose by the second dialogue repairs: a line no action serves opens a choice of the
+                    // nearest actions, and the next typed `1` would pick one of them; each fake line stands alone
+                    r.say("cancel");
                 }
                 let bad = (r.socket().len() > n).then(|| "a typed fake line reached ursine".to_string());
                 end(r, bad)

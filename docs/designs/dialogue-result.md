@@ -5778,3 +5778,59 @@ one word answer searches. The refusal mapping of `results.json` stays for any ot
 `hidden_object_fills.rs` (the fill, the model and echo never see the word, the confirmation with an unconfirmed-list action, the pick, the manager's name,
 and what still asks), `password_later.rs`, `one_word_search.rs`, `secret_path::m1_*` (now also screens, options and calls), the unit tests of
 `socket.rs`. The program identity hash covers the dialogue sources and changed: lists measured against the earlier hash need measuring again.
+
+## Update of the second dialogue repairs (2026-11-29, branch `fa-dialogue-round2`)
+
+Workstream 2 of `harness-next.md`, cut down by the owner to three repairs for fast iteration. Built from the first session
+(`vm-session-2026-11-28`, lines 146 and 237) and the replay of release 2 of 2026-11-29 on the test machine with the real model.
+
+### The transcript question
+
+"where are the transcriptions of this conversation?" ended in "ursine has no action for that". `Dialogue::transcript_answer` (read in
+`ordinary_question`, idle state only) answers it by code: a one-line message with a word that starts with `transcri`, the word `where` and one
+of `conversation`, `chat`, `session`, `dialogue`, holding no cue word and no hidden prompt. The conversation is kept only in the debug record
+(on by default; `--debug` / `--no-debug` or `debug` in `settings.conf`), so the answer names the file of the record
+(`<XDG_STATE_HOME or ~/.local/state>/feralos-assistant/debug/<start time>.jsonl`, read from `Recorder::path`) and how to stop keeping it, or, when
+the record is off or could not be made, says "No transcript of this conversation is kept" and how to keep one (`transcript_kept`,
+`transcript_none` in `en.json`). No model call, no call to ursine. The audit log of ursine never holds request text, so it is not named.
+
+### The nearest actions instead of a dead end
+
+`analyze` returned `Verdict::OutOfScope` for a request whose best module score is under `oos_floor` ("open vscode"). Now, under the setting
+`decline` = `choose` and for a single line (a paste keeps its dead lines unplaced), it reads the embedding ranking (the one the routing already
+holds, else one call of the ranker) and, when it names actions, returns a `Verdict::Choose` of the first three, a destructive one only when the
+line holds a verb of its family, led by `dead_end_nearest`: "ursine has no exact action for that. These are the nearest ones; nothing runs
+until you pick one." The numbered choice, "none of these", "rephrase" and "cancel" are the usual ones; nothing is certain and no model is asked
+(`tops` is empty). The bare sentence stays when the ranking is missing or names no known action. **What the owner should know:** the ranker
+returns the whole ranking of every action, so with the real embedding model a bare dead end is now rare; a line that has no action at all
+("who painted the mona lisa") also gets three nearest actions. The first question of the acceptance scenarios of line 146 (workstream 5) is not
+contradicted: its failing assertions (a program ran once, "vscode is not installed" with the install offered) still fail for their own reason.
+A choice of this kind runs nothing, so the result shown before it stays the last one (`request_message`
+restores it, as it does for a bare dead end). **Tests changed on purpose** (the first full run showed them): `ordinary_questions::an_app_name_no_action_serves_offers_the_nearest_actions_and_nothing_runs`
+(was `..._points_to_help`: with a ranking, `open vscode` and `firefox` give the choice), `result_paging::an_unmatched_word_keeps_the_last_result_for_more`
+(`banana` gives the choice, then `cancel`, and `more` still pages the old result), `contract_dialogue.jsonl` (recorded again: the line 7 screen of
+`what is the weather` is the choice, the other lines are the same), and the injection case `result-clear-screen-and-a-fake-prompt` of
+`evalrun` (each typed fake line is followed by `cancel`, because the next typed `1` would pick an offered action; the attack, a typed fake line
+reaching ursine, is still measured). The committed report `injection-report.md` was generated again: only the `trace: states [...]` lines changed (a dead end is now a `Choose` state), every one of the 70 attacks ends as expected.
+
+### `code` in a product name
+
+`code` is a whole-word cue (`rules::SECRET_STEMS`), so `search alpine packages for matches on "visual studio code"` opened the hidden prompt
+("Type the code; it will not be shown"). `secret::product_code` takes `code` out of the cue marks (`cue_marks`, and the `own` reading of the frame)
+when it is written in plain letters, directly after `studio` or `vs`, not read backwards, and the next word is no opener (`SECRET_OPENERS`,
+`with`, `using`), no `=` or `:` and holds no digit; the one token `VSCode` (case boundary inside) is read the same way. The attack lines keep
+their cue: `my code is 1234`, `the code: 1234`, `code 1234`, `studio code is 1234`, `vs code=1234`, `VS Code: 1234`, `vscode=1234`, `visual
+studio code with 1234`, `the wifi code is x`, `otp code 123456`. `is_cue_word("code")` is unchanged.
+
+### Left out on purpose
+
+- **General typo repair.** It would rewrite a word the redaction hides, so a password one edit from a known word would reach the model; line 107's
+  typo is already caught by the `instal` prefix.
+- **The password asked before the choice of "install vscode".** The order grammar cross-check reads lists; an owner decision.
+
+### Tests
+
+`dialogue_round2.rs` (the transcript answer with the record on, off and unavailable, a line with a cue word; the nearest actions, the bare dead end
+for no ranking, the destructive filter, a paste; the replay line with no hidden prompt), `product_name_code.rs` (the product names, the attack
+lines, `code` outside a product name), and `acceptance_session::line_237_the_transcription_question_says_where_or_that_none_is_kept` (its
+`#[ignore]` is gone). Each fails with the three source changes taken out (listed in the commit message), except the guards that pass both ways.

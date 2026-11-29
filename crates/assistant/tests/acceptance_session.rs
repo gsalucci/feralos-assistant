@@ -379,7 +379,6 @@ fn line_146_open_vscode_without_it_says_so_and_offers_the_install() {
 /// text, `interaction-contract.md`), so the true answer is that none is kept, or the folder if one is.
 /// Either way it is no dead end.
 #[test]
-#[ignore = "acceptance: workstream 2 of docs/designs/harness-next.md, dialogue repairs"]
 fn line_237_the_transcription_question_says_where_or_that_none_is_kept() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("this is frustrating. where are the transcriptions of this conversation?");

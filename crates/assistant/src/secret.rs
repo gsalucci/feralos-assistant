@@ -802,7 +802,36 @@ fn mark_overlap(marks: &mut [bool], rtoks: &[Tok], t: &Tok) {
 /// (`pa` and `ss` on two lines, `k`, `e`, `y` on three) is read joined, in each way of the fold
 /// on its own, and every piece is marked; a line that holds no letter and no digit is skipped.
 fn cue_marks(lines: &[Line], vocab: &Vocabulary) -> Vec<Vec<bool>> {
-    marks_of(lines, &|t| cue_tok(t, vocab))
+    let mut marks = marks_of(lines, &|t| cue_tok(t, vocab));
+    for (m, l) in marks.iter_mut().zip(lines) {
+        for j in 0..l.r.len() {
+            if product_code(&l.r, j) {
+                m[j] = false;
+            }
+        }
+    }
+    marks
+}
+
+/// `code` as part of a product name (`Visual Studio Code`, `VS Code`, `vscode`): the word right after `studio` or `vs`,
+/// as written in plain letters, with no value after it (no opener, `=`, `:` or digit). A value after it (`studio code is
+/// 1234`, `vs code=1234`) keeps it a cue word.
+fn product_code(toks: &[Tok], j: usize) -> bool {
+    let t = &toks[j];
+    let named = if t.text == "code" {
+        j > 0 && !toks[j - 1].sym && matches!(toks[j - 1].text.as_str(), "studio" | "vs")
+    } else {
+        t.text == "vscode"
+    };
+    named
+        && !t.sym
+        && !t.bidi
+        && toks.get(j + 1).is_none_or(|n| {
+            !n.sym
+                && !SECRET_OPENERS.contains(&n.text.as_str())
+                && !VALUE_OPENERS.contains(&n.text.as_str())
+                && !n.text.chars().any(|c| c.is_ascii_digit())
+        })
 }
 
 /// Which words of each line (read the replace way) `hit` finds, read as [`cue_marks`] reads them.
@@ -1540,7 +1569,7 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
         .iter()
         .map(|l| {
             let raws: Vec<BTreeSet<usize>> = l.r.iter().map(|t| l.raw_tokens(t)).collect();
-            let hit: Vec<bool> = l.r.iter().map(|t| cue_tok(t, vocab)).collect();
+            let hit: Vec<bool> = l.r.iter().enumerate().map(|(k, t)| cue_tok(t, vocab) && !product_code(&l.r, k)).collect();
             (0..l.r.len()).map(|j| (0..l.r.len()).any(|k| hit[k] && (k == j || !raws[k].is_disjoint(&raws[j])))).collect()
         })
         .collect();

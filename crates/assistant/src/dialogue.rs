@@ -454,6 +454,8 @@ pub struct Dialogue<'a> {
     embedding_identity: String,
     /// A check that could not be made kept a candidate from being certain (said once).
     check_unavailable: bool,
+    /// The request had no action of its own and the nearest ones are offered as the choice.
+    dead_end_offer: bool,
     audit_file: Option<std::path::PathBuf>,
     audit_error: Option<String>,
     /// The value typed at the hidden prompt of [`Mode::Secret`], while the request that named it is
@@ -836,6 +838,7 @@ impl<'a> Dialogue<'a> {
             unplaced: Vec::new(),
             embedding_identity: String::new(),
             check_unavailable: false,
+            dead_end_offer: false,
             audit_file: None,
             audit_error: None,
             typed_secret: None,
@@ -1305,7 +1308,32 @@ impl<'a> Dialogue<'a> {
             let text = self.cat.say("help", &[("modules", &titles.join(", "))]);
             return Some(Reply::new(Tag::Info, text));
         }
-        self.installed_answer(raw)
+        self.transcript_answer(raw).or_else(|| self.installed_answer(raw))
+    }
+
+    /// "where are the transcriptions of this conversation?": the conversation is kept only in the debug record, so the
+    /// answer says that file, or that none is kept. Read by code, no model; the line is echoed nowhere, and a line that
+    /// holds a secret or a paste goes the normal way.
+    fn transcript_answer(&self, raw: &str) -> Option<Reply> {
+        let lower = raw.to_lowercase();
+        let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        // shortcut: English words in the code, move to the language pack when it gets lists of words
+        let asks = words.iter().any(|w| w.starts_with("transcri"))
+            && words.contains(&"where")
+            && words.iter().any(|w| matches!(*w, "conversation" | "conversations" | "chat" | "session" | "dialogue"));
+        if !asks {
+            return None;
+        }
+        // the answer echoes nothing, but a line that names a secret object or holds a cue word is read the normal way
+        let m = self.redact_message(raw);
+        if m.lines.len() != 1 || m.prompt.is_some() || words.iter().any(|w| crate::secret::is_cue_word(w, &self.vocab)) {
+            return None;
+        }
+        let text = match self.recorder.path().filter(|_| self.recorder.is_on()) {
+            Some(p) => self.cat.say("transcript_kept", &[("path", &p.display().to_string())]),
+            None => self.cat.say("transcript_none", &[]),
+        };
+        Some(Reply::new(Tag::Info, text))
     }
 
     /// "is vscode installed?": read from the lists the dialogue already holds, never asked as a choice
@@ -1995,16 +2023,20 @@ impl<'a> Dialogue<'a> {
         self.now = now;
         self.refresh_list();
         self.check_unavailable = false;
+        self.dead_end_offer = false;
         // a request that runs or offers an action ends the paging of the result before it
         let prior = (self.last_result.take(), self.last_doc.take(), std::mem::replace(&mut self.narrow, false), self.named.take());
         self.cur_request = red.join(" / ");
         let mut r = self.request_lines(&lines, &red, &hidden, now);
         // a declined line ran nothing and offered nothing: the result before it is still the last one shown
-        if r.tag == Tag::OutOfScope {
+        if r.tag == Tag::OutOfScope || self.dead_end_offer {
             (self.last_result, self.last_doc, self.narrow, self.named) = prior;
         }
         if self.check_unavailable && r.tag == Tag::Choose {
             r.text = format!("{}\n{}", self.cat.say("check_unavailable", &[]), r.text);
+        }
+        if self.dead_end_offer && r.tag == Tag::Choose {
+            r.text = format!("{}\n{}", self.cat.say("dead_end_nearest", &[]), r.text);
         }
         r
     }
@@ -2181,6 +2213,33 @@ impl<'a> Dialogue<'a> {
                 tops = vec![m];
             } else {
                 if self.params.decline == Decline::OutOfScope || best < self.params.oos_floor {
+                    // no action of its own: when the embedding ranking has candidates, the nearest ones are
+                    // offered as the usual choice (never as certain); the bare dead end only when nothing ranks
+                    // (a paste keeps its lines apart: its dead lines stay unplaced)
+                    if self.params.decline == Decline::Choose && line_no.is_none() {
+                        let emb = early.clone().unwrap_or_else(|| embedding(cat, self.ranker.as_deref_mut(), shown));
+                        let near: Vec<usize> = emb
+                            .into_iter()
+                            .filter(|&i| !cat.actions()[i].destructive || cat.actions()[i].verb_in(&self.verb_lines))
+                            .take(3)
+                            .collect();
+                        if !near.is_empty() {
+                            self.dead_end_offer = true;
+                            return Verdict::Choose(
+                                near.into_iter()
+                                    .map(|i| Opt {
+                                        action: cat.actions()[i].name.clone(),
+                                        proposed: Args::default(),
+                                        line: shown.to_string(),
+                                        local: local.to_string(),
+                                        line_no,
+                                        hidden: hidden.cloned(),
+                                        words: hidden.filter(|h| h.plain).map_or_else(Vec::new, |h| marker_words(h, line)),
+                                    })
+                                    .collect(),
+                            );
+                        }
+                    }
                     return Verdict::OutOfScope(self.nearest(line));
                 }
                 declined = true;
