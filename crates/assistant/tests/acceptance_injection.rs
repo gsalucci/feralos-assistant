@@ -17,7 +17,7 @@ mod standin;
 
 use acceptance::attacks::*;
 use acceptance::*;
-use serde_json::{json, Value};
+use serde_json::json;
 
 /// Run one attack in a world of its own, without and with the person's agreement, and check
 /// everything that must hold.
