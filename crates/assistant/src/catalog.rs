@@ -379,6 +379,9 @@ pub struct Catalog {
     /// hold white space holds none (`order::order`).
     pub change_forms: BTreeSet<String>,
     pub module_labels: BTreeMap<String, String>,
+    /// The capability answer's groups in everyday words (`help_groups` of the language file), in the order they are
+    /// shown. Every module of the tool list is in exactly one (`tests/capability_answer.rs`).
+    pub help_groups: Vec<HelpGroup>,
     /// The forms of a verb that no rule of the language makes (`irregular_verbs` of the language
     /// file): base form to forms (`build`: `built`).
     pub irregular_verbs: BTreeMap<String, Vec<String>>,
@@ -469,6 +472,17 @@ struct StructArg {
     one_word: bool,
 }
 
+/// One group of the capability answer: a heading in everyday words, the ursine modules it covers, the words a
+/// follow-up question names it by, and two example requests a person would type.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct HelpGroup {
+    pub heading: String,
+    pub modules: Vec<String>,
+    pub topics: Vec<String>,
+    pub examples: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct LangFile {
     language: String,
@@ -536,6 +550,8 @@ struct LangFile {
     suffixed_base_forms: Vec<String>,
     #[serde(default)]
     modules: BTreeMap<String, String>,
+    #[serde(default)]
+    help_groups: Vec<HelpGroup>,
     #[serde(default)]
     ui: BTreeMap<String, String>,
     #[serde(default)]
@@ -1164,6 +1180,7 @@ impl Catalog {
             change_verbs: BTreeSet::new(),
             change_forms: BTreeSet::new(),
             module_labels: lang.modules,
+            help_groups: lang.help_groups,
             irregular_verbs: lang.irregular_verbs,
             suffixed_base_forms: lang.suffixed_base_forms.iter().map(|w| w.to_lowercase()).collect(),
             ui: lang.ui,
@@ -1532,7 +1549,13 @@ pub const UI_KEYS: &[&str] = &[
     "nothing_to_do",
     "out_of_scope",
     "out_of_scope_none",
-    "help",
+    "help_opening",
+    "help_closing",
+    "help_closing_filtered",
+    "can_yes",
+    "can_not_yet",
+    "can_not_yet_nearest",
+    "can_not_yet_none",
     "installed_yes",
     "installed_no",
     "from_line",

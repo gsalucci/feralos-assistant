@@ -260,6 +260,50 @@
     "apparmor_autodep": ["add","build","create","extend","generate","make","update"]
   },
 
+  "help_groups": [
+    {
+      "heading": "Apps and packages",
+      "modules": ["packages_apk","packages_nix","packages_flatpak"],
+      "topics": ["apps","app","applications","application","packages","package","software","programs","program","nix","alpine","apk","flatpak","repositories","repository"],
+      "examples": ["list the installed Alpine packages","search Flatpak for a text editor"]
+    },
+    {
+      "heading": "Your desktop",
+      "modules": ["niri","theming"],
+      "topics": ["desktop","niri","window","windows","theme","themes","theming","appearance"],
+      "examples": ["show the niri configuration","show the desktop theme"]
+    },
+    {
+      "heading": "Internet and Wi-Fi",
+      "modules": ["network","firewall"],
+      "topics": ["wifi","wi fi","wireless","network","networks","networking","internet","ethernet","connection","connections","firewall","port","ports"],
+      "examples": ["show the Wi-Fi settings","show the firewall zones"]
+    },
+    {
+      "heading": "Printers, scanners and Bluetooth",
+      "modules": ["printers","scanners","bluetooth"],
+      "topics": ["printer","printers","printing","scanner","scanners","scanning","bluetooth","devices","device"],
+      "examples": ["list the printers","scan for Bluetooth devices"]
+    },
+    {
+      "heading": "Disks and backups",
+      "modules": ["disks","snapshots"],
+      "topics": ["disk","disks","drive","drives","storage","partition","partitions","mount","backup","backups","snapshot","snapshots","btrfs"],
+      "examples": ["list the disks","list the snapshots"]
+    },
+    {
+      "heading": "Users and security",
+      "modules": ["users","apparmor"],
+      "topics": ["user","users","account","accounts","password","passwords","security","apparmor","groups","logins"],
+      "examples": ["list the users","show the AppArmor status"]
+    },
+    {
+      "heading": "This computer",
+      "modules": ["system","services","logs","crontab","booster","config","capabilities"],
+      "topics": ["computer","system","services","service","logs","log","cron","crontab","scheduled","jobs","boot","booster","settings","configuration","config","power","hostname","timezone"],
+      "examples": ["show the system status","list the services"]
+    }
+  ],
   "modules": {
     "system": "This computer and the ursine daemon",
     "config": "ursine configuration",
@@ -343,7 +387,13 @@
     "nothing_to_do": "There is nothing in that message.",
     "out_of_scope": "ursine has no action for that. The nearest areas are: {modules}. Say guided form to pick an action yourself.",
     "out_of_scope_none": "ursine has no action for that. Say help to see what it can do, or guided form to pick an action yourself.",
-    "help": "I turn a plain request into one ursine action. ursine can work with: {modules}. For example, say \"list the installed nix packages\". Say guided form to pick an action yourself.",
+    "help_opening": "I turn a plain request into one ursine action. Here is what you can ask me for, with a way to say it.",
+    "help_closing": "Say guided form to pick an action yourself, or ask \"what can you do with Wi-Fi?\" to see one group.",
+    "help_closing_filtered": "Ask \"what can you do?\" to see everything, or say guided form to pick an action yourself.",
+    "can_yes": "Yes, I can help with that: \"{request}\" comes under {group}. Nothing has run. Answer yes or do it and I will take that line as a request, with its usual choice and confirmation.",
+    "can_not_yet": "Not yet: that is not something I do.",
+    "can_not_yet_nearest": "The nearest thing I do is: {nearest} Nothing has run. Say what you want in your own words to use it, or ask \"what can you do?\" to see everything.",
+    "can_not_yet_none": "Nothing I do is near it. Ask \"what can you do?\" to see what I can do.",
     "installed_yes": "{name} is installed with {manager}.",
     "installed_no": "{name} is not installed (looked in Nix, Alpine and Flatpak).",
     "from_line": "From line {n}: {line}",

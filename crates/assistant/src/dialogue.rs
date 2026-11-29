@@ -456,6 +456,8 @@ pub struct Dialogue<'a> {
     check_unavailable: bool,
     /// The request had no action of its own and the nearest ones are offered as the choice.
     dead_end_offer: bool,
+    /// The line after "can you": what `yes` or `do it` as the very next message takes as a request (`can_you_answer`).
+    can_offer: Option<String>,
     audit_file: Option<std::path::PathBuf>,
     audit_error: Option<String>,
     /// The value typed at the hidden prompt of [`Mode::Secret`], while the request that named it is
@@ -679,6 +681,34 @@ pub fn embedding(cat: &Catalog, ranker: Option<&mut (dyn Ranker + '_)>, shown: &
         .unwrap_or_default()
 }
 
+/// The modules the deterministic router (scores, the cued member, the easy case; no embedding, no model) places a
+/// line in: one when it routes, several when it asks which of them (sorted), none when it declines.
+pub fn deterministic_modules(
+    cat: &Catalog,
+    tools: &ToolList,
+    descs: &[(String, String)],
+    lists: &dyn SystemLists,
+    params: &Params,
+    line: &str,
+) -> Vec<String> {
+    let ranked = router::rank_for(tools, descs, line, params.text, &person_of(lists));
+    if ranked.is_empty() {
+        return Vec::new();
+    }
+    let route = router::decide(&ranked, line, params.router_threshold, params.ask);
+    match router::easy(route, &ranked, tools, line, |m| router::named_by_list(cat, lists, m, line)) {
+        Route::Module(m, _) => vec![m],
+        Route::AskModule(ms) => ms,
+        Route::Decline(_) => Vec::new(),
+    }
+}
+
+/// `yes` or `do it`, taking the offer of a "can you" answer.
+// shortcut: English words in the code, move to the language pack when it gets lists of words
+fn is_yes(raw: &str) -> bool {
+    matches!(raw.trim().to_lowercase().trim_end_matches(['.', '!']).trim_end(), "yes" | "yes please" | "do it")
+}
+
 /// Whether a word is the name of a person the system lists.
 fn person_of(lists: &dyn SystemLists) -> impl Fn(&str) -> bool + '_ {
     move |w| {
@@ -839,6 +869,7 @@ impl<'a> Dialogue<'a> {
             embedding_identity: String::new(),
             check_unavailable: false,
             dead_end_offer: false,
+            can_offer: None,
             audit_file: None,
             audit_error: None,
             typed_secret: None,
@@ -1064,7 +1095,13 @@ impl<'a> Dialogue<'a> {
     /// One message of the person; `now` is seconds on a clock the caller owns.
     pub fn message(&mut self, raw: &str, now: u64) -> Reply {
         self.audit_error = None;
-        let mut r = self.message_secret(raw, now);
+        // the offer of a "can you" answer lives for the next message only: a yes takes the line it offered as a
+        // request now, through the normal path; any other message drops it
+        let offered = self.can_offer.take().filter(|_| matches!(self.mode, Mode::Idle) && is_yes(raw));
+        let mut r = match offered {
+            Some(line) => self.message_secret(&line, now),
+            None => self.message_secret(raw, now),
+        };
         // the next line is read hidden by every front end while a hidden prompt is open
         r.secret_next = self.hidden_prompt();
         if let Some(why) = self.audit_error.take() {
@@ -1301,15 +1338,54 @@ impl<'a> Dialogue<'a> {
     }
 
     /// The answers that need no request: what the assistant can do, and whether a program is installed.
-    fn ordinary_question(&self, raw: &str) -> Option<Reply> {
-        let t = raw.trim().to_lowercase();
-        let t = t.trim_end_matches(['?', '.']).trim();
-        if self.cat.help_phrases.contains(t) {
-            let titles: Vec<&str> = self.cat.module_labels.values().map(String::as_str).collect();
-            let text = self.cat.say("help", &[("modules", &titles.join(", "))]);
+    fn ordinary_question(&mut self, raw: &str) -> Option<Reply> {
+        if let Some(a) = crate::help::ask(self.cat, raw) {
+            return Some(Reply::new(Tag::Info, crate::help::reply_text(self.cat, &a)));
+        }
+        self.transcript_answer(raw)
+            .or_else(|| self.installed_answer(raw))
+            .or_else(|| self.can_you_answer(raw))
+    }
+
+    /// "can you reboot the computer?": answered by code, never run. When the deterministic router (no model) routes
+    /// the rest of the line to a module, or asks which of several, the answer says yes and offers it: `yes` or `do it` as the next message takes
+    /// the rest as an ordinary request. Otherwise it says not yet and names the nearest action of the embedding
+    /// ranking (the one the dead end of a request offers), or points to the capability answer. The line is echoed, so
+    /// one that names a secret object or holds a cue word goes the normal way, and what is shown is the redacted line.
+    fn can_you_answer(&mut self, raw: &str) -> Option<Reply> {
+        let t = raw.trim().trim_end_matches(['?', '.', '!']).trim_end();
+        // shortcut: the English opening in the code, move to the language pack when it gets lists of words
+        let rest = t.get(..7).filter(|h| h.eq_ignore_ascii_case("can you")).and_then(|_| t[7..].strip_prefix(char::is_whitespace))?;
+        let m = self.redact_message(rest);
+        if m.lines.len() != 1 || m.prompt.is_some() {
+            return None;
+        }
+        let (line, shown) = (m.lines[0].clone(), m.redacted[0].clone());
+        if line.split(|c: char| !c.is_alphanumeric()).any(|w| !w.is_empty() && crate::secret::is_cue_word(w, &self.vocab)) {
+            return None;
+        }
+        let modules = deterministic_modules(self.cat, &self.tools, &self.descs, &self.lists, &self.params, &line);
+        if !modules.is_empty() {
+            // a question between modules (`can you tell me if the wireless is on`) is a yes too: it is something I do
+            let mut groups: Vec<&str> = modules
+                .iter()
+                .map(|m| crate::help::group_of(self.cat, m).map_or(m.as_str(), |g| g.heading.as_str()))
+                .collect();
+            groups.dedup();
+            let group = groups.join(" or ");
+            let text = self.cat.say("can_yes", &[("request", &shown), ("group", &group)]);
+            self.can_offer = Some(line);
             return Some(Reply::new(Tag::Info, text));
         }
-        self.transcript_answer(raw).or_else(|| self.installed_answer(raw))
+        let nearest = embedding(self.cat, self.ranker.as_deref_mut(), &shown)
+            .into_iter()
+            .map(|i| &self.cat.actions()[i])
+            .find(|a| !a.destructive);
+        let second = match nearest {
+            Some(a) => self.cat.say("can_not_yet_nearest", &[("nearest", &format!("{} ({})", a.description, a.name))]),
+            None => self.cat.say("can_not_yet_none", &[]),
+        };
+        Some(Reply::new(Tag::Info, format!("{} {second}", self.cat.say("can_not_yet", &[]))))
     }
 
     /// "where are the transcriptions of this conversation?": the conversation is kept only in the debug record, so the

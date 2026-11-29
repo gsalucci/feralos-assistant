@@ -90,20 +90,21 @@ impl Rig {
     }
 }
 
-fn titles() -> Vec<String> {
-    Catalog::builtin().unwrap().module_labels.values().cloned().collect()
-}
-
+/// Changed on purpose by the capability answer (workstream 3 of `docs/designs/harness-next.md`): the answer used to
+/// be one sentence listing the module titles of ursine; it is now groups in everyday words with example requests
+/// (`tests/capability_answer.rs` pins the groups). What stays: every phrase gets it, it is no decline, and it says
+/// how to go on.
 #[test]
-fn a_question_about_what_it_can_do_gets_the_areas_and_how_to_go_on() {
+fn a_question_about_what_it_can_do_gets_the_groups_and_how_to_go_on() {
     let mut r = rig(packages(&["chromium"], &[], &[]));
+    let cat = Catalog::builtin().unwrap();
     for line in ["what can you do?", "help", "assistant", "What do you do.", "what are you?"] {
         let a = r.say(line);
         assert_eq!(a.tag, Tag::Info, "{line}: {}", a.text);
         assert!(!a.text.contains("has no action"), "{line}: {}", a.text);
         assert!(a.text.contains("guided form"), "{line}: {}", a.text);
-        for title in titles() {
-            assert!(a.text.contains(&title), "{line}: {title} is missing from {}", a.text);
+        for g in &cat.help_groups {
+            assert!(a.text.contains(&g.heading), "{line}: {} is missing from {}", g.heading, a.text);
         }
     }
     assert!(r.calls.borrow().is_empty());

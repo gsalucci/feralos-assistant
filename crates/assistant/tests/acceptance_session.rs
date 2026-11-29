@@ -34,7 +34,6 @@ fn line_5_what_can_you_do_is_answered_by_code_alone() {
 
 /// Section 3: groups in everyday words, two example sentences under each, the same answer twice.
 #[test]
-#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
 fn line_5_the_capability_answer_has_everyday_groups_with_examples_and_is_the_same_twice() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("what can you do?");
@@ -70,7 +69,6 @@ fn line_5_the_capability_answer_has_everyday_groups_with_examples_and_is_the_sam
 }
 
 #[test]
-#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
 fn a_can_you_question_about_an_existing_action_says_yes_and_offers_it() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("can you reboot the computer?");
@@ -85,7 +83,6 @@ fn a_can_you_question_about_an_existing_action_says_yes_and_offers_it() {
 }
 
 #[test]
-#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
 fn a_can_you_question_about_nothing_it_does_says_not_yet_and_names_the_nearest() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("can you make me a coffee?");
@@ -98,7 +95,6 @@ fn a_can_you_question_about_nothing_it_does_says_not_yet_and_names_the_nearest()
 }
 
 #[test]
-#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
 fn what_can_you_do_with_wifi_filters_the_answer_to_the_network_group() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let full = r.say("what can you do?");

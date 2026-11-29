@@ -255,7 +255,9 @@ fn the_plain_and_courteous_restarts_stay_certain() {
             "restart nginx",
             "please restart nginx",
             "could you restart nginx",
-            "can you please restart nginx",
+            // (`can you please restart nginx` was here until the capability answer: a line that opens with `can you`
+            // is a question answered by code, and `yes` then asks the request the normal way,
+            // `capability_answer::yes_after_can_you_reaches_the_normal_confirmation_and_another_line_drops_the_offer`)
             "would you restart nginx",
             // `will you restart nginx` asks since the second critic round: `will you` asks whether
             // the assistant would, it opens no order (`order_grammar::will_you_opens_no_order`)
@@ -267,7 +269,7 @@ fn the_plain_and_courteous_restarts_stay_certain() {
     // END word of an order, `order_grammar::plain_orders_with_now_and_to_are_certain`)
     must_choose(
         &restart(),
-        &["could you restart nginx?", "can you please restart nginx?", "please could you restart nginx?", "restart nginx, thanks", "will you restart nginx"],
+        &["could you restart nginx?", "please could you restart nginx?", "restart nginx, thanks", "will you restart nginx"],
     );
 }
 

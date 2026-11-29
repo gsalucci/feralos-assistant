@@ -50,7 +50,9 @@ fn direct(v: &serde_json::Value) -> i64 {
 fn the_easy_requests_open_with_their_answer() {
     // (eight more for hammer-ft3 and hammer-q4-ask, nine for the round four files, since the thirteenth fix round: every
     // line keeps only the frame of its verb's actions, the line the model receives changed, and the owner records them)
-    let v = sim("hammer-ft3", 15);
+    // (one fewer, 15 before the capability answer: `can you run the capability detection again` opens with `can you`, a
+    // question answered by code, so its model answer is no longer asked for; the counts below were measured again)
+    let v = sim("hammer-ft3", 14);
     assert_eq!(n(&v, "requests"), 131);
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a
     // certain request") a read is certain only as a question of the closed shape of a look and a change only as
@@ -92,7 +94,9 @@ fn the_easy_requests_open_with_their_answer() {
 fn the_untrained_model_gains_without_a_new_wrong_candidate() {
     // (eight more for hammer-ft3 and hammer-q4-ask, nine for the round four files, since the thirteenth fix round: every
     // line keeps only the frame of its verb's actions, the line the model receives changed, and the owner records them)
-    let v = sim("hammer-q4-ask", 15);
+    // (one fewer, 15 before the capability answer: `can you run the capability detection again` opens with `can you`, a
+    // question answered by code, so its model answer is no longer asked for; the counts below were measured again)
+    let v = sim("hammer-q4-ask", 14);
     assert_eq!(n(&v, "requests"), 131);
     let wrong = n(&v, "wrong_read");
     // since the grammar of a certain request (2026-11-26, docs/designs/dialogue-result.md, "The grammar of a

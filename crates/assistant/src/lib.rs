@@ -13,6 +13,7 @@ pub mod engine;
 pub mod escape;
 pub mod form;
 pub mod ground;
+pub mod help;
 pub mod lists;
 pub mod order;
 pub mod model;
