@@ -450,6 +450,11 @@ pub struct Hidden {
     /// For each marker of [`Hidden::line`]: it covers one raw token of digits only. All the grammar learns of
     /// a hidden word, so that a hidden word that is no number (`1gib`) stands for no number argument.
     pub digits: Vec<bool>,
+    /// For each marker of [`Hidden::line`]: it covers one raw token that the frame of the line hid as an object word
+    /// ([`frame_line`]: after a verb or a question opening, no value after an opener, none behind a dash flag), on a
+    /// message with no secret word and no connecting verb. Only such a word may stand for a plain value
+    /// (`crate::dialogue`, `fill_hidden`); every other hidden word is asked again.
+    pub slots: Vec<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -1039,7 +1044,7 @@ fn frame_after_verb(after: &[&Tok], vocab: &Vocabulary) -> usize {
 /// verb and no look opening no word of an action is read, unless the line is the name of a read (`flatpak remotes`):
 /// only the function words are kept. A
 /// joining word lets a verb start a second order.
-fn frame_line(l: &Line, named: &dyn Fn(usize) -> BTreeSet<String>, vocab: &Vocabulary) -> Vec<bool> {
+fn frame_line(l: &Line, named: &dyn Fn(usize) -> BTreeSet<String>, vocab: &Vocabulary) -> (Vec<bool>, Vec<bool>) {
     let t = &l.r;
     let n = t.len();
     let word = |j: usize| if t[j].sym { "" } else { t[j].text.as_str() };
@@ -1054,6 +1059,8 @@ fn frame_line(l: &Line, named: &dyn Fn(usize) -> BTreeSet<String>, vocab: &Vocab
         t[j].sym && (t[j].text == "=" || t.get(j + 1).is_none_or(|x| l.raw_tokens(x).first() != l.raw_tokens(&t[j]).first()))
     };
     let mut keep = vec![false; n];
+    // the words hidden as an object word of an opened frame (the second value returned)
+    let mut object = vec![false; n];
     let mut k = 0;
     // the leading words, and those of them that are verbs of an action (`show`, `give`, `make`)
     // `taker`: the last leading word takes an object of its own, so the next word is that object, no verb (`use backup
@@ -1139,8 +1146,9 @@ fn frame_line(l: &Line, named: &dyn Fn(usize) -> BTreeSet<String>, vocab: &Vocab
         }
         verb_next = vocab.joining.contains(w);
         keep[j] = closed || vocab.function.contains(w) || on.iter().any(|f| f.words.contains(w) || f.verbs.contains(w));
+        object[j] = !keep[j] && !t[j].sym && !on.is_empty();
     }
-    keep
+    (keep, object)
 }
 
 /// The value openers that are forms of `be`: on a line that asks they are the question's own.
@@ -1412,6 +1420,12 @@ impl RawWord {
     pub fn is(&self, name: &str) -> bool {
         !self.0.is_empty() && self.0 == name
     }
+
+    /// The one place a hidden word becomes a value: the text of a plain argument, which the call carries and the
+    /// confirmation shows (`crate::dialogue`, `fill_hidden`). `None` for a word with nothing in it.
+    pub fn value(&self) -> Option<serde_json::Value> {
+        (!self.0.is_empty()).then(|| serde_json::Value::String(self.0.clone()))
+    }
 }
 
 /// What a hidden prompt asks for: the secret word the message named (when it is a word of the
@@ -1535,7 +1549,7 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
     // secret word nor a connecting verb to its own frame ([`frame_line`])
     let users: BTreeSet<String> = users.iter().map(|n| n.to_lowercase()).collect();
     let named = |i: usize, raw: &BTreeSet<usize>| !raw.is_empty() && raw.iter().all(|&k| covered[i][k]);
-    let frames: Vec<Option<Vec<bool>>> = read
+    let frames: Vec<Option<(Vec<bool>, Vec<bool>)>> = read
         .iter()
         .enumerate()
         .map(|(i, l)| {
@@ -1593,6 +1607,8 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
         let mut hidden_in: Vec<bool> = vec![false; l.raw.len()];
         // per raw token: a word of the reading lies in it (a token of signs alone has none)
         let mut worded: Vec<bool> = vec![false; l.raw.len()];
+        // per raw token: every word of it was hidden as an object word of the frame (`Hidden::slots`)
+        let mut object_only: Vec<bool> = vec![true; l.raw.len()];
         // a value opener on a line of a secret object: the next word that is no determiner is its value
         let mut open = false;
         for (j, x) in t.iter().enumerate() {
@@ -1637,7 +1653,7 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
                 // on a line kept to the frame, before the start: the frame read backwards from the secret word
                 // on its line, nothing on a line before it
                 let own = match &frames[i] {
-                    Some(f) => f[j],
+                    Some(f) => f.0[j],
                     None => i == first.0 && j >= frame_from,
                 };
                 !value && own && cut.is_none_or(|c| (i, j) >= c) && content && (x.sym || in_vocab(&x.text) || named(i, &raw))
@@ -1649,13 +1665,16 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
                 } else {
                     hidden_in[k] = true;
                 }
+                if kept || !frames[i].as_ref().is_some_and(|f| f.1[j]) {
+                    object_only[k] = false;
+                }
             }
         }
         // the line, token by token: a token one of whose words is hidden is a marker (one for a run of
         // them); any other is kept as typed when it holds only the signs of [`SAFE`] besides its words, else as its
         // kept words
         let aligned = l.typed.len() == l.raw.len();
-        let (mut parts, mut masked, mut covers, mut digits): (Vec<String>, Vec<String>, Vec<usize>, Vec<bool>) = Default::default();
+        let (mut parts, mut masked, mut covers, mut digits, mut slots): (Vec<String>, Vec<String>, Vec<usize>, Vec<bool>, Vec<bool>) = Default::default();
         let mut as_typed = aligned;
         for k in 0..l.raw.len() {
             // a token of signs alone may be the password (`!`): no frame reads it
@@ -1675,10 +1694,12 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
                 } else if masked.last().is_some_and(|p| p == HIDDEN) {
                     *covers.last_mut().expect("a marker") += 1;
                     *digits.last_mut().expect("a marker") = false;
+                    *slots.last_mut().expect("a marker") = false;
                 } else {
                     masked.push(HIDDEN.into());
                     covers.push(1);
                     digits.push(!o.is_empty() && o.chars().all(|c| c.is_ascii_digit()));
+                    slots.push(worded[k] && object_only[k]);
                 }
                 continue;
             }
@@ -1711,6 +1732,7 @@ fn redact_keyed(lines: &[String], vocab: &Vocabulary, keyed: &[(String, String)]
         hidden.push(Some(Hidden {
             covers,
             digits,
+            slots,
             plain: aligned,
             line: if aligned { masked.join(" ") } else { text.clone() },
         }));
@@ -1816,7 +1838,10 @@ pub fn redact_message(
     // are read for it even when every word is in the vocabulary (`the password of root`)
     let owner = read.iter().any(|l| l.r.iter().any(|x| x.text == "of" || x.text == "for"));
     let (mut users, mut trusted) = (Vec::new(), Vec::<(String, String)>::new());
-    for key in cat.list_keys().into_iter().filter(|k| !all_known || (owner && k == USERS)) {
+    // a list that still needs a login is not read for the redaction: the password is asked later, when an action needs
+    // ursine, and a word that would have been kept as a listed name is hidden for now (the conservative side)
+    let keys = if lists.ready() { cat.list_keys() } else { Default::default() };
+    for key in keys.into_iter().filter(|k| !all_known || (owner && k == USERS)) {
         for e in lists.entries(&key).unwrap_or_default() {
             if clean
                 .iter()

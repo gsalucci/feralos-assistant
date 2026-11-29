@@ -112,12 +112,12 @@ fn a_read_found_at_once_runs_in_one_turn_and_shows_its_sentence() {
 
 #[test]
 fn a_change_waits_for_do_it_and_a_second_do_it_runs_nothing() {
-    // (since the eleventh round `ripgrep`, a name no list holds, is hidden from the model and asked first)
-    let t = ask(APK, None, "apk install ripgrep\nripgrep\ndo it\ndo it\n");
-    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
-    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
-    assert!(t[1].calls.is_empty());
-    assert_eq!(t[2].state, "Executed");
+    // (`ripgrep`, a name no list holds, is hidden from the model; since 2026-11-29 the code carries the typed word into
+    // the call, so the confirmation opens at once)
+    let t = ask(APK, None, "apk install ripgrep\ndo it\ndo it\n");
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert!(t[0].calls.is_empty());
+    assert_eq!(t[1].state, "Executed");
     assert_eq!(calls(&t), 1, "two do it in a row give one call");
 }
 
@@ -350,16 +350,23 @@ fn ask_with(flags: &[&str], proposals: &str, script: &str) -> Vec<Turn> {
 #[test]
 fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_others_are_confirmed(
 ) {
-    // every non-destructive change unconfirmed (the measurement setting): runs, shows what ran
+    // every non-destructive change unconfirmed (the measurement setting): runs, shows what ran. Since 2026-11-29 the
+    // package is the person's own hidden word, matched by code: that call never runs directly, it is confirmed
+    // (owner decision), and it runs on the confirmation with the same read back
     let t = ask_with(
         &["--confirm", "destructive", "--unconfirmed", "all"],
         APK,
-        "apk install ripgrep\nripgrep\n",
+        "apk install ripgrep\n",
     );
-    // (since the eleventh round the package, a name no list holds, is asked first)
-    assert_eq!(t[0].state, "FillIn", "{}", t[0].text);
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(calls(&t), 0);
+    let t = ask_with(
+        &["--confirm", "destructive", "--unconfirmed", "all"],
+        APK,
+        "apk install ripgrep\ndo it\n",
+    );
     let t = &t[1..];
-    assert_eq!(t[0].state, "RunChange", "{}", t[0].text);
+    assert_eq!(t[0].state, "Executed", "{}", t[0].text);
     assert_eq!(t[0].calls.len(), 1);
     assert!(
         t[0].text.contains("ursine ran this change"),
@@ -375,9 +382,9 @@ fn under_destructive_only_a_listed_change_runs_directly_with_its_read_back_and_o
     let t = ask_with(
         &["--confirm", "destructive"],
         APK,
-        "apk install ripgrep\nripgrep\n",
+        "apk install ripgrep\n",
     );
-    assert_eq!(t[1].state, "Confirm");
+    assert_eq!(t[0].state, "Confirm");
     assert_eq!(calls(&t), 0);
     // a destructive change still waits for its typed string under every setting
     let d = r#"{"module":"disks","request":"delete partition 2 of sda","answer":{"action":"partition_delete","device":"sda","number":2}}
@@ -472,7 +479,8 @@ const LISTS: &str = r#"{
  "list_disks.devices": [{"name": "sda", "value": "sda"}],
  "log_list.files": [{"name": "syslog", "value": "syslog"}],
  "list_users.users": [{"name": "bob", "value": 1001}],
- "list_groups.groups": [{"name": "wheel", "value": "wheel"}]
+ "list_groups.groups": [{"name": "wheel", "value": "wheel"}],
+ "list_services.services": [{"name": "sshd", "value": "sshd"}, {"name": "nginx", "value": "nginx"}]
 }"#;
 
 /// Rule 4 of the tenth critic round: a change that would run without a confirmation runs only when the value
@@ -481,9 +489,16 @@ const LISTS: &str = r#"{
 #[test]
 fn a_hidden_word_that_the_answer_is_not_sends_the_change_to_its_confirmation() {
     let flags = ["--confirm", "destructive", "--unconfirmed", "all"];
-    let t = ask_with(&flags, APK, "apk install ripgrep\nripgrep\n");
-    assert_eq!(t[1].state, "RunChange", "{}", t[1].text);
-    let t = ask_with(&flags, APK, "apk install ripgrep\nfd\n");
+    // a plain value is carried by code from the hidden word since 2026-11-29, so it is never asked: the change confirms
+    // at once, also where every non-destructive change would run directly
+    let t = ask_with(&flags, APK, "apk install ripgrep\n");
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
+    assert_eq!(calls(&t), 0);
+    // a name of a system list is still asked (the list is shown): the word hidden for it stood for it, so the entry
+    // that is the word runs directly and any other entry goes to the confirmation, which says a word was not used
+    let restart = r#"{"module":"services","request":"restart sshdd","answer":{"action":"service_action","name":"sshd","op":"restart"}}
+"#;
+    let t = ask_with(&flags, restart, "restart sshdd\nsshd\n");
     assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
     assert!(t[1].text.contains("A word you typed is not part of this action"), "{}", t[1].text);
     assert_eq!(calls(&t), 0);

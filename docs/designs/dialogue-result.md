@@ -5721,3 +5721,60 @@ although the dialogue already holds the three package lists.
 Tests: `tests/ordinary_questions.rs`; three of its tests fail without the change, and `a_declined_request_names_at_most_three_near_areas_by_title_or_none`
 in `tests/round4.rs` carries the new sentence on purpose. The program identity hash covers the dialogue sources and changed: lists measured
 against the earlier hash need measuring again.
+
+## A hidden object word fills a plain value, the manager can close the order, the password comes later, a search takes one word (2026-11-29, branch `fa-dialogue-fixes`)
+
+The first session in FeralOS asked "Which package do you want to install?" after `apk install ripgrep`, after a pick for `install vscode`, and
+after `install tmux with apk`: the redaction hides a name no list holds, the order grammar found the hidden word's argument, and the dialogue
+kept the word only to compare it with the answer. The cause was two rules (diagnosis `easy-values-diagnosis.md`, 2026-11-28); the owner decided
+four changes on 2026-11-28.
+
+### A hidden object word fills a plain value
+
+- **Redaction.** `frame_line` also returns, per word, whether it was hidden as an object word of an opened frame (a verb or a question opening was
+  read, the word is no value after an opener and stands behind no dash flag). `redact_keyed` keeps one flag per marker in `Hidden::slots`; it is
+  false for any marker on a message where the secret grammar started, and for a marker over several raw tokens. The redacted text is unchanged.
+- **Reading.** `Reading::stood_for` already names the argument a marker stands for. `marker_words` (dialogue.rs) gives the typed word of each marker.
+- **Fill.** `Dialogue::fill_hidden` carries the word into `Eval::sent` only when all hold: the message is one line that opened no hidden prompt;
+  `Hidden::slots` is exactly `[true]` over one raw token; the action is a change, not destructive, with no secret argument; the argument is plain
+  text (no list, no alternative that reads a list, no free or multi-line text) with a shape check, and the word passes `shape::ok`. It is called
+  on the certain path after the reading, and after a pick (`answer_choose` runs the grammar of the picked action over the `Opt`, which keeps the
+  `Hidden` and the typed words in memory only; both print the marker, never a word). `secret::RawWord::value` is the one place a hidden word
+  becomes a value.
+- **Confirmation.** The call is matched by code: `Eval::filled` makes `Form::set_near` take it as guessed, so it never runs directly, also for an
+  action on the list of changes that run without a confirmation, and the confirmation shows the value.
+- **Narrowed property, exactly.** Today a word outside the frame is never shown and you type it again; now one such word that is the object of a
+  change taking no password, on a line with no password word, is shown back on the confirmation and, if you confirm, sent to ursine and written in
+  the audit sentence and the debug record, exactly as the same word typed at the question is today. The model, the embedding model, the echo of your
+  line and the logged request still never see it, and a word after `=`, `:`, `is`, `to`, `as`, `with`, `using` or a dash flag, a second hidden word,
+  a pasted line, or a destructive or password-taking change is still asked.
+- **Not changed.** Bare `install vscode` still opens with the choice of three managers (the model answers nothing for a hidden word; a sentence
+  about `[hidden]` in `data/prompts/step2.txt` would need an evaluation and new recorded answers). Free texts (search texts) and names of lists are
+  not filled.
+
+### The manager's name after the order
+
+`order_of` reads a final `with`, `using` or `via` followed by the manager of a package module (`packages_apk`: `apk`) as no part of the order, for
+an action with no free text: `install tmux with apk` reads like `apk install tmux`. `accounting.rs` expected a choice there on purpose (commit
+c664c00); it now expects the order, and says so.
+
+### The password is asked later
+
+`secret::redact_message` read the lists of the routed module to keep a listed name, and a read of a list logs in to ursine, so a request with one
+unknown word asked the password before the first screen. `SystemLists::ready` says whether a read would still ask (`Session::logged_in`: no password
+held, no session, no failed login); while it is false the redaction reads no list, and a word that would have been kept as a listed name is hidden
+(the safe side). Once the lists are readable the redaction keeps them as before. The grammar and the grounding still read the lists they need for a
+certain reading, so the password is asked there, or at the change.
+
+### A search takes one word
+
+ursine refuses a package search text with a space (`invalid apk search query`). The three package searches carry `one_word` in `structure.json`
+(`ArgInfo::one_word`): a value of several words is never grounded (`ground_one`), never carried by `carry_search`, and a typed answer of several
+words is refused by the form with `reason_one_word`; the question says "ursine searches one word at a time, so give one word." No call is sent, and a
+one word answer searches. The refusal mapping of `results.json` stays for any other search text ursine refuses.
+
+### Tests
+
+`hidden_object_fills.rs` (the fill, the model and echo never see the word, the confirmation with an unconfirmed-list action, the pick, the manager's name,
+and what still asks), `password_later.rs`, `one_word_search.rs`, `secret_path::m1_*` (now also screens, options and calls), the unit tests of
+`socket.rs`. The program identity hash covers the dialogue sources and changed: lists measured against the earlier hash need measuring again.

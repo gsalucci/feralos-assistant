@@ -142,6 +142,9 @@ pub struct ArgInfo {
     pub allow_empty: bool,
     /// The text has several lines; the guided form ends them with a line that holds one dot.
     pub multiline: bool,
+    /// The text is one word: ursine refuses a search text with a space in it, so a text of several words is asked again
+    /// before any call is made (`Form`, `ground_one`).
+    pub one_word: bool,
     /// The question the guided form asks.
     pub ask: String,
     /// A value that deserializes, from the tool list.
@@ -462,6 +465,8 @@ struct StructArg {
     allow_empty: bool,
     #[serde(default)]
     multiline: bool,
+    #[serde(default)]
+    one_word: bool,
 }
 
 #[derive(Deserialize)]
@@ -1017,6 +1022,7 @@ impl Catalog {
                     required_when: sa.required_when.clone(),
                     allow_empty: sa.allow_empty,
                     multiline: sa.multiline,
+                    one_word: sa.one_word,
                     ask: la.ask.clone(),
                     example: p.example.clone(),
                     one_of: if t.exactly_one.contains(&p.name) {

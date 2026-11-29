@@ -204,12 +204,12 @@ fn a_second_object_makes_a_choice() {
             "install htop with apk; install neofetch with apk",
             "install htop with apk. and neofetch",
             "install htop with apk, then neofetch",
-            // the name of the manager after the order is no part of it (the grammar takes the name of
-            // the module only as the first word): certain under the accounting rule
-            "install htop with apk",
+            // (the object word `package` before the name leaves the manager after it unplaced: still a choice)
             "install the htop package with apk",
         ],
-        &["apk install htop"],
+        // the name of the manager after the order (`with`, `using` or `via` and the action's own manager) is part of the
+        // order since 2026-11-29 (owner decision; it was a choice on purpose before, commit c664c00)
+        &["apk install htop", "install htop with apk", "install htop using apk", "install htop via apk"],
     );
     let nix = Case {
         module: "packages_nix",
@@ -219,8 +219,8 @@ fn a_second_object_makes_a_choice() {
     };
     check(
         &nix,
-        &["install hello cowsay with nix", "install hello with nix + cowsay", "install hello with nix"],
-        &["nix install hello"],
+        &["install hello cowsay with nix", "install hello with nix + cowsay"],
+        &["nix install hello", "install hello with nix"],
     );
 }
 

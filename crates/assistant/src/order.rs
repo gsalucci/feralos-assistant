@@ -915,6 +915,13 @@ fn order_of(
     let mut end = toks.len();
     // END: one word that says the order runs now (`reboot now`), unless a free text could end with it;
     // only an order of a change that runs at once takes it (checked below, with the values)
+    // the manager's name said after the order (`install tmux with apk`): `with`, `using` or `via` and the action's own
+    // manager of a package module (`packages_apk`: `apk`), as the very end; a free text could end with the same words
+    let manager = action.module.strip_prefix("packages_").unwrap_or_default();
+    let no_free_text = !action.args.iter().any(|a| a.multiline || a.valid == Some(Valid::Free));
+    if no_free_text && end > at + 3 && low(end - 1) == manager && ["with", "using", "via"].contains(&low(end - 2)) {
+        end -= 2;
+    }
     let free = action.args.iter().any(|a| a.multiline || a.valid == Some(Valid::Free));
     let now = !free && end > at + 1 && cat.order_ends.contains(low(end - 1));
     if now {

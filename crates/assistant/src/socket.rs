@@ -212,6 +212,12 @@ impl Session {
         self.reads.retain(|_, k| k.turn == turn);
     }
 
+    /// A read of a list asks the person nothing: the password is known, a session is held, or the login already failed
+    /// during this message (no password is asked again until the next one).
+    pub fn logged_in(&self) -> bool {
+        self.password.is_some() || self.read_token.is_some() || self.full_token.is_some() || self.login_error.is_some()
+    }
+
     /// Why the login failed during this message, if it did.
     pub fn login_error(&self) -> Option<&str> {
         self.login_error.as_deref()
@@ -947,6 +953,10 @@ impl SystemLists for LiveLists {
         self.0.borrow_mut().fresh();
     }
 
+    fn ready(&self) -> bool {
+        self.0.borrow().logged_in()
+    }
+
     fn preview(&self, call: &Call) -> Option<Value> {
         // shortcut: read at every rendering of the confirmation; keep it per message if a dry run gets slow
         let dry = call.to_action().ok().filter(Action::is_read_only)?;
@@ -1095,6 +1105,22 @@ mod tests {
     fn lists(path: &Path) -> LiveLists {
         let session = Session::new(path, "ada", Box::new(|_| Some("password".into())));
         LiveLists(Rc::new(RefCell::new(session)))
+    }
+
+    /// A read of a list is ready (asks the person nothing) only once a login was made: the redaction reads no list
+    /// before that (`secret::redact_message`), so the password is asked when an action needs ursine.
+    #[test]
+    fn the_lists_are_ready_only_after_a_login() {
+        let (path, _) = daemon("ready", |_| Some(json!({"users": []})));
+        let asked = Rc::new(std::cell::Cell::new(0));
+        let counted = asked.clone();
+        let session = Session::new(&path, "ada", Box::new(move |_| { counted.set(counted.get() + 1); Some("password".into()) }));
+        let lists = LiveLists(Rc::new(RefCell::new(session)));
+        assert!(!lists.ready());
+        assert_eq!(asked.get(), 0);
+        assert!(lists.entries("list_users.users").is_some());
+        assert_eq!(asked.get(), 1);
+        assert!(lists.ready());
     }
 
     #[test]

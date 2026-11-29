@@ -194,9 +194,9 @@ fn a_read_and_a_non_destructive_change_are_not_tested_for_the_verb() {
     // a change that is not destructive is confirmed or run as before, with no verb of a family
     let apk = r#"{"module":"packages_apk","request":"apk install ripgrep","answer":{"action":"install_apk","package":"ripgrep"}}
 "#;
-    // (since the eleventh round the package, a name no list holds, is asked first)
-    let t = ask(apk, "apk install ripgrep\nripgrep\n");
-    assert_eq!(t[1].state, "Confirm", "{}", t[1].text);
+    // (since 2026-11-29 the typed package is carried into the call: the confirmation opens at once)
+    let t = ask(apk, "apk install ripgrep\n");
+    assert_eq!(t[0].state, "Confirm", "{}", t[0].text);
 }
 
 #[test]

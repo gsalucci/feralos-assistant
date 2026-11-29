@@ -109,7 +109,7 @@ fn a_read_runs_directly_and_its_result_is_shown_behind_the_gutter() {
 fn a_destructive_request_sends_one_call_after_its_confirmation_and_none_after_a_refusal() {
     let (daemon, models) = (Daemon::start(Box::new(machine)), forget_models());
     // refused: the confirmation is shown and nothing is sent
-    let out = chat(&daemon, &models, &format!("{FORGET}\n{PASSWORD}\ncancel\n"));
+    let out = chat(&daemon, &models, &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\ncancel\n"));
     assert!(out.contains("cannot be undone"), "{out}");
     assert!(out.contains("Cancelled. Nothing was run."), "{out}");
     assert!(
@@ -117,7 +117,7 @@ fn a_destructive_request_sends_one_call_after_its_confirmation_and_none_after_a_
         "{out}"
     );
     // the plain "do it" is not enough for a destructive action
-    let out = chat(&daemon, &models, &format!("{FORGET}\n{PASSWORD}\ndo it\n"));
+    let out = chat(&daemon, &models, &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\ndo it\n"));
     assert!(
         !daemon.calls().contains(&"forget_network".to_string()),
         "{out}"
@@ -128,7 +128,7 @@ fn a_destructive_request_sends_one_call_after_its_confirmation_and_none_after_a_
     let out = chat(
         &daemon,
         &models,
-        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\n"),
+        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\ncafe-wifi\n"),
     );
     let calls = daemon.calls();
     assert_eq!(
@@ -251,7 +251,7 @@ fn the_password_reaches_only_the_daemon() {
     let out = chat(
         &daemon,
         &models,
-        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\n{READ}\n"),
+        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\ncafe-wifi\n{READ}\n"),
     );
     assert!(daemon.logins() >= 1, "{out}");
     // the language model was asked with the settings the measurements use
@@ -267,7 +267,9 @@ fn the_password_reaches_only_the_daemon() {
     assert_eq!(body["temperature"], 0);
     assert_eq!(body["max_tokens"], assistant::model::MAX_ANSWER_TOKENS);
     assert_eq!(body["response_format"]["json_schema"]["name"], "network");
-    assert_eq!(body["messages"][1]["content"], FORGET);
+    // the saved connections were not read yet when the request was redacted (the password is asked later, when an action
+    // needs ursine): the name is hidden from the model, as any name no list was read for
+    assert_eq!(body["messages"][1]["content"], "please delete the saved network connection [hidden]");
     assert!(received.contains("/v1/embeddings "));
     assert!(
         !models.received().contains(PASSWORD),
@@ -331,7 +333,7 @@ fn a_change_whose_answer_is_lost_is_reported_as_unknown_and_never_as_refused() {
     let out = chat(
         &daemon,
         &forget_models(),
-        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\n"),
+        &format!("{FORGET}\n{PASSWORD}\ncafe-wifi\ncafe-wifi\n"),
     );
     // the request reached the daemon, which may have run it
     assert!(

@@ -1709,6 +1709,10 @@ fn m1_a_password_of_the_vocabulary_with_no_secret_word_reaches_nothing() {
             let message = form.replace("{}", pw);
             let r = once(&format!("r13-m1-{pw}-{i}"), &message);
             assert!(leaked(&r, pw).is_empty(), "{message:?}: {pw} reached {:?}", leaked(&r, pw));
+            // since the hidden object word fills a plain value (`Dialogue::fill_hidden`): not on a screen, an option or a call either
+            let calls = format!("{:?}", r.seen.borrow().calls);
+            assert!(!holds_word(&r.screens.join("\n"), pw), "{message:?}: {pw} is on a screen:\n{}", r.screens.join("\n"));
+            assert!(!holds_word(&calls, pw), "{message:?}: {pw} is in a call: {calls}");
         }
     }
     // a listed name is a closed value only of a frame one of whose arguments reads its list: with every list read, the

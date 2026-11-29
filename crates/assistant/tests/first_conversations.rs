@@ -377,12 +377,16 @@ fn a_new_name_the_request_states_is_carried_into_the_picked_action() {
     let t = ask(BIN, "", USERS, "create a user fatest1\n1\n");
     assert_eq!(t[0].state, "Choose", "{}", t[0].text);
     assert!(t[0].text.contains("1. Create "), "{}", t[0].text);
+    // (since 2026-11-29 the code carries the typed word into the call: the next missing value is asked)
     assert_eq!(t[1].state, "FillIn", "{}", t[1].text);
-    assert!(t[1].text.contains("What is the user name"), "{}", t[1].text);
+    assert!(t[1].text.contains("Create the user ‹fatest1›") && t[1].text.contains("The full name of the person"), "{}", t[1].text);
+    // `create a user called zq9new` names the new user after its cue word: carried into the call like the name above
+    let t = ask(BIN, "", USERS, "create a user called zq9new\n1\n");
+    assert!(t[1].text.contains("Create the user ‹zq9new›"), "{}", t[1].text);
     // a request that states no name, or two words that could be one with no cue word before, is asked
     // (since the eleventh round a name no list holds is hidden: `zq9new` after its cue word is never carried, as
     // the marker it is, and `fatest2` hidden next to `fatest1` keeps `fatest1` from being carried alone)
-    for request in ["create a user", "create a user for fatest1 and fatest2", "create a user called zq9new"] {
+    for request in ["create a user", "create a user for fatest1 and fatest2"] {
         let t = ask(BIN, "", USERS, &format!("{request}\n1\n"));
         assert!(
             t[1].text.contains("What is the user name"),

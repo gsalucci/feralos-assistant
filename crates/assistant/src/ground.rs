@@ -27,6 +27,9 @@ pub struct Eval {
     /// The arguments a word the redaction hid stands for, with that word (in memory only): set by the
     /// grammar of a certain order, compared with the answer by the form.
     pub stood_for: Vec<(String, crate::secret::RawWord)>,
+    /// A hidden word of the request was carried into `sent` as the value of an asked argument (`Dialogue::fill_hidden`):
+    /// matched by code, so the call never runs directly and its confirmation shows the value.
+    pub filled: bool,
 }
 
 enum G {
@@ -270,6 +273,10 @@ fn ground_settings(keys: &[String], v: &Value, line: &str) -> G {
 
 fn ground_one(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) -> G {
     let g = ground_kind(arg, v, line, lists);
+    // a search text of several words is never sent: ursine searches one word at a time, so it is asked before any call
+    if arg.one_word && v.as_str().is_some_and(several_words) {
+        return G::No;
+    }
     // validity: a value that is in the person's words must also have the shape the parameter has
     if let (G::Yes(val, _), Some(Valid::Shape(s))) = (&g, &arg.valid) {
         let all_ok = match val {
@@ -284,6 +291,11 @@ fn ground_one(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) -> 
         }
     }
     g
+}
+
+/// A text of several words (ursine searches one word at a time).
+pub fn several_words(s: &str) -> bool {
+    s.split_whitespace().nth(1).is_some()
 }
 
 fn ground_kind(arg: &ArgInfo, v: &Value, line: &str, lists: &dyn SystemLists) -> G {
@@ -1054,7 +1066,7 @@ pub fn carry_search(action: &ActionInfo, proposed: &mut Args, fill: &[String], l
         let Some(text) = quoted
             .map(String::from)
             .or(after)
-            .filter(|s| !s.is_empty() && !s.contains(crate::secret::HIDDEN))
+            .filter(|s| !s.is_empty() && !s.contains(crate::secret::HIDDEN) && !(x.one_word && several_words(s)))
         else {
             continue;
         };

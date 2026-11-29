@@ -236,11 +236,11 @@ fn a_change_only_a_manager_name_placed_is_not_certain() {
     // a name with the words of the request above the threshold is as certain as before (`install hut
     // from alpine` asks since the grammar of a certain request: the name of the manager after the
     // order is no part of it)
-    // (since the eleventh round `hut`, a name no list holds, is hidden from the model: the order is certain
-    // and the package is asked at its question)
+    // (since the eleventh round `hut`, a name no list holds, is hidden from the model: the order is certain;
+    // since 2026-11-29 the code carries the typed word into the call, which goes to its confirmation)
     let r = first("install the alpine package hut", says, &ranking);
-    assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
-    assert!(r.text.contains("Which package do you want to install?"), "{}", r.text);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    assert!(r.text.contains("Install the Alpine package ‹hut›"), "{}", r.text);
 }
 
 /// A similar pair is settled by what the request itself says. Installing by a reverse-domain
@@ -252,13 +252,15 @@ fn a_pair_is_settled_by_the_word_of_the_action() {
     let says = json!({"action": "install_flatpak", "app_id": "org.example.Viewer"});
     let ranking = ["install_flatpak", "remove_flatpak"];
     // (since the eleventh round the identifier is hidden from the model, no list holding it: the order is
-    // certain by the words of the action, and the identifier is asked)
+    // certain by the words of the action; since 2026-11-29 the typed identifier is carried into the call and
+    // confirmed)
     let r = first(
         "install the flatpak org.example.Viewer",
         says.clone(),
         &ranking,
     );
-    assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    assert!(r.text.contains("org.example.Viewer"), "{}", r.text);
     let r = first(
         "update and install the flatpak org.example.Viewer",
         says,
@@ -294,9 +296,10 @@ fn a_port_request_is_told_from_the_service_request() {
     let says = json!({"action": "add_firewall_port", "port": "8080/tcp"});
     let ranking = ["add_firewall_port", "add_firewall_service"];
     // (since the eleventh round the port is hidden as every number is: the order is certain by the word
-    // `port`, and the port is asked)
+    // `port`; since 2026-11-29 the typed port, a plain text with a shape check, is carried into the call and confirmed)
     let r = first_with("open port 8080/tcp", says.clone(), &ranking, zones());
-    assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    assert!(r.text.contains("‹8080/tcp›"), "{}", r.text);
     let r = first_with("open the service port 8080/tcp", says, &ranking, zones());
     assert_eq!(r.tag, Tag::Choose, "{}", r.text);
 }
@@ -365,8 +368,10 @@ fn the_code_reading_stands_in_when_the_router_chose_the_module() {
     // after the order is no part of it)
     let request = "install the nix package ripgrep";
     let r = first(request, says.clone(), &ranking);
-    // (since the eleventh round the package, a name no list holds, is asked at its question)
-    assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
+    // (since the eleventh round the package, a name no list holds, is hidden; since 2026-11-29 it is carried
+    // into the call and confirmed)
+    assert_eq!(r.tag, Tag::Confirm, "{}", r.text);
+    assert!(r.text.contains("‹ripgrep›"), "{}", r.text);
     // the same request routed by the easy case (the threshold above its score): a choice. (Changed
     // in the second critic round: a nix request under the threshold is placed by the manager's name,
     // which the vote condition already refuses for a change, so it never reached the clause of the

@@ -1230,6 +1230,16 @@ unfilled slot (see "Picking is not confirming").
        Check that it is what you want.` (`Form::word_unused`), so no hidden word is ever dropped from a certain order
        unseen (`connect to wifi tmrw`). A marker over two raw tokens or more (`CafeGuest tomorrow`) stands for nothing
        and asks.
+       **Narrowed on 2026-11-28 (`docs/designs/dialogue-result.md`, "A hidden object word fills a plain value"):** one such
+       word is no longer asked again when it is the object of a change that takes no secret and is not destructive. The
+       redaction says which markers it hid as an object word of an opened frame (`Hidden::slots`: a verb or a question
+       opening was read, the word is no value after an opener and stands behind no dash flag, and the message holds no
+       secret word and no connecting verb); `Dialogue::fill_hidden` carries the typed word into the call, on the message of
+       one line that opened no hidden prompt and holds that one marker over one typed word, for an argument that is plain
+       text with a shape check, no list and no alternative that reads a list, when the word has the shape
+       (`secret::RawWord::value` is the only place a hidden word becomes a value). The call is matched by code: it never
+       runs directly (the switch of `Form::set_near`), and the confirmation shows the value. The model, the embedding
+       model, the echo and the logged request still never see the word. Every other hidden word asks as before.
      - **The hidden prompt (Rule S, since the eighth critic round,
        `docs/designs/dialogue-result.md`).** A message that holds a secret word gets an explicit hidden prompt as its
        reply (`Tag::Secret`): `Type the password for ‹bob›; it will not be shown. An empty line, or the cancel button,
@@ -1811,6 +1821,14 @@ Defences, each one a property of the code, each with a test:
    word after it, a word of a read on a line that asks (`what is kernel`), and a line
    that is the name of a read (`kernel` alone). The frames are public and closed, so this is accepted and named. The log
    keeps the redacted request, and the request length limit applies.
+   **Narrowed on 2026-11-28 (owner decision), the property as it now stands:** until then a word outside the frame was never
+   shown and the person typed it again. Now one such word that is the object of a change taking no password, on a line with
+   no password word, is shown back on the confirmation and, if the person confirms, sent to ursine and written in the audit
+   sentence and the debug record, exactly as the same word typed at the question was before. The model, the embedding model,
+   the echo of the line and the logged request still never see it, and a word after `=`, `:`, `is`, `to`, `as`, `with`,
+   `using` or a dash flag, a second hidden word, a pasted line, and a destructive or password-taking change are still asked
+   (`dialogue-result.md`, "A hidden object word fills a plain value"). The redaction reads no list while a read would still ask
+   the password: a word it cannot check against a list is hidden (the conservative side) until a list is readable.
 6. **Least privilege.** See "Rights". One request, one action. The rate limit of "Settings" (3 unconfirmed and 5 changes of any kind in 60 seconds, over it nothing runs and nothing is queued) counts unconfirmed changes too.
 7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message (4000 characters,
    `text::MAX_CHARS`; since the seventh critic round a message over it is refused whole, as a request or as an

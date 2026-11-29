@@ -217,7 +217,8 @@
     "search_nix": {
       "args": {
         "query": {
-          "valid": "free"
+          "valid": "free",
+          "one_word": true
         },
         "repo": {
           "valid": "free"
@@ -438,7 +439,8 @@
     "search_apk": {
       "args": {
         "query": {
-          "valid": "free"
+          "valid": "free",
+          "one_word": true
         }
       }
     },
@@ -628,7 +630,8 @@
     "search_flatpak": {
       "args": {
         "query": {
-          "valid": "free"
+          "valid": "free",
+          "one_word": true
         },
         "system": {
           "valid": "typed"

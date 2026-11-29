@@ -14,7 +14,7 @@ use assistant_service::debug::Recorder;
 use serde_json::{json, Value};
 use toolgen::ToolList;
 
-use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec};
+use crate::catalog::{ActionInfo, Args, Call, Catalog, Kind, ReadbackSpec, Valid};
 use crate::choose::{build_list, Scorer, LIST_LEN};
 use crate::escape::{fence, NonAscii};
 use crate::form::{Form, Outcome, Prompt, Screen};
@@ -360,6 +360,10 @@ impl SystemLists for SharedLists {
     fn fresh(&self) {
         self.0.borrow().fresh();
     }
+
+    fn ready(&self) -> bool {
+        self.0.borrow().ready()
+    }
 }
 
 /// The lists with these keys only; any other list reads as one that cannot be had.
@@ -368,6 +372,10 @@ struct OnlyLists<'l>(&'l dyn SystemLists, &'l BTreeSet<String>);
 impl SystemLists for OnlyLists<'_> {
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>> {
         self.1.contains(key).then(|| self.0.entries(key)).flatten()
+    }
+
+    fn ready(&self) -> bool {
+        self.0.ready()
     }
 }
 
@@ -382,6 +390,10 @@ struct Opt {
     /// marker (`secret::Hidden::line`), every other token as typed.
     local: String,
     line_no: Option<usize>,
+    /// What the redaction did to the line and what the person typed for each of its markers, in memory only (both
+    /// print the marker, never a word): after a pick, `fill_hidden` may carry the one hidden word into the call.
+    hidden: Option<Hidden>,
+    words: Vec<crate::secret::RawWord>,
 }
 
 enum Mode {
@@ -557,6 +569,25 @@ fn is_none(cat: &Catalog, input: &str) -> bool {
 fn pick_number(t: &str, n: usize) -> Option<usize> {
     let k: usize = t.parse().ok().filter(|k: &usize| k.to_string() == t)?;
     (1..=n).contains(&k).then(|| k - 1)
+}
+
+/// What the person typed for each marker of a line the redaction rewrote, in order (a marker covers one typed word or
+/// several; an empty word where the typed tokens do not line up with the redacted ones).
+fn marker_words(h: &Hidden, line: &str) -> Vec<crate::secret::RawWord> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let (mut at, mut spans) = (0usize, Vec::new());
+    for tok in h.line.split_whitespace() {
+        let n = if tok == crate::secret::HIDDEN { h.covers.get(spans.len()).copied().unwrap_or(0) } else { 1 };
+        if tok == crate::secret::HIDDEN {
+            spans.push(at..at + n);
+        }
+        at += n;
+    }
+    let aligned = at == words.len();
+    spans
+        .iter()
+        .map(|r| crate::secret::RawWord::new(&if aligned { words[r.clone()].join(" ") } else { String::new() }))
+        .collect()
 }
 
 /// The lines of one request and what the model, the logs and the screen receive of them: the
@@ -1541,7 +1572,7 @@ impl<'a> Dialogue<'a> {
         // the person named the entry one line before: the grounding reads it as said now
         let named = id.values().filter_map(Value::as_str).collect::<Vec<_>>().join(" ");
         let local = format!("{} {named}", self.cur_request);
-        let o = Opt { action, proposed, line: self.cur_request.clone(), local, line_no: None };
+        let o = Opt { action, proposed, line: self.cur_request.clone(), local, line_no: None, hidden: None, words: Vec::new() };
         let mut ev = evaluate(cat, a, &o.proposed, &o.local, &self.lists);
         // what the data gives the read besides the entry (the end of a log) is not asked for
         for (k, v) in &with {
@@ -2250,6 +2281,8 @@ impl<'a> Dialogue<'a> {
                 line: shown.to_string(),
                 local: local.to_string(),
                 line_no,
+                hidden: hidden.cloned(),
+                words: hidden.filter(|h| h.plain).map_or_else(Vec::new, |h| marker_words(h, line)),
             }
         };
         let one = |this: &Self, i: usize| -> Verdict {
@@ -2411,9 +2444,10 @@ impl<'a> Dialogue<'a> {
                 // message ended (`set the password of bob to [hidden]`); the model read it as it was
                 let given = self.typed_secret.is_some() && line_no.is_none();
                 let marked = given.then(|| {
-                    let mut h = hidden.cloned().unwrap_or(Hidden { covers: Vec::new(), plain: true, line: line.to_string(), digits: Vec::new() });
+                    let mut h = hidden.cloned().unwrap_or(Hidden { plain: true, line: line.to_string(), ..Hidden::default() });
                     h.covers.push(1);
                     h.digits.push(false);
+                    h.slots.push(false);
                     h.line = format!("{} {}", h.line, crate::secret::HIDDEN);
                     (h.line.clone(), h)
                 });
@@ -2436,23 +2470,11 @@ impl<'a> Dialogue<'a> {
                     // the words the redaction hid that stand for an asked argument, read from the line as the
                     // dialogue has it: the form compares the answer with them (rule 4 of the tenth critic round)
                     if let Some(h) = hidden.filter(|h| h.plain) {
-                        let words: Vec<&str> = line.split_whitespace().collect();
-                        let (mut at, mut spans) = (0usize, Vec::new());
-                        for tok in h.line.split_whitespace() {
-                            let n = if tok == crate::secret::HIDDEN { h.covers.get(spans.len()).copied().unwrap_or(0) } else { 1 };
-                            if tok == crate::secret::HIDDEN {
-                                spans.push(at..at + n);
-                            }
-                            at += n;
-                        }
-                        let aligned = at == words.len();
+                        let said = marker_words(h, line);
                         ev.stood_for = reading
                             .stood_for
                             .iter()
-                            .map(|(n, m)| {
-                                let word = spans.get(*m).filter(|_| aligned).map_or(String::new(), |r| words[r.clone()].join(" "));
-                                (n.clone(), crate::secret::RawWord::new(&word))
-                            })
+                            .map(|(n, m)| (n.clone(), said.get(*m).cloned().unwrap_or_default()))
                             .collect();
                     }
                     for (name, value) in reading.implied {
@@ -2471,6 +2493,9 @@ impl<'a> Dialogue<'a> {
                             ev.fill.insert(at, name);
                         }
                     }
+                    if let Some(h) = hidden {
+                        self.fill_hidden(action, &mut ev, &reading.stood_for, h, &o.words, line_no);
+                    }
                     // a choice the model gave a value that the call would not send (the verb says the
                     // other one, or the default stands for it) is not understood: `enable the firewall`
                     // with `enabled: false`, `apply the theme` with the minimize button hidden
@@ -2488,6 +2513,34 @@ impl<'a> Dialogue<'a> {
             }
         }
         Verdict::Choose(list.into_iter().map(opt_of).collect())
+    }
+
+    /// A plain value from the person's own hidden word (owner decision of 2026-11-28, `docs/designs/dialogue-result.md`,
+    /// "A hidden object word fills a plain value"). The model, the embedding model, the echo and the logged request still
+    /// never see the word; the code carries it into the call, and the call never runs directly (the confirmation shows it),
+    /// only when all of these hold: the message is one line that opened no hidden prompt and holds one marker that covers
+    /// one typed word the frame hid as an object word (`Hidden::slots`); the action is a change that is not destructive
+    /// and takes no secret; the argument the grammar says the word stands for is plain text with a shape check and no
+    /// list, none of its alternatives reads a list, and the word has the shape.
+    fn fill_hidden(&self, action: &ActionInfo, ev: &mut Eval, stood: &[(String, usize)], hidden: &Hidden, words: &[crate::secret::RawWord], line_no: Option<usize>) {
+        let [(name, 0)] = stood else { return };
+        let one = hidden.plain && hidden.covers == [1] && hidden.slots == [true];
+        if !one || line_no.is_some() || self.typed_secret.is_some() {
+            return;
+        }
+        if action.read_only || action.destructive || action.args.iter().any(|a| a.secret) {
+            return;
+        }
+        let Some(arg) = action.arg(name).filter(|a| a.kind == Kind::Text && !a.multiline && a.list.is_none()) else { return };
+        let alternatives_listed = arg.one_of.iter().filter_map(|m| action.arg(m)).any(|m| m.list.is_some());
+        let Some(Valid::Shape(shape)) = &arg.valid else { return };
+        let Some(value) = words.first().and_then(crate::secret::RawWord::value) else { return };
+        if alternatives_listed || !value.as_str().is_some_and(|t| crate::shape::ok(shape, t)) || !ev.fill.contains(name) || ev.sent.contains_key(name) {
+            return;
+        }
+        ev.fill.retain(|n| n != name);
+        ev.sent.insert(name.clone(), value);
+        ev.filled = true;
     }
 
     /// The module of the change a connecting verb of the line opens (`secret::Vocabulary::secret_action`:
@@ -2638,7 +2691,7 @@ impl<'a> Dialogue<'a> {
                 ev.fill.retain(|n| n != asked);
                 ev.sent.insert(to.clone(), value.clone());
             }
-            self.form.set_near(offered, !settled.is_empty());
+            self.form.set_near(offered, !settled.is_empty() || ev.filled);
         }
         let call = Call {
             action: o.action.clone(),
@@ -2733,6 +2786,11 @@ impl<'a> Dialogue<'a> {
             let searched = carry_search(a, &mut o.proposed, &ev.fill, &o.local);
             if carry_stated(a, &mut o.proposed, &ev.fill, &o.local, &known) || listed || searched {
                 ev = evaluate(cat, a, &o.proposed, &o.local, &self.lists);
+            }
+            if let (Some(h), false) = (&o.hidden, a.read_only) {
+                if let Ok(reading) = crate::order::order(cat, a, &o.local, Some(h), &ev.sent, &self.lists) {
+                    self.fill_hidden(a, &mut ev, &reading.stood_for, h, &o.words, o.line_no);
+                }
             }
             return self.proceed(&o, ev, multi, o.line_no, now);
         }

@@ -1281,6 +1281,9 @@ impl<'a> Form<'a> {
                 if input.trim().is_empty() && !(arg.allow_empty && input.is_empty()) {
                     return Err(reject("reason_empty"));
                 }
+                if arg.one_word && crate::ground::several_words(trimmed) {
+                    return Err(reject("reason_one_word"));
+                }
                 if !input.is_empty() {
                     shaped(arg, input)?;
                 }

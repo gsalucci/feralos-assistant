@@ -25,9 +25,9 @@ const STATES: [(&str, &str); 6] = [
     ("remove the alpine package\n", "Choose"),
     ("remove the alpine package\nnone of these\n", "Info"),
     ("create a partition on sda\n", "FillIn"),
-    // (since the eleventh round `ripgrep`, a name no list holds, is hidden from the model and asked at the
-    // question for the package, then confirmed)
-    ("apk install ripgrep\nripgrep\n", "Confirm"),
+    // (`ripgrep`, a name no list holds, is hidden from the model; since 2026-11-29 the typed word is carried
+    // into the call and the confirmation opens at once)
+    ("apk install ripgrep\n", "Confirm"),
     ("guided form\n", "GuidedForm"),
 ];
 
@@ -54,11 +54,10 @@ fn a_word_that_stops_is_control_in_every_state() {
 /// After the word nothing is open: the next message is a new request.
 #[test]
 fn after_the_word_the_next_message_is_a_new_request() {
-    let script = "remove the alpine package\nnone of these\ncancel\napk install ripgrep\nripgrep\n";
+    let script = "remove the alpine package\nnone of these\ncancel\napk install ripgrep\n";
     let t = ask(BIN, PROPOSALS, LISTS, script);
-    // a new request: the question for the package it names (hidden from the model), then its confirmation
-    assert_eq!(t[3].state, "FillIn", "{}", t[3].text);
-    assert_eq!(t[4].state, "Confirm", "{}", t[4].text);
+    // a new request: the confirmation of the package it names (hidden from the model, carried by code)
+    assert_eq!(t[3].state, "Confirm", "{}", t[3].text);
 }
 
 /// Where the question offers the word as a choice it is the answer: "stop" is what should

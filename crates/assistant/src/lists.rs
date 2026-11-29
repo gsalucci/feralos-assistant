@@ -16,6 +16,13 @@ pub trait SystemLists {
     /// The entries of the list `key` (`list_users.users`); `None` when the list cannot be had.
     fn entries(&self, key: &str) -> Option<Vec<ListEntry>>;
 
+    /// Reading a list now costs the person nothing: no login is still to be made (a password still to be asked), so a read
+    /// does not interrupt. The redaction reads the lists only when this is true (`secret::redact_message`): it
+    /// understands the request first and hides a word it cannot check, instead of asking the password for the check.
+    fn ready(&self) -> bool {
+        true
+    }
+
     /// The system's own answer to a dry run of `call` (the call with `dry_run` true, which
     /// changes nothing); `None` when it cannot be had.
     fn preview(&self, _call: &crate::catalog::Call) -> Option<serde_json::Value> {

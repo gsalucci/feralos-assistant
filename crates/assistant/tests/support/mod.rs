@@ -105,6 +105,8 @@ fn random_json(rng: &mut Rng, depth: u32) -> Value {
 
 pub fn random_value(rng: &mut Rng, arg: &ArgInfo) -> Value {
     match &arg.kind {
+        // a search text is one word (`ArgInfo::one_word`): the form refuses several, so the generator gives one
+        Kind::Text if arg.one_word => json!(random_text(rng).split_whitespace().next().unwrap_or("x")),
         Kind::Text => json!(random_text(rng)),
         Kind::TextList => Value::Array(
             (0..1 + rng.below(3))

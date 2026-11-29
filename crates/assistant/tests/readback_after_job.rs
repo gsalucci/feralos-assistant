@@ -122,7 +122,7 @@ fn rig(package: &'static str, running_reads: usize, exit: i32) -> Rig {
     )
     .expect("start");
     d.set_ranker(Box::new(script.clone()));
-    // the install runs when asked, so the scenarios need no confirmation
+    // (the install is on the list of changes that run unconfirmed; a value matched by code still confirms)
     d.set_unconfirmed(Some(["install_nix", "install_apk"].iter().map(|s| s.to_string()).collect()));
     Rig { d, daemon, script }
 }
@@ -141,15 +141,18 @@ impl Rig {
 const NIX: &str = "install the chromium nix package";
 const APK: &str = "install the vscode alpine package";
 
-/// The name of a package no list holds is asked for, not taken from the model: the request, then the name.
+/// The name of a package no list holds is hidden from the model; since 2026-11-29 the code carries the typed word into
+/// the call, which never runs directly (the confirmation shows it): the request, then the confirmation.
 fn nix(r: &mut Rig, package: &str) -> Reply {
-    r.ask("packages_nix", NIX, json!({"action": "install_nix", "package": package}));
-    r.d.message(package, 1)
+    let first = r.ask("packages_nix", NIX, json!({"action": "install_nix", "package": package}));
+    assert_eq!(first.tag, Tag::Confirm, "{}", first.text);
+    r.d.message("do it", 1)
 }
 
 fn apk(r: &mut Rig, package: &str) -> Reply {
-    r.ask("packages_apk", APK, json!({"action": "install_apk", "package": package}));
-    r.d.message(package, 1)
+    let first = r.ask("packages_apk", APK, json!({"action": "install_apk", "package": package}));
+    assert_eq!(first.tag, Tag::Confirm, "{}", first.text);
+    r.d.message("do it", 1)
 }
 
 #[test]
@@ -157,7 +160,7 @@ fn the_profile_is_read_after_the_job_ended_and_shows_the_package_that_was_instal
     // the job runs for two reads of its output: a read at once would have said `none`
     let mut r = rig("chromium", 2, 0);
     let a = nix(&mut r, "chromium");
-    assert_eq!(a.tag, Tag::RunChange, "{}", a.text);
+    assert_eq!(a.tag, Tag::Executed, "{}", a.text);
     assert_eq!(r.count("job_output"), 3, "{}", a.text);
     assert!(a.text.contains("ursine reported success."), "{}", a.text);
     assert!(!a.text.contains("| none"), "{}", a.text);

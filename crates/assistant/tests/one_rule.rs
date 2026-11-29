@@ -371,9 +371,10 @@ fn the_strict_form_applies_to_a_change_the_embedding_placed_too() {
     must_choose(&wifi, &["turn the wifi off every night", "turn off wifi and bluetooth"]);
     let apk = case("packages_apk", json!({"action": "install_apk", "package": "htop"}), "list_apk");
     must_act(&apk, &["apk install htop", "install the alpine package htop"]);
-    // the name of the manager after the order and a helper verb before the verb have no place in an
-    // order (both were certain under the accounting rule)
-    must_choose(&apk, &["install htop neofetch with apk", "install htop with apk, then neofetch", "install htop with apk", "install the htop package with apk"]);
+    // the name of the manager after the order is part of it since 2026-11-29 (owner decision); a second object after it
+    // has no place in an order
+    must_act(&apk, &["install htop with apk"]);
+    must_choose(&apk, &["install htop neofetch with apk", "install htop with apk, then neofetch", "install the htop package with apk"]);
     let booster = case("booster", json!({"action": "booster_regenerate"}), "booster_config_get");
     must_act(&booster, &["rebuild the initramfs", "booster rebuild the initramfs"]);
     must_choose(&booster, &["rebuild the initramfs with booster", "run the initramfs rebuild for booster"]);
@@ -733,7 +734,7 @@ fn a_secret_argument_accounts_for_one_marker() {
     let none = assistant::lists::StaticLists::default();
     // the grammar reads the redacted line, each marker covering the raw tokens given
     let left = |line: &str, covers: &[usize]| {
-        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![false; covers.len()] };
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![false; covers.len()], ..Default::default() };
         assistant::order::order(&cat, action, line, Some(&hidden), &sent, &none).map(|_| ())
     };
     assert_eq!(left("change the password of bob to [hidden]", &[1]), Ok(()));
@@ -915,7 +916,7 @@ fn a_hidden_word_stands_for_an_asked_argument() {
     let cat = Catalog::builtin().unwrap();
     let none = assistant::lists::StaticLists::default();
     let read = |line: &str, covers: &[usize]| {
-        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![false; covers.len()] };
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![false; covers.len()], ..Default::default() };
         assistant::order::order(&cat, cat.action("install_apk").unwrap(), line, Some(&hidden), &assistant::catalog::Args::new(), &none)
     };
     let r = read("install [hidden]", &[1]).expect("an order");
@@ -927,7 +928,7 @@ fn a_hidden_word_stands_for_an_asked_argument() {
     let disks = assistant::lists::StaticLists([("list_disks.devices".to_string(), vec![assistant::lists::ListEntry { name: "/dev/sda".into(), value: json!("/dev/sda") }])].into_iter().collect());
     let sent: assistant::catalog::Args = [("device".to_string(), json!("/dev/sda"))].into_iter().collect();
     let part = |line: &str, covers: &[usize]| {
-        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![true; covers.len()] };
+        let hidden = assistant::secret::Hidden { covers: covers.to_vec(), plain: true, line: line.to_string(), digits: vec![true; covers.len()], ..Default::default() };
         assistant::order::order(&cat, cat.action("partition_create").unwrap(), line, Some(&hidden), &sent, &disks)
     };
     let r = part("create a partition on /dev/sda from [hidden] to [hidden] mib", &[1, 1]).expect("an order");

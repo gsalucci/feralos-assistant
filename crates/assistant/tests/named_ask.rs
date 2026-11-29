@@ -88,14 +88,13 @@ fn a_stated_value_is_carried_and_the_next_missing_one_is_asked_too() {
     let says = json!({"action": "create_user", "ask": "fullname", "name": "fatest1"});
     let (mut d, daemon) = dialogue(says, &["create_user"]);
     // since the eleventh round `fatest1`, a name no list holds, is hidden from the model and the grounding:
-    // the name the model wrote is not carried, it is asked first, then the value the model asked for
+    // the name the model wrote is not carried; since 2026-11-29 the code carries the typed word into the call
+    // (a plain value with a shape check), so the value the model asked for is asked first
     let r = d.message("create a user fatest1", 1);
     assert_eq!(r.tag, Tag::FillIn, "{}", r.text);
-    assert_eq!(r.asked.as_deref(), Some("name"), "{}", r.text);
-    let r = d.message("fatest1", 2);
     assert_eq!(r.asked.as_deref(), Some("fullname"), "{}", r.text);
     assert_eq!(r.call.expect("the action so far").args.get("name"), Some(&json!("fatest1")));
-    let r = d.message("Fa Test", 3);
+    let r = d.message("Fa Test", 2);
     assert_eq!(r.asked.as_deref(), Some("admin"), "{}", r.text);
     assert!(daemon.0.borrow().is_empty());
 }

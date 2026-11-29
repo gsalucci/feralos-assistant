@@ -2314,11 +2314,10 @@ fn a_default_is_the_same_sent_or_not() {
         assert_eq!(t[0].state, "Confirm", "{answer}: {}", t[0].text);
     }
     for answer in [json!({"action": "install_flatpak", "app_id": "org.mozilla.firefox"}), json!({"action": "install_flatpak", "app_id": "org.mozilla.firefox", "system": false})] {
-        // (since the eleventh round the identifier, no name of a list, is hidden and asked first; the default
-        // stays the default after it)
-        let t = turns_on(&lists(), &case("packages_flatpak", answer.clone(), "list_flatpak"), true, "install the flatpak org.mozilla.firefox", "org.mozilla.firefox");
-        assert_eq!(t[0].state, "FillIn", "{answer}: {}", t[0].text);
-        assert_eq!(t[1].state, "Confirm", "{answer}: {}", t[1].text);
+        // (since the eleventh round the identifier, no name of a list, is hidden; since 2026-11-29 the code carries the
+        // typed word into the call and the confirmation opens at once; the default stays the default)
+        let t = turns_on(&lists(), &case("packages_flatpak", answer.clone(), "list_flatpak"), true, "install the flatpak org.mozilla.firefox", "");
+        assert_eq!(t[0].state, "Confirm", "{answer}: {}", t[0].text);
     }
     for answer in [json!({"action": "update_flatpak"}), json!({"action": "update_flatpak", "system": false})] {
         let t = turns(&case("packages_flatpak", answer.clone(), "list_flatpak"), true, "update every flatpak");

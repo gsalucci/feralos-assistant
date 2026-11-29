@@ -434,6 +434,9 @@ fn a_destructive_confirmation_waits_for_its_word_and_a_cancel_there_drops_nothin
     let login = settled(&mut c, &mut seen);
     assert_eq!(login.input, Input::Hidden);
     say(&mut c, login.seq, PASSWORD);
+    // the name was hidden from the model (no list was read when the request was redacted): the saved connection is asked
+    let which = settled(&mut c, &mut seen);
+    say(&mut c, which.seq, "cafe-wifi");
     let confirm = settled(&mut c, &mut seen);
     assert_eq!(
         confirm.input,
