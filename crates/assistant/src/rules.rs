@@ -996,9 +996,11 @@ fn lists(cat: &Catalog) -> Vec<String> {
 /// language file holds its two words; a detail list is the list of no argument.
 fn list_sources(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
-    let read: BTreeSet<&str> = crate::socket::SOURCES.iter().map(|s| s.0).chain(crate::recipe::RECIPE_LISTS.iter().copied()).collect();
+    let sources: BTreeSet<&str> = crate::socket::SOURCES.iter().map(|s| s.0).collect();
+    // a list of the recipe runner is read by no ursine row, and only a recipe that uses it must declare it
+    let read: BTreeSet<&str> = sources.iter().copied().chain(crate::recipe::RECIPE_LISTS.iter().copied()).collect();
     let used = cat.list_keys();
-    for key in used.iter().map(String::as_str).chain(read.iter().copied()) {
+    for key in used.iter().map(String::as_str).chain(sources.iter().copied()) {
         if !cat.list_sources.contains_key(key) {
             out.push(format!("{key}: no source declared (trusted, broadcast or detail)"));
         }

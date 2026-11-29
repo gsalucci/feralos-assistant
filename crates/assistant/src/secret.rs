@@ -215,7 +215,10 @@ impl Vocabulary {
         data.extend(cat.order_openings.iter().chain(&cat.look_openings).flatten().map(String::as_str));
         data.extend(cat.unit_families.iter().flatten().map(String::as_str));
         data.extend(cat.irregular_verbs.iter().flat_map(|(k, v)| std::iter::once(k).chain(v)).map(String::as_str));
-        data.extend(cat.module_labels.values().chain(cat.ui.values()).map(String::as_str));
+        // the texts of the recipes (`recipe_*`) are output only, never typed: their words (`private`, `picture`, `finished`) would
+        // turn words a person types into vocabulary and change what the redaction hides
+        let screens = cat.ui.iter().filter(|(k, _)| !k.starts_with("recipe_")).map(|(_, v)| v);
+        data.extend(cat.module_labels.values().chain(screens).map(String::as_str));
         for a in cat.actions() {
             data.extend(a.verb_family.iter().chain(&a.verb_forms).chain(&a.object_words).map(String::as_str));
             data.extend(a.verb_phrases.iter().flat_map(|(v, p)| [v.as_str(), p.as_str()]));

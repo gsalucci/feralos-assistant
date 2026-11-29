@@ -173,3 +173,19 @@ fn a_recipe_module_with_no_help_group_fails_the_capability_contract() {
     assert!(cat.modules().iter().all(|m| assistant::help::group_of(&cat, m).is_some()));
     assert!(cat.help_groups.iter().all(|g| g.examples.len() == 2));
 }
+
+/// The recipe texts of the language file are output only. Their words must not become vocabulary the redaction
+/// keeps: a word of the full training set (`missing`, `new`) would stop being hidden and change what the model sees.
+#[test]
+fn the_recipe_texts_add_no_word_to_the_redaction_vocabulary() {
+    use assistant::secret::Vocabulary;
+    let without: serde_json::Value = {
+        let mut v: serde_json::Value = serde_json::from_str(ENGLISH).unwrap();
+        v["ui"].as_object_mut().unwrap().retain(|k, _| !k.starts_with("recipe_"));
+        v
+    };
+    let old = Vocabulary::of_catalog(&Catalog::from_json(TOOLS, STRUCTURE, &without.to_string()).unwrap());
+    let new = Vocabulary::of_catalog(&Catalog::builtin().unwrap());
+    let added: Vec<&String> = new.words.difference(&old.words).collect();
+    assert!(added.is_empty(), "{added:?}");
+}
