@@ -49,6 +49,15 @@ pub const RECIPES: &str = r#"[
     "program": "wayle", "arguments": ["audio", "output-volume", {"slot": "level"}],
     "readback": {"read": "volume_get"},
     "undo": {"none": "recipe_undo_none_volume"}
+  },
+  {
+    "name": "screen_wait", "module": "desktop",
+    "description": "Wait for the screen; a recipe whose program outlasts its limit.",
+    "changes": true,
+    "program": "niri", "arguments": ["msg", "wait"],
+    "readback": {"status": true},
+    "undo": {"none": "recipe_undo_none_volume"},
+    "time_limit_secs": 1
   }
 ]"#;
 
@@ -84,6 +93,9 @@ pub fn language_with(patch: impl FnOnce(&mut Value)) -> String {
         "consequence": "The sound is louder or quieter at once.",
         "args": {"level": {"noun": "a level", "ask": "How loud, from 0 to 100?", "cues": ["volume", "loud", "level"]}}
     });
+    v["actions"]["screen_wait"] = json!({"sentence": "Wait for the screen.", "consequence": "The program waits.", "args": {}});
+    v["verb_families"]["screen_wait"] = json!(["wait"]);
+    v["object_words"]["screen_wait"] = json!(["screen"]);
     v["verb_families"]["wallpaper_set"] = json!(["set", "change", "apply"]);
     v["verb_families"]["app_open"] = json!(["open", "launch", "start"]);
     v["verb_families"]["volume_set"] = json!(["set", "turn", "change"]);

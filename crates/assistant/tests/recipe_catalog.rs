@@ -31,7 +31,7 @@ fn the_tool_list_bytes_are_unchanged() {
 #[test]
 fn a_recipe_is_an_action_of_the_catalogue() {
     let cat = catalog();
-    assert_eq!(cat.actions().len(), 147 + 4);
+    assert_eq!(cat.actions().len(), 147 + 5);
     let w = cat.action("wallpaper_set").unwrap();
     assert!(w.recipe && !w.read_only && !w.destructive);
     assert_eq!(w.sentence, "Set the background picture to {image}.");
