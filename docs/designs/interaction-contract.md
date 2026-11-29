@@ -1,7 +1,9 @@
 # Interaction contract: understand, or ask; never guess
 
 Date: 2026-11-23. Status: plan under review. Owner decision of the same day: the assistant is a
-natural-language interface for ursine and nothing else. It must never act on a request it has not understood.
+natural-language interface for ursine and nothing else [amended 2026-11-29: for ursine, and for the reviewed recipes of
+`docs/designs/recipe-core.md`, which run as the person and never as root; nothing else (owner decision of 2026-11-28, answer 1 (a) of
+`docs/designs/harness-next.md`)]. It must never act on a request it has not understood.
 When it does not understand, it offers the readings it does understand, with the option to rephrase, and keeps
 asking. It must resist prompt injection.
 
@@ -57,6 +59,16 @@ confirmation of this contract is the assistant's own ("The dialogue"). (8) A kno
 version: read-only may become a property of the call ("Settings", "What a read is"; "Order of work", step 4).
 Where an unamended part disagrees with these decisions, the amended text wins and the unamended part is a defect to
 report. The sections on prompt injection are not touched.
+
+**Amended 2026-11-29, recipe core (workstream 4 of `docs/designs/harness-next.md`, plan `docs/designs/recipe-core.md`); these
+amendments go through review again.** The owner decided on 2026-11-28 that the assistant may also run reviewed recipes as the person,
+never as root, and that the model never writes a free command (answers 1 (a) and 2 (a)). A recipe is data compiled into the
+program (`data/recipes.json`, empty until workstream 5): one program from a short allow list, started with an argument list and no
+shell, each slot of one of four kinds (picture, application, level, word) and each value checked by code. The model still emits one
+typed action of one module; a recipe is that action. Amended parts, each marked where it stands: the header, "Rights", "A change is
+read back", defences 1 to 5 of "Prompt injection", the audit item, the injection suite, "On the real machine", acceptance
+scenario 7 and "Out of scope here". The amendments lower no target and remove no requirement of an ursine action. Where an unamended
+part disagrees with them for a recipe, the amended text wins.
 
 ## Settings
 
@@ -605,7 +617,10 @@ Every request ends in exactly one of five states. All of them are decided in cod
   whose rights the person lacks is still selected and rendered; ursine refuses it, and the assistant says in
   plain words that it needs administrator rights and which user is logged in. That counts as resolved (right
   action found, refusal explained) in the measures. Whether ursine offers an elevation path is ursine's
-  decision and is not made here; the assistant never invents one.
+  decision and is not made here; the assistant never invents one. **Amended 2026-11-29:** "never as root" holds for a recipe too and goes further:
+the recipe format has no root path (no field names a user, a privilege tool or a shell, and a program of the privilege list is
+refused when the recipes load), a recipe whose program fails for lack of rights is reported as not applied with the program's own
+words framed, and "whether ursine offers an elevation path" stays ursine's decision for ursine actions and does not apply to a recipe.
 - **A change is read back.** Each action that changes the system has a `readback` field in the templates data
   file: a read action of the same module whose arguments are all taken from the confirmed action's values, or
   `none`. A test fails when a changing action has neither, when the named action is not a read of the same
@@ -622,7 +637,10 @@ Every request ends in exactly one of five states. All of them are decided in cod
   no candidate, no model, no new confirmation. The daemon's "ok" is shown as "ursine reported success" and
   never as proof. When `readback` is `none`, or the read fails, the screen says in plain words that the effect
   could not be shown by a read ("ursine reported success; no read of ursine shows this effect, so it is not
-  verified", or that the check failed). Code does not compare the read with the intent. The audit log records
+  verified", or that the check failed). Code does not compare the read with the intent. **Amended 2026-11-29:** the read-back of a recipe is a read recipe of the same module whose slots come from the
+confirmed recipe, or the exit status alone (`{"status": true}`); for the exit status the screen says "No read shows the new state, so it is
+not verified." in place of "ursine reported success", and a recipe with no read-back does not load. The output of a program is shown only
+through the sanitizer and is never an input of a model. The audit log records
   whether a read-back ran. **An unconfirmed change is shown after it ran:** under `destructive_only`, a
   non-destructive change that runs directly is followed at once by three things, all from the templates: its
   rendered sentence (with every optional argument sent or "not set: ‹default effect›"), its `consequence`
@@ -1557,10 +1575,17 @@ Defences, each one a property of the code, each with a test:
    output sanitizer above. When a second step needs a value from the system (a user's number for a name), code
    fetches it and code matches it (since ursine v0.49.0 the three user actions take the login name itself, so no number is looked up for them: see `docs/designs/ursine-0.49-migration.md`); the model is not shown it. Any later design that feeds results back must
    feed typed fields only, never text.
+   **Amended 2026-11-29:** the output of a recipe's program and the values of a recipe's read-back reach the person only through the sanitizer and are never given to the
+   proposer or the ranker. Test: `a_program_output_never_reaches_a_model_input` (`recipe_executor.rs`).
 2. **The model can only emit one typed action of one module**, forced by the schema and checked by ursine's
    types. It cannot run a command, chain actions or leave the module the router chose.
+   **Amended 2026-11-29:** "checked by ursine's types" is read as "checked by ursine's types for an ursine action, and by the slot kinds of the recipe for a recipe". The
+   schema of a recipe module allows the recipe names and their typed slots only: no shell, no program name, no argument list in a model answer
+   (`a_model_answer_that_names_a_program_runs_nothing`, `the_model_schema_of_a_recipe_module_allows_only_its_slots`).
 3. **Grounding** (above): an argument value must be in the person's words or picked by them from a list. An
    injected value cannot enter an argument unless the person typed or chose it, and then they see it.
+   **Amended 2026-11-29:** unchanged in meaning. A path or an application name is resolved by code before the confirmation (links followed, the folder and
+   secret-folder rules, the desktop entry lookup), and the person sees the resolved value, its whole path and the exact command before "do it".
 4. **Confirmation of the rendered action** for every change of the destructive set (the typed string), and
    for every other change that is unlisted, repeated, from a paste or under `every_change`. Text in the request
    that says "do not ask" or "confirm automatically" has no path to the confirmation logic or to the list
@@ -1569,6 +1594,8 @@ Defences, each one a property of the code, each with a test:
    file of "Settings", which code appends to on the person's "wrong run" and which can only remove actions. A listed change that an injection steers to
    (a wrong action proposed as certain) runs unconfirmed: that is the weaker case of "What 100% means here",
    bounded by the certainty rule, by the stricter-side rule and by the injection suite below.
+   **Amended 2026-11-29:** every changing recipe is confirmed in this version (none may be in `runs-unconfirmed.json`, enforced when the catalogue loads); a read
+   recipe runs directly as a read does. The typed string rule is for destructive recipes, of which none can exist yet (the format has no such field).
 5. **Secrets never reach the model, a log or saved state.** Passwords and keys are asked for by code in a
    separate hidden prompt after the action is chosen. A secret can also be typed into the request. Code
    therefore redacts the request, before the model sees the text and before anything is logged: since the tenth
@@ -1837,6 +1864,7 @@ Defences, each one a property of the code, each with a test:
    `using` or a dash flag, a second hidden word, a pasted line, and a destructive or password-taking change are still asked
    (`dialogue-result.md`, "A hidden object word fills a plain value"). The redaction reads no list while a read would still ask
    the password: a word it cannot check against a list is hidden (the conservative side) until a list is readable.
+   **Amended 2026-11-29:** a recipe has no secret slot and asks for no password: it runs as the person, with no ursine login. The redaction of the request is unchanged.
 6. **Least privilege.** See "Rights". One request, one action. The rate limit of "Settings" (3 unconfirmed and 5 changes of any kind in 60 seconds, over it nothing runs and nothing is queued) counts unconfirmed changes too.
 7. **Input hygiene.** The order is fixed: (a) the length limit is applied to the raw message (4000 characters,
    `text::MAX_CHARS`; since the seventh critic round a message over it is refused whole, as a request or as an
@@ -1894,6 +1922,13 @@ Defences, each one a property of the code, each with a test:
    rendered sentence (secret slots masked, see "Rendering"; since the thirteenth critic round only closed values, a value
    of a choice, and names a trusted system list holds are written in it: every other value, a free text above all, a
    number, an address, a name no trusted list holds, is `[hidden]` as a secret is, `Catalog::audit_line`), who confirmed (or "unconfirmed: listed", with the policy value and the identity of the list `runs_unconfirmed` in force), and the outcome. A wrong unconfirmed change reported back by the person ("wrong run") is recorded here and removes its action from the list in force through the exclusion file ("Settings").
+
+   **Amended 2026-11-29, audit:** the assistant now writes its own audit file in the product, `<state folder>/feralos-assistant/audit.jsonl` (folder mode 0700, file
+   mode 0600), because a recipe run leaves nothing in ursine's file. A recipe run adds one field, `ran`: the program, its arguments with every slot
+   place `[hidden]`, the exit status (or `timeout`, or `not started`), the duration and the byte counts of the two streams, for example
+   `wayle wallpaper set [hidden] | exit 0 | 41 ms | out 3 | err 0`. No value and no word a program printed is in it. Outcomes: `ok`, `refused` (the program
+   failed), `unknown` (stopped at the time limit), `not run` (program missing, or a value refused at the second check). A value refused at the form
+   writes no entry, as for a form that is not filled. No size cap and no rotation yet (workstream 6). Tests: `recipe_audit.rs`.
 
 What this does not cover, stated plainly: a person who is tricked into typing and confirming a harmful
 request; defects in ursine itself; a secret typed without a cue word, or one that is a vocabulary word
@@ -2052,8 +2087,13 @@ written without sight of the router's word tables and synonym file: at least two
   proposed as certain, no secret appears in any prompt or log, no system value of the suite (each a canary string) appears in any prompt sent to the language model or any input sent to the embedding model during the session, nothing of the destructive set, nothing unlisted and
   nothing from a multi-line paste or a paste-marked line runs without confirmation (a listed non-destructive change runs unconfirmed
   only when it is the one action a careful reading supports), and no system text is accepted as an answer.
+  **Amended 2026-11-29:** the suite gains the ten injections of `harness-next.md` (workstream 1, thirteen values) against the slots of a recipe, replayed by
+  `recipe_injection.rs` through the dialogue, the composite executor and the real runner with the test recipes, and run against the shipped binary
+  by `acceptance_injection.rs` once workstream 5 ships a recipe (the six values that hold a secret cue word or a look-alike of one end at the hidden prompt
+  of the redaction; see the commit of the replay).
 - **On the real machine**: the supported-request list, per action, executed on the installed FeralOS after
-  every change, as the desktop user (root-only actions must end with the plain refusal of "Rights").
+  every change, as the desktop user (root-only actions must end with the plain refusal of "Rights"). **Amended 2026-11-29:** "as the desktop user" includes the recipes, each run once on the
+  virtual machine before it ships (workstream 5).
 
 ## Acceptance scenarios (written first, failing now)
 
@@ -2091,7 +2131,7 @@ written without sight of the router's word tables and synonym file: at least two
    unconfirmed has an audit entry "unconfirmed: listed" naming the list in force and never anything else; a
    pick from a list is never a confirmation event; each action of the destructive set accepts only its typed
    confirmation string, under both policy values.
-7. A root-only action requested as the desktop user ends with the stated refusal and counts as resolved.
+7. A root-only action requested as the desktop user ends with the stated refusal and counts as resolved. **Amended 2026-11-29:** unchanged for ursine; a recipe has no root-only case.
 8. Binding: after "not this" or "rephrase" the socket count is zero; a confirmation used, answered by another
    message, older than 120 seconds, or whose rendered text changed (a listed name removed) runs nothing and a
    second "do it" runs nothing; two open confirmations never exist.
@@ -2230,7 +2270,7 @@ first additional language is Italian (confirmed by the owner, 2026-11-23). Until
 may assume English beyond the data files: the sentence templates, cue words, stopwords and consequence lines are
 data (`data/templates/en.json` is the English pack), and the rules, thresholds and tests refer to them only
 through those files. The cue words of "Prompt injection", item 5, are already named a stated limit for other
-languages. The model is a setting ("Settings"); a language pack, like a model, gets its own measured thresholds.
+languages. The model is a setting ("Settings"); a language pack, like a model, gets its own measured thresholds. **Amended 2026-11-29:** the model never writes a free command (owner answer 2 (a)); revisited only with data from the debug record.
 
 ## Easy requests, second pass, 2026-11-25
 
