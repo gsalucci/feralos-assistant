@@ -69,6 +69,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
             include_str!("order.rs"),
             include_str!("render.rs"),
             include_str!("result.rs"),
+            include_str!("recipe.rs"),
             include_str!("router.rs"),
             include_str!("rules.rs"),
             include_str!("sanitize.rs"),
@@ -82,7 +83,7 @@ pub fn running_parts(model: &str, router_settings: &str) -> BTreeMap<String, Str
     );
     m.insert(
         "tools".to_string(),
-        hash(&[include_str!("../../../data/tools.json")]),
+        hash(&[include_str!("../../../data/tools.json"), include_str!("../../../data/recipes.json")]),
     );
     m
 }

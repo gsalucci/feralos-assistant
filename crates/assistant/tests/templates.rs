@@ -302,6 +302,7 @@ fn every_readback_names_a_read_of_the_same_module_or_none_and_never_takes_a_secr
             .unwrap_or_else(|| panic!("{} has neither a readback nor none", a.name))
         {
             ReadbackSpec::None => {}
+            ReadbackSpec::Status => {}
             ReadbackSpec::Read(rb) => {
                 with_read += 1;
                 let r = c

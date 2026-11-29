@@ -716,6 +716,7 @@ fn readbacks(cat: &Catalog) -> Vec<String> {
         match &a.readback {
             None => out.push(format!("{} has neither a readback nor none", a.name)),
             Some(ReadbackSpec::None) => {}
+            Some(ReadbackSpec::Status) => {}
             Some(ReadbackSpec::Read(rb)) => {
                 let Some(r) = cat.action(&rb.action) else {
                     out.push(format!("{}: readback {} does not exist", a.name, rb.action));
@@ -963,6 +964,13 @@ fn lists(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     for a in cat.actions() {
         for (x, key) in a.args.iter().flat_map(|x| [&x.list, &x.known].into_iter().flatten().map(move |k| (x, k))) {
+            // a list of a recipe is read by the recipe runner, not by an ursine read
+            if key.starts_with(crate::recipe::LIST_PREFIX) {
+                if !crate::recipe::RECIPE_LISTS.contains(&key.as_str()) {
+                    out.push(format!("{}.{}: {key} is no list the recipe runner provides", a.name, x.name));
+                }
+                continue;
+            }
             let read = key.split('.').next().unwrap_or("");
             match cat.action(read) {
                 None => out.push(format!("{}.{}: list {key} names no action", a.name, x.name)),
@@ -988,7 +996,7 @@ fn lists(cat: &Catalog) -> Vec<String> {
 /// language file holds its two words; a detail list is the list of no argument.
 fn list_sources(cat: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
-    let read: BTreeSet<&str> = crate::socket::SOURCES.iter().map(|s| s.0).collect();
+    let read: BTreeSet<&str> = crate::socket::SOURCES.iter().map(|s| s.0).chain(crate::recipe::RECIPE_LISTS.iter().copied()).collect();
     let used = cat.list_keys();
     for key in used.iter().map(String::as_str).chain(read.iter().copied()) {
         if !cat.list_sources.contains_key(key) {

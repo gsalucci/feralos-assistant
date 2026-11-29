@@ -239,10 +239,14 @@ pub struct Readback {
 pub enum ReadbackSpec {
     None,
     Read(Readback),
+    /// A recipe whose only read-back is the exit status of the program: no read shows the new state.
+    Status,
 }
 
 #[derive(Debug, Clone)]
 pub struct ActionInfo {
+    /// The action is a recipe (`data/recipes.json`): the runner runs it, never ursine.
+    pub recipe: bool,
     pub module: String,
     pub name: String,
     pub description: String,
@@ -391,6 +395,7 @@ pub struct Catalog {
     /// Every sentence and word of the screens that is not an action's own.
     pub ui: BTreeMap<String, String>,
     pub(crate) actions: Vec<ActionInfo>,
+    pub(crate) recipes: BTreeMap<String, crate::recipe::Recipe>,
     pub(crate) modules: Vec<String>,
     /// Skeleton to action and sentence (0 is `segments`, n is `alt[n - 1]`); `None` when two
     /// sentences share the skeleton, which the skeletons rule reports.
@@ -916,19 +921,29 @@ impl ActionInfo {
 impl Catalog {
     /// The data files compiled into the program.
     pub fn builtin() -> Result<Catalog, Vec<String>> {
-        Catalog::from_json(TOOLS, STRUCTURE, ENGLISH)
+        Catalog::from_parts(TOOLS, &crate::recipe::shipped(), STRUCTURE, ENGLISH)
     }
 
     /// From the text of the three files. An error means a file is not readable data; whether the
     /// data satisfies the contract is for `rules`.
     pub fn from_json(tools: &str, structure: &str, language: &str) -> Result<Catalog, Vec<String>> {
-        let tools: Vec<toolgen::Tool> =
+        Catalog::from_parts(tools, &[], structure, language)
+    }
+
+    /// From the text of ursine's tool list, the loaded recipes, and the text of the structure and language files.
+    /// Each recipe becomes one more action, after ursine's, whose structure the recipe derives itself.
+    pub fn from_parts(tools: &str, recipes: &[crate::recipe::Recipe], structure: &str, language: &str) -> Result<Catalog, Vec<String>> {
+        let mut tools: Vec<toolgen::Tool> =
             read_data(tools).map_err(|e| vec![format!("tools.json: {e}")])?;
-        let structure: StructureFile =
+        tools.extend(crate::recipe::tools(recipes));
+        let mut structure: StructureFile =
             read_data(structure).map_err(|e| vec![format!("structure.json: {e}")])?;
         let lang: LangFile =
             read_data(language).map_err(|e| vec![format!("language file: {e}")])?;
         let mut errors = Vec::new();
+        for name in structure.actions.keys().filter(|n| recipes.iter().any(|r| &r.name == *n)) {
+            errors.push(format!("structure.json: {name} is a recipe, which derives its own structure"));
+        }
         let runs_now: BTreeSet<&String> = lang.runs_now.keys().collect();
         for (field, names) in [
             ("verb_families", lang.verb_families.keys().collect::<BTreeSet<_>>()),
@@ -944,6 +959,10 @@ impl Catalog {
             if !tools.iter().any(|t| &t.action == name) {
                 errors.push(format!("{name} is no action of the tool list"));
             }
+        }
+        errors.extend(check_recipes(recipes, &lang));
+        for r in recipes {
+            structure.actions.insert(r.name.clone(), recipe_structure(r));
         }
         // the grammar folds only ASCII and compares the words of the data with the request folded:
         // a cue, object word, phrase or noun is written in lowercase ASCII, or it would match nothing
@@ -1073,6 +1092,7 @@ impl Catalog {
             }
             let sentence = l.map(|l| l.sentence.clone()).unwrap_or_default();
             let mut info = ActionInfo {
+                recipe: t.recipe,
                 module: t.module.clone(),
                 name: t.action.clone(),
                 description: t.description.clone(),
@@ -1133,6 +1153,16 @@ impl Catalog {
                     Err(e) => errors.push(format!("{}: {e}", t.action)),
                 }
             }
+            if let Some(r) = recipes.iter().find(|r| r.name == t.action).filter(|r| r.changes) {
+                info.readback = Some(match &r.readback {
+                    crate::recipe::Readback::Status => ReadbackSpec::Status,
+                    crate::recipe::Readback::Read { read, args } => ReadbackSpec::Read(Readback {
+                        action: read.clone(),
+                        args: args.clone(),
+                        filter: None,
+                    }),
+                });
+            }
             actions.push(info);
         }
         if !errors.is_empty() {
@@ -1185,6 +1215,7 @@ impl Catalog {
             suffixed_base_forms: lang.suffixed_base_forms.iter().map(|w| w.to_lowercase()).collect(),
             ui: lang.ui,
             actions,
+            recipes: recipes.iter().map(|r| (r.name.clone(), r.clone())).collect(),
             modules,
             skeletons: HashMap::new(),
             list_sources: structure.list_sources,
@@ -1218,6 +1249,11 @@ impl Catalog {
 
     pub fn action(&self, name: &str) -> Option<&ActionInfo> {
         self.actions.iter().find(|a| a.name == name)
+    }
+
+    /// The recipe of this action name, when the action is one.
+    pub fn recipe(&self, name: &str) -> Option<&crate::recipe::Recipe> {
+        self.recipes.get(name)
     }
 
     /// Module names in tool-list order.
@@ -1325,6 +1361,90 @@ impl Catalog {
         }
         call.to_action()
     }
+}
+
+impl Catalog {
+    /// Whether this call can be run: for an ursine action, whether ursine's own type takes it (`to_action`); for a recipe,
+    /// that it names only slots the recipe has and gives every required one. The value checks of the slots need the
+    /// person's folders and are `slots::check`.
+    pub fn check_call(&self, call: &Call) -> Result<(), String> {
+        let Some(r) = self.recipe(&call.action) else {
+            return self.to_action(call).map(|_| ());
+        };
+        if let Some(k) = call.args.keys().find(|k| r.slot(k).is_none()) {
+            return Err(format!("{} takes no {k}", r.name));
+        }
+        match r.slots.iter().find(|s| s.required && !call.args.contains_key(&s.name)) {
+            Some(s) => Err(format!("{} needs {}", r.name, s.name)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// The structure a recipe's slots have in place of an entry of `structure.json`: one slot kind, one place.
+fn recipe_structure(r: &crate::recipe::Recipe) -> StructAction {
+    use crate::recipe::SlotKind;
+    let args = r
+        .slots
+        .iter()
+        .map(|s| {
+            let mut a = StructArg::default();
+            match s.kind {
+                SlotKind::Picture => {
+                    a.valid = Some("free".into());
+                    a.known = Some("recipe:pictures".into());
+                }
+                SlotKind::Application => a.valid = Some("free".into()),
+                SlotKind::Level => {
+                    a.valid = Some("typed".into());
+                    (a.min, a.max) = (Some(0), Some(100));
+                }
+                SlotKind::Word => {
+                    a.valid = Some("typed".into());
+                    a.choices = Some(s.words.clone());
+                }
+            }
+            (s.name.clone(), a)
+        })
+        .collect();
+    StructAction { args, confirm_target: None, readback: None, preview: None }
+}
+
+/// What the language file must hold for the recipes: a sentence that names only slots of its recipe, the
+/// sentence of each `say` and of each undo that is none.
+fn check_recipes(recipes: &[crate::recipe::Recipe], lang: &LangFile) -> Vec<String> {
+    let mut out = Vec::new();
+    for r in recipes {
+        let sentence = lang.actions.get(&r.name).map_or("", |l| l.sentence.as_str());
+        if sentence.trim().is_empty() {
+            out.push(format!("{}: the language file has no sentence for the recipe", r.name));
+        }
+        for s in segments(sentence) {
+            if let Segment::Slot(n) = s {
+                if r.slot(&n).is_none() {
+                    out.push(format!("{}: the sentence names {n}, which the recipe lacks", r.name));
+                }
+            }
+        }
+        let keys = r.requires.iter().map(|q| &q.say).chain(match &r.undo {
+            crate::recipe::Undo::None(k) => Some(k),
+            crate::recipe::Undo::Recipe { .. } => None,
+        });
+        for k in keys.filter(|k| !lang.ui.contains_key(*k)) {
+            out.push(format!("{}: the language file has no text {k}", r.name));
+        }
+    }
+    out.extend(unconfirmed_changes(recipes, &crate::dialogue::runs_unconfirmed_list()));
+    out
+}
+
+/// A changing recipe never runs unconfirmed in this version: a recipe in `list` is an error.
+pub fn unconfirmed_changes(recipes: &[crate::recipe::Recipe], list: &BTreeSet<String>) -> Vec<String> {
+    recipes
+        .iter()
+        .filter(|r| r.changes && list.contains(&r.name))
+        .map(|r| format!("{}: a changing recipe is never in the unconfirmed list", r.name))
+        .collect()
 }
 
 impl ActionInfo {
@@ -1659,7 +1779,9 @@ pub fn ursine_tools() -> toolgen::ToolList {
 
 /// The tool list of `data/tools.json`, compiled in.
 pub fn builtin_tools() -> toolgen::ToolList {
-    ursine_tools()
+    let mut tools = ursine_tools();
+    tools.extend(crate::recipe::tools(&crate::recipe::shipped()));
+    tools
 }
 
 const ADDITIONS: &str = include_str!("../../../data/destructive-additions.json");

@@ -482,3 +482,20 @@ fn a_change_that_ran_is_still_a_repeat() {
     let again = r.d.message(WIFI, 1);
     assert_eq!(again.tag, Tag::Confirm, "{}", again.text);
 }
+
+/// The program hash of `unconf::running_parts` names every source file, so a change of any file (a recipe's
+/// loader, runner or slot checks included) changes the identity of the unconfirmed list. `main.rs` and
+/// `lib.rs` hold no behaviour of their own.
+#[test]
+fn the_program_hash_names_every_source_file() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let hashed = std::fs::read_to_string(src.join("unconf.rs")).unwrap();
+    let mut missing = Vec::new();
+    for e in std::fs::read_dir(&src).unwrap() {
+        let name = e.unwrap().file_name().into_string().unwrap();
+        if name.ends_with(".rs") && !["main.rs", "lib.rs"].contains(&name.as_str()) && !hashed.contains(&format!("include_str!(\"{name}\")")) {
+            missing.push(name);
+        }
+    }
+    assert!(missing.is_empty(), "unconf.rs does not hash {missing:?}");
+}

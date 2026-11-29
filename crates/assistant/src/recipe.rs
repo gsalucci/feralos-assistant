@@ -30,6 +30,14 @@ pub const SHELL_PROGRAMS: &[&str] = &[
 /// Fixed arguments that make a program run text.
 const EXEC_FLAGS: &[&str] = &["-c", "--command", "-e", "--exec", "--eval"];
 
+/// Programs whose first argument is a value and not a sub-command (`gtk-launch <desktop file name>`): for every
+/// other program a slot may not be the first argument, because the first argument picks what the program does.
+const VALUE_FIRST_PROGRAMS: &[&str] = &["gtk-launch"];
+
+/// The key prefix of the lists the recipe runner provides in place of an ursine read, and the keys it provides.
+pub const LIST_PREFIX: &str = "recipe:";
+pub const RECIPE_LISTS: &[&str] = &["recipe:pictures"];
+
 pub const DEFAULT_TIME_LIMIT_SECS: u64 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -369,7 +377,7 @@ pub fn load(text: &str) -> Result<Vec<Recipe>, Vec<String>> {
                 }
                 Value::Object(o) if o.len() == 1 && o.get("slot").is_some_and(Value::is_string) => {
                     let s = o["slot"].as_str().unwrap_or_default();
-                    if i == 0 {
+                    if i == 0 && !VALUE_FIRST_PROGRAMS.contains(&program.as_str()) {
                         err("a slot is the first argument, and the sub-command must be a fixed word".into());
                     }
                     if !names.contains(s) {

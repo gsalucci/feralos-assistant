@@ -275,3 +275,14 @@ fn the_command_line_drops_an_absent_optional_slot_with_its_flag() {
     v.insert("fit".to_string(), "tile".to_string());
     assert_eq!(r.command_line(&v), ["wallpaper", "set", "/a b.png", "--fit", "tile"]);
 }
+
+#[test]
+fn a_program_that_takes_a_value_first_may_have_a_slot_first() {
+    // the plan refuses a slot first for every sub-command program, but `gtk-launch <app>` has no sub-command
+    let mut r = base();
+    r["program"] = json!("gtk-launch");
+    r["arguments"] = json!([{"slot": "image"}]);
+    assert!(load_one(&r).is_ok());
+    r["program"] = json!("niri");
+    assert!(load_one(&r).unwrap_err().iter().any(|e| e.contains("first argument")));
+}
