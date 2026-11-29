@@ -7,7 +7,7 @@ use crate::catalog::{Call, Catalog};
 use crate::dialogue::Ursine;
 use crate::lists::{ListEntry, SystemLists};
 use crate::recipe::{LIST_PREFIX, RECIPE_LISTS};
-use crate::runner::{Availability, Ended, RunEnv, Runner};
+use crate::runner::{Availability, Ended, RunEnv, RunResult, Runner};
 
 /// What the last call ended as, for the questions the dialogue asks after it.
 #[derive(Clone, Copy, PartialEq)]
@@ -22,11 +22,13 @@ pub struct Composite<'a> {
     ursine: Box<dyn Ursine + 'a>,
     runner: Runner<'a>,
     last: Last,
+    /// The audit line of the last recipe run (`Ursine::ran`).
+    ran: Option<String>,
 }
 
 impl<'a> Composite<'a> {
     pub fn new(cat: &'a Catalog, ursine: Box<dyn Ursine + 'a>, env: RunEnv) -> Composite<'a> {
-        Composite { cat, ursine, runner: Runner::new(cat, env), last: Last::Ursine }
+        Composite { cat, ursine, runner: Runner::new(cat, env), last: Last::Ursine, ran: None }
     }
 
     /// The run of a recipe, as the dialogue reads it: the program's text for a read, an error for everything that is no
@@ -34,6 +36,7 @@ impl<'a> Composite<'a> {
     /// the dialogue words and frames.
     fn run(&mut self, call: &Call) -> Result<String, String> {
         let result = self.runner.run(call);
+        self.ran = Some(audit_line(&result));
         let say = |key: &str, fill: &[(&str, &str)]| self.cat.say(key, fill);
         let program = result.program.clone();
         let (unknown, nothing, out) = match result.ended {
@@ -69,7 +72,7 @@ impl Ursine for Composite<'_> {
         if self.cat.recipe(&call.action).is_some() {
             return self.run(call);
         }
-        self.last = Last::Ursine;
+        (self.last, self.ran) = (Last::Ursine, None);
         self.ursine.execute(call)
     }
 
@@ -84,6 +87,10 @@ impl Ursine for Composite<'_> {
         self.last == Last::Ursine && self.ursine.login_failed()
     }
 
+    fn ran(&self) -> Option<String> {
+        self.ran.clone()
+    }
+
     fn nothing_ran(&self) -> bool {
         matches!(self.last, Last::Recipe { nothing: true, .. })
     }
@@ -91,6 +98,20 @@ impl Ursine for Composite<'_> {
     fn pause(&mut self, d: std::time::Duration) {
         self.ursine.pause(d);
     }
+}
+
+/// What the audit file keeps of a run: the program and its arguments with every slot place `[hidden]`, how it ended, how long
+/// it took and how many bytes each stream held. Never a value of a slot and never a word the program printed (counts only).
+fn audit_line(r: &RunResult) -> String {
+    let ended = match &r.ended {
+        Ended::Done { .. } => "exit 0".to_string(),
+        Ended::Failed { code: Some(c), .. } => format!("exit {c}"),
+        Ended::Failed { code: None, .. } => "ended by a signal".to_string(),
+        Ended::TimedOut { .. } => "timeout".to_string(),
+        Ended::Refused(_) | Ended::Missing(_) | Ended::NotStarted(_) => "not started".to_string(),
+    };
+    let words = std::iter::once(r.program.as_str()).chain(r.shown_arguments.iter().map(String::as_str)).collect::<Vec<_>>().join(" ");
+    format!("{words} | {ended} | {} ms | out {} | err {}", r.millis, r.out_bytes, r.err_bytes)
 }
 
 /// The lists of the machine, and the world a recipe runs in. The keys of the recipe lists go to the provider of the

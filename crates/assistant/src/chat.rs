@@ -178,6 +178,30 @@ fn zone_of(date: &str) -> Option<i64> {
 /// time zone); `None` when nothing says it, and a time of a result then reads as at Greenwich.
 // shortcut: the offset of now is used for every date, so a time on the other side of a change to
 // or from summer time reads one hour off; read the zone rules when a result shows old dates
+/// The audit file of the product, `<state folder>/feralos-assistant/audit.jsonl`, the state folder being `XDG_STATE_HOME` or
+/// `$HOME/.local/state`: the one durable record of what ran (a recipe leaves nothing in ursine's own file). The folder is
+/// made with mode 0700 and the file with mode 0600, as it holds the redacted requests of the person. `None` when there is
+/// no place for it: the entries then stay in memory, as they did before the product kept the file.
+/// shortcut: no size cap and no rotation, add both with the undo record (workstream 6).
+pub fn audit_file(state_home: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    let base = state_home
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| home.filter(|v| !v.is_empty()).map(|h| std::path::PathBuf::from(h).join(".local/state")))
+        .filter(|p| p.is_absolute())?;
+    let dir = base.join("feralos-assistant");
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).ok()?;
+    let file = dir.join("audit.jsonl");
+    std::fs::OpenOptions::new().create(true).append(true).mode(0o600).open(&file).ok()?;
+    Some(file)
+}
+
+/// `audit_file` of this process's environment.
+pub fn audit_file_here() -> Option<std::path::PathBuf> {
+    audit_file(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"))
+}
+
 pub(crate) fn local_zone() -> Option<i64> {
     let date = std::process::Command::new("date")
         .arg("+%z")
@@ -278,6 +302,9 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         Params::default(),
     )?;
     d.set_ranker(ranker);
+    if let Some(file) = audit_file_here() {
+        d.set_audit_file(&file);
+    }
     d.set_login_user(&user);
     if let Some(zone) = local_zone() {
         d.set_zone(zone);

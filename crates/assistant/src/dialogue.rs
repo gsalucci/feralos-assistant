@@ -139,6 +139,12 @@ pub trait Ursine {
         false
     }
 
+    /// What the last `execute` ran, when it was a recipe, as the audit line says it: no value of a slot, no word the program
+    /// printed. `None` for an ursine action and for a stand-in.
+    fn ran(&self) -> Option<String> {
+        None
+    }
+
     /// Wait `d` between two reads of a job. Stand-ins of the tests do not sleep.
     fn pause(&mut self, d: std::time::Duration) {
         std::thread::sleep(d);
@@ -524,6 +530,10 @@ pub struct Audit {
     pub readback_ran: bool,
     /// The redacted request this dialogue began with (step 3).
     pub request: String,
+    /// What a recipe ran: the program, its arguments with every slot place `[hidden]`, the exit status, the duration and the
+    /// byte counts of the two streams, never a value and never a word the program printed (`Ursine::ran`). Empty for an
+    /// ursine action, and then not written to the file.
+    pub ran: String,
 }
 
 /// Words that stop what is open like the cancel word of the language pack, in every state.
@@ -966,8 +976,11 @@ impl<'a> Dialogue<'a> {
         entry.request = self.cur_request.clone();
         if let Some(p) = &self.audit_file {
             use std::io::Write;
-            let line = json!({"id": entry.id, "request": entry.request, "sentence": entry.sentence,
+            let mut line = json!({"id": entry.id, "request": entry.request, "sentence": entry.sentence,
                 "how": entry.how, "outcome": entry.outcome, "readback_ran": entry.readback_ran});
+            if !entry.ran.is_empty() {
+                line["ran"] = json!(entry.ran);
+            }
             let written = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
@@ -1558,6 +1571,7 @@ impl<'a> Dialogue<'a> {
             outcome: "removed from the list in force".into(),
             readback_ran: false,
             request: String::new(),
+            ran: String::new(),
         });
         Reply::new(Tag::Info, text)
     }
@@ -1822,6 +1836,7 @@ impl<'a> Dialogue<'a> {
                         outcome: "waiting for the person".into(),
                         readback_ran: false,
                         request: String::new(),
+                        ran: String::new(),
                     });
                 }
                 let mut r = Reply::new(
@@ -1864,6 +1879,8 @@ impl<'a> Dialogue<'a> {
             return Reply::new(Tag::Refused, cat.say("limit_changes", &[]));
         }
         let result = self.ursine.execute(&call);
+        // asked now: the read-back below runs a recipe of its own
+        let ran = self.ursine.ran().unwrap_or_default();
         // a login that failed is not a refusal of the action: nothing was sent, only that is said, in a sentence of
         // our own (`socket::Session::login`, never the daemon's text), so the rule of a call that sends a secret
         // below does not apply to it (the thirteenth critic round)
@@ -1876,6 +1893,7 @@ impl<'a> Dialogue<'a> {
                 outcome: "login failed".into(),
                 readback_ran: false,
                 request: String::new(),
+                ran: String::new(),
             });
             return Reply::new(Tag::Refused, cat.say("login_failed", &[("reason", e)]));
         }
@@ -1993,6 +2011,7 @@ impl<'a> Dialogue<'a> {
             },
             readback_ran,
             request: String::new(),
+            ran,
         });
         if changes {
             self.changes.push((self.now, !confirmed));

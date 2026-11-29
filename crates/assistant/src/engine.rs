@@ -232,6 +232,9 @@ impl DialogueEngine {
             Params::default(),
         )?;
         d.set_ranker(ranker);
+        if let Some(file) = crate::chat::audit_file_here() {
+            d.set_audit_file(&file);
+        }
         d.set_recorder(recorder);
         d.set_login_user(&name);
         if let Some(zone) = local_zone() {
