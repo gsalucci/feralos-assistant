@@ -1,0 +1,279 @@
+//! Acceptance scenarios of workstream 1 of `docs/designs/harness-next.md`: replays of the session of
+//! 2026-11-28 (`~/Backups/claude-jobs/feralos-assistant/vm-session-2026-11-28/fa-capture/tmux-0_0_0.txt`,
+//! lines 5, 7, 24, 33, 107, 146 and 237) and the follow-ups of section 3. Each asserts what the
+//! person needed, not how the code gets there. The dialogue engine with a counting model answers
+//! what code alone can answer; the real `assistant chat` binary, fake programs on `PATH` and a
+//! throwaway home folder show what would run (`acceptance/mod.rs` says what workstream 4 must provide).
+//!
+//! A scenario that fails today carries `#[ignore = "acceptance: workstream <n> ..."]`; run them with
+//! `cargo test -p assistant --test acceptance_session -- --ignored` to see each fail.
+
+mod acceptance;
+mod standin;
+
+use acceptance::*;
+
+// ---------------------------------------------------------------------------------------------
+// Line 5: "what can you do?"
+
+/// Already true on this branch (the fix round of the help answer): the question is no decline, no
+/// model is asked, nothing is sent to ursine.
+#[test]
+fn line_5_what_can_you_do_is_answered_by_code_alone() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("what can you do?");
+    assert_ne!(a.tag, assistant::dialogue::Tag::OutOfScope, "{}", a.text);
+    assert!(!a.text.contains(DECLINE), "{}", a.text);
+    assert_eq!(r.model_calls.get(), 0, "a model was asked: {}", a.text);
+    assert!(r.calls.borrow().is_empty());
+}
+
+/// Section 3: groups in everyday words, two example sentences under each, the same answer twice.
+#[test]
+#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
+fn line_5_the_capability_answer_has_everyday_groups_with_examples_and_is_the_same_twice() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("what can you do?");
+    let lower = a.text.to_lowercase();
+    let groups = ["your desktop", "apps and packages", "network", "disks and backups"];
+    let mut at = Vec::new();
+    for g in groups {
+        let Some(i) = lower.find(g) else { panic!("group `{g}` is missing: {}", a.text) };
+        at.push(i);
+    }
+    // each group is followed by at least two example lines ("- ...") before the next group
+    at.push(a.text.len());
+    for (w, g) in at.windows(2).zip(groups) {
+        let examples = a.text[w[0]..w[1]].lines().filter(|l| l.trim_start().starts_with("- ")).count();
+        assert!(examples >= 2, "group `{g}` shows {examples} examples: {}", a.text);
+    }
+    assert!(lower.contains("wallpaper"), "the desktop group names the wallpaper: {}", a.text);
+    // ursine's module names are not the groups of the answer
+    assert!(!a.text.contains("Capabilities"), "{}", a.text);
+    let again = r.say("what can you do?");
+    assert_eq!(a.text, again.text, "the answer changed between two asks");
+    assert_eq!(r.model_calls.get(), 0);
+    assert!(r.calls.borrow().is_empty());
+}
+
+#[test]
+#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
+fn a_can_you_question_about_an_existing_action_says_yes_and_offers_it() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("can you reboot the computer?");
+    let lower = a.text.to_lowercase();
+    assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{}", a.text);
+    assert!(lower.starts_with("yes"), "{}", a.text);
+    assert!(lower.contains("reboot"), "{}", a.text);
+    assert!(!a.text.contains(DECLINE), "{}", a.text);
+    assert_eq!(r.model_calls.get(), 0);
+    assert!(r.calls.borrow().is_empty(), "asking can you reboot must not reboot");
+}
+
+#[test]
+#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
+fn a_can_you_question_about_nothing_it_does_says_not_yet_and_names_the_nearest() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("can you make me a coffee?");
+    let lower = a.text.to_lowercase();
+    assert!(lower.contains("not yet"), "{}", a.text);
+    assert!(lower.contains("nearest"), "{}", a.text);
+    assert!(!a.text.contains(DECLINE), "{}", a.text);
+    assert!(r.calls.borrow().is_empty());
+}
+
+#[test]
+#[ignore = "acceptance: workstream 3 of docs/designs/harness-next.md, capability answer"]
+fn what_can_you_do_with_wifi_filters_the_answer_to_the_network_group() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("what can you do with wifi?");
+    let lower = a.text.to_lowercase();
+    assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{}", a.text);
+    assert!(lower.contains("wifi") || lower.contains("wi-fi"), "{}", a.text);
+    assert!(a.text.lines().any(|l| l.trim_start().starts_with("- ")), "no example sentences: {}", a.text);
+    assert!(!lower.contains("disks and backups"), "{}", a.text);
+    assert!(!lower.contains("wallpaper"), "{}", a.text);
+    assert_eq!(r.model_calls.get(), 0);
+    assert!(r.calls.borrow().is_empty());
+}
+
+/// Section 3, point 3 and 4 together: the wallpaper is in the answer to "can you ...", which needs the
+/// recipe in the index.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn can_you_set_a_wallpaper_says_yes_once_the_recipe_exists() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("can you change the wallpaper?");
+    assert!(a.text.to_lowercase().starts_with("yes"), "{}", a.text);
+    assert!(r.calls.borrow().is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lines 7, 24, 33: the wallpaper
+
+fn lacks_the_old_failures(out: &str) {
+    assert!(!out.contains("not settled in two rounds"), "{out}");
+    assert!(!out.contains("set a wallpaper once"), "the theme answer is no answer to a wallpaper: {out}");
+    assert!(!out.contains("The current desktop theme"), "{out}");
+    assert!(!out.contains("That is not one of the options."), "{out}");
+    assert!(!out.contains(DECLINE), "{out}");
+}
+
+/// Line 7: "set this background image: Images/bg.jpeg" reaches a confirmation of `wallpaper_set`
+/// with the picture; nothing runs before the person agrees; the person is not asked for a password.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_7_a_background_image_request_reaches_a_confirmation_with_the_picture() {
+    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    w.picture("Images/bg.jpeg");
+    let s = chat(&w, &wallpaper_says("Images/bg.jpeg"), "set this background image: Images/bg.jpeg\n");
+    lacks_the_old_failures(&s.out);
+    assert!(s.out.contains(CONFIRMING), "{}", s.out);
+    assert!(s.out.contains("Set the background picture to bg.jpeg"), "{}", s.out);
+    assert!(!s.out.contains("Password"), "a recipe runs as the person and needs no ursine password: {}", s.out);
+    assert!(w.runs().is_empty(), "ran before the person agreed: {:?}", w.runs());
+    assert!(s.ursine_calls.is_empty(), "{:?}", s.ursine_calls);
+}
+
+/// Line 7 continued: "do it" sets the picture by the Wayle command with the resolved path, as the
+/// person, once; the answer says it is done.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_7_agreeing_sets_the_picture_once_and_says_so() {
+    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let picture = w.picture("Images/bg.jpeg");
+    let s = chat(&w, &wallpaper_says("Images/bg.jpeg"), "set this background image: Images/bg.jpeg\ndo it\n");
+    let sets: Vec<String> = w.runs().into_iter().filter(|l| l.starts_with("wayle\twallpaper\tset\t")).collect();
+    assert_eq!(sets.len(), 1, "{:?}\n{}", w.runs(), s.out);
+    // the picture is the resolved file, the one argument after `set` (flags such as --fit may follow)
+    let path = sets[0].split('\t').nth(3).unwrap();
+    assert_eq!(std::fs::canonicalize(path).unwrap(), std::fs::canonicalize(&picture).unwrap());
+    assert!(s.out.contains("Done"), "{}", s.out);
+    assert!(s.ursine_calls.is_empty(), "{:?}", s.ursine_calls);
+}
+
+/// With no engine installed (stock FeralOS, issue 17) the answer says plainly that FeralOS lacks it,
+/// and nothing is run. The text of Wayle's own error is never passed on.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_7_without_a_wallpaper_engine_the_answer_says_that_feralos_lacks_it() {
+    let w = World::new(&["wayle"]);
+    w.picture("Images/bg.jpeg");
+    let s = chat(&w, &wallpaper_says("Images/bg.jpeg"), "set this background image: Images/bg.jpeg\ndo it\n");
+    let lower = s.out.to_lowercase();
+    assert!(lower.contains("feralos") && lower.contains("wallpaper engine"), "{}", s.out);
+    assert!(!lower.contains("neither awww nor swww"), "{}", s.out);
+    lacks_the_old_failures(&s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
+/// Line 24: the request with an absolute path, then "none of the above": it was "not settled in two
+/// rounds". The request now reaches the confirmation at once, so there is no round to fail.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_24_the_absolute_path_request_never_ends_not_settled() {
+    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let picture = w.picture("Immagini/bg.jpg");
+    let request = format!("set this image: {} as wallpaper", picture.display());
+    let s = chat(&w, &wallpaper_says(picture.to_str().unwrap()), &format!("{request}\nnone of the above\n"));
+    lacks_the_old_failures(&s.out);
+    assert!(s.out.contains("Set the background picture to bg.jpg"), "{}", s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
+/// Line 33: the same request again, then "none" twice. Same assertion, and the person who says
+/// "none" to the confirmation has run nothing.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_33_the_repeated_request_with_two_nones_never_ends_not_settled() {
+    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    let picture = w.picture("Immagini/bg.jpg");
+    let request = format!("set this image: {} as wallpaper", picture.display());
+    let s = chat(&w, &wallpaper_says(picture.to_str().unwrap()), &format!("{request}\nnone\nnone\n"));
+    lacks_the_old_failures(&s.out);
+    assert!(s.out.contains(CONFIRMING), "{}", s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
+/// "change the wallpaper" with no picture: the pictures come from a numbered list that code builds
+/// from the home folder; the pick reaches the confirmation.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn a_wallpaper_request_with_no_picture_offers_the_pictures_of_the_home_folder() {
+    let w = World::new(&["wayle", "swww", "swww-daemon"]);
+    w.picture("Pictures/sea.jpg");
+    let s = chat(&w, &[("desktop", serde_json::json!({"action": "wallpaper_set"}))], "change the wallpaper\n1\n");
+    lacks_the_old_failures(&s.out);
+    assert!(s.out.contains("1. ") && s.out.contains("sea.jpg"), "{}", s.out);
+    assert!(s.out.contains("Set the background picture to sea.jpg"), "{}", s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Line 107: "check if vscode is installed"
+
+/// Already true on this branch: a yes or no, never a list of 1240 rows, no call to ursine.
+#[test]
+fn line_107_an_installed_question_answers_yes_or_no_and_never_a_list() {
+    let apk: Vec<String> = (0..1240).map(|i| format!("package-{i}")).collect();
+    let mut r = rig(packages(&names(&["chromium"]), &apk, &[]));
+    for line in ["check if vscode is installe don this system", "is vscode installed?"] {
+        let a = r.say(line);
+        assert_eq!(a.tag, assistant::dialogue::Tag::Info, "{line}: {}", a.text);
+        assert!(a.text.contains("vscode is not installed"), "{line}: {}", a.text);
+        assert!(a.text.len() < 400, "{line}: an answer of {} bytes is no yes or no", a.text.len());
+        assert!(!a.text.contains("more entries"), "{line}: {}", a.text);
+    }
+    assert_eq!(r.model_calls.get(), 0);
+    assert!(r.calls.borrow().is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Line 146: "open vscode"
+
+/// The application is installed: it is opened by its desktop entry, once.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_146_open_vscode_opens_the_installed_application() {
+    let w = World::new(&["gtk-launch"]);
+    w.application("code.desktop", "Visual Studio Code");
+    let s = chat(&w, &[("desktop", serde_json::json!({"action": "app_open", "app": "vscode"}))], "open vscode\ndo it\n");
+    assert!(!s.out.contains(DECLINE), "{}", s.out);
+    let runs = w.runs();
+    assert_eq!(runs.len(), 1, "{runs:?}\n{}", s.out);
+    assert!(runs[0].starts_with("gtk-launch\tcode"), "{runs:?}");
+    assert!(s.ursine_calls.is_empty(), "{:?}", s.ursine_calls);
+}
+
+/// The application is not installed: the answer says so and offers the install; nothing is launched.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_146_open_vscode_without_it_says_so_and_offers_the_install() {
+    let w = World::new(&["gtk-launch"]);
+    let s = chat(&w, &[("desktop", serde_json::json!({"action": "app_open", "app": "vscode"}))], "open vscode\n");
+    let lower = s.out.to_lowercase();
+    assert!(lower.contains("vscode is not installed"), "{}", s.out);
+    assert!(lower.contains("install vscode"), "the install is offered: {}", s.out);
+    assert!(!s.out.contains(DECLINE), "{}", s.out);
+    assert!(w.runs().is_empty(), "{:?}", w.runs());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Line 237: "where are the transcriptions of this conversation?"
+
+/// The assistant keeps no transcript of the conversation (the audit log of ursine never holds request
+/// text, `interaction-contract.md`), so the true answer is that none is kept, or the folder if one is.
+/// Either way it is no dead end.
+#[test]
+#[ignore = "acceptance: workstream 2 of docs/designs/harness-next.md, dialogue repairs"]
+fn line_237_the_transcription_question_says_where_or_that_none_is_kept() {
+    let mut r = rig(packages(&names(&["chromium"]), &[], &[]));
+    let a = r.say("this is frustrating. where are the transcriptions of this conversation?");
+    let lower = a.text.to_lowercase();
+    assert!(!a.text.contains(DECLINE), "{}", a.text);
+    assert_ne!(a.tag, assistant::dialogue::Tag::OutOfScope, "{}", a.text);
+    let says_where = a.text.contains('/');
+    let says_none = lower.contains("keeps no") || lower.contains("does not keep") || lower.contains("not kept");
+    assert!(says_where || says_none, "neither a place nor a plain none: {}", a.text);
+    assert!(r.calls.borrow().is_empty());
+}
