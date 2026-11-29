@@ -537,11 +537,10 @@ fn an_ambiguous_request_with_a_value_always_offers_its_options_as_input_choice()
     open(&mut c);
     let first = settled(&mut c, &mut seen);
     say(&mut c, first.seq, "install vscode");
-    // the login comes first
-    let login = settled(&mut c, &mut seen);
-    assert_eq!(login.input, Input::Hidden, "{login:?}");
-    say(&mut c, login.seq, PASSWORD);
+    // the choice needs no list of ursine, so it comes before any login (the password is asked later, owner decision
+    // of 2026-11-28)
     let asked = settled(&mut c, &mut seen);
+    assert_ne!(asked.input, Input::Hidden, "the password was asked before the choice: {asked:?}");
     let Input::Choice { options } = &asked.input else {
         panic!("a choice was expected: {asked:?}");
     };
