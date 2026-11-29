@@ -1153,7 +1153,8 @@ impl<'a> Dialogue<'a> {
                 }
                 mode => {
                     self.mode = mode;
-                    r.text = format!("{}\n{}", r.text, self.cat.say("secret_not_used", &[]));
+                    // first: the front ends print the options of a choice after the text
+                    r.text = format!("{}\n{}", self.cat.say("secret_not_used", &[]), r.text);
                 }
             }
         }

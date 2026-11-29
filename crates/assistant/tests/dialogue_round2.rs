@@ -188,3 +188,21 @@ fn the_same_line_with_code_outside_a_product_name_still_opens_the_hidden_prompt(
     let a = r.say("search alpine packages for matches on \"the code\"");
     assert_eq!(a.tag, Tag::Secret, "{}", a.text);
 }
+
+// ---- the notice of an unused hidden value comes before a choice, never between its question and its options
+
+#[test]
+fn a_hidden_value_no_prompt_takes_is_noted_before_the_choice_and_not_inside_it() {
+    // replay of release 3: "code" opens the hidden prompt, the value then reaches no hidden prompt and the line
+    // ends as the nearest actions; the front ends print the options after the text, so a notice appended to the
+    // text landed between "Which of these do you mean?" and option 1
+    let mut r = rig(Some(vec!["list_apk"]));
+    let a = r.say("code");
+    assert_eq!(a.tag, Tag::Secret, "{}", a.text);
+    let a = r.say("hunter2");
+    assert_eq!(a.tag, Tag::Choose, "{}", a.text);
+    assert!(!a.text.contains("hunter2"), "{}", a.text);
+    let at = |s: &str| a.text.lines().position(|l| l.contains(s)).unwrap_or_else(|| panic!("no `{s}`: {}", a.text));
+    assert!(at("was not used for this") < at("Which of these do you mean?"), "{}", a.text);
+    assert!(r.calls.borrow().is_empty());
+}
