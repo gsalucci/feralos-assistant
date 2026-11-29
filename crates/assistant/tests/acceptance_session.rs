@@ -127,6 +127,40 @@ fn can_you_set_a_wallpaper_says_yes_once_the_recipe_exists() {
     assert!(r.calls.borrow().is_empty());
 }
 
+/// Section 3, point 2 and 3 with the first recipes: the answer to "what can you do?" mentions what the
+/// session of 2026-11-28 needed (setting the background picture, opening an app, checking whether a program
+/// is installed). The words are loose on purpose: several synonyms each, no group name or sentence pinned.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_5_the_capability_answer_mentions_wallpaper_opening_apps_and_checking_installs() {
+    let w = World::new(&WITH_ENGINE);
+    let s = chat(&w, &[], "what can you do?\n");
+    let lower = s.out.to_lowercase();
+    let any = |words: &[&str]| words.iter().any(|x| lower.contains(x));
+    assert!(any(&["wallpaper", "background picture", "background image", "desktop picture"]), "no mention of setting the background picture: {}", s.out);
+    assert!(any(&["open an app", "open a program", "open an application", "start an app", "start a program", "launch an app", "open firefox", "open vscode", "open chromium", "open the browser"]), "no mention of opening an app: {}", s.out);
+    assert!(any(&["is installed", "is vscode installed", "check whether", "check if", "see if", "installed or not", "whether a program", "whether an app"]), "no mention of checking whether a program is installed: {}", s.out);
+}
+
+/// Section 3, point 3: a recipe whose program is missing reads "not on this machine; I can install it".
+/// The world has no `gtk-launch` and no `wayle`: the recipes of opening an app and of the background
+/// picture say so and offer the install. The same world with both programs present does not say it.
+#[test]
+#[ignore = "acceptance: workstream 5 of docs/designs/harness-next.md, first recipes"]
+fn line_5_a_recipe_whose_program_is_missing_says_not_on_this_machine_and_offers_the_install() {
+    let bare = World::new(&[]);
+    let lacking = chat(&bare, &[], "what can you do?\n").out;
+    let lower = lacking.to_lowercase();
+    assert!(lower.contains("not on this machine"), "no mention of a missing program: {lacking}");
+    assert!(lower.contains("install"), "no offer to install: {lacking}");
+    // each missing program is named by the recipe line it belongs to, not by one general sentence
+    let flagged = lacking.lines().filter(|l| l.to_lowercase().contains("not on this machine")).count();
+    assert!(flagged >= 2, "{flagged} recipe line(s) say it, expected one for the app opener and one for the background picture: {lacking}");
+
+    let present = World::new(&["gtk-launch", "wayle"]);
+    let there = chat(&present, &[], "what can you do?\n").out;
+    assert!(!there.to_lowercase().contains("not on this machine"), "said so with the programs present: {there}");
+}
 // ---------------------------------------------------------------------------------------------
 // Lines 7, 24, 33: the wallpaper
 
