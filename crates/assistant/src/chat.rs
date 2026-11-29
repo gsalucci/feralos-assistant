@@ -10,8 +10,10 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use crate::catalog::Catalog;
+use crate::composite::{Composite, CompositeLists};
 use crate::dialogue::{Dialogue, Params, Proposal, Proposer, Ranker};
 use crate::model::{HttpProposer, HttpRanker};
+use crate::runner::RunEnv;
 use crate::socket::{LiveLists, Session, SocketUrsine, DEFAULT_SOCKET};
 use assistant_service::debug::Recorder;
 use assistant_service::serve::Notifier;
@@ -263,11 +265,16 @@ pub fn chat(cat: &Catalog, args: &[String]) -> Result<i32, String> {
         tools,
         crate::router::STEP1,
         proposer,
-        Box::new(SocketUrsine {
+        // recipes run as the person, through the runner, in the world this process inherited; ursine's actions go to ursine
+        Box::new(Composite::new(
             cat,
-            session: session.clone(),
-        }),
-        Box::new(LiveLists(session.clone())),
+            Box::new(SocketUrsine {
+                cat,
+                session: session.clone(),
+            }),
+            RunEnv::inherit(),
+        )),
+        Box::new(CompositeLists::new(Box::new(LiveLists(session.clone())), RunEnv::inherit())),
         Params::default(),
     )?;
     d.set_ranker(ranker);

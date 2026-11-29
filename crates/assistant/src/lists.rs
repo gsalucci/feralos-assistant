@@ -33,6 +33,12 @@ pub trait SystemLists {
     /// a copy kept from an earlier one: asked before a destructive confirmation is shown and at
     /// every confirming event. Lists that keep nothing have nothing to do.
     fn fresh(&self) {}
+
+    /// What a recipe reads of the machine (programs, home folder, data folders), when this world runs recipes: the
+    /// confirmation and the form's check resolve a recipe's values against it, the way the runner does.
+    fn run_env(&self) -> Option<crate::slots::RunEnv> {
+        None
+    }
 }
 
 /// Fixed lists, for tests and for the command line driver.

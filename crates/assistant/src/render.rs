@@ -528,7 +528,13 @@ impl Catalog {
         let Some(a) = self.info(call) else {
             return String::new();
         };
-        let mut lines = vec![self.render_shown(call, &inputs.opts)];
+        // a recipe's values are resolved against the machine as the runner will resolve them: the sentence shows the
+        // file or the entry that was found, never the words as typed
+        let resolved = self.recipe_resolved(call, inputs);
+        let mut lines = vec![match &resolved {
+            Some((shown, ..)) => self.render_shown(shown, &inputs.opts),
+            None => self.render_shown(call, &inputs.opts),
+        }];
         lines.extend(self.consequence_line(call));
         // what an optional argument that was not given does, once: not for the members of a group
         // of which a call names one, and not when the consequence line just said it
@@ -624,6 +630,13 @@ impl Catalog {
         if inputs.repeat {
             lines.push(self.say("repeat_line", &[]));
         }
+        // what a recipe will do, written by code from the very values the runner is given: the whole path of a
+        // picture, then the program with its arguments (one function, `Recipe::command_line`, builds this and the run)
+        if let (true, Some((_, paths, command))) = (ask, &resolved) {
+            lines.extend(paths.iter().map(|p| self.say("recipe_resolved", &[("path", &fence(p, NonAscii::Always))])));
+            let program = self.recipe(&call.action).map(|r| r.program.as_str()).unwrap_or_default();
+            lines.push(self.say("recipe_runs", &[("program", program), ("arguments", &escape(&command.join(" "), NonAscii::Always))]));
+        }
         if a.destructive {
             lines.push(self.say("destructive_notice", &[]));
             if let Some(t) = self.expected_typed(call).filter(|_| ask) {
@@ -634,6 +647,28 @@ impl Catalog {
             }
         }
         lines.join("\n")
+    }
+
+    /// For a recipe call whose values pass the checks: the call with each picture and application shown as the file or
+    /// entry that was found, the whole paths of the pictures, and the command line the runner will start. `None` for any
+    /// other call, and for a recipe call in a world that runs no recipe or whose value is refused (the form refuses
+    /// those before a confirmation; the screen then shows the call as it is).
+    fn recipe_resolved(&self, call: &Call, inputs: &ConfirmInputs<'_>) -> Option<(Call, Vec<String>, Vec<String>)> {
+        let r = self.recipe(&call.action)?;
+        let world = inputs.lists.run_env()?;
+        let checked = crate::slots::check_all(r, &call.args, &world).ok()?;
+        let mut shown = call.clone();
+        let mut paths = Vec::new();
+        for s in &r.slots {
+            let Some(c) = checked.get(&s.name) else { continue };
+            if let Some(p) = &c.resolved {
+                paths.push(p.display().to_string());
+            }
+            if matches!(s.kind, crate::recipe::SlotKind::Picture | crate::recipe::SlotKind::Application) {
+                shown.args.insert(s.name.clone(), Value::String(c.shown.clone()));
+            }
+        }
+        Some((shown, paths, r.command_line(&crate::slots::arguments(&checked))))
     }
 
     /// What must be typed to confirm a destructive action, by code point.

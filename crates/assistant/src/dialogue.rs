@@ -133,6 +133,12 @@ pub trait Ursine {
         false
     }
 
+    /// The last `execute` ended before anything ran (a recipe whose value was refused, whose program is missing): its
+    /// error is a complete sentence of ours, and it is neither a refusal by ursine nor an unknown outcome.
+    fn nothing_ran(&self) -> bool {
+        false
+    }
+
     /// Wait `d` between two reads of a job. Stand-ins of the tests do not sleep.
     fn pause(&mut self, d: std::time::Duration) {
         std::thread::sleep(d);
@@ -373,6 +379,10 @@ impl SystemLists for SharedLists {
 
     fn ready(&self) -> bool {
         self.0.borrow().ready()
+    }
+
+    fn run_env(&self) -> Option<crate::slots::RunEnv> {
+        self.0.borrow().run_env()
     }
 }
 
@@ -1872,7 +1882,8 @@ impl<'a> Dialogue<'a> {
         // ursine answers a package change with the acceptance of a background job: the real outcome is read
         // from the job before anything is said (the job id is read before a secret call's text is dropped)
         let mut pending: Option<(&'static str, String)> = None;
-        let result = match changes.then(|| result.as_ref().ok().and_then(|t| job_id_of(t))).flatten() {
+        // (a recipe's text is a program's: it never names a job of ursine)
+        let result = match (changes && !info.recipe).then(|| result.as_ref().ok().and_then(|t| job_id_of(t))).flatten() {
             None => result,
             Some(id) => match self.follow_job(&id) {
                 JobEnd::Done => result,
@@ -1890,7 +1901,10 @@ impl<'a> Dialogue<'a> {
             result
         };
         let unknown = result.is_err() && (pending.is_some() || self.ursine.outcome_unknown());
-        let mut text = if read {
+        let nothing = result.is_err() && self.ursine.nothing_ran();
+        let mut text = if info.recipe {
+            self.recipe_text(&call, &result, (read, unknown, nothing))
+        } else if read {
             // an answer the data knows to mean "nothing there" reads as a plain sentence; what
             // ursine wrote is kept for "more"
             let known = result.as_ref().err().and_then(|e| {
@@ -1945,6 +1959,7 @@ impl<'a> Dialogue<'a> {
             text.push_str(&format!("\n{}", self.read_back(&call, above)));
         }
         let tag = match (read, confirmed) {
+            _ if nothing => Tag::Refused,
             (true, false) => Tag::RunRead,
             (false, false) => Tag::RunChange,
             _ => Tag::Executed,
@@ -1970,10 +1985,11 @@ impl<'a> Dialogue<'a> {
             id: audit_id,
             sentence: cat.audit_line(&call, &self.opts(), &self.lists),
             how,
-            outcome: match (&result, unknown) {
-                (Ok(_), _) => "ok".into(),
-                (Err(_), true) => "unknown".into(),
-                (Err(_), false) => "refused".into(),
+            outcome: match (&result, unknown, nothing) {
+                (Ok(_), ..) => "ok".into(),
+                (Err(_), true, _) => "unknown".into(),
+                (Err(_), _, true) => "not run".into(),
+                (Err(_), false, false) => "refused".into(),
             },
             readback_ran,
             request: String::new(),
@@ -2006,8 +2022,44 @@ impl<'a> Dialogue<'a> {
         }
         let mut r = Reply::new(tag, text);
         r.call = Some(cat.masked_call(&call));
-        r.executed.push(call);
+        if !nothing {
+            r.executed.push(call);
+        }
         r
+    }
+
+    /// What a recipe's run says: a read shows the program's text framed, a change says what ran and how it ended.
+    /// `nothing` means the error is already a whole sentence of ours (a value refused, a program missing); `unknown`
+    /// that the program was stopped and may have changed something. The program's own words are only ever framed.
+    fn recipe_text(&mut self, call: &Call, result: &Result<String, String>, (read, unknown, nothing): (bool, bool, bool)) -> String {
+        let cat = self.cat;
+        let program = cat.recipe(&call.action).map(|r| r.program.clone()).unwrap_or_default();
+        if let (Err(e), true) = (result, nothing) {
+            return e.clone();
+        }
+        let not_applied = |e: &str| {
+            if unknown {
+                e.to_string()
+            } else {
+                cat.say("recipe_not_applied", &[("reason", &crate::sanitize::frame(e))])
+            }
+        };
+        if read {
+            return match result {
+                Ok(t) => {
+                    let title = cat.showing_line(call, &self.opts());
+                    self.result_block(&call.action, t, &title, 0)
+                }
+                Err(e) => format!("{}\n{}", cat.not_shown_line(call, &self.opts()), not_applied(e)),
+            };
+        }
+        let inputs = ConfirmInputs { opts: self.opts(), lists: &self.lists, repeat: false };
+        let body = cat.ran_body(call, &inputs);
+        let said = match result {
+            Ok(_) => cat.say("recipe_done", &[("program", &program)]),
+            Err(e) => not_applied(e),
+        };
+        format!("{}\n{body}\n{said}", cat.say("recipe_ran_change", &[]))
     }
 
     /// Read the output of the job `id` until it is done or the wait is spent.
@@ -2052,9 +2104,12 @@ impl<'a> Dialogue<'a> {
     /// own sentence; or the plain statement that the effect cannot be shown by a read.
     fn read_back(&mut self, call: &Call, above: usize) -> String {
         let cat = self.cat;
-        let Some(ReadbackSpec::Read(rb)) =
-            cat.action(&call.action).and_then(|a| a.readback.clone())
-        else {
+        let spec = cat.action(&call.action).and_then(|a| a.readback.clone());
+        // a recipe whose only read-back is the exit status says that no read shows the new state
+        if spec == Some(ReadbackSpec::Status) {
+            return cat.say("recipe_done_status", &[]);
+        }
+        let Some(ReadbackSpec::Read(rb)) = spec else {
             return cat.say("not_verified", &[]);
         };
         // the state read back after a change that sent a secret is not read: it is the service's text too
@@ -2667,10 +2722,13 @@ impl<'a> Dialogue<'a> {
     /// only when all of these hold: the message is one line that opened no hidden prompt and holds one marker that covers
     /// one typed word the frame hid as an object word (`Hidden::slots`); the action is a change that is not destructive
     /// and takes no secret; the argument the grammar says the word stands for is plain text with a shape check and no
-    /// list, none of its alternatives reads a list, and the word has the shape.
+    /// list, none of its alternatives reads a list, and the word has the shape (or the argument is a recipe's picture or
+    /// application, whose value the slot checks resolve before any confirmation).
     fn fill_hidden(&self, action: &ActionInfo, ev: &mut Eval, stood: &[(String, usize)], hidden: &Hidden, words: &[crate::secret::RawWord], line_no: Option<usize>) {
         let [(name, 0)] = stood else { return };
-        let one = hidden.plain && hidden.covers == [1] && hidden.slots == [true];
+        // a recipe's value is the typed word after the sentence's own preposition (`to bg.jpeg`), hidden as a value and
+        // not as the object of a frame: the slot checks, not the frame, say whether it is an acceptable value
+        let one = hidden.plain && hidden.covers == [1] && (hidden.slots == [true] || action.recipe);
         if !one || line_no.is_some() || self.typed_secret.is_some() {
             return;
         }
@@ -2679,9 +2737,15 @@ impl<'a> Dialogue<'a> {
         }
         let Some(arg) = action.arg(name).filter(|a| a.kind == Kind::Text && !a.multiline && a.list.is_none()) else { return };
         let alternatives_listed = arg.one_of.iter().filter_map(|m| action.arg(m)).any(|m| m.list.is_some());
-        let Some(Valid::Shape(shape)) = &arg.valid else { return };
         let Some(value) = words.first().and_then(crate::secret::RawWord::value) else { return };
-        if alternatives_listed || !value.as_str().is_some_and(|t| crate::shape::ok(shape, t)) || !ev.fill.contains(name) || ev.sent.contains_key(name) {
+        // the shape of a plain value is checked here; a recipe's picture or application (free text) has no shape: the
+        // slot checks resolve it and refuse it before any confirmation (`slots::check`, run by the form)
+        let shaped = match &arg.valid {
+            Some(Valid::Shape(shape)) => value.as_str().is_some_and(|t| crate::shape::ok(shape, t)),
+            Some(Valid::Free) => action.recipe,
+            _ => false,
+        };
+        if alternatives_listed || !shaped || !ev.fill.contains(name) || ev.sent.contains_key(name) {
             return;
         }
         ev.fill.retain(|n| n != name);

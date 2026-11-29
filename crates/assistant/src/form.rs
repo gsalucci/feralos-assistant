@@ -485,6 +485,8 @@ impl<'a> Form<'a> {
             }
             (View::Matches(m, count), _) => matches(m, *count),
             (View::Start, Some(m)) if !m.is_empty() => matches(m, m.len()),
+            // a recipe's picture list may be empty and says nothing then: a path is typed at the question
+            (View::Start, _) if all.is_empty() && self.cat.action(&fill.action).is_some_and(|a| a.recipe) => (Vec::new(), 0, None),
             (View::Start, _) if all.is_empty() => {
                 (Vec::new(), 0, Some(self.cat.say("list_none", &[])))
             }
@@ -1268,8 +1270,13 @@ impl<'a> Form<'a> {
                 Ok(Read::Again)
             }
             Kind::Text => {
-                if let Some(read) = self.read_listed(fill, arg, trimmed) {
-                    return read;
+                // a recipe's picture list only offers: an answer that picks nothing from it is the typed path, which the
+                // slot checks resolve before any confirmation (`known` of `recipe:pictures`, `docs/designs/recipe-core.md` 11.1)
+                let typed = self.cat.action(&fill.action).is_some_and(|a| a.recipe) && arg.list.is_none() && arg.known.is_some();
+                match self.read_listed(fill, arg, trimmed) {
+                    Some(Ok(read @ Read::Value(_))) => return Ok(read),
+                    Some(read) if !typed => return read,
+                    _ => {}
                 }
                 // the number of an answer that was offered
                 let offered = canonical_number(trimmed)
@@ -1418,10 +1425,24 @@ impl<'a> Form<'a> {
             args: fill.args.clone(),
         });
         let a = cat.action(&call.action).expect("action");
-        if let Err(why) = cat.to_action(&call) {
+        if let Err(why) = cat.check_call(&call) {
             let mut s = self.ended(Outcome::Refused, "refused");
-            s.text = format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text);
+            s.text = if a.recipe {
+                // a recipe's refusal never names ursine: its reason, then that nothing was run
+                format!("{}\n{}", cat.say("recipe_refused", &[("reason", &why)]), cat.say("nothing_run", &[]))
+            } else {
+                format!("{}\n{}", cat.say("refused", &[("reason", &why)]), s.text)
+            };
             return s;
+        }
+        // a recipe's values are resolved by code, before any confirmation: a value the checks refuse ends here with
+        // its reason (the same checks run again just before the program starts)
+        if let Some((r, world)) = cat.recipe(&call.action).zip(self.lists.run_env()) {
+            if let Err(refusal) = crate::slots::check_all(r, &call.args, &world) {
+                let mut s = self.ended(Outcome::Refused, "nothing_run");
+                s.text = refusal.say(cat);
+                return s;
+            }
         }
         // read-only is a property of the call: a read action whose call writes (`refresh`) is asked
         let reads = a.reads(&call.args);
@@ -1500,6 +1521,10 @@ impl<'a> Form<'a> {
     /// shown under. A list that cannot be read now checks nothing here (the confirmation says so).
     fn gone_arg(&self, call: &Call) -> Option<(ArgInfo, String)> {
         let a = self.cat.action(&call.action)?;
+        // a recipe's list only offers: its values are resolved by the slot checks, never held to the list
+        if a.recipe {
+            return None;
+        }
         for x in &a.args {
             let (Some(key), Some(v)) = (Self::list_key_of(a, x), call.args.get(&x.name)) else {
                 continue;

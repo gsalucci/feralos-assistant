@@ -17,9 +17,11 @@ use assistant_proto::{Block, Input};
 use assistant_service::serve::{Engine, Factory, Host, Turn};
 
 use crate::catalog::{builtin_tools, Catalog};
+use crate::composite::{Composite, CompositeLists};
 use crate::chat::{local_zone, login_name, Awaited, Notice, MODEL_TIMEOUT_SECS};
 use crate::dialogue::{Dialogue, Params, Proposer, Ranker, Reply, Tag};
 use crate::model::{HttpProposer, HttpRanker};
+use crate::runner::RunEnv;
 use crate::sanitize::GUTTER;
 use crate::socket::{Awaiting, LiveLists, Session, SocketUrsine, DEFAULT_SOCKET};
 
@@ -218,11 +220,15 @@ impl DialogueEngine {
             builtin_tools(),
             crate::router::STEP1,
             proposer,
-            Box::new(SocketUrsine {
+            Box::new(Composite::new(
                 cat,
-                session: session.clone(),
-            }),
-            Box::new(LiveLists(session.clone())),
+                Box::new(SocketUrsine {
+                    cat,
+                    session: session.clone(),
+                }),
+                RunEnv::inherit(),
+            )),
+            Box::new(CompositeLists::new(Box::new(LiveLists(session.clone())), RunEnv::inherit())),
             Params::default(),
         )?;
         d.set_ranker(ranker);

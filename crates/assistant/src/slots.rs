@@ -251,3 +251,9 @@ fn application(text: &str, env: &RunEnv) -> Result<Checked, Refusal> {
         }),
     }
 }
+
+/// The argument each checked slot gives the program: the one place the confirmation text and the runner both read, so
+/// the command line the person confirms is the command line that runs (`Recipe::command_line` of these values).
+pub fn arguments(checked: &BTreeMap<String, Checked>) -> BTreeMap<String, String> {
+    checked.iter().map(|(k, c)| (k.clone(), c.argument.clone())).collect()
+}

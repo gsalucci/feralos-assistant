@@ -6,6 +6,7 @@
 pub mod catalog;
 pub mod chat;
 pub mod choose;
+pub mod composite;
 pub mod cli;
 pub mod confirm;
 pub mod dialogue;

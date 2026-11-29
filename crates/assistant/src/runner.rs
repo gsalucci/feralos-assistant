@@ -161,7 +161,7 @@ impl<'a> Runner<'a> {
             Availability::Found(p) => p,
             missing => return RunResult::nothing(Some(r), Ended::Missing(missing)),
         };
-        let values = checked.iter().map(|(k, c)| (k.clone(), c.argument.clone())).collect();
+        let values = slots::arguments(&checked);
         let hidden = checked.keys().map(|k| (k.clone(), "[hidden]".to_string())).collect();
         let mut result = RunResult::nothing(Some(r), Ended::NotStarted(String::new()));
         result.shown_arguments = r.command_line(&hidden);
