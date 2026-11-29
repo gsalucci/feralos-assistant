@@ -197,10 +197,12 @@ fn a_can_you_that_routes_nowhere_says_not_yet_and_the_nearest_or_the_way_on() {
     assert!(a.text.starts_with("Not yet"), "{}", a.text);
     assert!(a.text.contains("nearest"), "{}", a.text);
     // the nearest comes from the embedding ranking (the rig's ranker answers one fixed action), in plain words:
-    // the sentence of the language file, never the identifier of the action
+    // the sentence of the language file as a choice shows it, never the identifier of the action nor its description
+    // for the model (release 4 replay: "Create a user; `admin` adds wheel membership. No password is set: ...")
     let cat = Catalog::builtin().unwrap();
     let nearest = cat.actions().iter().find(|x| x.name == "list_installed_nix").unwrap();
-    assert!(a.text.contains(&nearest.description), "{}", a.text);
+    assert!(a.text.contains("The nearest thing I do is: The packages installed in your Nix profile."), "{}", a.text);
+    assert!(!a.text.contains(&nearest.description), "{}", a.text);
     assert!(!a.text.contains("list_installed_nix") && !a.text.contains('('), "{}", a.text);
     assert!(r.calls.borrow().is_empty());
     // nothing ranks (no ranking model): say not yet and point to the whole answer

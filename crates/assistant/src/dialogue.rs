@@ -1387,7 +1387,12 @@ impl<'a> Dialogue<'a> {
             .map(|i| &self.cat.actions()[i])
             .find(|a| !a.destructive);
         let second = match nearest {
-            Some(a) => self.cat.say("can_not_yet_nearest", &[("nearest", &a.description)]),
+            Some(a) => {
+                // the sentence a choice shows, not the description written for the model
+                let call = Call { action: a.name.clone(), args: Default::default() };
+                let shown = format!("{}.", self.cat.render_shown(&call, &self.opts()));
+                self.cat.say("can_not_yet_nearest", &[("nearest", &shown)])
+            }
             None => self.cat.say("can_not_yet_none", &[]),
         };
         CanYou::Answer(Reply::new(Tag::Info, format!("{} {second}", self.cat.say("can_not_yet", &[]))))
