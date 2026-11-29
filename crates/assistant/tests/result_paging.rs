@@ -79,8 +79,10 @@ fn an_unmatched_word_keeps_the_last_result_for_more() {
     let a = r.say("is apparmor running");
     assert_eq!(a.tag, Tag::RunRead, "{}", a.text);
     // no entry holds this word and no action reads from it: the line runs nothing
-    let b = r.say("assistant");
+    let b = r.say("banana");
     assert_eq!(b.tag, Tag::OutOfScope, "{}", b.text);
+    // the help answer is no request either
+    assert_eq!(r.say("help").tag, Tag::Info);
     let more = r.say("more");
     assert_ne!(more.text, NOTHING, "the list was dropped by a line that ran nothing");
     assert!(more.text.contains("profile"), "{}", more.text);

@@ -160,7 +160,7 @@ fn a_declined_request_names_at_most_three_near_areas_by_title_or_none() {
     assert_eq!(a.tag, Tag::OutOfScope);
     assert_eq!(
         a.text,
-        "ursine has no action for that. Say guided form to pick an action yourself."
+        "ursine has no action for that. Say help to see what it can do, or guided form to pick an action yourself."
     );
     // with every declined request out of scope, the areas that reach the floor are named by
     // their titles of the templates, never by the names the code has for them

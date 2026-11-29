@@ -1250,6 +1250,9 @@ impl<'a> Dialogue<'a> {
                 if is_word(self.cat, raw, "word_more") {
                     return Reply::new(Tag::Info, self.page_text(None, 0));
                 }
+                if let Some(r) = self.ordinary_question(raw) {
+                    return r;
+                }
                 if let Some(r) = self.follow_named(raw, now) {
                     return r;
                 }
@@ -1260,6 +1263,74 @@ impl<'a> Dialogue<'a> {
                 self.request(raw, now)
             }
         }
+    }
+
+    /// The answers that need no request: what the assistant can do, and whether a program is installed.
+    fn ordinary_question(&self, raw: &str) -> Option<Reply> {
+        let t = raw.trim().to_lowercase();
+        let t = t.trim_end_matches(['?', '.']).trim();
+        if self.cat.help_phrases.contains(t) {
+            let titles: Vec<&str> = self.cat.module_labels.values().map(String::as_str).collect();
+            let text = self.cat.say("help", &[("modules", &titles.join(", "))]);
+            return Some(Reply::new(Tag::Info, text));
+        }
+        self.installed_answer(raw)
+    }
+
+    /// "is vscode installed?": read from the lists the dialogue already holds, never asked as a choice
+    /// and never sent to ursine. Only the words before the one that starts with `instal` name what is
+    /// asked about; a list that cannot be read leaves the line to the router when nothing was found.
+    fn installed_answer(&self, raw: &str) -> Option<Reply> {
+        // shortcut: English opening words in the code, move to the language pack when it gets lists of words
+        const OPENERS: [&str; 6] = ["is", "are", "check", "do", "does", "have"];
+        // shortcut: prefix `instal` covers one-letter typos only, upgrade to edit distance if more typos show
+        const SKIPPED: [&str; 7] = ["if", "whether", "system", "computer", "machine", "already", "there"];
+        if !raw.to_lowercase().contains("instal") {
+            return None;
+        }
+        // the words are echoed back: a line that names a secret object (the hidden prompt) or is a paste goes the normal way
+        let m = self.redact_message(raw);
+        if m.lines.len() != 1 || m.prompt.is_some() || m.hidden[0].as_ref().is_some_and(|h| h.digits.contains(&true)) {
+            return None;
+        }
+        let line = raw.trim().trim_end_matches(['?', '.']).to_lowercase();
+        let words: Vec<&str> = line.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        let at = words.iter().position(|w| w.starts_with("instal"))?;
+        if !OPENERS.contains(words.first()?) {
+            return None;
+        }
+        let cat = self.cat;
+        let subject: Vec<&str> = words[..at]
+            .iter()
+            .copied()
+            .filter(|w| {
+                ![&cat.stopwords, &cat.question_words, &cat.look_words, &cat.auxiliary_words, &cat.courtesy_words, &cat.preposition_words]
+                    .iter()
+                    .any(|s| s.contains(*w))
+                    && !SKIPPED.contains(w)
+            })
+            .collect();
+        if subject.is_empty() {
+            return None;
+        }
+        let keys = [("list_installed_nix.packages", "Nix"), ("list_apk.packages", "Alpine"), ("list_flatpak.apps", "Flatpak")];
+        let read: Vec<(&str, Option<Vec<ListEntry>>)> = keys.iter().map(|(k, m)| (*m, self.lists.entries(k))).collect();
+        let mut sentences = Vec::new();
+        for w in &subject {
+            // a name is the word itself or one of its parts: `chromium-120.0`, `org.mozilla.firefox`
+            let found = read.iter().find(|(_, es)| {
+                es.iter().flatten().any(|e| {
+                    e.name.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|p| p == *w)
+                })
+            });
+            sentences.push(match found {
+                Some((manager, _)) => self.cat.say("installed_yes", &[("name", w), ("manager", manager)]),
+                // "not installed" is said only when every list was read
+                None if read.iter().all(|(_, es)| es.is_some()) => self.cat.say("installed_no", &[("name", w)]),
+                None => return None,
+            });
+        }
+        Some(Reply::new(Tag::Info, sentences.join("\n")))
     }
 
     /// "wrong run" or "wrong run 2": `Some(None)` bare, `Some(Some(n))` numbered.

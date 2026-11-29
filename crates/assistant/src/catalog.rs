@@ -345,6 +345,8 @@ pub struct Catalog {
     /// The words that negate the verb right after them (`don't`, `not`, `never`): a negated change that takes a
     /// secret opens no hidden prompt (`secret::redact`).
     pub negation_words: BTreeSet<String>,
+    /// The whole lines that ask what the assistant can do (`help`, `what can you do`), lowercase, without a closing `?` or `.`.
+    pub help_phrases: BTreeSet<String>,
     /// The filler words that take an object of their own (`use`, `need`, `make`): a verb right after one is no verb of
     /// the order unless `to` comes between (`use backup for bob`, `i need to reboot`; `secret::frame_line`).
     pub object_filler_words: BTreeSet<String>,
@@ -483,6 +485,8 @@ struct LangFile {
     particle_words: Vec<String>,
     #[serde(default)]
     negation_words: Vec<String>,
+    #[serde(default)]
+    help_phrases: Vec<String>,
     #[serde(default)]
     object_filler_words: Vec<String>,
     #[serde(default)]
@@ -1123,6 +1127,7 @@ impl Catalog {
             obligation_words: lang.obligation_words.iter().map(|w| w.to_lowercase()).collect(),
             particle_words: lang.particle_words.iter().map(|w| w.to_lowercase()).collect(),
             negation_words: lang.negation_words.iter().map(|w| w.to_lowercase()).collect(),
+            help_phrases: lang.help_phrases.iter().map(|w| w.to_lowercase()).collect(),
             object_filler_words: lang.object_filler_words.iter().map(|w| w.to_lowercase()).collect(),
             time_words: lang.time_and_condition_words.iter().map(|w| w.to_lowercase()).collect(),
             auxiliary_words: lang.auxiliary_words.iter().map(|w| w.to_lowercase()).collect(),
@@ -1521,6 +1526,9 @@ pub const UI_KEYS: &[&str] = &[
     "nothing_to_do",
     "out_of_scope",
     "out_of_scope_none",
+    "help",
+    "installed_yes",
+    "installed_no",
     "from_line",
     "from_line_option",
     "choose_intro",

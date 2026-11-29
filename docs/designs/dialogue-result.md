@@ -5699,3 +5699,25 @@ word that no entry holds ended as "ursine has no action for that" and the next "
 
 Tests: `tests/result_paging.rs`; the two that ask for the change fail without it. The program identity hash covers the dialogue sources and changed:
 lists measured against the earlier hash need measuring again.
+
+## Ordinary questions are answered, and a dead end says where to go (2026-11-28, branch `fa-dialogue-fixes`)
+
+In the first session in FeralOS "what can you do?", "assistant" and "is vscode installed?" all met a dead end or a choice screen: no module
+scores for a question about the assistant, and the installed question ended as "which of these do you mean" over the three package modules
+although the dialogue already holds the three package lists.
+
+- **Help.** In the idle state a line that is one of `help_phrases` (language file) is answered by the template `help`: the titles of
+  `module_labels` joined by code, one example, the guided form. It returns before a request is made, so the last result survives.
+- **Installed.** `installed_answer`: a one-line message that opens with `is`, `are`, `check`, `do`, `does` or `have` and holds a word that
+  starts with `instal` (one-letter typos such as `installe` are covered; `shortcut` comment in the code). The words before it, minus the
+  grammar words, are looked up as whole parts of the names in `list_installed_nix.packages`, `list_apk.packages` and `list_flatpak.apps`
+  (`chromium-120.0`, `org.mozilla.firefox`). Answers: `installed_yes`, or `installed_no` only when all three lists were read. A line
+  that names a secret object (the redaction opens the hidden prompt), a paste, or a list that cannot be read goes the normal way. The
+  words are echoed, so the check is made on the line before any word is shown.
+- **The dead end.** `out_of_scope_none` now says "Say help to see what it can do, or guided form to pick an action yourself"; areas under the
+  floor are still not named. Not changed: "visual studio code" opens the hidden prompt when the daemon offers an action that takes a code
+  (`code` is a cue word of a secret argument, by the thirteenth fix round); the first session's daemon offered none.
+
+Tests: `tests/ordinary_questions.rs`; three of its tests fail without the change, and `a_declined_request_names_at_most_three_near_areas_by_title_or_none`
+in `tests/round4.rs` carries the new sentence on purpose. The program identity hash covers the dialogue sources and changed: lists measured
+against the earlier hash need measuring again.
