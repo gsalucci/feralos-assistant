@@ -69,6 +69,17 @@ fn load_prompts(data: &Path, step2: Option<&str>) -> Result<Prompts, String> {
     })
 }
 
+/// The tool list of `data/tools.json` and, after it, one entry per recipe of `data/recipes.json` (none when the file is absent),
+/// the list the program itself builds (`assistant::catalog::builtin_tools`), so a case that expects a recipe is graded.
+pub fn load_tools_with_recipes(data: &Path) -> Result<toolgen::ToolList, String> {
+    let mut tools = toolgen::load_tools(&data.join("tools.json"))?;
+    if let Ok(text) = std::fs::read_to_string(data.join("recipes.json")) {
+        let recipes = assistant::recipe::load(&text).map_err(|e| format!("recipes.json: {}", e.join("; ")))?;
+        tools.extend(assistant::recipe::tools(&recipes));
+    }
+    Ok(tools)
+}
+
 /// Exit status 0 on success; an `Err` is printed by `main` as `error: <message>` with status 2
 /// and nothing else on standard output.
 pub fn run_cli(args: &[String], out: &mut dyn Write) -> Result<(), String> {
@@ -131,7 +142,7 @@ fn prompt_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             words.push(arg.as_str());
         }
     }
-    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let tools = load_tools_with_recipes(&data)?;
     let prompts = load_prompts(&data, step2)?;
     let text = match words[..] {
         ["step1"] => step1_prompt(&prompts, &tools),
@@ -158,7 +169,7 @@ fn check_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let [dev_path, test_path] = files[..] else {
         return Err(USAGE.into());
     };
-    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let tools = load_tools_with_recipes(&data)?;
     let (dev_text, test_text) = (
         read_text(Path::new(dev_path))?,
         read_text(Path::new(test_path))?,
@@ -219,7 +230,7 @@ fn table_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             file => files.push(file),
         }
     }
-    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let tools = load_tools_with_recipes(&data)?;
     let rows = files
         .iter()
         .map(|f| load_row(Path::new(f)))
@@ -403,7 +414,7 @@ fn run_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     let cases_path = Path::new(need("--cases")?);
     let out_path = Path::new(need("--out")?);
 
-    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let tools = load_tools_with_recipes(&data)?;
     let cases_bytes = read(cases_path)?;
     let cases = parse_cases(&String::from_utf8_lossy(&cases_bytes))
         .map_err(|e| format!("{}: {e}", cases_path.display()))?;
@@ -502,7 +513,7 @@ fn prepare_command(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             .ok_or_else(|| format!("missing {name}\n{USAGE}"))
     };
     let data = PathBuf::from(f.get("--data-dir").copied().unwrap_or("data"));
-    let tools = toolgen::load_tools(&data.join("tools.json"))?;
+    let tools = load_tools_with_recipes(&data)?;
     let prompts = load_prompts(&data, f.get("--step2-prompt").copied())?;
     let config = RunConfig {
         endpoint: need("--endpoint")?.to_string(),

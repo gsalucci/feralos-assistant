@@ -203,7 +203,12 @@ fn check_case(case: &Case, tools: &ToolList) -> Vec<Violation> {
                         let vs = representatives(m);
                         call.insert(name.clone(), vs[i.min(vs.len() - 1)].clone());
                     }
-                    if let Err(e) = serde_json::from_value::<Action>(clean_action(tool, &call)) {
+                    let refused = if tool.recipe {
+                        toolgen::check_recipe_call(tool, &call).err()
+                    } else {
+                        serde_json::from_value::<Action>(clean_action(tool, &call)).err().map(|e| e.to_string())
+                    };
+                    if let Some(e) = refused {
                         out.push(violation(
                             ViolationKind::NotDeserializable,
                             format!("{id}: {e}"),

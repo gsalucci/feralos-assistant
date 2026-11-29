@@ -406,6 +406,11 @@ pub fn ungrounded(tool: &Tool, call: &Map<String, Value>, request: &str) -> Opti
 /// The required parameter an `ursine_api::Action` refusal points at, when it can be named: the
 /// error says `missing field` (that field) or `unknown variant` (the parameter holding that text).
 pub fn offending(tool: &Tool, call: &Map<String, Value>) -> Option<String> {
+    // a recipe has no ursine refusal to read: the first required slot that is missing or does not fit its schema
+    if tool.recipe {
+        let wrong = |p: &toolgen::Param| call.get(&p.name).filter(|v| !v.is_null()).is_none_or(|v| !toolgen::slot_accepts(p, v));
+        return tool.params.iter().filter(|p| p.required).find(|p| wrong(p)).map(|p| p.name.clone());
+    }
     let error = serde_json::from_value::<ursine_api::Action>(clean_action(tool, call)).err()?;
     let text = error.to_string();
     let quoted = text.split('`').nth(1)?;

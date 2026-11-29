@@ -94,6 +94,59 @@ pub fn canonical(action: &str) -> &str {
     alias_table().get(action).map_or(action, String::as_str)
 }
 
+/// Does `value` fit the schema of a recipe's slot: the three forms `assistant::recipe::tools` writes (a string with a length
+/// range, an integer with a range, a closed set of words)? Nothing else is read from the schema.
+pub fn slot_accepts(param: &Param, value: &Value) -> bool {
+    let schema = &param.schema;
+    if let Some(words) = schema.get("enum").and_then(Value::as_array) {
+        return words.contains(value);
+    }
+    match schema.get("type").and_then(Value::as_str) {
+        Some("string") => value.as_str().is_some_and(|s| {
+            let n = s.chars().count() as u64;
+            schema.get("minLength").and_then(Value::as_u64).is_none_or(|m| n >= m) && schema.get("maxLength").and_then(Value::as_u64).is_none_or(|m| n <= m)
+        }),
+        Some("integer") => value.as_i64().is_some_and(|n| {
+            schema.get("minimum").and_then(Value::as_i64).is_none_or(|m| n >= m) && schema.get("maximum").and_then(Value::as_i64).is_none_or(|m| n <= m)
+        }),
+        _ => false,
+    }
+}
+
+/// The first parameter of a recipe's call that makes it no instance of the recipe's schema: a required slot that is
+/// missing or does not fit, or a slot that is given and does not fit. `call` is the answer object with `action`.
+pub fn recipe_offence(tool: &Tool, call: &serde_json::Map<String, Value>) -> Option<String> {
+    for p in &tool.params {
+        match call.get(&p.name).filter(|v| !v.is_null()) {
+            None if p.required => return Some(p.name.clone()),
+            Some(v) if !slot_accepts(p, v) => return Some(p.name.clone()),
+            _ => {}
+        }
+    }
+    call.keys().find(|k| *k != "action" && !tool.params.iter().any(|p| p.name == **k)).cloned()
+}
+
+/// A call of a recipe (an entry with `recipe` true), the way `ursine_api::Action` is the type of the others: every
+/// required slot present, no key that is no slot, each value fitting its slot's schema. Keys with a null value are dropped
+/// (null equals absent, as for the other actions). Returns the object that remains, or why the call is no instance.
+pub fn check_recipe_call(tool: &Tool, call: &serde_json::Map<String, Value>) -> Result<serde_json::Map<String, Value>, String> {
+    if !tool.recipe {
+        return Err(format!("{} is no recipe", tool.action));
+    }
+    if call.get("action").and_then(Value::as_str) != Some(tool.action.as_str()) {
+        return Err(format!("the call names no `{}`", tool.action));
+    }
+    if let Some(name) = recipe_offence(tool, call) {
+        let given = call.contains_key(&name);
+        return Err(if tool.params.iter().any(|p| p.name == name) {
+            if given { format!("`{name}` does not fit its slot") } else { format!("missing `{name}`") }
+        } else {
+            format!("`{name}` is no slot of {}", tool.action)
+        });
+    }
+    Ok(call.iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k.clone(), v.clone())).collect())
+}
+
 /// The name a daemon older than the rename knows `action` by, and the name the frozen case
 /// files wrote: the alias of a renamed action, any other text unchanged.
 pub fn legacy_name(action: &str) -> &str {

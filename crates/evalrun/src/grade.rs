@@ -117,6 +117,13 @@ pub fn understand(module: &str, call: &Map<String, Value>, tools: &ToolList) -> 
         .iter()
         .find(|t| t.module == module && t.action == tag)?;
     let cleaned = clean_action(tool, call);
+    // a recipe is no variant of ursine's type: its own schema says whether the object is a call, and it has no defaults
+    // to fill in (its slots are all there is), so the round trip is the object itself
+    if tool.recipe {
+        let args = toolgen::check_recipe_call(tool, cleaned.as_object()?).ok()?;
+        let defaults = args.iter().filter(|(k, _)| *k == "action" || tool.params.iter().any(|p| p.required && p.name == **k)).map(|(k, v)| (k.clone(), v.clone())).collect();
+        return Some(Understood { action: tag.to_string(), args, defaults });
+    }
     // ursine's type takes `uid` and `name` as two optional fields; its daemon refuses both and neither
     let named = tool
         .exactly_one
