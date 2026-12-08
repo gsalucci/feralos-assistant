@@ -187,7 +187,7 @@ The model files are `chat.gguf` and `embedding.gguf` in `--models DIR`, else `~/
 - `crates/assistant-proto`: the protocol (lines of JSON on `$XDG_RUNTIME_DIR/feralos-assistant/service.sock`), the recorded contract conversation both sides are tested against, and the model of a front end (`view::Front`), tested without a screen.
 - `crates/assistant-service`: the service (`serve.rs`), the model server supervisor (`supervise.rs`), the commands (`launch.rs`). Its own crate because every source file of `crates/assistant` is part of the program hash.
 - `crates/assistant-window`: the window, with libcosmic at the revision ursine pins. `tests/headless-smoke.sh` shows both forms to a headless sway, off the desktop.
-- `packaging/`: the recipes of the packages `llama.cpp` and `feralos-assistant` for the FeralOS packaging repository (built and installed on Alpine 3.24, the plan's section 11), the launcher entry, the niri include file, the default settings, the model file list. The licence of the current language model restricts it to non-commercial use: the plan's section 10.
+- `packaging/`: the recipes of the packages `llama.cpp` and `feralos-assistant` for the FeralOS packaging repository (built and installed on Alpine 3.24, the plan's section 11; published 2026-12-08, section 12: `doas apk add feralos-assistant`, then `doas assistant models fetch`; the model files are at `https://huggingface.co/mozempk/feralos-assistant-models`), the launcher entry, the niri include file, the default settings, the model file list. The licence of the current language model restricts it to non-commercial use: the plan's section 10.
 
 ### The debug record
 
