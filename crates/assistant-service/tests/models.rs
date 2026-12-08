@@ -122,9 +122,12 @@ fn the_manifest_of_the_package_is_read_with_its_two_files() {
     let entries = parse(include_str!("../../../packaging/models.toml")).unwrap();
     let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, ["chat.gguf", "embedding.gguf"]);
-    assert!(entries
-        .iter()
-        .all(|e| e.size_bytes > 0 && e.sha256.len() == 64 && e.url.is_none()));
+    // every file has an https address pinned to one commit, so a released package never sees it change
+    assert!(entries.iter().all(|e| e.size_bytes > 0
+        && e.sha256.len() == 64
+        && e.url.as_deref().is_some_and(|u| u.starts_with(
+            "https://huggingface.co/mozempk/feralos-assistant-models/resolve/e4f34a23bad7261f819bf385da8da39e8116f8b2/"
+        ) && u.ends_with(&e.file))));
     assert!(
         parse("[[model]]\nname = \"x\"\n").is_err(),
         "a file without its hash"

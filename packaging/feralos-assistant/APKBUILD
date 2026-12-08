@@ -13,11 +13,10 @@
 # a tag archive of GitHub leaves submodules out: ursine's archive at the pinned commit is a second
 # source, moved into vendor/ursine in prepare().
 #
-# NOT in this package: the model files (about 1.14 GB). The package ships their names, sizes and
-# SHA-256 (/usr/share/feralos-assistant/models.toml) and the empty folder they go into;
-# `assistant models fetch` downloads and checks them (see the assistant's
-# docs/designs/launcher-and-windows.md, "Model files"). Until that command exists, copy the two
-# files in as chat.gguf and embedding.gguf.
+# NOT in this package: the model files (about 1.14 GB, Apache 2.0, hosted on Hugging Face at
+# mozempk/feralos-assistant-models). The package ships their names, sizes, SHA-256 and pinned
+# addresses (/usr/share/feralos-assistant/models.toml) and the empty folder they go into; run
+# `assistant models fetch` once as root after installing to download and check them.
 #
 # niri: /usr/share/feralos-assistant/niri.kdl holds the key (Mod+A) and the start of the floating
 # button. It takes effect through one line in the niri configuration, written by the installer or
@@ -33,7 +32,7 @@ pkgver=0.1.0
 pkgrel=0
 _ursine=f0d02fe78e2eb1e0efd145d127a11384741a1eaf
 pkgdesc="The FeralOS assistant: say what you want done, ursine does it"
-url="https://github.com/skea999/feralos-assistant"
+url="https://github.com/gsalucci/feralos-assistant"
 arch="x86_64"
 license="ISC"
 makedepends="cargo git libxkbcommon-dev"

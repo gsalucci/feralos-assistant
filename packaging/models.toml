@@ -1,16 +1,19 @@
 # The model files of this version of the assistant: the name each has in the models folder
 # (/usr/share/feralos-assistant/models, or ~/.local/share/feralos-assistant/models), the file it
-# is, and its SHA-256. `assistant models check` tests the files against this list and `assistant models fetch`
-# downloads and checks them. A file may carry `url = "https://..."` (https only); none does yet, because the
-# download address is decided with the owner (the plan's open question 3).
+# is, its SHA-256 and where it is downloaded from. `assistant models check` tests the files against
+# this list and `assistant models fetch` downloads and checks them. The addresses name one commit of
+# the public Hugging Face repository mozempk/feralos-assistant-models, so they never change under a
+# released package; its model card carries the licence and origin of each file.
 [[model]]
 name = "chat.gguf"
 file = "Qwen3-1.7B-feralos-r4.Q4_K_M.gguf"
 size_bytes = 1107408736
 sha256 = "520563224526b6149d5a2ff288dd95b69e66abfd9874e2f3f4966625416b1c29"
+url = "https://huggingface.co/mozempk/feralos-assistant-models/resolve/e4f34a23bad7261f819bf385da8da39e8116f8b2/Qwen3-1.7B-feralos-r4.Q4_K_M.gguf"
 
 [[model]]
 name = "embedding.gguf"
 file = "granite-embedding-30m-english-Q8_0.gguf"
 size_bytes = 34474464
 sha256 = "a57286132b82145aef99b98e70171b0f89945cdc25f756ad026d4fc664cceab3"
+url = "https://huggingface.co/mozempk/feralos-assistant-models/resolve/e4f34a23bad7261f819bf385da8da39e8116f8b2/granite-embedding-30m-english-Q8_0.gguf"

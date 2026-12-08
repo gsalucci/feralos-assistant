@@ -47,7 +47,7 @@ pub struct Entry {
     pub file: String,
     pub size_bytes: u64,
     pub sha256: String,
-    /// Where to fetch it; not set until the owner decides where the files are kept.
+    /// Where to fetch it (https); a list without it can be checked but not fetched.
     #[serde(default)]
     pub url: Option<String>,
 }
